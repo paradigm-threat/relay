@@ -6,11 +6,11 @@ Assumption: **zero salaries**. Build in Cursor; run on Relay network + existing 
 
 | Category | What it buys | Priority |
 |---|---|---|
-| **Infrastructure** | Backbone vision/LLM (Bedrock rare escalate), **object storage for ticket audio + stills** (prefer **Bunny** or peer for $/GB; S3-compatible OK — do not pin blobs on Relay nodes), bandwidth, SMS/phone verify, push, error monitoring | P0 — real burn of free campaign; storage scales with anon tickets |
+| **Infrastructure** | **Metered AI providers** (Groq / Bedrock / peers — text, ASR, VL, video), **object storage for ticket audio + stills** (prefer **Bunny** or peer for $/GB; S3-compatible OK — do not pin blobs on Relay nodes), bandwidth, SMS/phone verify, push, error monitoring | P0 — real burn of free campaign; AI + storage scale with use |
 | **Inbound VoIP (future)** | Twilio-class / SIP minutes so shop-published numbers land in the **same automated ticket pipeline** (speech → Evidence → Project). **Not** a staffed call center. Worth funding once web/app tickets prove quality — fully automatable, metered spend, fits zero-payroll | P2 until tickets+Projects are proven; then P1 as growth infra |
-| **Spot / bench GPUs** | Rackspace Spot (SJC A30, IAD/LON CPU) for prototypes **and long-term free-tier vision pool** | P0 early + ongoing free burn |
-| **Batched agent scratch** (coming soon) | Larger ephemeral disks / longer Spot leases for clone+test or encode jobs; coding-model tokens; tear-down after publish — **not** a realtime IDE fleet ([`10-batched-agent-work.md`](10-batched-agent-work.md)) | P1 as coding/docs/media Projects open |
-| **Reliable GPU / CPU** | On-demand, reserved, or local/colo when gifts cover more capacity. Still no user paywall | P1 if gratuities support it |
+| **Spot / bench GPUs** | **Not a product path** — abandoned A30 / batch-GPU plan ([`09-rackspace-spot-vision-prototype.md`](09-rackspace-spot-vision-prototype.md)). Do not budget a vision GPU fleet | — |
+| **Batched agent scratch** (coming soon) | Ephemeral CPU disks for clone+test or encode jobs; **coding-model API tokens**; tear-down after publish — **not** a realtime IDE fleet ([`10-batched-agent-work.md`](10-batched-agent-work.md)) | P1 as coding/docs/media Projects open |
+| **Reliable CPU hosting** | On-demand, reserved, or local/colo when gifts cover more capacity. Still no user paywall | P1 if gratuities support it |
 | **Relay / mesh ops** | Keep fleet healthy; domains/TLS; maybe extra capacity if case photos spike | P0 |
 | **App store / platform fees** | Apple / Google developer accounts, store cut on any IAP later (prefer no consumer IAP) | P1 |
 | **Advertising** | Only after pilot metrics; GA + Israel local; avoid burning cash before cost-per-settled-case is known | P2 (pilot: near zero) |
@@ -30,13 +30,13 @@ Assumption: **zero salaries**. Build in Cursor; run on Relay network + existing 
 
 ## Monetization caution
 
-The service is free forever for shops and for people. No subscription, and no fee after a quota. A gratuity is voluntary, after a good experience, for the person, the AI, or both. Even $1 a month from everyone would ask people the product did not help, and would likely raise less than gifts from people it did. Do not study a shop invoice as a backup.
+The service is free forever for shops and for people. No subscription, and no fee after a quota. A gratuity is voluntary, after a good experience, for the person, the AI, or both — it helps cover **servers + metered AI**. We intend to **show incurred $/request** after successful work. Even $1 a month from everyone would ask people the product did not help, and would likely raise less than gifts from people it did. Do not study a shop invoice as a backup. Public educational AI gifts belong with a **future 501(c)(3)** (e.g. QuizGate Educational Foundation); MyProblem tips remain Clevertree LLC gratuities — not claimed as deductible charity until a recognized nonprofit says otherwise.
 
 ## Campaign math (fill with real numbers)
 
 ```
-monthly_backbone + sms + storage + ads
-───────────────────────────────────────  is carried by
+monthly_provider_AI + sms + storage + CPU_hosting + ads
+───────────────────────────────────────────────────────  is carried by
 voluntary gratuities + the raise
 ```
 

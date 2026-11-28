@@ -138,36 +138,37 @@ This is how we claim better “real-time scanning” than “3 uploads/day to a 
 - Health-adjacent: minimize; prefer redirect over storing clinical chat.  
 - Israel/EU users: expect stricter rules — consult before scale.
 
-## Capacity pools: everyone → Spot (no paid lane)
+## Capacity pools: everyone → providers + CPU (no paid lane)
 
-**Locked with product SoT:** [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md) — there is **no paid compute lane**.
+**Locked with product SoT:** [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md) · [`../../myproblem/docs/providers-ai.md`](../../myproblem/docs/providers-ai.md) — there is **no paid compute lane** and **no batch GPU fleet**.
 
 ```
-ingest + rate limit ──► Spot GPU/CPU (bid market, reclaim OK)
+ingest + rate limit ──► CPU Intake → batch SI → Groq/Bedrock/peers
                               │
-                              └── optional reliable capacity when gifts cover it
+                              └── optional reliable CPU when gifts cover it
                                   (same users — not a subscription tier)
 ```
 
 | Rule | Behavior |
 |---|---|
-| Route | Everyone schedules on Spot (and reliable machines when we can afford them) |
-| Spot reclaim / no capacity | Return clear **capacity unavailable** / enqueue Project — not a silent hang |
-| API escalate | Shared with quotas; never “pay for frontier live” |
-| Product phases | Phase 1 Cursor-as-batch; Phase 2 Spot worker — Intake cache+enqueue only for repo writes |
+| Route | Everyone shares Intake + provider budget (and reliable CPU when gifts cover it) |
+| Busy / budget | Return clear **capacity unavailable** / enqueue Project — not a silent hang |
+| API escalate | Shared with quotas; never “pay for frontier live”; **log $/request** |
+| Product phases | Phase 1 Cursor-as-batch; Phase 2 CPU + providers — Intake cache+enqueue only for repo writes |
 
-UI copy (product, not ops jargon): “Scanners are busy right now. Try again in a few minutes.” A busy queue is a wait, not a card prompt.
+UI copy (product, not ops jargon): “Investigation is busy right now. Try again in a few minutes.” A busy queue is a wait, not a card prompt. After success, we may show **what the AI call cost**.
 
 ## Cost control switches
 
 | Switch | Effect |
 |---|---|
 | Daily scan budget per account | Soft cap after free depth; still no card — queue or “come back tomorrow” beats surprise bill |
-| Spot first | Keeps burn tied to cheap interruptible $/hr |
-| Reliable pool | Capacity we run when gifts cover it — same users, not a paid lane |
-| Escalate rate limit | Most cases stay on cheap model |
+| Cheap provider default | Most cases stay on Groq / Haiku-class |
+| Reliable CPU pool | Capacity we run when gifts cover it — same users, not a paid lane |
+| Escalate rate limit | Thin slice to stronger models |
 | Explain-image gen off by default | On only when user taps “show me” |
 | Same free path for shops | No card after a quota |
+| Publicize costs | Tips can match real metered AI spend |
 
 ## Build inventory (Relay / Cursor)
 

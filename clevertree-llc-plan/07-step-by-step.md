@@ -2,7 +2,7 @@
 
 Ordered path from “docs on disk” to GA + Israel pilot to optional raise.
 
-**Product batch phases (SoT):** [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md) — Phase 1 Cursor-as-batch (shared queue, all Relay sites); Phase 2 Spot go-live. LLC phase numbers below are entity/pilot checklist; do not confuse LLC “Phase 2 build” with product Spot go-live.
+**Product batch phases (SoT):** [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md) — Phase 1 Cursor-as-batch (shared queue, all Relay sites); Phase 2 CPU + providers. LLC phase numbers below are entity/pilot checklist; do not confuse LLC “Phase 2 build” with product automation go-live.
 
 ## Phase 0 — Paper (now)
 
@@ -13,7 +13,8 @@ Ordered path from “docs on disk” to GA + Israel pilot to optional raise.
 - [x] Spend categories (`05-spend-and-use-of-funds.md`)  
 - [x] Infra options (`06-infrastructure.md`)  
 - [x] Realtime vision $$$ (`08-realtime-vision-infra-cost.md`)  
-- [x] Rackspace Spot prototype plan (`09-rackspace-spot-vision-prototype.md`)  
+- [x] Spot A30 vision prototype **abandoned** (`09` stub → `abandoned/`) — providers-only AI  
+
 - [x] Brand lean: **MyProblem** / **myproblem.app** (businesses $0 forever preferred; clevertree.ai retired)  
 - [x] Register **myproblem.app** + coming-soon site on Vercel (GitLab deploy)  
 - [x] Georgia SOS name search for **Clevertree** (2026-11-08: no data found; confirm at filing)  
@@ -22,18 +23,17 @@ Ordered path from “docs on disk” to GA + Israel pilot to optional raise.
 - [ ] EIN + business bank after acceptance  
 - [ ] One-page investor teaser (after pilot metrics, or soft pre-ask)  
 
-## Phase 0.5 — Rackspace Spot vision benchmarks (before / parallel to entity polish)
+## Phase 0.5 — Provider AI path (no GPU fleet)
 
-See [`09-rackspace-spot-vision-prototype.md`](09-rackspace-spot-vision-prototype.md), MyProblem MVP [`../../myproblem/docs/spot-ai-mvp.md`](../../myproblem/docs/spot-ai-mvp.md) (SEND frames, Relay `relay.ai.*` flags; **no paid lane**), **Projects** [`../../myproblem/docs/projects.md`](../../myproblem/docs/projects.md), and product [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md).
+See [`../../myproblem/docs/providers-ai.md`](../../myproblem/docs/providers-ai.md), **Projects** [`../../myproblem/docs/projects.md`](../../myproblem/docs/projects.md), [`08-realtime-vision-infra-cost.md`](08-realtime-vision-infra-cost.md), and product [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md). Historical A30 benches: [`09-rackspace-spot-vision-prototype.md`](09-rackspace-spot-vision-prototype.md) (abandoned).
 
-1. Spin Spot **IAD CPU** (ingest/keyframes) + **SJC GPU A30** (`gpu.vs2.xlargeplusplus-sjc`, ~$0.15/hr spot)  
-2. Optional **LON CPU** for Israel/EU RTT  
-3. Bench realtime video/file feed → frames → OCR/VL → Problem patch; log p95 + $/scan  
-4. Frontier escalate sample set → learn taxonomy  
-5. Tear down when idle; write results under `bench/` and update `08` numbers  
-6. Cap sprint ~**$50–150** Spot + **$50–150** APIs unless extended  
+1. Wire Groq / Bedrock (and peers) for ASR + text decide + VL on stills  
+2. Deferred video → provider video understanding (or frames → VL)  
+3. Log **$/request**; surface after successful work (UX intent)  
+4. Eval sheet: correct / accurate / fast / $ — switch models when underperforming  
+5. Cap early sprint on **API credits** only — do **not** spin GPU workers  
 
-**Exit:** Know whether A30 Spot meets realtime targets, or GA should stay CPU+API with GPU for batch distill only.
+**Exit:** Cheap-default path works for pilot tickets; escalate path + KB write proven; costs visible.
 
 ## Phase 1 — Entity and rails
 
@@ -48,10 +48,10 @@ See [`09-rackspace-spot-vision-prototype.md`](09-rackspace-spot-vision-prototype
 ## Phase 2 — Build pilot (Cursor + Relay)
 
 1. PWA: **Problem list/detail** — live camera / What is this / Find help / Voice (inputs attach to a Problem)  
-2. **On-device frame gate** (clarity + uniqueness) + **server rate limit** on accepts; everyone on Spot / gifted reliable — busy copy when Spot is down (**no paid lane**)  
+2. **On-device frame gate** (clarity + uniqueness) + **server rate limit** on accepts; shared provider budget — busy copy when capacity/budget is tight (**no paid lane**)  
 3. Problem schema on **Relay tip** (`ticket_uuid`); Intake **cache + enqueue**; **anon default** + free recover email ([`../../myproblem/docs/anonymous-tickets.md`](../../myproblem/docs/anonymous-tickets.md)); tip/KB git writes only in batch  
-4. Realtime agent = **smart-enough capture** (stills only on live path; deferred video → Batch inbox); audio → Bunny (per-repo upload source); first ASR + LLM retranscription gate  
-5. **Project batch** drains shared queue ASAP — **Phase 1 Cursor**, **Phase 2 Spot**; **KB first**; **Bedrock/frontier** rare escalate after miss → KB write ([`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md) · [`../../myproblem/docs/backbone-escalate.md`](../../myproblem/docs/backbone-escalate.md))  
+4. Realtime agent = **smart-enough capture** (stills only on live path; deferred video → Batch inbox); audio → Bunny (per-repo upload source); first provider ASR + LLM retranscription gate  
+5. **Project batch** drains shared queue ASAP — **Phase 1 Cursor**, **Phase 2 CPU + providers**; **KB first**; stronger-model escalate after miss → KB write; **publicize $** ([`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md) · [`../../myproblem/docs/providers-ai.md`](../../myproblem/docs/providers-ai.md))  
 6. Image preprocess + agent returns **Problem patches** + combine/split (coach live; deep patch in Project)  
 7. Each Problem as Relay tip (or Relay-linked store)  
 8. Legal-stop fields on the Problem every update  
@@ -112,15 +112,16 @@ Raise materials: one pager + this folder + live metrics from Phases 3–4. Instr
 | | GA + Israel first tests | Home LLC + brother on ground |
 | | No salaries | Vision + investor ROI story |
 | 2026-11-07 | Context = Problem (Jira-like), not chat window | Combine/split; brief compiler; Relay tip per Problem |
-| 2026-11-07 | Phase 0.5 Rackspace Spot benches | SJC A30 GPU Spot + IAD/LON CPU; realtime feed→context |
+| 2026-11-07 | *(Historical, abandoned)* Phase 0.5 Rackspace Spot benches | SJC A30 GPU Spot + IAD/LON CPU; superseded 2026-11-25 by providers-only AI (Spot retired 2026-11-26) |
 | 2026-11-07 | **Projects** = deferred batch investigation (primary) | Realtime = ticket capture only; see myproblem `docs/projects.md` |
 | 2026-11-07 | **Shared local KB** + place / Wi-Fi channels | GA/Israel only; redacted public docs; see myproblem `docs/knowledge-base.md` |
 | 2026-11-07 | No on-demand frontier; Bedrock = rare batch escalate | Capture → queue → batch ASAP; see `docs/backbone-escalate.md` |
 | 2026-11-08 | KB = primary learning (git Markdown, PT categories) | Check KB before escalate; research/Bedrock write KB; browser honesty; LLM tweaks = vision/function only |
 | 2026-11-08 | KB = problem-solving only; no boost; no web cache | Speculative user+AI; local resources + DIY; re-test/refine/don’t forget; site+terms copy |
-| 2026-11-08 | Nearly-free website KB + coding assist planned | Vercel free + DNS; LLM build/deploy; Spot/MCP; MyProblem site-build coming soon |
-| 2026-11-08 | Batched agent work (vs realtime IDE) | Plan `10`: thorough Project coding/docs/render; Spot scratch; major coming-soon site copy |
+| 2026-11-08 | Nearly-free website KB + coding assist planned | Vercel free + DNS; LLM build/deploy; providers/MCP; MyProblem site-build coming soon |
+| 2026-11-08 | Batched agent work (vs realtime IDE) | Plan `10`: thorough Project coding/docs/render; ephemeral CPU scratch; major coming-soon site copy |
 | 2026-11-08 | Public **/privacy** + Terms filing-status wording | PII client-held policy on site; Articles pending SOS accept |
 | 2026-11-07 | Anon tickets + Relay tip SoT + Bunny/S3 audio | Free recover email; no **realtime** server video (deferred Batch inbox OK); see `docs/anonymous-tickets.md` |
-| 2026-11-19 | Product batch phases SoT | Phase 1 Cursor-as-batch (shared queue); Phase 2 Spot; no paid lane; see `myproblem/docs/batch-phases.md` |
+| 2026-11-19 | Product batch phases SoT | Phase 1 Cursor-as-batch (shared queue); Phase 2 CPU + providers; no paid lane; see `myproblem/docs/batch-phases.md` |
+| 2026-11-25 | Providers-only AI | Abandon Spot A30 / batch GPU (Spot retired 2026-11-26); Groq/Bedrock/peers; Linode `pub1`; publicize $/request; see `myproblem/docs/providers-ai.md` |
 | 2026-11-07 | Israel competition refresh in `01` | Hendiman / DontSearch / AI Trust; LLM stack same as US |

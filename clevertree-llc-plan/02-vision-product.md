@@ -13,7 +13,7 @@ A Georgia LLC that runs a **Relay-native investigation service**: problem-solvin
 
 **Local businesses sign up at $0 application / $0 subscription.** Preferred stance: **free for businesses forever.** They use MyProblem as a **web / app front door** for uncertain customers: link the shop site (or QR) to **ticket creation** (audio recording + stills → deferred Project). **We do not answer the business phone line today** — no inbound call-center / VoIP product yet. Same “deflect unsure traffic” outcome without ringing the desk.
 
-No salaries, and no subscription. A user should never expect to enter a credit card. Compensation is a **gratuity** for the person who helped, the AI that helped, or both — the way good work has been rewarded for millennia. A gift to the AI keeps the hosting running. Part of a gratuity to a person, or a second gift, can do the same. Investor return, if any, rides residual from those voluntary gifts, not from invoicing shops or from a monthly fee.
+No salaries, and no subscription. A user should never expect to enter a credit card. Compensation is a **gratuity** for the person who helped, the AI that helped, or both — the way good work has been rewarded for millennia. A gift to the AI keeps **hosting and metered provider AI** running. Part of a gratuity to a person, or a second gift, can do the same. We may show **what a successful request cost** so tips can match real spend. Investor return, if any, rides residual from those voluntary gifts, not from invoicing shops or from a monthly fee.
 
 This is the Relay **vision** (companies without salary machinery, and without subscription machinery), not only Relay **infrastructure**. Relay carries Problem tips. In this file, “Problem tip” is the git record. “Gratuity” is the money. The LLC owns the product.
 
@@ -62,14 +62,14 @@ Lifecycle (ticket-like): `open` → `packaged` → `project_queued` / `project_r
 
 Canonical product doc: [`../../myproblem/docs/projects.md`](../../myproblem/docs/projects.md).
 
-**No on-demand frontier LLM or premium vision.** Smart-enough realtime AI **captures** questions / requirements / **stills** (no **realtime** server video; deferred Batch inbox OK) + **audio**, then **queues a JIRA-like ticket by status** on always-on Intake (**cache + enqueue**; tip/KB commits in batch — [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md)). Tickets are **anonymous by default** (server `ticket_uuid`; APK local backup; warn: lose phone → lose tickets). **Free** secret recover email or register for durable access ([`../../myproblem/docs/anonymous-tickets.md`](../../myproblem/docs/anonymous-tickets.md)). Dossier = **Relay tip** (private remotes); audio/stills via **Bunny** (per-repo upload source). Deep research is a **Project**: batch ASAP (Phase 1 Cursor / Phase 2 Spot) — **KB git first**, HF/Spot VL + optional gen + allowed browser research; **Bedrock** = rare escalate after miss, then KB distill ([`../../myproblem/docs/backbone-escalate.md`](../../myproblem/docs/backbone-escalate.md) · [`../../myproblem/docs/knowledge-base.md`](../../myproblem/docs/knowledge-base.md)). Merchant submit anytime. Same ticket timeline for bot / humans / providers.
+**Providers-only AI (no batch GPU fleet).** Smart-enough realtime AI **captures** questions / requirements / **stills** (no **realtime** server video; deferred Batch inbox OK) + **audio**, then **queues a JIRA-like ticket by status** on always-on Intake (**cache + enqueue**; tip/KB commits in batch — [`../../myproblem/docs/batch-phases.md`](../../myproblem/docs/batch-phases.md)). Tickets are **anonymous by default** (server `ticket_uuid`; APK local backup; warn: lose phone → lose tickets). **Free** secret recover email or register for durable access ([`../../myproblem/docs/anonymous-tickets.md`](../../myproblem/docs/anonymous-tickets.md)). Dossier = **Relay tip** (private remotes); audio/stills via **Bunny** (per-repo upload source). Deep research is a **Project**: batch ASAP (Phase 1 Cursor / Phase 2 CPU + providers) — **KB + tip context first**, then **Groq / Bedrock / peers** for ASR, VL, video, and think; stronger models escalate after miss, then KB distill. **Publicize $/request**; tips help cover servers + metered AI ([`../../myproblem/docs/providers-ai.md`](../../myproblem/docs/providers-ai.md) · [`../../myproblem/docs/backbone-escalate.md`](../../myproblem/docs/backbone-escalate.md) · [`../../myproblem/docs/knowledge-base.md`](../../myproblem/docs/knowledge-base.md)). Merchant submit anytime. Same ticket timeline for bot / humans / providers.
 
 | Mode | Job |
 |---|---|
 | Realtime | Smart-enough intake — stills + coach; audio Evidence; not live Sonnet / video upload |
-| **Project (primary)** | Batch investigate ASAP + completely; HF/Spot VL + optional diagram gen |
+| **Project (primary)** | Batch investigate ASAP via providers (ASR/VL/video/LLM) + optional diagram gen |
 | Knowledge base | Git Markdown (PT categories) — primary learning; check before escalate |
-| Backbone escalate | Rare Bedrock/API on KB misses; cache + KB distill |
+| Provider escalate | Stronger Groq/Bedrock/peer on KB misses; cache + KB distill; log $ |
 | Merchant | Optional handoff; updates stay on the Problem |
 
 ## Shared local knowledge base (primary learning)
@@ -78,7 +78,7 @@ Canonical: [`../../myproblem/docs/knowledge-base.md`](../../myproblem/docs/knowl
 
 The KB is a **git repo of Markdown** (Paradigm Threat patterns: **category folders**, hub `page.md`, reader articles, `investigations/` dossiers, discovery links). It exists so the app can **solve problems** — especially with **local resources** that ad-driven search rankings bury — plus DIY advice when place does not matter. **Disclaimer:** speculative; **user contributions + AI investigations only**; **no boosting / paid ranking**. Do **not** freeze-frame the greater internet; cite live URLs. Private ticket data stays private.
 
-**Learning loop (locked):** Project workers **check the KB before** Bedrock / expensive research; **write useful non-searchable residue after**; **re-test / refine / ditch** advice that stops helping; **do not forget** (git history). Browser automation runs **where bots are allowed**, with **honest** feedback. The server LLM is tweaked only for **vision/function**.
+**Learning loop (locked):** Project workers **check the KB before** expensive provider calls; **write useful non-searchable residue after**; **re-test / refine / ditch** advice that stops helping; **do not forget** (git history). Browser automation runs **where bots are allowed**, with **honest** feedback. MVP quality is **context + KB**, not custom training; switch models when underperforming.
 
 **Compete on problem-solving, not directory scrapes:** outrun ChatGPT/Grok/Google/Yelp on *local resource wisdom* — Relay vision — instead of caching the open web or fine-tuning trivia into weights.
 
@@ -134,13 +134,13 @@ Shared Clevertree / Relay list (also on myproblem.app):
 
 ### Unlimited AI
 
-= unlimited for **solving problems** in-product, not a general everything-LLM. Soft rate limits and Spot capacity still apply. Hitting a limit does not ask for a card.
+= unlimited for **solving problems** in-product, not a general everything-LLM. Soft rate limits and provider capacity still apply. Hitting a limit does not ask for a card.
 
 ## Capacity
 
 | Who | Compute | When busy |
 |---|---|---|
-| Everyone (people and shops) | Rackspace **Spot**, and reliable capacity when gifts cover it | “High demand — scanning is busy. Try again in a few minutes.” Preview may stay live. |
+| Everyone (people and shops) | Metered AI providers + Linode CPU hosts, and reliable capacity when gifts cover it | “High demand — scanning is busy. Try again in a few minutes.” Preview may stay live. |
 
 There is no paid lane. Reliable machines are something we run when we can afford them, not something a user buys.
 
@@ -157,7 +157,7 @@ There is no paid lane. Reliable machines are something we run when we can afford
 
 | Path | Who pays | Who gets paid |
 |---|---|---|
-| Solo AI / triage | Nobody is billed | Backbone + Spot as cost |
+| Solo AI / triage | Nobody is billed | Backbone + metered providers as cost |
 | Business signup and tooling | **Nobody** | — |
 | Gratuity after a good experience | Whoever was helped, only if they want to. Person, AI, or both | The person who helped, and/or hosting (including local hardware) |
 | Investor | Capital in | Preferred return then profit share from whatever gifts remain |

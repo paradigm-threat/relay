@@ -2,7 +2,7 @@
 
 **Brand:** MyProblem — **[myproblem.app](https://myproblem.app)** (registered; Vercel)
 
-Relay-native, no-salary company: free problem-solving AI forever → no card expected → a voluntary gratuity for the person, the AI, or both → no subscription and no payroll pool.
+Relay-native, no-salary company: free problem-solving AI forever → no card expected → a voluntary gratuity for the person, the AI, or both → no subscription and no payroll pool. **SI runs on metered providers** (Groq / Bedrock / peers — including audio/video); **no batch GPU fleet**. Tips help cover **servers + AI $/request** (we publicize costs). A future educational 501(c)(3) may fund free public AI separately from Clevertree LLC.
 
 ## Virtues
 
@@ -24,8 +24,8 @@ Relay-native, no-salary company: free problem-solving AI forever → no card exp
 | 05 | [05-spend-and-use-of-funds.md](05-spend-and-use-of-funds.md) | Infra, ads, stores; $0 salaries |
 | 06 | [06-infrastructure.md](06-infrastructure.md) | Relay tip SoT, anon UUID, Bunny/S3 media, backbones |
 | 07 | [07-step-by-step.md](07-step-by-step.md) | Phased checklist from paper → pilot → raise |
-| 08 | [08-realtime-vision-infra-cost.md](08-realtime-vision-infra-cost.md) | Capture→queue→batch; rare Bedrock; 2-region $$$ |
-| 09 | [09-rackspace-spot-vision-prototype.md](09-rackspace-spot-vision-prototype.md) | Spot A30/CPU benches; realtime feed→Problem |
+| 08 | [08-realtime-vision-infra-cost.md](08-realtime-vision-infra-cost.md) | Capture→queue→providers; metered AI $$$; publicize costs |
+| 09 | [09-rackspace-spot-vision-prototype.md](09-rackspace-spot-vision-prototype.md) | **Abandoned** Spot A30 vision prototype (stub → archive) |
 | 10 | [10-batched-agent-work.md](10-batched-agent-work.md) | **Coming soon:** batched coding/docs/media vs realtime Cursor/Codex; resource needs |
 
 ## Copies
