@@ -1,11 +1,11 @@
 //! winit application shell: hook → layout → tiny-skia → softbuffer present.
 
-use crate::hook::{run_hook_to_vnode_stable, reset_hook_session};
+use crate::hook::reset_hook_session;
 use crate::layout::{build_layout, hit_test, LayoutTree};
 use crate::paint::Painter;
+use crate::tip_session::TipSession;
 use relay_runtime::host::HostHandle;
 use relay_runtime::run_state::{consume_render_requested, invoke_handler};
-use relay_runtime::vdom::VNode;
 use std::collections::HashMap;
 use std::num::NonZeroU32;
 use std::rc::Rc;
@@ -38,15 +38,11 @@ impl TipReloader {
 
 pub struct DesktopApp {
     title: String,
-    hook_source: String,
-    theme_yaml: String,
-    modules: HashMap<String, String>,
-    host: HostHandle,
+    session: TipSession,
     window: Option<Rc<Window>>,
     pixmap: Option<Pixmap>,
     softbuffer: Option<softbuffer::Surface<Rc<Window>, Rc<Window>>>,
     layout: Option<LayoutTree>,
-    vnode: Option<VNode>,
     painter: Painter,
     width: u32,
     height: u32,
@@ -62,17 +58,18 @@ impl DesktopApp {
         modules: HashMap<String, String>,
         host: HostHandle,
     ) -> Self {
-        Self {
-            title: title.into(),
+        let bundle = TipBundle {
             hook_source: hook_source.into(),
             theme_yaml: theme_yaml.into(),
             modules,
-            host,
+        };
+        Self {
+            title: title.into(),
+            session: TipSession::new(bundle, host),
             window: None,
             pixmap: None,
             softbuffer: None,
             layout: None,
-            vnode: None,
             painter: Painter::default(),
             width: 800,
             height: 600,
@@ -96,50 +93,20 @@ impl DesktopApp {
             .map_err(|e| format!("run_app: {e}"))
     }
 
-    fn rerender(&mut self, reset: bool) -> bool {
-        let ok = match run_hook_to_vnode_stable(
-            &self.hook_source,
-            self.host.clone(),
-            &self.theme_yaml,
-            self.modules.clone(),
-            reset,
-        ) {
-            Ok(r) => {
-                self.vnode = Some(r.vnode.clone());
-                let viewport = Size {
+    /// Lay out whatever the session shows (tip, last-good under a banner, or error panel).
+    fn relayout(&mut self) {
+        self.layout = self.session.view().cloned().map(|v| {
+            build_layout(
+                v,
+                Size {
                     width: self.width as f32,
                     height: self.height as f32,
-                };
-                self.layout = Some(build_layout(r.vnode, viewport));
-                true
-            }
-            Err(e) => {
-                tracing::error!("hook run failed: {e}");
-                false
-            }
-        };
+                },
+            )
+        });
         if let Some(w) = &self.window {
             w.request_redraw();
         }
-        ok
-    }
-
-    /// Swap in a new tip and re-run the hook in place; on failure restore the last-good tip.
-    fn apply_bundle(&mut self, bundle: TipBundle) {
-        let last_good = TipBundle {
-            hook_source: std::mem::replace(&mut self.hook_source, bundle.hook_source),
-            theme_yaml: std::mem::replace(&mut self.theme_yaml, bundle.theme_yaml),
-            modules: std::mem::replace(&mut self.modules, bundle.modules),
-        };
-        if self.rerender(true) {
-            tracing::info!("live reload: tip re-run in window");
-            return;
-        }
-        tracing::warn!("live reload: new tip failed; keeping last-good");
-        self.hook_source = last_good.hook_source;
-        self.theme_yaml = last_good.theme_yaml;
-        self.modules = last_good.modules;
-        self.rerender(true);
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -152,13 +119,7 @@ impl DesktopApp {
                 NonZeroU32::new(self.height).unwrap(),
             );
         }
-        if let Some(v) = self.vnode.clone() {
-            let viewport = Size {
-                width: self.width as f32,
-                height: self.height as f32,
-            };
-            self.layout = Some(build_layout(v, viewport));
-        }
+        self.relayout();
     }
 
     fn present(&mut self) {
@@ -196,7 +157,9 @@ impl DesktopApp {
 
 impl ApplicationHandler<TipBundle> for DesktopApp {
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, bundle: TipBundle) {
-        self.apply_bundle(bundle);
+        let outcome = self.session.reload(bundle);
+        tracing::info!(?outcome, "live reload");
+        self.relayout();
     }
 
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
@@ -224,7 +187,8 @@ impl ApplicationHandler<TipBundle> for DesktopApp {
         self.softbuffer = Some(sb);
         self.window = Some(window);
         reset_hook_session();
-        self.rerender(true);
+        self.session.start();
+        self.relayout();
     }
 
     fn window_event(
@@ -250,8 +214,14 @@ impl ApplicationHandler<TipBundle> for DesktopApp {
             } => {
                 if let Some(layout) = &self.layout {
                     if let Some(id) = hit_test(layout, self.cursor_x, self.cursor_y) {
-                        let _ = invoke_handler(id);
-                        self.rerender(false);
+                        if let Err(e) = invoke_handler(id) {
+                            tracing::warn!("click handler {id}: {e}");
+                        }
+                        // Handlers that leave state unchanged do not re-run the hook.
+                        if consume_render_requested() {
+                            self.session.rerender();
+                            self.relayout();
+                        }
                     }
                 }
             }
@@ -261,7 +231,8 @@ impl ApplicationHandler<TipBundle> for DesktopApp {
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
         if consume_render_requested() {
-            self.rerender(false);
+            self.session.rerender();
+            self.relayout();
         }
     }
 }
