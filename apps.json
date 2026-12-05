@@ -51,11 +51,19 @@
     "note": "IPFS local/remote toggles default on."
   },
   {
+    "id": "install-os",
+    "title": "Install-OS.md",
+    "subtitle": "Desktop · install instructions",
+    "href": "/notepad/?src=/Desktop/Install-OS.md&name=Install-OS.md&mime=text/markdown",
+    "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
+    "note": "Opens Desktop/Install-OS.md in Notepad (Win/Linux/macOS one-liners)."
+  },
+  {
     "id": "install-desktop",
     "title": "Install desktop",
     "subtitle": "Click here for instructions",
     "href": "/apps/install-desktop/",
     "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
-    "note": "Windows / Linux / macOS one-liners; forge Releases only."
+    "note": "HTML companion to Desktop/Install-OS.md."
   }
 ]
