@@ -6,9 +6,9 @@
 
 **Brand:** **clevos** = CleverScript OS. **Production park:** [clevos.app](https://clevos.app).  
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
-**Product focus:** **100% SI (AI)** — IRC + LAN fleet mesh are **default Relay server** features.
+**Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.”
 
-**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -24,7 +24,7 @@
 | UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (+ tip `assets/ux-kit/`) | **updated** (complete kit; park needs tip republish) |
 | Catalog tips | Any tip via `apps.json` | ongoing |
 | Web park | **clevos.app** → home | Vercel live: [clevos-five.vercel.app](https://clevos-five.vercel.app); custom domain pending ([park notes](docs/CLEVOS_APP_PARK.md)) |
-| Fleet mesh | IRC default + channel mirrors/history + AI inference cache | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) |
+| Fleet mesh | IRC default + channel mirrors/history + SI routine cache | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) |
 | Android desktop / TV | Profile **D** | standalone APK `net.clevertree.clevos` ([`android/clevos`](android/clevos)) |
 | Windows shell layer | Profile **W** — replace/sideline Explorer | investigate — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
@@ -38,7 +38,7 @@
 | Preferred UX | **clevos web** Profile C + **clevos.app** | Visible tip OS without reinstall |
 | Tip styles | **themed-styler** | One engine |
 | SI spine | **IRC** on Relay server | Default bus for chat + mesh |
-| LAN fleet | Auto mesh + AI inference cache | SI locality / cost |
+| LAN fleet | Auto mesh + SI routine / inference cache | SI locality / cost |
 | Heavy apps | Chrome, Cursor, Flatpak | Optional cost |
 | VM test | **KVM/virt-manager** + netinst; VirtualBox for OVA sharing | Native, fast; VB when another PC needs an appliance |
 
@@ -76,7 +76,7 @@ Investigate ways to run **clevos / Relay OS as a shell layer on Windows**, inclu
 
 ## North star (short)
 
-Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchestration / light UI; **native components** (OS binary / WASM CE) for heavy surfaces (Notepad, video). Relay **server** = IRC + LAN fleet mesh. themed-styler = primary tip styler. Chrome/Cursor optional.
+Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchestration / light UI; **native components** (OS binary / WASM CE) for heavy surfaces (Notepad, video). Relay **server** = IRC + LAN fleet mesh + **SI routine cache**. themed-styler = primary tip styler. Chrome/Cursor optional.
 
 ---
 
@@ -94,7 +94,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **7** | Starter apps + bootstrap | `done` |
 | **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder stub remains |
 | **9** | Branded lean image (optional) | `in progress` — `scripts/image/`: one provision script for qcow2 / OVA / netinst; KVM + VirtualBox OVA boot to the Weston kiosk; gateway + Ergo mesh + IPFS + GitFS on first boot; old-laptop + real server-ISO netinst left |
-| **10** | SI fleet mesh (IRC default, cache) | `in progress` — local Ergo + 2-node same-host mesh OK (both nodes learn each other via RESYNC→HELLO); LAN/fleet blocked on 2nd node / creds |
+| **10** | SI fleet mesh (IRC default, SI routine cache) | `in progress` — local Ergo + 2-node same-host mesh OK; inference_cache stub armed; routine-template architecture documented; LAN/fleet + real cache store still open |
 | **D** | Android desktop/TV | `standalone live` · HOME blocked on transition gate |
 | **W** | Windows shell / Explorer replace | `investigate done` — pursue W3→W1 |
 | **11** | Native components / Notepad dual-ship | `done` |
@@ -312,34 +312,36 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ---
 
-## Phase 10 — SI fleet mesh (IRC default)
+## Phase 10 — SI fleet mesh (IRC default + routine cache)
 
-**Goal:** Relay **server** installs treat **IRC as a default service** alongside other server features. LAN machines **automatically** form a fleet mesh for SI.
+**Goal:** Relay **server** installs treat **IRC as a default service** alongside other server features. LAN machines **automatically** form a fleet mesh for SI. **SI routine cache** answers common OS (then general) asks immediately on template HIT — Fastly-like edge pattern with **routine template keys + variable slots** ([`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)).
 
-**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)
+**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
 
 ### Steps
 
 - [x] Document SI-first fleet mesh vision (VISION + FLEET_MESH)
+- [x] Document SI routine cache architecture (template keys, slots, edge HIT/MISS, distro promotion) — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
 - [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
 - [x] Wire enable-fleet-mesh → gateway env names (`RELAY_IRC_MESH`, channel aliases, inference stub)
 - [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
 - [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
-- [ ] **AI inference cache** store + HTTP (stub armed via `RELAY_INFERENCE_CACHE=1`)
+- [ ] **SI routine / inference cache** store + HTTP (stub armed via `RELAY_INFERENCE_CACHE=1`) — template id + slots, not exact prompt only
+- [ ] Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config (needs 2nd machine/VM with gateway)
-- [ ] Wire Chat / SI tips to prefer local mesh history + cache when present
+- [ ] Wire Chat / SI tips to prefer local mesh history + **routine cache** when present
 - [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
 
 ### Exit criteria
 
 - Fresh **gateway** / **os** bootstrap → IRC mesh **on** without a separate “enable IRC” step
 - Two LAN nodes mirror at least one channel + retain history for SI
-- Inference cache hit visible across peers for a repeated SI request
-- Profile **C** web-only path stays lean (no mandatory mesh daemon)
+- SI routine cache HIT visible for a repeated ask with **different slot values** (e.g. two paths, same `os.fs.*` template) and/or across peers
+- Profile **C** web-only path stays lean (no mandatory mesh daemon; may still use distro-bundled cache)
 
 ---
 
@@ -486,3 +488,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Product: one clevos app (Chat = SI surface / optional flavor); Profile D Android scaffold; `?surface=chat` fullscreen |
 | 2026-12-05 | Phase **9** started — `scripts/image/` appliance build (cloud image + cloud-init, no sudo) → qcow2 + OVA; shared `clevos-provision.sh` for netinst/existing boxes; Weston kiosk (cage 0.2.1 aborts on Firefox 161); first-boot identity + Ergo mesh account; KVM smoke + VirtualBox OVA boot green ([`docs/IMAGE.md`](docs/IMAGE.md)) |
 | 2026-12-05 | Profile D native shell chrome (device drawer / Settings / Recovery + QuizGate Q1–Q9 status/no-bypass) in `android/clevos` standalone **0.2.0**; UX kit v2 tip-published; **HOME still no** until twelve-goal + Q1–Q9 evidence |
+| 2026-12-05 | SI routine cache vision — Fastly-like edge HIT/MISS with routine templates + slots; [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md); product language **SI** (not “AI”); Phase 10 + VISION + fleet/Chat cross-links |

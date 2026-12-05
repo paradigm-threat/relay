@@ -87,7 +87,7 @@ Expand beyond tip Settings stubs into a complete **Settings information architec
 
 1. **Appearance** — System / Light / Dark; wallpaper (Horizon/Mesh); motion / reduced motion  
 2. **Startup & Home** — Desktop vs Chat vs last workspace; Set as Home (FL-02); role status; Open Android default-apps / Home settings; **reverse-Home copy with concrete paths** (Samsung: Settings → Apps → Default apps → Home app; plus generic Android equivalent) — not vague “open Settings”
-3. **SI & Fleet** — Chat entry, mesh status as truthful chips only (no fake inference)  
+3. **SI & Fleet** — Chat entry, mesh status, and (when verified) SI routine-cache capability as truthful chips only (no fake inference). Architecture: `docs/SI_ROUTINE_CACHE.md`. Product copy: **SI**, never “AI.”  
 4. **Files & IPFS** — master / local / remote toggles (defaults on); Kubo missing states  
 5. **Apps & drawer** — open device drawer; refresh installed apps; package-visibility help  
 6. **Notifications** (shell-relevant) — what clevos may surface vs defer to system; quiet hours if any; do not invent a second notification OS  

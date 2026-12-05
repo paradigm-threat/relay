@@ -11,7 +11,7 @@ Bootstrap is HTTP-first. **Production web:** [clevos.app](https://clevos.app).
 | `--profile=web` | **C — clevos web** (preferred) | No | Home tip / kiosk → clevos.app or local `:8090` |
 | `--profile=ide` | B — IDE only | No | Native tip host |
 | `--profile=os` | A — Whole OS | Yes | Session + services |
-| `--profile=gateway` | Relay **server** | No | Gateway + **IRC mesh defaults** (channel mirrors, AI cache — Phase 10) |
+| `--profile=gateway` | Relay **server** | No | Gateway + **IRC mesh defaults** (channel mirrors, SI routine cache — Phase 10) |
 | `--profile=android-desktop` | **D — Android desktop/TV** | Device image | Later — Android shell under clevos |
 | `--profile=windows-shell` | **W — Windows shell** | No (Win host) | Investigate — Explorer replace / shell layer |
 
@@ -50,7 +50,7 @@ Investigate only: clevos as a **Windows shell layer** (possible `explorer.exe` r
 
 ## Fleet mesh / IRC (server profiles)
 
-**100% SI focus.** Profiles **gateway** and **os** treat **IRC as a default Relay server feature** so LAN boxes auto-join a fleet mesh (channel mirrors + history, AI inference cache, extensible services). Profile **web** stays lean (UI only). See [`FLEET_MESH.md`](FLEET_MESH.md) and Phase 10 in [`../PHASES.md`](../PHASES.md).
+**100% SI focus.** Profiles **gateway** and **os** treat **IRC as a default Relay server feature** so LAN boxes auto-join a fleet mesh (channel mirrors + history, SI routine / inference cache, extensible services). Profile **web** stays lean (UI only). See [`FLEET_MESH.md`](FLEET_MESH.md), [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md), and Phase 10 in [`../PHASES.md`](../PHASES.md).
 
 ## Domain
 

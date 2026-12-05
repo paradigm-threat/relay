@@ -6,7 +6,7 @@ Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
 - **Phases:** [`PHASES.md`](PHASES.md)
 - **Production park:** [clevos.app](https://clevos.app) → `clevos-home`
 - **Preferred UX:** Profile C web fullscreen — `./scripts/install.sh --profile=web`
-- **SI focus:** Relay **server** profiles default to **IRC + LAN fleet mesh** (channel mirrors, history, AI inference cache) — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)
+- **SI focus:** Relay **server** profiles default to **IRC + LAN fleet mesh** (channel mirrors, history, SI routine cache) — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
 
 ## Tips in this tree
 
@@ -40,6 +40,7 @@ gtk-launch clevos-web-fullscreen
 | [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md) | Profile D Android desktop/TV |
 | [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) | Profile W — Windows shell / Explorer replace (investigate) |
 | [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) | IRC default + LAN SI fleet mesh |
+| [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) | SI routine cache — template keys, slots, edge HIT/MISS |
 | [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) | Native vs CleverScript; Notepad dual-ship |
 | [`docs/CHAT.md`](docs/CHAT.md) | SI Chat inside one **clevos** APK (`?surface=chat`) |
 | [`docs/CLEVOS_UX_CHATGPT_PROMPT.md`](docs/CLEVOS_UX_CHATGPT_PROMPT.md) | Prompt to flush out multi-surface UX |

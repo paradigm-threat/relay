@@ -10,12 +10,13 @@
 
 clevos is a **lean, high-compat Linux desktop** that installs and feels fast on **old laptops by default**. Under the hood it is mainline Linux (Ubuntu/Debian). CleverScript does **not** rewrite the OS internals.
 
-**Product focus: 100% SI (AI).** The desktop and tip apps exist so **SI** is always reachable — chat, panels, cache, and fleet memory — not as a generic Linux distro with AI bolted on.
+**Product focus: 100% SI.** The desktop and tip apps exist so **SI** (system intelligence) is always reachable — chat, panels, **routine cache**, and fleet memory — not a generic Linux distro with intelligence bolted on. In product language always say **SI**, never “AI.”
 
 - **OS session** must be fast and light.
 - **CleverScript tip apps** may be slower (orchestration language by design).
 - **Chrome, Cursor, Flatpaks** run as normal Linux apps (optional cost).
-- **Relay server** (on every LAN box that runs it) defaults to **IRC + fleet mesh** so peers share channels, history, and **AI inference cache** automatically.
+- **SI routine cache** is a **core OS capability**: common asks (starting with **basic OS routines**) resolve by **routine template + variable slots** so answers return **immediately** when the scenario matches — even if filenames/paths differ. Uncached asks hit **built-in backends** (no user configuration), then cache. Non-OS asks still cache into the **OS distribution repo** when common. Pattern mirrors edge HIT/MISS (see Fastly **AI** Accelerator only as an external citation). Contract: [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md).
+- **Relay server** (on every LAN box that runs it) defaults to **IRC + fleet mesh** so peers share channels, history, and **SI routine / inference cache** automatically.
 
 ## Fleet mesh (Relay server default)
 
@@ -25,10 +26,10 @@ LAN computers running Relay **server** features act as an **automatic fleet mesh
 |-----------------|---------|
 | **IRC** | Always-on bus (not optional) — same spine as production `#relay` mesh |
 | **Channel mirrors + history** | Peers mirror rooms; CHATHISTORY / local retain for SI continuity |
-| **AI inference cache** | Share SI completions / embeddings / tool results across the LAN |
+| **SI routine / inference cache** | Edge-style HIT for common SI asks; share completions / tool plans across the LAN + distro repo |
 | **Future mesh services** | Anything we add later plugs into the same peer fabric |
 
-Profile **C** stays the lean **web** front door. Profile **gateway** / **A** enable the full server stack (IRC mesh on by default). Details: [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md).
+Profile **C** stays the lean **web** front door. Profile **gateway** / **A** enable the full server stack (IRC mesh on by default). Details: [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md).
 
 ## Preferred UX: Profile C — web fullscreen (clevos.app)
 
@@ -49,7 +50,7 @@ Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) →
 | Chat | `/chat/` → clevertree.chat (SI) | Phase 8 — [`docs/CHAT.md`](docs/CHAT.md) |
 | Catalog tips | Any Relay tip | Home via `apps.json` / catalog |
 | Web park | **clevos.app** → home | Park when DNS/catalog ready |
-| Fleet mesh / IRC / AI cache | Relay server defaults | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) |
+| Fleet mesh / IRC / SI cache | Relay server defaults | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) |
 | Android desktop / TV | Profile **D** | Documented; try after C |
 | Windows shell layer | Profile **W** | Investigate Explorer replace / shell layer — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
@@ -108,7 +109,7 @@ Investigate running **clevos as a shell layer on Windows** — including replaci
 | Session (whole-OS profile A) | COSMIC if packaged; else niri/labwc + waybar |
 | Preferred app UX | **clevos web** (Profile C) + **clevos.app** |
 | SI / chat spine | IRC (default on Relay server) + Clevertree Chat |
-| LAN fleet | Auto mesh: channel mirrors, history, AI inference cache |
+| LAN fleet | Auto mesh: channel mirrors, history, SI routine / inference cache |
 | Styles | themed-styler |
 | Heavy apps | Chrome / Cursor as clients |
 | Test | VirtualBox + netinst + HTTP bootstrap (+ multi-VM mesh later) |
@@ -124,8 +125,9 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md). Chromium is fine as an **app
 ## Related siblings
 
 - `relay-runtime` — CleverScript + VNode + style_resolve  
-- `relay-gateway` — Git-native server / local peer; **IRC mesh** + future AI cache  
+- `relay-gateway` — Git-native server / local peer; **IRC mesh** + SI routine cache (stub → store)  
 - Fleet mesh doc — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)  
+- SI routine cache — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)  
 - Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
 - Git desktop / GitFS — [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)  
 - IPFS — [`docs/IPFS.md`](docs/IPFS.md)  

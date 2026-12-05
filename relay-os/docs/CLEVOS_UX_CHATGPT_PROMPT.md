@@ -10,8 +10,8 @@ You are a senior product designer + UX architect for a multi-surface OS/chat pro
 ## Product identity
 
 - **Brand / APK / store name:** always **clevos** (never rename the main app to “Clevertree Chat”).
-- **Tagline direction:** lean SI (AI) desktop — Chat is why the chassis exists.
-- **North star:** 100% SI-focused. The desktop exists so SI is always reachable (chat, panels, fleet memory)—not a generic Android launcher with AI bolted on.
+- **Tagline direction:** lean **SI** desktop — Chat is why the chassis exists. Product language: always **SI**, never “AI.”
+- **North star:** 100% SI-focused. The desktop exists so SI is always reachable (chat, panels, **routine cache**, fleet memory)—not a generic Android launcher with intelligence bolted on.
 - **Live web park today:** https://clevos-five.vercel.app (custom domain clevos.app not attached yet).
 - **Tech stack (relevant to UX):** CleverScript tips for chrome/orchestration; native components for heavy surfaces (Notepad WASM/OS binary, Finder virtualized list, platform video). Themed-styler for tip CSS. Window manager on web: drag/resize/maximize/hide-to-dock.
 
@@ -58,8 +58,10 @@ App tiles / windows from `apps.json`:
 
 ## Fleet / SI (affects Chat UX)
 
-- Relay server: IRC + LAN fleet mesh (channel mirrors, history, AI inference cache—cache still stubby).
-- Chat should eventually prefer local mesh history when present; until then production clevertree.chat.
+- Relay server: IRC + LAN fleet mesh (channel mirrors, history, SI routine / inference cache—store still stubby; architecture in `docs/SI_ROUTINE_CACHE.md`).
+- Common OS asks should HIT a **routine template cache** (variable paths/filenames still match) and answer immediately; misses use built-in backends then cache.
+- Settings → **SI & Fleet**: truthful Chat / mesh / cache chips only — never fake inference.
+- Chat should eventually prefer local mesh history + routine cache when present; until then production clevertree.chat (plus any distro-bundled cache).
 - Do not invent a second chat stack in CleverScript.
 
 ## Constraints & non-goals

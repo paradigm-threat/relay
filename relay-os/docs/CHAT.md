@@ -6,7 +6,7 @@
 
 ## Role
 
-Chat is the primary **SI (AI)** surface for clevos. CleverScript does not reimplement the chat stack; the shell **embeds / launches** Clevertree Chat (iframe wrapper + external fallback).
+Chat is the primary **SI** surface for clevos. CleverScript does not reimplement the chat stack; the shell **embeds / launches** Clevertree Chat (iframe wrapper + external fallback). Product copy: **SI**, never “AI.”
 
 **Product shape:** Chat lives **inside** the one APK / product named **clevos** (shell or standalone). It is not a second OS or a second store name. Optional store flavor or shortcut may open Chat-first; same tip host; launcher label stays **clevos**. See [`VISION.md`](../VISION.md) · [`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md) · UX prompt [`CLEVOS_UX_CHATGPT_PROMPT.md`](CLEVOS_UX_CHATGPT_PROMPT.md).
 
@@ -18,13 +18,17 @@ Chat is the primary **SI (AI)** surface for clevos. CleverScript does not reimpl
 | `/chat/?surface=chat` | Fullscreen Chat (minimal clevos chrome; SI-first) |
 | `/?surface=chat` | Home bootstraps into fullscreen Chat (deep link / kiosk SI mode) |
 
+## SI routine cache expectation
+
+Console / Chat asks should eventually hit the **SI routine cache** before backends when the ask matches a common **routine template** (variable slots like paths may differ). Architecture: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Settings → **SI & Fleet** may show truthful cache / mesh chips only when verified.
+
 ## Fleet IRC expectation
 
 When Profile **gateway** / **os** enables the SI fleet mesh (Phase 10):
 
-- Chat should prefer **local mesh channel history** and peers over cold cloud-only fetches.
+- Chat should prefer **local mesh channel history**, **SI routine cache**, and peers over cold cloud-only fetches.
 - IRC remains the default Relay server bus ([`FLEET_MESH.md`](FLEET_MESH.md)).
-- Until mesh is live on a host, Chat still works against production `clevertree.chat`.
+- Until mesh is live on a host, Chat still works against production `clevertree.chat` (and may still use distro-bundled cache when present).
 
 ## Native note
 

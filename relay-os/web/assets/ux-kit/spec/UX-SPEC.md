@@ -84,7 +84,7 @@ Desktop hierarchy: clevos brand, SI Chat primary tile, supporting tiles, quiet s
 | Dialog | clear title, reason, primary recovery, secondary cancel; restore focus |
 | Error boundary | scope error, retain navigation, retry, diagnostics |
 
-Settings sections: Appearance (System/Light/Dark, wallpaper, motion); Startup & Home; SI & Fleet; Files & IPFS; Developer; About clevos. Theme changes immediately in chassis; notify hosted apps only via supported contract, never inject CSS into remote Chat. IPFS master/local/remote default on, master preserves child choices, child disabled when master off. Runtime statuses separate. Kubo missing does not prevent startup. All apps stub v0; v2 drawer includes Workspace apps and permitted launchable Device apps. Notepad is native/WASM; Movies native players; Finder virtualized; CleverScript orchestrates only.
+Settings sections: Appearance (System/Light/Dark, wallpaper, motion); Startup & Home; SI & Fleet (Chat, mesh, SI routine-cache chips when verified — see `docs/SI_ROUTINE_CACHE.md`; product copy: SI not “AI”); Files & IPFS; Developer; About clevos. Theme changes immediately in chassis; notify hosted apps only via supported contract, never inject CSS into remote Chat. IPFS master/local/remote default on, master preserves child choices, child disabled when master off. Runtime statuses separate. Kubo missing does not prevent startup. All apps stub v0; v2 drawer includes Workspace apps and permitted launchable Device apps. Notepad is native/WASM; Movies native players; Finder virtualized; CleverScript orchestrates only.
 
 ## 5. Screen inventory
 | ID | Screen/state | Phase |

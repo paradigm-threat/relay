@@ -1,7 +1,8 @@
 # LAN fleet mesh (IRC-default Relay server)
 
 **Status:** Wiring started — `enable-fleet-mesh.sh` writes gateway-native env; gateway accepts aliases + inference-cache stub. LAN mDNS discovery and real cache store still open.  
-**Focus:** **100% SI (AI)** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.
+**Focus:** **100% SI** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.  
+**SI routine cache (architecture):** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) — Fastly-like edge HIT/MISS with **routine template keys + variable slots**; product language is **SI**, not “AI.”
 
 ## North star
 
@@ -13,7 +14,7 @@ LAN machines become peers that:
 |------------|-------------|
 | **Fleet mesh** | Discover peers; share identity / catalog / tip state without central cloud |
 | **Channel mirrors + history** | Same IRC channels + CHATHISTORY on every node; SI and humans see one continuous room |
-| **AI inference cache** | Cache completions / embeddings / tool results on the LAN so SI reuses work instead of re-hitting providers |
+| **SI routine / inference cache** | Edge-style HIT for common SI asks (OS routine templates first); cache completions / tool plans on the LAN + promote common entries to the OS distribution repo — [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) |
 | **Extensible mesh services** | Anything we add later (media index, bake cache, translation memory, …) rides the same peer bus |
 
 ```mermaid
@@ -26,7 +27,7 @@ flowchart LR
   A <-->|IRC_default_bus| B
   B <-->|IRC_default_bus| C
   A --- M[channel_mirrors_history]
-  B --- I[AI_inference_cache]
+  B --- I[SI_routine_cache]
   C --- X[future_mesh_services]
   M --> SI[SI_agents]
   I --> SI
@@ -38,7 +39,7 @@ flowchart LR
 1. **IRC on by default** in the Relay **server** profile (gateway / whole-OS appliance / any machine that runs Relay server).
 2. **Auto-mesh on LAN** — zero-touch peer discovery where safe (mDNS / local IRC / known Ergo); no “install IRC later” step for fleet nodes.
 3. **Channel mirrors + history** — peers mirror relevant channels and retain history so SI panels and chat UIs are consistent offline/LAN-first.
-4. **AI inference cache** — first-class mesh service: share and reuse SI inference artifacts across the fleet.
+4. **SI routine / inference cache** — first-class mesh service: share and reuse SI artifacts across the fleet; prefer **routine template + slots** for OS asks so variable paths still HIT.
 5. **SI-first** — mesh features are justified by SI latency, cost, continuity, and locality — not generic “P2P for its own sake.”
 
 ## Relationship to existing work
