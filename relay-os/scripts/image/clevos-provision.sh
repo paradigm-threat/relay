@@ -15,7 +15,8 @@
 #
 # Result: user `clevos` (password `clevos`, change it), tty1 autologin → cage → Firefox kiosk,
 # and Relay server services on by default: clevos-web (:8090), clevos-ergo (IRC :6667 loopback +
-# TLS :6697 LAN), relay-gateway (:8088 loopback, IRC mesh on), clevos-ipfs (Kubo, lowpower).
+# TLS :6697 LAN), relay-gateway (0.0.0.0:8088 for SI/MCP LAN peers + IRC mesh), clevos-ipfs
+# (Kubo, lowpower). Gateway bind is all-interfaces for host-only/mesh; drop-in to loopback if needed.
 set -euo pipefail
 
 PAYLOAD=""

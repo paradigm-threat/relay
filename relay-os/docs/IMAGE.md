@@ -4,7 +4,7 @@
 
 **Still open (2026-12-05):** real Ubuntu Server netinst guest smoke; old-laptop `--firmware` bare-metal run; optional PXE. KVM qcow2 + VirtualBox OVA kiosk path already green. `--firmware` path is wired (`linux-generic` resolves in archive); no spare laptop / server ISO attached this session.
 
-**VirtualBox host-only smoke (2026-12-05):** `clevos-appliance` boots to kiosk with `nic2=hostonly` (`vboxnet0`, host `192.168.56.1/24`). After DHCP on `enp0s8`, guest **`192.168.56.101`** (also `.102` under dual dhcpcd/netplan; MAC `08:00:27:48:1b:d4`). **Worked:** ping, SSH on host-only `:22` (key), Ergo TLS `:6697`, IRC mesh connected, serial UART `tcpserver :2345` getty (`clevos`/`clevos`). **SI peer HTTP:** stock OVA `RELAY_BIND=127.0.0.1:8088` + pre-M4 binary → refused / 404; with host-built M6 gateway + temporary `RELAY_BIND=0.0.0.0:8088`, host `curl http://192.168.56.101:8088/api/si-cache` + MCP `si_cache_lookup` **HIT** (`distro`) — then bind reverted. **Still blocked:** NAT SSH `:2223` hang; guestproperty IPs empty (Additions runlevel 1). Next OVA: M4–M6 payload + `99-clevos-dhcp.yaml` from `clevos-provision.sh` (stock cloud-init matched only KVM `enp0s2`, leaving VB NICs DOWN).
+**VirtualBox host-only smoke (2026-12-05):** `clevos-appliance` boots to kiosk with `nic2=hostonly` (`vboxnet0`, host `192.168.56.1/24`). After DHCP on `enp0s8`, guest **`192.168.56.101`** (also `.102` under dual dhcpcd/netplan; MAC `08:00:27:48:1b:d4`). **Worked:** ping, SSH on host-only `:22` (key), Ergo TLS `:6697`, IRC mesh connected, serial UART `tcpserver :2345` getty (`clevos`/`clevos`). **SI peer HTTP (ops overlay):** host-built M6 gateway + temporary `RELAY_BIND=0.0.0.0:8088` → host `curl http://192.168.56.101:8088/api/si-cache` + MCP **HIT** (`distro`). **Stock OVA before this rebuild:** loopback bind + pre-M4 binary → refused / 404. **Still blocked:** NAT SSH `:2223` hang; guestproperty IPs empty (Additions runlevel 1). **This image:** M4–M6 gateway + `/opt/clevos/si-cache` seed + `RELAY_BIND=0.0.0.0:8088` (SI/MCP on LAN — prefer host-only) + `99-clevos-dhcp.yaml` for VB `en*` NICs.
 
 **VirtualBox SSH blocker (2026-12-05):** imported `clevos-appliance` NAT `127.0.0.1:2223→22` never completes SSH banner exchange (TCP connects, then hangs). Prefer **host-only SSH** (`ssh clevos@192.168.56.x`) or KVM `run-appliance.sh` (`ssh -p 2222`) + QMP. Prior KVM guest already recorded GitFS + mesh OK in the run table below.
 
@@ -24,7 +24,7 @@ One root script, [`scripts/image/clevos-provision.sh`](../scripts/image/clevos-p
 | Base | Ubuntu 26.04 LTS minimal (same glibc as the build host → host-built Relay binaries run as-is) |
 | Session | tty1 autologin `clevos` → **Weston kiosk-shell** → **Firefox kiosk** (Mozilla deb, not snap). No GNOME, no display manager. Crash-loop guard drops to the tty1 shell after 5 fast exits; `CLEVOS_KIOSK=0` in `kiosk.env` (or `touch /run/clevos-nokiosk`) skips it |
 | Start page | local tip host `http://127.0.0.1:8090/` (`clevos-web.service`, works offline). Change `CLEVOS_URL` in `/etc/clevos/kiosk.env` (e.g. `https://clevos-five.vercel.app/`) |
-| Relay server | `relay-gateway.service` on `127.0.0.1:8088`, **IRC mesh on** (`/etc/clevos/relay.env` from `enable-fleet-mesh.sh`) |
+| Relay server | `relay-gateway.service` on **`0.0.0.0:8088`** (SI/MCP LAN peers; host-only preferred), **IRC mesh on** (`/etc/clevos/relay.env` from `enable-fleet-mesh.sh`); seed at `/opt/clevos/si-cache/` |
 | IRC | `clevos-ergo.service` — Ergo hub, loopback `:6667` + self-signed TLS `:6697` on the LAN; first boot registers a NickServ account = hostname (`clevos-mesh-register.service`, creds in `/var/lib/clevos/irc-mesh.env`, 0600) |
 | IPFS | `clevos-ipfs.service` — Kubo `lowpower` profile, peer id minted on first boot (`--no-ipfs` to skip) |
 | GitFS | `clevos-gitfs` in `/usr/local/bin` + `fuse3` (`/opt/clevos/scripts/gitfs-mount.sh`) |
@@ -53,6 +53,29 @@ scripts/image/publish.sh --serve           # SHA256SUMS + index.html on http://<
 ```
 
 `build-payload.sh` excludes `web/.env*` and `web/.vercel` — never ship Vercel env pulls. The payload never contains IRC/fleet credentials; mesh accounts are minted per machine at first boot.
+
+### Refresh VirtualBox `clevos-appliance`
+
+Replace the imported disk (or re-import the OVA) after a new `export-ova.sh`. Keep `nic2=hostonly` (`vboxnet0`) for SI peer smoke.
+
+```bash
+# Option A — re-import (clean identity; firstboot remints IRC/IPFS)
+VBoxManage controlvm clevos-appliance poweroff || true
+VBoxManage unregistervm clevos-appliance --delete
+VBoxManage import dist/clevos-appliance.ova --vsys 0 --vmname clevos-appliance
+VBoxManage modifyvm clevos-appliance --nic2 hostonly --hostonlyadapter2 vboxnet0 \
+  --graphicscontroller vboxvga   # if host has KVM loaded
+VBoxManage startvm clevos-appliance --type headless
+
+# Option B — swap VDI only (keeps VM UUID/NICs; still sealed image → new firstboot)
+# VBoxManage storageattach … --medium none; replace .vdi from qemu-img convert of new qcow2
+
+# Host-only SI smoke (after DHCP on enp0s8):
+GUEST=$(VBoxManage guestproperty get clevos-appliance /VirtualBox/GuestInfo/Net/1/V4/IP 2>/dev/null | awk '{print $2}')
+# guestproperty often empty — fall back to: ssh + ip -4 -br a, or nmap 192.168.56.0/24
+curl -sS "http://${GUEST:-192.168.56.101}:8088/api/si-cache"
+curl -sS "http://${GUEST:-192.168.56.101}:8088/api/mcp/clevos-os?health=1"
+```
 
 ## Netinst / bare metal
 
@@ -96,7 +119,7 @@ Newest first.
 | Boot → tty1 autologin → Weston kiosk → Firefox on `http://127.0.0.1:8090/` | OK — clevos home renders offline ([screenshot](img/clevos-appliance-kiosk.png)) |
 | `export-ova.sh` → `VBoxManage import` → boot in VirtualBox 7.2.6 | OK — OVA **~960 MiB**; boots to the kiosk ([screenshot](img/clevos-appliance-ova-vbox.png)); ACPI power button shuts down cleanly. Imported copy kept as VirtualBox VM `clevos-appliance` (VBoxVGA, ssh NAT 127.0.0.1:2223) |
 | Per-clone identity | OK — three boots of the same image got `clevos-d7ec61`, `clevos-5286df`, `clevos-a75543` |
-| `clevos-web`, `clevos-ergo` (127.0.0.1:6667 + `*:6697` TLS), `clevos-ipfs` (4001/5001), `relay-gateway` (127.0.0.1:8088) | all active |
+| `clevos-web`, `clevos-ergo` (127.0.0.1:6667 + `*:6697` TLS), `clevos-ipfs` (4001/5001), `relay-gateway` (`0.0.0.0:8088` + SI seed) | all active |
 | Mesh on without manual IRC config | OK — first boot registers NickServ account = hostname; `/internal/irc/status` → `{"account":"clevos-a75543","channel":"#relay","connected":true}` |
 | `clevos-gitfs` mount in the guest | OK — `HEAD/ branches/ tags/`, file read, `fusermount3 -u` |
 | IPFS identity | OK — unique peer id per clone (`12D3KooW…`) |

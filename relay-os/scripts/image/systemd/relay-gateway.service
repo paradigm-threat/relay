@@ -8,7 +8,10 @@ User=clevos
 WorkingDirectory=/var/lib/clevos
 EnvironmentFile=/etc/clevos/relay.env
 EnvironmentFile=-/var/lib/clevos/irc-mesh.env
-Environment=RELAY_REPO_PATH=/var/lib/clevos/repos RELAY_BIND=127.0.0.1:8088
+# 0.0.0.0:8088 so LAN peers (host-only / trusted mesh) can HIT /api/si-cache + /api/mcp/clevos-os.
+# Exposes SI/MCP on every NIC — use host-only or firewall on hostile networks; override with a
+# drop-in Environment=RELAY_BIND=127.0.0.1:8088 for loopback-only.
+Environment=RELAY_REPO_PATH=/var/lib/clevos/repos RELAY_BIND=0.0.0.0:8088
 ExecStart=/usr/local/bin/relay-gateway serve
 Restart=on-failure
 RestartSec=3

@@ -36,7 +36,7 @@ Local gateway / appliance hosts a dedicated Streamable HTTP MCP server (same JSO
 
 **Implementation:** `relay-gateway` — `src/handlers/mcp_os.rs` + seed load (`RELAY_SI_SEED_PATH` → install-root / `/opt/clevos/si-cache/si_routine_seed.json` → embed `src/si_routine_seed.json`). Canonical catalog: `relay-os/si-cache/si_routine_seed.json`. Smoke: `node scripts/validate-clevos-os-mcp.mjs`.
 
-**v0 binding:** prefer loopback (`127.0.0.1`); same host binding as the gateway HTTP listener. **Appliance image:** `relay-gateway.service` binds `127.0.0.1:8088` — console/Settings/chat-prefer defaults use `http://127.0.0.1:8088` (not fleet/dev `:8080`). Auth: session token / local peer trust (**proposed** for later — M1 is open like other local MCP demos).
+**v0 binding:** kiosk/console defaults stay loopback (`http://127.0.0.1:8088`). **Appliance image:** `relay-gateway.service` binds **`0.0.0.0:8088`** so LAN/host-only peers can reach `/api/si-cache` and `/api/mcp/clevos-os` (exposes SI/MCP on every NIC — prefer host-only or firewall). Drop-in `RELAY_BIND=127.0.0.1:8088` for loopback-only. Auth: session token / local peer trust (**proposed** for later — M1 is open like other local MCP demos).
 
 Reuse gateway ideas from `POST /api/mcp/:repo` (`tools/list` schemas, `isError` tool results, `readOnlyHint`). OS tools that mutate state set `readOnlyHint: false` and may require `confirm: true`. Destructive tools without confirm return `confirm_required` / `executed: false`. With `confirm: true` they **execute** (M2: simulated by default; set `RELAY_OS_MCP_REAL_EXEC=1` for host shutdown/apt/nmcli). Cache HIT never silent-executes.
 

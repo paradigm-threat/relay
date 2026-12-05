@@ -34,6 +34,11 @@ fi
 if ! grep -q '^RELAY_IRC_TLS=' "$ENV_FILE" 2>/dev/null; then
   echo 'RELAY_IRC_TLS=0' >>"$ENV_FILE"
 fi
+# Appliance: LAN SI/MCP peer HTTP (systemd unit also sets RELAY_BIND=0.0.0.0:8088).
+# Host-only / trusted LAN only — exposes SI cache + OS MCP on every NIC.
+if [[ -d /opt/clevos ]] && ! grep -q '^RELAY_BIND=' "$ENV_FILE" 2>/dev/null; then
+  echo 'RELAY_BIND=0.0.0.0:8088' >>"$ENV_FILE"
+fi
 # M5 distro seed path (appliance payload or local checkout)
 if [[ -f /opt/clevos/si-cache/si_routine_seed.json ]]; then
   upsert RELAY_INSTALL_ROOT /opt/clevos
@@ -56,6 +61,7 @@ Gateway reads:
   RELAY_INFERENCE_CACHE / RELAY_SI_CACHE (fleet arm + LAN SI store)
   RELAY_SI_CACHE_PEERS (optional comma HTTP bases for peer HIT)
   RELAY_SI_SEED_PATH (M5 distro seed; else embed /opt/clevos/si-cache/…)
+  RELAY_BIND (appliance: 0.0.0.0:8088 for host-only SI/MCP; else loopback)
 
 Source before gateway:
   set -a; source $ENV_FILE; set +a
