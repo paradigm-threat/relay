@@ -5,8 +5,13 @@
 import React, { useState } from 'react'
 
 function str(v) {
-  if (v === null || v === undefined) return ''
+  if (v === null) return ''
   if (typeof v === 'string') return v
+  if (typeof v === 'number') return '' + v
+  if (typeof v === 'boolean') {
+    if (v) return 'true'
+    return 'false'
+  }
   return '' + v
 }
 
@@ -183,8 +188,10 @@ export default function Taskbar(props) {
                           className="text-sm text-sky-400 bg-transparent border-0 cursor-pointer p-0"
                           onClick={() => {
                             if (onOpenNotif) onOpenNotif(n)
-                            else if (n.href && typeof window !== 'undefined') {
-                              window.open(str(n.href), '_blank', 'noopener,noreferrer')
+                            else if (n.href) {
+                              try {
+                                globalThis.open(str(n.href), '_blank', 'noopener,noreferrer')
+                              } catch (e) {}
                             }
                             setOpen(false)
                           }}

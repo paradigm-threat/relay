@@ -4,8 +4,13 @@
 import React from 'react'
 
 function str(v) {
-  if (v === null || v === undefined) return ''
+  if (v === null) return ''
   if (typeof v === 'string') return v
+  if (typeof v === 'number') return '' + v
+  if (typeof v === 'boolean') {
+    if (v) return 'true'
+    return 'false'
+  }
   return '' + v
 }
 

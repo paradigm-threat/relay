@@ -524,7 +524,7 @@ export default function ClevosShell() {
   }
 
   function openNotif(n) {
-    if (n && n.href && typeof window !== 'undefined') {
+    if (n && n.href) {
       if (String(n.href).indexOf('/console') === 0 || String(n.kind) === 'job') {
         openApp({
           id: 'console',
@@ -534,7 +534,9 @@ export default function ClevosShell() {
         })
         return
       }
-      window.open(String(n.href), '_blank', 'noopener,noreferrer')
+      try {
+        globalThis.open(String(n.href), '_blank', 'noopener,noreferrer')
+      } catch (e) {}
     }
   }
 
