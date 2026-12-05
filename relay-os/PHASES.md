@@ -8,7 +8,7 @@
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
 **Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.”
 
-**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · [`docs/KEYBOARD.md`](docs/KEYBOARD.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -381,7 +381,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 **Goal:** clevos is the **default client-hook** OS route; tip FS + user overlay; static fallback; live CS edit → re-run hook.
 
-**Contract:** [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)
+**Contract:** [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md) · keyboard templates [`docs/KEYBOARD.md`](docs/KEYBOARD.md)
 
 ### Steps
 
@@ -394,6 +394,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Desktop tip-host: BFS module load + `clevos-desktop-watch.sh` restart loop
 - [x] In-window module-map invalidate without process restart (`relay-client-desktop --live`, `TipBundle`/`TipReloader`, last-good on error)
 - [x] Desktop renders stock clevos-home: tip in CleverScript subset + `theme.yaml`; desktop host resolves `@clevertree/style`; painter glyph position / blending / text inheritance fixed (`relay-runtime-desktop/tests/clevos_home.rs`, [screenshot](docs/img/clevos-home-desktop.png))
+- [x] Switchable WM keyboard templates (`clevos` / `windows` / `ubuntu`) + Settings picker + `localStorage` ([`docs/KEYBOARD.md`](docs/KEYBOARD.md))
 - [ ] Desktop `<img>` painting (tile + dock icons), font weight, borders
 
 ### Exit criteria
@@ -573,3 +574,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **14** started — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation + rAF; `@relay/jobs` cooperative API in relay-runtime; VISION/CHAT cross-links |
 | 2026-12-05 | Host↔VB SI peer **HIT `lan`** (guest `.103`); `enable-si-cache-peers.sh` + `si-cache-peer-smoke.sh`; LAN bind firewall notes; validate MCP host-only PASS; Profile D HOME still **no** (SM-X210 Samsung launcher) |
 | 2026-12-05 | Phase **15** started — Finder search/FS docs ([`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)); Pass A landed; Passes B–E planned (index, tombstones, IPFS hosted list, native FS) |
+| 2026-12-05 | WM keyboard templates — `clevos` / `windows` / `ubuntu` chords; Settings picker; [`docs/KEYBOARD.md`](docs/KEYBOARD.md) |

@@ -1,6 +1,6 @@
 /**
- * clevos Settings prefs — IPFS toggles (default on).
- * @see docs/IPFS.md
+ * clevos Settings prefs — IPFS toggles (default on) + keyboard templates.
+ * @see docs/IPFS.md · docs/KEYBOARD.md
  */
 ;(function (global) {
   var KEYS = {
@@ -9,6 +9,7 @@
     remote: 'clevos.ipfs.remote',
     live: 'clevos.live',
     clickMode: 'clevos.finder.clickMode',
+    keyboardTemplate: 'clevos.keyboard.template',
   }
 
   function read(key, defaultOn) {
@@ -182,6 +183,86 @@
     }
   }
 
+  function formatChord(c) {
+    var parts = []
+    if (c.ctrl) parts.push('Ctrl')
+    if (c.alt) parts.push('Alt')
+    if (c.meta) parts.push('Meta')
+    if (c.shift) parts.push('Shift')
+    parts.push(c.key || c.code || '?')
+    return parts.join('+')
+  }
+
+  function bindKeyboardPrefs(root) {
+    root = root || document
+    var select = root.querySelector('[data-keyboard-template]')
+    var summary = root.querySelector('[data-keyboard-summary]')
+    if (!select) return
+    var kb = global.clevosKeyboard
+    var templates =
+      kb && typeof kb.listTemplates === 'function'
+        ? kb.listTemplates()
+        : [
+            { id: 'clevos', label: 'clevos (default)', description: '', chords: [] },
+            { id: 'windows', label: 'Windows-like', description: '', chords: [] },
+            { id: 'ubuntu', label: 'Ubuntu / GNOME-inspired', description: '', chords: [] },
+          ]
+    var current =
+      kb && typeof kb.getTemplateId === 'function'
+        ? kb.getTemplateId()
+        : (function () {
+            try {
+              return localStorage.getItem(KEYS.keyboardTemplate) || 'clevos'
+            } catch (e) {
+              return 'clevos'
+            }
+          })()
+
+    select.innerHTML = ''
+    templates.forEach(function (t) {
+      var opt = document.createElement('option')
+      opt.value = t.id
+      opt.textContent = t.label
+      if (t.id === current) opt.selected = true
+      select.appendChild(opt)
+    })
+
+    function renderSummary(id) {
+      if (!summary) return
+      var t = null
+      for (var i = 0; i < templates.length; i++) {
+        if (templates[i].id === id) {
+          t = templates[i]
+          break
+        }
+      }
+      if (!t) {
+        summary.textContent = ''
+        return
+      }
+      var lines = []
+      if (t.description) lines.push(t.description)
+      ;(t.chords || []).slice(0, 8).forEach(function (c) {
+        lines.push(formatChord(c) + ' → ' + c.action)
+      })
+      if ((t.chords || []).length > 8) lines.push('… see docs/KEYBOARD.md')
+      summary.textContent = lines.join('\n')
+    }
+
+    renderSummary(current)
+    select.addEventListener('change', function () {
+      var id = select.value
+      if (kb && typeof kb.setTemplateId === 'function') {
+        kb.setTemplateId(id)
+      } else {
+        try {
+          localStorage.setItem(KEYS.keyboardTemplate, id)
+        } catch (e) {}
+      }
+      renderSummary(id)
+    })
+  }
+
   global.clevosSettings = {
     keys: KEYS,
     getIpfsPrefs: getIpfsPrefs,
@@ -189,6 +270,7 @@
     bindForm: bindForm,
     bindSiFleet: bindSiFleet,
     bindFinderPrefs: bindFinderPrefs,
+    bindKeyboardPrefs: bindKeyboardPrefs,
     mcpBase: mcpBase,
   }
 
@@ -197,6 +279,7 @@
       bindForm(document)
       bindSiFleet(document)
       bindFinderPrefs(document)
+      bindKeyboardPrefs(document)
     })
   }
 })(typeof window !== 'undefined' ? window : globalThis)

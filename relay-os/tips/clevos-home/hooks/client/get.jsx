@@ -159,6 +159,15 @@ function ensureWmAssets() {
     s.setAttribute('data-clevos-wm', '1')
     head.appendChild(s)
   }
+  if (!document.querySelector('script[data-clevos-keyboard]')) {
+    var kb = document.createElement('script')
+    if (kb && typeof kb.setAttribute === 'function') {
+      kb.setAttribute('src', '/assets/clevos-keyboard-templates.js')
+      kb.setAttribute('defer', 'true')
+      kb.setAttribute('data-clevos-keyboard', '1')
+      head.appendChild(kb)
+    }
+  }
 }
 
 function wmReady() {

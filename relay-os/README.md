@@ -44,6 +44,8 @@ gtk-launch clevos-web-fullscreen
 | [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) | Native vs CleverScript; Notepad dual-ship |
 | [`docs/FINDER.md`](docs/FINDER.md) | Finder hybrid + Pass A–E overview |
 | [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) | Search index, tombstones, IPFS hosted list |
+| [`docs/KEYBOARD.md`](docs/KEYBOARD.md) | WM shortcut templates (clevos / Windows / Ubuntu) |
+| [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md) | Default client hook + overlay / live reload |
 | [`docs/CHAT.md`](docs/CHAT.md) | SI Chat inside one **clevos** APK (`?surface=chat`) |
 | [`docs/CLEVOS_UX_CHATGPT_PROMPT.md`](docs/CLEVOS_UX_CHATGPT_PROMPT.md) | Prompt to flush out multi-surface UX |
 | [`android/clevos/`](android/clevos/) | Profile D APK **clevos** (`app.clevos`) flavors scaffold |

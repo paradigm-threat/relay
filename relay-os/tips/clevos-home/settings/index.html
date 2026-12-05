@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
     <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-keyboard-templates.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-associations.js" defer></script>
     <script src="/assets/clevos-settings.js" defer></script>
@@ -35,7 +36,7 @@
         />
         <div>
           <h1 class="cv-window-title">Settings</h1>
-          <p class="cv-muted" style="margin: 0">IPFS + SI &amp; Fleet + appearance</p>
+          <p class="cv-muted" style="margin: 0">IPFS + SI &amp; Fleet + keyboard + appearance</p>
         </div>
       </div>
 
@@ -44,6 +45,26 @@
       <button type="button" class="cv-btn" data-theme-toggle>
         Switch to <span data-theme-label>Light</span> theme
       </button>
+
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">Keyboard shortcuts</h2>
+      <p class="cv-muted">
+        Switchable WM chord templates (<code>clevos</code>, <code>windows</code>, <code>ubuntu</code>).
+        Persists in <code>localStorage.clevos.keyboard.template</code>.
+        Full chord tables: docs/KEYBOARD.md
+      </p>
+      <label style="display: block; margin-bottom: 8px">
+        Template
+        <select data-keyboard-template style="display: block; margin-top: 6px; min-width: 16rem">
+          <option value="clevos">clevos (default)</option>
+          <option value="windows">Windows-like</option>
+          <option value="ubuntu">Ubuntu / GNOME-inspired</option>
+        </select>
+      </label>
+      <pre
+        data-keyboard-summary
+        class="cv-muted"
+        style="white-space: pre-wrap; font-size: 0.85em; margin: 8px 0 0"
+      ></pre>
 
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">IPFS file service</h2>
       <p class="cv-muted">

@@ -34,7 +34,7 @@ Profile **C** stays the lean **web** front door. Profile **gateway** / **A** ena
 
 ## Preferred UX: Profile C — web fullscreen (clevos.app)
 
-Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) → tip apps**. No DE replacement. Default client hook: `hooks/client/get.jsx` ([`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)).
+Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) → tip apps**. No DE replacement. Default client hook: `hooks/client/get.jsx` ([`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)). Switchable WM keyboard templates (clevos / Windows / Ubuntu-like): [`docs/KEYBOARD.md`](docs/KEYBOARD.md).
 
 - Local: kiosk / launcher → gateway or static tip server; **static `web/` fallback** if the hook fails.
 - Production: park **clevos.app** → shell tip / static shell.
@@ -136,6 +136,7 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md) (numeric budgets) and [`docs/
 - SI OS MCP (manage-my-OS tools; agent = user access) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)  
 - Performance & concurrency — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)  
 - Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
+- Keyboard shortcut templates — [`docs/KEYBOARD.md`](docs/KEYBOARD.md)  
 - Git desktop / GitFS — [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)  
 - IPFS — [`docs/IPFS.md`](docs/IPFS.md)  
 - Finder / search / FS index — [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)  
