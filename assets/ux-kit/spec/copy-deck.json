@@ -1,0 +1,84 @@
+{
+  "brand": {
+    "name": "clevos",
+    "tagline": "The lean SI desktop.",
+    "welcome": "Your SI workspace, ready when you are.",
+    "chat": "SI Chat",
+    "desktop": "Desktop",
+    "continue": "Continue your conversation.",
+    "apps": "All apps"
+  },
+  "firstLaunch": {
+    "title": "Welcome to clevos",
+    "primary": "Open SI Chat",
+    "secondary": "Explore Desktop",
+    "hint": "Change your startup preference anytime in Settings."
+  },
+  "finder": {
+    "empty": "This folder is empty.",
+    "emptyBody": "Files added here will appear in your workspace.",
+    "noResults": "No matching files.",
+    "readOnly": "Files in this mounted tree cannot be changed here.",
+    "noRecent": "Nothing opened yet.",
+    "soon": "More apps are coming.",
+    "unavailable": "This app is not supported on this device yet.",
+    "appError": "App could not open. Your other apps are still running.",
+    "unsaved": "Save your changes?",
+    "save": "Save",
+    "discard": "Discard",
+    "cancel": "Cancel"
+  },
+  "chat": {
+    "connecting": "Connecting to SI…",
+    "timeout": "Chat is taking longer than expected.",
+    "blocked": "Chat cannot open inside clevos.",
+    "fallback": "You can continue using Clevertree Chat in your browser.",
+    "openBrowser": "Open in browser",
+    "retry": "Retry connection",
+    "offline": "You are offline. Locally available tools can still be used.",
+    "unavailable": "SI is unavailable.",
+    "meshOff": "Fleet mesh is off.",
+    "meshDisconnected": "No fleet connection.",
+    "history": "Local history available.",
+    "inferenceUnavailable": "SI processing unavailable."
+  },
+  "ipfs": {
+    "master": "Enable IPFS",
+    "masterDescription": "Resolve content-addressed files from their references.",
+    "local": "Local IPFS",
+    "localDescription": "Use an available local Kubo node.",
+    "remote": "Remote IPFS",
+    "remoteDescription": "Use configured remote providers when needed.",
+    "off": "IPFS is off. The file reference is still available.",
+    "missingKubo": "Local IPFS node not detected.",
+    "locating": "Locating content…",
+    "retrieving": "Retrieving content…",
+    "notFound": "This content could not be found through your enabled providers.",
+    "invalid": "This IPFS reference is invalid.",
+    "storage": "Pointer in Git. Content in IPFS.",
+    "disclosure": "Remote requests may disclose content IDs to your provider.",
+    "copy": "Copy CID",
+    "inspect": "Inspect pointer"
+  },
+  "home": {
+    "title": "Make clevos your Home",
+    "body": "Open your SI workspace whenever you press Home on your device. Your installed Android apps remain available, and you can switch back to your previous Home app at any time in Android Settings.",
+    "primary": "Set as Home",
+    "secondary": "Not now",
+    "granted": "clevos is your Home app.",
+    "declined": "Your current Home app has not changed.",
+    "unavailable": "Home replacement is not supported on this device.",
+    "manage": "Change default Home app"
+  },
+  "runtime": {
+    "watching": "Live reload is active.",
+    "applying": "Applying changes…",
+    "updated": "Desktop updated.",
+    "failed": "Update could not be applied.",
+    "lastGood": "Your previous working version is still running.",
+    "recovered": "Recovered shell",
+    "recoveredBody": "The desktop script could not start. Essential tools are still available.",
+    "diagnostics": "View diagnostics",
+    "retry": "Retry desktop"
+  }
+}

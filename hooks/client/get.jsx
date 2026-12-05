@@ -14,35 +14,35 @@ var DEFAULT_APPS = [
     title: 'Notepad',
     subtitle: 'Native / WASM editor',
     href: '/notepad/',
-    icon: '/assets/ux-kit/app-icons/notepad.svg',
+    icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
   },
   {
     id: 'movies',
     title: 'Movies',
     subtitle: 'fan-edits / Flashback',
     href: 'https://flashbackrepository.org/',
-    icon: '/assets/ux-kit/app-icons/movies.svg',
+    icon: '/assets/ux-kit/assets/app-tiles/movies-dark.svg',
   },
   {
     id: 'chat',
     title: 'Chat',
     subtitle: 'Clevertree SI',
     href: '/chat/',
-    icon: '/assets/ux-kit/app-icons/chat.svg',
+    icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
   },
   {
     id: 'finder',
     title: 'Finder',
     subtitle: 'Git + IPFS files',
     href: '/finder/',
-    icon: '/assets/ux-kit/app-icons/finder.svg',
+    icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg',
   },
   {
     id: 'settings',
     title: 'Settings',
     subtitle: 'IPFS + prefs',
     href: '/settings/',
-    icon: '/assets/ux-kit/app-icons/settings.svg',
+    icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg',
   },
 ]
 
@@ -180,9 +180,9 @@ export default function ClevosShell() {
   })
 
   var dockItems = [
-    { id: 'home', title: 'Home', href: '/', icon: '/assets/ux-kit/app-icons/home.svg' },
-    { id: 'finder', title: 'Finder', href: '/finder/', icon: '/assets/ux-kit/app-icons/finder.svg' },
-    { id: 'settings', title: 'Settings', href: '/settings/', icon: '/assets/ux-kit/app-icons/settings.svg' },
+    { id: 'home', title: 'Home', href: '/', icon: '/assets/ux-kit/assets/brand/mark-dark.svg' },
+    { id: 'finder', title: 'Finder', href: '/finder/', icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg' },
+    { id: 'settings', title: 'Settings', href: '/settings/', icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg' },
   ]
 
   return (

@@ -12,19 +12,21 @@
     <script src="/assets/clevos-fallback.js" defer></script>
     <script src="/assets/clevos-live-reload.js" defer></script>
     <script src="/assets/clevos-settings.js" defer></script>
+    <script src="/assets/clevos-surface.js" defer></script>
   </head>
   <body class="clevos-shell wallpaper clevos-desktop">
     <header class="cv-status">
       <a class="cv-brand" href="/">
-        <img src="/assets/ux-kit/app-icons/home.svg" alt="" width="28" height="28" />
+        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
         <span>clevos</span>
       </a>
       <div class="cv-status-actions">
+        <a class="cv-btn cv-btn-ghost" href="/chat/?surface=chat" title="Fullscreen SI Chat">SI Chat</a>
         <span id="clock" class="cv-muted" style="font-size: var(--cv-type-caption-size)"></span>
         <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
           <img
             class="icon"
-            src="/assets/ux-kit/icons/svg/24/brightness-line.svg"
+            src="/assets/ux-kit/assets/icons/sun.svg"
             alt=""
             width="18"
             height="18"
@@ -58,7 +60,7 @@
           <button type="button" class="cv-btn" id="dock-apps" title="All apps">
             <img
               class="icon"
-              src="/assets/ux-kit/icons/svg/24/app-launcher-line.svg"
+              src="/assets/ux-kit/assets/icons/apps.svg"
               alt=""
               width="18"
               height="18"
@@ -77,7 +79,7 @@
           title: 'Notepad',
           subtitle: 'Native / WASM editor',
           href: '/notepad/',
-          icon: '/assets/ux-kit/app-icons/notepad.svg',
+          icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
           native: 'clevos-notepad',
           nativeHref: 'native:clevos-notepad',
         },
@@ -86,7 +88,7 @@
           title: 'Movies',
           subtitle: 'fan-edits / Flashback',
           href: 'https://flashbackrepository.org/',
-          icon: '/assets/ux-kit/app-icons/movies.svg',
+          icon: '/assets/ux-kit/assets/app-tiles/movies-dark.svg',
           external: true,
         },
         {
@@ -94,7 +96,7 @@
           title: 'Chat',
           subtitle: 'Clevertree SI',
           href: '/chat/',
-          icon: '/assets/ux-kit/app-icons/chat.svg',
+          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
           externalHref: 'https://clevertree.chat/',
         },
         {
@@ -102,14 +104,14 @@
           title: 'Finder',
           subtitle: 'Git + IPFS files',
           href: '/finder/',
-          icon: '/assets/ux-kit/app-icons/finder.svg',
+          icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg',
         },
         {
           id: 'settings',
           title: 'Settings',
           subtitle: 'IPFS + prefs',
           href: '/settings/',
-          icon: '/assets/ux-kit/app-icons/settings.svg',
+          icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg',
         },
       ]
 
@@ -210,7 +212,7 @@
           title: 'All apps',
           subtitle: 'Drawer stub',
           href: '/apps/',
-          icon: '/assets/ux-kit/app-icons/home.svg',
+          icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
           status: 'stub',
         })
       })
