@@ -175,6 +175,11 @@
       var def = global.clevosAssoc.defaultHandlerFor('text/plain', 'note.txt')
       assocEl.textContent = def ? def.title + ' (' + def.id + ')' : 'None'
     }
+    var mdEl = root.querySelector('#assoc-text-markdown')
+    if (mdEl && global.clevosAssoc) {
+      var mdDef = global.clevosAssoc.defaultHandlerFor('text/markdown', 'readme.md')
+      mdEl.textContent = mdDef ? mdDef.title + ' (' + mdDef.id + ')' : 'None'
+    }
   }
 
   global.clevosSettings = {
