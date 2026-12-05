@@ -1,22 +1,100 @@
-# VirtualBox test recipe
+# VM test recipe (KVM default, VirtualBox secondary)
 
 ## Why
 
-Reproduce Relay OS install on another computer without bare-metal risk. Prefer **network install** (Ubuntu netinst + HTTP bootstrap) so guests stay small.
+Reproduce Relay OS / clevos install on another computer without bare-metal risk. Prefer **network install** (Ubuntu netinst + HTTP bootstrap) so guests stay small.
+
+## Hypervisor choice (2026-12-05)
+
+Host: Ubuntu 26.04.1, kernel 7.0, Ryzen 7 5700G (AMD-V), bare metal, Secure Boot off, `/dev/kvm` present.
+
+| Option | Verdict for clevos |
+|--------|--------------------|
+| **QEMU/KVM + libvirt + virt-manager** | **Default.** In-kernel, fastest, no DKMS, scriptable (`virt-install`/`virsh`), snapshots, virtio-gpu works well with GNOME Wayland guests. Guest reaches host at `192.168.122.1` on the default NAT — no port-forward dance for the bootstrap server. |
+| **VirtualBox 7.2** (apt: 7.2.6) | **Secondary**, for OVA export/sharing with Windows/macOS PCs (Profile A step 6). DKMS kernel module. On AMD it coexists with loaded KVM only from 7.2.6 + kernel ≥ 6.16 (true here) — but never run a KVM VM and a VB VM at the same time. |
+| GNOME Boxes | Same libvirt/QEMU underneath; fine for a quick try, too few knobs (NIC mode, firmware, snapshots) for recipe work. |
+| VMware Workstation Pro | Free since 2024, good 3D, but Broadcom account download, out-of-tree modules rebuilt each kernel update. No advantage here. |
+| Quickemu / Multipass | Quickemu = one-command QEMU throwaways (good alt if libvirt is unwanted). Multipass = Ubuntu *server* guests only; no desktop for Profile C. |
+| UTM | macOS-only; not relevant on this host. |
+
+**Sharing later:** libvirt disks are qcow2; convert for VirtualBox/VMware with `qemu-img convert -O vdi|vmdk`, or build the shareable OVA in VirtualBox. Network install (`install.sh` over HTTP) remains the preferred way to reproduce on another machine.
+
+## Host setup (one time, needs sudo)
+
+```bash
+cd /home/ari/dev/relay/relay-os
+scripts/vm/setup-host.sh --with-virtualbox   # drop the flag for KVM only
+# then log out/in so libvirt/kvm/vboxusers groups apply (or: newgrp libvirt)
+```
+
+Installs `qemu-system-x86 libvirt-daemon-system virtinst virt-manager virt-viewer ovmf swtpm` (+ `virtualbox virtualbox-dkms virtualbox-qt` and headers), adds the user to `libvirt,kvm[,vboxusers]`, enables libvirtd and the `default` NAT network, then prints versions. Note `qemu-kvm` has no install candidate on 26.04 — the script names `qemu-system-x86` directly.
+
+Verify:
+
+```bash
+virsh -c qemu:///system version      # libvirt 12.0.0 / QEMU 10.2.1 expected
+virt-host-validate qemu
+VBoxManage --version                 # 7.2.6 if installed
+journalctl -k -b | grep vboxdrv      # "Enabled hardware-virtualization using KVM" = coexistence OK
+```
+
+## ISO
+
+Downloaded and SHA256-verified:
+
+```
+~/VMs/iso/ubuntu-24.04.5.1-desktop-amd64.iso   (6.3 GB; SHA256SUMS alongside)
+```
+
+Netinst-style (Profile A, later): `ubuntu-24.04.5-live-server-amd64.iso` from `https://releases.ubuntu.com/24.04/` + minimal desktop on top.
 
 ## Suggested VM settings
 
-| Setting | Value |
-|---------|--------|
-| OS type | Ubuntu 64-bit |
-| RAM | **4 GiB** minimum (8 GiB if testing Chrome inside guest) |
-| CPUs | 2+ |
-| Disk | 32+ GiB VDI, dynamically allocated |
-| Display | **VMSVGA**; 128 MiB video; 3D optional (often flaky) |
-| Firmware | EFI if required by distro ISO |
-| NIC | **NAT** for netinst mirrors; **Bridged** if another PC must hit guest services |
+| Setting | KVM (default) | VirtualBox |
+|---------|---------------|------------|
+| OS type | `--osinfo ubuntu24.04` | Ubuntu 64-bit |
+| RAM | **8 GiB** (4 GiB minimum; Chromium in guest wants 8) | same |
+| CPUs | 4 (2 minimum) | same |
+| Disk | 32 GiB qcow2, virtio | 32 GiB VDI, dynamic |
+| Display | SPICE + **virtio-gpu** | **VMSVGA**, 128 MiB; 3D optional (often flaky) |
+| Firmware | UEFI | EFI |
+| NIC | libvirt `default` NAT (host = `192.168.122.1`) | **NAT** (host = `10.0.2.2`); **Bridged** if another PC must hit the guest |
 
-Wayland in VB can be unreliable — if the session fails, use X11 session or XWayland fallback and note it in the Phase 6 report.
+Wayland in VirtualBox can be unreliable — if the session fails, use the X11 session ("Ubuntu on Xorg") and note it in the Phase 6 report. Under KVM/virtio-gpu, Wayland is normally fine.
+
+## First smoke VM — Profile C (web fullscreen)
+
+```bash
+cd /home/ari/dev/relay/relay-os
+scripts/vm/create-smoke-vm.sh            # KVM: defines + boots "clevos-smoke" from the ISO
+virt-manager --connect qemu:///system --show-domain-console clevos-smoke
+# VirtualBox instead (opens its GUI):
+scripts/vm/create-smoke-vm.sh --vbox
+```
+
+Overrides: `--name`, `--iso`, or env `CLEVOS_VM_RAM_MB`, `CLEVOS_VM_CPUS`, `CLEVOS_VM_DISK_GB`.
+
+In the guest:
+
+1. **Fastest:** choose *Try Ubuntu* (live session, nothing installed). **Durable:** *Install Ubuntu* (~10 min), reboot, eject ISO.
+2. Get the smoke script and run it. From the host, serve the repo:
+   ```bash
+   python3 -m http.server 8080 --directory /home/ari/dev/relay/relay-os
+   ```
+   In the guest terminal (KVM; use `10.0.2.2` under VirtualBox NAT):
+   ```bash
+   curl -fsSL http://192.168.122.1:8080/scripts/vm/guest-smoke-c.sh | bash
+   ```
+   Without the host server: `sudo snap install chromium && chromium --app=https://clevos-five.vercel.app/ --start-fullscreen`
+3. Check: clevos home fullscreen, icons open as windows, F11/Alt+F4 work. Record in the checklist below.
+
+Cleanup / redo:
+
+```bash
+virsh -c qemu:///system destroy clevos-smoke
+virsh -c qemu:///system undefine clevos-smoke --nvram --remove-all-storage
+# VirtualBox: VBoxManage unregistervm clevos-smoke --delete
+```
 
 ## Install paths
 
@@ -27,12 +105,12 @@ Wayland in VB can be unreliable — if the session fails, use X11 session or XWa
 3. Install session packages (COSMIC or lean WM).
 4. Run bootstrap `--profile=os` (Phase 7+) or manual tip host + gateway.
 5. Smoke: browser in guest; optional Cursor `.deb`.
-6. **File → Export Appliance** (OVA) for the other PC.
+6. Share: VirtualBox **File → Export Appliance** (OVA), or `qemu-img convert` the qcow2.
 
 ### C — Web fullscreen guest (fastest)
 
-1. Same or lighter Ubuntu desktop VM.
-2. Bootstrap `--profile=web` or point Chromium `--app=` at gateway.
+1. Ubuntu desktop VM (see *First smoke VM* above).
+2. Bootstrap `--profile=web`, or `guest-smoke-c.sh` / Chromium `--app=` at the gateway.
 3. No DE replacement; validates lean + network bootstrap for profile C.
 
 ### B — IDE guest
@@ -46,16 +124,18 @@ On the **host** (this Ubuntu box) during early phases:
 ```bash
 cd /home/ari/dev/relay/relay-os
 python3 -m http.server 8080 --directory .
-# Guest (bridged): curl http://<HOST_LAN_IP>:8080/scripts/install.sh
-# Guest (NAT): use port forward Host 8080 → Guest needs host.docker.internal-style;
-#   easier: Bridged, or put install.sh on a public/LAN URL.
+# Guest (KVM default NAT):   curl http://192.168.122.1:8080/scripts/install.sh
+# Guest (VirtualBox NAT):    curl http://10.0.2.2:8080/scripts/install.sh
+# Guest (bridged, any):      curl http://<HOST_LAN_IP>:8080/scripts/install.sh
 ```
 
 ## Checklist per run
 
-- [ ] Netinst completed with network
+- [ ] Hypervisor: KVM / VirtualBox
+- [ ] Netinst completed with network (or live session for quick C smoke)
 - [ ] Profile used: `os` / `ide` / `web`
 - [ ] NIC mode: NAT / bridged
+- [ ] Session: Wayland / X11
 - [ ] Session idle RSS note (see LEAN_BUDGETS.md)
-- [ ] Browser fullscreen Relay works (profile C)
+- [ ] Browser fullscreen clevos works (profile C)
 - [ ] OVA exported or bootstrap URL recorded for second machine

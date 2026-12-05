@@ -40,7 +40,7 @@
 | SI spine | **IRC** on Relay server | Default bus for chat + mesh |
 | LAN fleet | Auto mesh + AI inference cache | SI locality / cost |
 | Heavy apps | Chrome, Cursor, Flatpak | Optional cost |
-| VM test | **VirtualBox** + netinst | Multi-machine (+ mesh later) |
+| VM test | **KVM/virt-manager** + netinst; VirtualBox for OVA sharing | Native, fast; VB when another PC needs an appliance |
 
 **Not default:** Domicile/Chromium-as-compositor, custom kernel, OS-in-CleverScript.  
 **Server default:** IRC + fleet mesh services (see Phase 10).
@@ -228,8 +228,10 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] `apps.json` icon grid (Notepad, Movies)
 - [x] [`scripts/run-clevos-local.sh`](scripts/run-clevos-local.sh) serves `:8090`
 - [x] ClevOS desktop launcher → home URL
-- [ ] VirtualBox netinst guest (deferred Phase 9)
-- [ ] Measure idle RSS on VB
+- [x] VM host tooling: `scripts/vm/` (setup-host, create-smoke-vm, guest-smoke-c); Ubuntu 24.04.5.1 desktop ISO in `~/VMs/iso`
+- [ ] Profile C smoke in KVM guest (`scripts/vm/create-smoke-vm.sh` → `guest-smoke-c.sh`)
+- [ ] VirtualBox / netinst guest (deferred Phase 9)
+- [ ] Measure idle RSS in VM
 
 ### Exit criteria
 
@@ -454,3 +456,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **13** — git desktop + GitFS script + IPFS default-on + Settings |
 | 2026-12-05 | Phase **10** wiring — gateway IRC aliases + inference_cache stub; enable-fleet-mesh aligned |
 | 2026-12-05 | Prod deploy clevos-five; preset-hook env; desktop-watch; IPFS/GitFS install helpers |
+| 2026-12-05 | VM test default → KVM/libvirt (VirtualBox 7.2.6 secondary for OVA); `scripts/vm/*`; ISO downloaded |
