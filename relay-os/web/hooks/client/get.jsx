@@ -240,8 +240,11 @@ function openApp(app) {
   if (!wmReady()) {
     // WM script still loading — cooperative @relay/jobs retries (non-blocking).
     // Never fall back to location.href (keeps SPA shell intact).
+    // Declare then assign: CS analysis binds names after init, so a self-ref
+    // inside `var retry = () => …` is "Undefined variable: retry".
     var tries = 0
-    var retry = () => {
+    var retry = null
+    retry = () => {
       tries = tries + 1
       if (wmReady()) {
         openApp(app)
