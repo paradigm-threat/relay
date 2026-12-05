@@ -1,7 +1,7 @@
 # Finder (clevos)
 
 **Status:** Passes **A** + **B** landed · Phase **15**  
-**Related:** [`FINDER_SEARCH.md`](FINDER_SEARCH.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`SHELL_HOOK.md`](SHELL_HOOK.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`../PHASES.md`](../PHASES.md)
+**Related:** [`FINDER_SEARCH.md`](FINDER_SEARCH.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`SHELL_HOOK.md`](SHELL_HOOK.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`../PHASES.md`](../PHASES.md)
 
 ## North star
 
@@ -12,7 +12,7 @@ Finder is the **real filesystem surface** for clevos — not a bolted-on web toy
 | **Native feel** | Places, path bar, selection, open-with, keyboard — OS-like, not a gallery mock |
 | **Real FS** | Working trees + GitFS + (later) peer / IPFS roots as first-class places |
 | **Search that works** | Local index → history/tombstones → network/IPFS — see [`FINDER_SEARCH.md`](FINDER_SEARCH.md) |
-| **SI-aware** | SI can ask “find X” / open files via MCP (`os_fs_*`); Finder stays the visual surface |
+| **SI-aware** | SI can ask “find X” / open files via MCP (`os_fs_*`); Finder stays the visual surface. SI **curation** of git history + IPFS pointers: [`SI_OS_CURATION.md`](SI_OS_CURATION.md) |
 
 ## Hybrid architecture (today)
 
@@ -83,7 +83,7 @@ Full search/index plan: [`FINDER_SEARCH.md`](FINDER_SEARCH.md). Phase checklist:
 
 - Replacing the host DE file manager on Profile A session chrome (Finder is the **clevos** surface).
 - Full MUNIN / Spotlight parity on day one — ship useful local search first.
-- Writing binary blobs into git (IPFS pointers only — [`IPFS.md`](IPFS.md)).
+- Writing binary blobs into git (IPFS pointers only — [`IPFS.md`](IPFS.md) · SI policy [`SI_OS_CURATION.md`](SI_OS_CURATION.md)).
 
 ## Park / Profile C
 

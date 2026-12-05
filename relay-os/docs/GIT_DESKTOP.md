@@ -1,7 +1,7 @@
 # Git-first desktop + GitFS
 
-**Status:** Phase 13  
-**Related:** [`SHELL_HOOK.md`](SHELL_HOOK.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md)
+**Status:** Phase 13 · SI curation Phase **16**  
+**Related:** [`SHELL_HOOK.md`](SHELL_HOOK.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md)
 
 ## Defaults
 
@@ -66,3 +66,5 @@ Finder lists GitFS mount paths when present; otherwise the working tree. Dirty/c
 ## Overlay auto-commit
 
 Optional; **Settings off by default**. Live reload watches the filesystem regardless of commits.
+
+**SI curation (Phase 16):** when enabled, **SI** (not a hidden daemon) decides cadence, allowlists, and text-vs-binary policy, then commits via **OS MCP** `os_git_*` tools. Binaries become **IPFS pointers** in history — see [`SI_OS_CURATION.md`](SI_OS_CURATION.md). Git routine cache templates (`os.git.status|add|commit|log|diff|stash|branch`) keep basic ops **offline-first** ([`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)).

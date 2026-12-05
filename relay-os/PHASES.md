@@ -1,14 +1,14 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A landed; B–E planned). User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A+B landed; C–E planned); Phase **16** SI OS curation **docs (C0)** — git routine seed + auto-commit + IPFS blob policy planned. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
 **Brand:** **clevos** = CleverScript OS. **Production park:** [clevos.app](https://clevos.app).  
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
-**Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.”
+**Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.” SI also **curates** OS git history offline-first ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)).
 
-**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · [`docs/KEYBOARD.md`](docs/KEYBOARD.md) · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · [`docs/KEYBOARD.md`](docs/KEYBOARD.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -25,6 +25,7 @@
 | Catalog tips | Any tip via `apps.json` | ongoing |
 | Web park | **clevos.app** → home | Vercel live: [clevos-five.vercel.app](https://clevos-five.vercel.app); custom domain pending ([park notes](docs/CLEVOS_APP_PARK.md)) |
 | Fleet mesh | IRC default + channel mirrors/history + SI routine cache + OS MCP | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) |
+| SI OS curation | Git history policy + git routine cache + IPFS blob pointers | Phase **16** — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) |
 | Android desktop / TV | Profile **D** | standalone APK `net.clevertree.clevos` ([`android/clevos`](android/clevos)) |
 | Windows shell layer | Profile **W** — replace/sideline Explorer | investigate — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
@@ -76,7 +77,7 @@ Investigate ways to run **clevos / Relay OS as a shell layer on Windows**, inclu
 
 ## North star (short)
 
-Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchestration / light UI; **native components** (OS binary / WASM CE) for heavy surfaces (Notepad, video). Relay **server** = IRC + LAN fleet mesh + **SI routine cache**. themed-styler = primary tip styler. Chrome/Cursor optional.
+Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchestration / light UI; **native components** (OS binary / WASM CE) for heavy surfaces (Notepad, video). Relay **server** = IRC + LAN fleet mesh + **SI routine cache**. **SI curates** git-native desktop history (offline-first routine cache; IPFS for binaries). themed-styler = primary tip styler. Chrome/Cursor optional.
 
 ---
 
@@ -102,6 +103,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
 | **14** | Performance & concurrency | `started` — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation; `@relay/jobs` cooperative API |
 | **15** | Finder — menus, search, FS/IPFS | `started` — Pass A landed; docs for B–E ([`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)) |
+| **16** | SI OS curation (git history + offline cache) | `docs (C0)` — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md); C1–C5 open |
 
 ---
 
@@ -516,6 +518,31 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ---
 
+## Phase 16 — SI OS curation (git history + offline-first cache)
+
+**Goal:** **SI curates the OS** — decides when/how/how often to save into the local filesystem as **git commits** (user rules, frequency, topics). Automate file-saving history (allowlists; text vs binary). Binaries stay on **IPFS** with pointers in git. Seed **git routines** so basic ops and hands-off auto-curation work **offline / local / LAN by default**; external LLM backends become optional once hit-rate targets hold.
+
+**Contract:** [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · git catalog in [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · MCP [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md) · [`docs/IPFS.md`](docs/IPFS.md) · [`docs/FINDER.md`](docs/FINDER.md)
+
+### Steps (C0–C5)
+
+- [x] **C0 — Docs:** policy model, commit cadence, allowlists, IPFS blob pointers, offline cache growth; VISION / PHASES / cross-links
+- [ ] **C1 — Seed git routines:** distro/seed JSON for `os.git.status|add|commit|log|diff|stash|branch`; MCP `os_git_*` stubs; console HIT offline
+- [ ] **C2 — Curation rules UI:** Settings cadence / allow-deny / text-vs-binary / quiet hours; `si_curation_get_rules` / `put_rules`
+- [ ] **C3 — Auto-commit worker:** non-blocking debounce → classify dirty tree → IPFS for binaries → MCP commit plan
+- [ ] **C4 — IPFS blob policy:** enforce pointer-only commits; Finder badge; worker + pre-commit agree
+- [ ] **C5 — Offline hit-rate:** measure via `si_cache_stats`; drop default backend dependency when targets met (≥95% seed HIT; auto-curation needs no external server)
+
+### Exit criteria
+
+- [ ] Cold appliance HIT on basic git asks without network (seed only)
+- [ ] User can enable SI auto-curation with persisted rules; console stays non-blocking
+- [ ] No raw binary blobs in curated git history (IPFS pointers only)
+- [ ] Product default path is local/LAN; external LLM backends opt-in / ops-only when metrics green
+- [ ] Profile **D** `HOME=yes` remains **no**
+
+---
+
 ## Open preference (optional)
 
 Default stack above stands unless you override:
@@ -575,3 +602,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Host↔VB SI peer **HIT `lan`** (guest `.103`); `enable-si-cache-peers.sh` + `si-cache-peer-smoke.sh`; LAN bind firewall notes; validate MCP host-only PASS; Profile D HOME still **no** (SM-X210 Samsung launcher) |
 | 2026-12-05 | Phase **15** started — Finder search/FS docs ([`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)); Pass A landed; Passes B–E planned (index, tombstones, IPFS hosted list, native FS) |
 | 2026-12-05 | WM keyboard templates — `clevos` / `windows` / `ubuntu` chords; Settings picker; [`docs/KEYBOARD.md`](docs/KEYBOARD.md) |
+| 2026-12-05 | Phase **16** SI OS curation docs (C0) — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md); git routine seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP; VISION + Git/IPFS/Finder cross-links; C1–C5 planned |

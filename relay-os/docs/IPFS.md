@@ -1,7 +1,7 @@
 # IPFS file service (clevos)
 
-**Status:** Phase 13 · **Default: on**  
-**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) (hosted list API / Finder place) · desktop Kubo sidecar in `relay-client-desktop`
+**Status:** Phase 13 · **Default: on** · SI curation blob policy Phase **16**  
+**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) (hosted list API / Finder place) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · desktop Kubo sidecar in `relay-client-desktop`
 
 ## Behavior
 
@@ -41,6 +41,8 @@ Binary never enters git. After `ipfs add`:
 Convention: `assets/<name>.ipfs.json` (or `<path>.ipfs.json` beside logical path).
 
 Helper: [`scripts/ipfs-add-asset.sh`](../scripts/ipfs-add-asset.sh) → writes pointer → stage pointer only.
+
+**SI curation:** when SI auto-saves binaries into a curated git tree, it **must** follow this pointer path — git history stores CID metadata, not blobs. Policy + worker plan: [`SI_OS_CURATION.md`](SI_OS_CURATION.md) (C4).
 
 ## Install
 

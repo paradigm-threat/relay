@@ -17,6 +17,7 @@ clevos is a **lean, high-compat Linux desktop** that installs and feels fast on 
 - **Chrome, Cursor, Flatpaks** run as normal Linux apps (optional cost).
 - **Console (Chat / SI surface):** accepts **both** command-line style input and plain spoken natural language; **SI** classifies and routes (routine cache / backends). The console is **non-blocking** — users keep sending while prior work runs; SI queues/schedules concurrent jobs (not a wait-for-reply REPL). Details: [`docs/CHAT.md`](docs/CHAT.md).
 - **SI routine cache** is a **core OS capability**: common asks (starting with **basic OS routines** — “help me manage my OS”) resolve by **routine template + variable slots** so answers return **immediately** when the scenario matches — even if filenames/paths differ. Cached answers are **MCP tool plans**; the onboard agent and the user share one MCP surface ([`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)). Uncached asks hit **built-in backends** (no user configuration), then cache. Non-OS asks still cache into the **OS distribution repo** when common. Pattern mirrors edge HIT/MISS (see Fastly **AI** Accelerator only as an external citation). Contract: [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md).
+- **SI curates the OS** — among other jobs, decides **when / how / how often** to save into the local filesystem as **git commits**, driven by **user rules**, frequency, and topics. Users automate their own **file-saving history** (allowlists; text vs binary). **Binaries** stay on the network via **IPFS** addresses while git stores pointers/metadata. A strong cache of **git routines** + SI actions means basic git ops **and** hands-off auto-curation work **offline / local / LAN by default**; external LLM backends become optional once the cache is rich enough. Contract: [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md).
 - **Relay server** (on every LAN box that runs it) defaults to **IRC + fleet mesh** so peers share channels, history, and **SI routine / inference cache** automatically.
 
 ## Fleet mesh (Relay server default)
@@ -53,6 +54,7 @@ Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) →
 | Catalog tips | Any Relay tip | Home via `apps.json` / catalog |
 | Web park | **clevos.app** → home | Park when DNS/catalog ready |
 | Fleet mesh / IRC / SI cache | Relay server defaults | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) |
+| SI OS curation | Git history + git routine cache + IPFS blobs | Phase **16** — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) |
 | Android desktop / TV | Profile **D** | Documented; try after C |
 | Windows shell layer | Profile **W** | Investigate Explorer replace / shell layer — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
@@ -134,6 +136,7 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md) (numeric budgets) and [`docs/
 - Fleet mesh doc — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)  
 - SI routine cache — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)  
 - SI OS MCP (manage-my-OS tools; agent = user access) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)  
+- SI OS curation (git history + offline-first cache) — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)  
 - Performance & concurrency — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)  
 - Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
 - Keyboard shortcut templates — [`docs/KEYBOARD.md`](docs/KEYBOARD.md)  

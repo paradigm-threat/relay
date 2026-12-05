@@ -6,7 +6,7 @@ Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
 - **Phases:** [`PHASES.md`](PHASES.md)
 - **Production park:** [clevos.app](https://clevos.app) → `clevos-home`
 - **Preferred UX:** Profile C web fullscreen — `./scripts/install.sh --profile=web`
-- **SI focus:** Relay **server** profiles default to **IRC + LAN fleet mesh** (channel mirrors, history, SI routine cache) — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
+- **SI focus:** Relay **server** profiles default to **IRC + LAN fleet mesh** (channel mirrors, history, SI routine cache) — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · SI OS curation [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)
 
 ## Tips in this tree
 
@@ -41,6 +41,8 @@ gtk-launch clevos-web-fullscreen
 | [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) | Profile W — Windows shell / Explorer replace (investigate) |
 | [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) | IRC default + LAN SI fleet mesh |
 | [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) | SI routine cache — template keys, slots, edge HIT/MISS |
+| [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) | OS MCP tools (agent = user); manage-my-OS surface |
+| [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) | SI curates OS git history; offline-first git routines + IPFS blobs |
 | [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) | Native vs CleverScript; Notepad dual-ship |
 | [`docs/FINDER.md`](docs/FINDER.md) | Finder hybrid + Pass A–E overview |
 | [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) | Search index, tombstones, IPFS hosted list |

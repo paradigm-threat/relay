@@ -20,3 +20,9 @@ All seed entries load as `source: distro`, `privacy: distro`. Durable local/LAN 
 **Privacy:** public distro / tip seed must not contain home paths, emails, or personal filenames. LAN (`privacy: fleet`) may be richer; `si_cache_put` with `privacy: distro` redacts before store/propagate.
 
 Keep gateway embed in sync when editing this file (copy → `relay-gateway/src/si_routine_seed.json`).
+
+## Git routine seed (Phase 16 / C1 — planned)
+
+Documented catalog (`os.git.status|add|commit|log|diff|stash|branch`): [`../docs/SI_ROUTINE_CACHE.md`](../docs/SI_ROUTINE_CACHE.md) · policy [`../docs/SI_OS_CURATION.md`](../docs/SI_OS_CURATION.md).
+
+**Stub:** extend `si_routine_seed.json` (or add `si_git_routine_seed.json`) when C1 lands; until then do not claim runtime HIT for `os.git.*`. Goal: basic git asks + SI auto-curation work **offline** without an external server by default.

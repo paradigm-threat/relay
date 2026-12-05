@@ -4,7 +4,7 @@
 **Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
 **Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
 
-**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway `src/inference_cache.rs` · `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway `src/inference_cache.rs` · `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -108,6 +108,24 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 
 **Extended via M6 backends (not in distro seed):** fs delete/move, port owner — classify → miss → builtin planner → put → HIT. Still later: full semantic non-OS Q&A, auto distro promotion of user asks.
 
+### Git routine seed catalog (Phase 16 / C1 — **documented**; seed JSON stub until runtime)
+
+Basic **git** ops and SI auto-curation must resolve from **local / LAN / distro cache** without an external server by default. Each row is a planned seed template → MCP plan ([`SI_OS_MCP.md`](SI_OS_MCP.md) · curation policy [`SI_OS_CURATION.md`](SI_OS_CURATION.md)).
+
+| # | Example asks | `template_id` | Slots | MCP tools | Confirm |
+|---|--------------|---------------|-------|-----------|---------|
+| G1 | “Git status” / “What’s dirty?” | `os.git.status` | `path?` | `os_git_status` | No |
+| G2 | “Stage these files” / “Git add README” | `os.git.add` | `paths` | `os_git_add` | Mild |
+| G3 | “Commit” / “Save a checkpoint” | `os.git.commit` | `message?`, `path?` | `os_git_status` → `os_git_add`? → `os_git_commit` | Mild (trusted curation may skip) |
+| G4 | “Show log” / “Recent commits” | `os.git.log` | `limit?`, `path?` | `os_git_log` | No |
+| G5 | “Diff” / “What changed?” | `os.git.diff` | `path?`, `staged?` | `os_git_diff` | No |
+| G6 | “Stash my changes” / “Pop stash” | `os.git.stash` | `action` (`push`\|`pop`\|`list`) | `os_git_stash` | Mild for push/pop |
+| G7 | “List branches” / “Switch to main” / “New branch topic” | `os.git.branch` | `action`, `name?` | `os_git_branch_list` / create / checkout | Mild for create/checkout |
+
+**Auto-curate (no user ask):** idle debounce / topic batch uses the same `os.git.*` plans under user rules ([`SI_OS_CURATION.md`](SI_OS_CURATION.md)) — HIT path stays offline once seed + local puts are warm. Binaries never enter the commit blob; SI stages IPFS pointers only ([`IPFS.md`](IPFS.md)).
+
+**Seed file note:** extend [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) (or sibling `si_git_routine_seed.json`) in **C1**; until then catalog is docs-only.
+
 ---
 
 ## Build plan (simple milestones)
@@ -121,8 +139,10 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 | **M4 — LAN + backends** | Gateway durable store + `/api/si-cache/*` peer HTTP; lookup `local→lan→distro`; fleet put propagates; IRC `SI_CACHE WARM`/`INVALIDATE` | Peer B HITs after A’s put — **done** (backends on miss still deferred) |
 | **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline — **done** (`si-cache/si_routine_seed.json` + tip/payload; gateway `RELAY_SI_SEED_PATH`) |
 | **M6 — Backends on miss** | Built-in local OS planner (+ optional `RELAY_SI_BACKEND_URL`); auto `si_cache_put` (privacy=local); HIT `source: backend` | Miss on extended OS template → HIT + next ask local HIT — **done** |
+| **C0–C5 — SI OS curation** | Git routine seed + curation rules + auto-commit worker + IPFS blob policy + offline hit-rate | See [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · Phase **16** — **docs (C0) done**; runtime open |
 
-**v0 efficiency rule:** ship **M1–M2** before backends or mesh cache. Seed file + MCP is enough to demo “manage my OS.”
+**v0 efficiency rule:** ship **M1–M2** before backends or mesh cache. Seed file + MCP is enough to demo “manage my OS.”  
+**Curation rule:** ship **git seed (C1)** before relying on external LLM backends for day-to-day history — offline / local / LAN is the default path.
 
 ---
 
@@ -211,7 +231,9 @@ Nothing above blocks starting **M1**. Revisit #3 and #1 only before **M4/M5**.
 ## Cross-links (implementers)
 
 - OS MCP tool catalog: [`SI_OS_MCP.md`](SI_OS_MCP.md)
+- SI OS curation (git history + offline cache growth): [`SI_OS_CURATION.md`](SI_OS_CURATION.md)
 - Profile C console / Chat: [`CHAT.md`](CHAT.md), home `/chat/` · Settings IA: UX kit **SI & Fleet**
 - Fleet: [`FLEET_MESH.md`](FLEET_MESH.md)
+- Git / IPFS: [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md)
 - Gateway enablement: `scripts/enable-fleet-mesh.sh` → `RELAY_INFERENCE_CACHE=1`
 - Do **not** flip Profile D `HOME=yes` as part of this work

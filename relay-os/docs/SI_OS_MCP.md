@@ -3,7 +3,7 @@
 **Status:** **M6 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP + curated distro seed + **built-in backends on miss** (local OS planner; optional hosted URL); MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
 **Scope:** Help the user **manage this OS** — not a general chatbot.  
-**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -102,6 +102,24 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | `os_fs_delete` | `path: string`, `confirm: true` | `{ deleted }` | Deletes path | **Yes** |
 | `os_fs_move` | `src`, `dst`, `confirm: true` | `{ moved }` | Moves/renames | **Yes** |
 
+### Git (Phase 16 / C1 — **proposed stubs**; seed catalog in [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md))
+
+Cached templates for basic git ops + SI auto-curation. Default path is **offline / local** once seeded — external LLM backends optional ([`SI_OS_CURATION.md`](SI_OS_CURATION.md)).
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `os_git_status` | `path?: string` | porcelain-ish summary (branch, dirty paths) | None | No |
+| `os_git_add` | `paths: string[]`, `confirm?: true` | `{ staged }` | Stages paths (allowlist enforced) | Mild |
+| `os_git_commit` | `message: string`, `path?: string`, `confirm?: true` | `{ committed, sha? }` | Creates commit (text/pointers only) | Mild |
+| `os_git_log` | `limit?: number`, `path?: string` | recent commits | None | No |
+| `os_git_diff` | `path?: string`, `staged?: boolean` | diff summary | None | No |
+| `os_git_stash` | `action: "push"\|"pop"\|"list"`, `confirm?: true` | stash result | Mutates stash (push/pop) | Mild for push/pop |
+| `os_git_branch_list` | — | branch names + current | None | No |
+| `os_git_branch_create` | `name: string`, `confirm?: true` | `{ created }` | Creates branch | Mild |
+| `os_git_branch_checkout` | `name: string`, `confirm?: true` | `{ checked_out }` | Switches branch | Mild |
+
+**Curation policy tools (**proposed**):** `si_curation_get_rules`, `si_curation_put_rules`, `si_curation_run_once` — see [`SI_OS_CURATION.md`](SI_OS_CURATION.md). Binary content uses IPFS pointers, not git blobs ([`IPFS.md`](IPFS.md)).
+
 ### Fleet / receiver
 
 | Tool | Args | Returns | Side-effects | Confirm |
@@ -128,24 +146,33 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | “Connect to Wi‑Fi HomeNet” | `os.net.wifi_connect` | `ssid=HomeNet` | `os_wifi_list` → `os_wifi_connect` |
 | “Disk / status?” | `os.sys.status` | — | `os_sys_status` |
 | “Are we on the mesh?” | `os.mesh.status` | — | `os_mesh_status` |
+| “Git status” | `os.git.status` | `path?` | `os_git_status` |
+| “Commit these changes” | `os.git.commit` | `message?` | `os_git_status` → `os_git_add`? → `os_git_commit` |
+| “Show recent commits” | `os.git.log` | `limit?` | `os_git_log` |
+| “Diff what’s changed” | `os.git.diff` | `path?` | `os_git_diff` |
+| “Stash my work” | `os.git.stash` | `action=push` | `os_git_stash` |
+| “Switch to main” | `os.git.branch` | `action=checkout`, `name=main` | `os_git_branch_checkout` |
 
-Full demo list + milestones: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md).
+Full demo list + milestones: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Curation policy: [`SI_OS_CURATION.md`](SI_OS_CURATION.md).
 
 ---
 
 ## Non-goals (this surface)
 
-- General knowledge / coding / web-search tools (stay on Chat backends later)
-- Private agent-only host sockets
+- General knowledge / coding / web-search tools (stay on Chat backends / optional external LLM backends later)
+- Private agent-only host sockets (incl. hidden auto-commit daemons outside MCP)
 - Flipping Profile **D** `HOME=yes` / shell transition gate
 - Replacing per-repo Relay MCP (`/api/mcp/:repo`) — OS MCP is a **sibling** endpoint for appliance control
+- Silent git history rewrites (reset --hard / force push) without confirm
 
 ---
 
 ## Cross-links
 
 - Cache architecture + build milestones: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)
+- SI OS curation (git history + offline-first): [`SI_OS_CURATION.md`](SI_OS_CURATION.md)
 - Fleet mesh: [`FLEET_MESH.md`](FLEET_MESH.md)
 - Chat consumer: [`CHAT.md`](CHAT.md)
+- Git desktop / IPFS: [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md)
 - Gateway Streamable HTTP MCP: `relay-gateway/docs/RELAY_MCP.md`
 - Enable stub: `RELAY_INFERENCE_CACHE=1` (alias **`RELAY_SI_CACHE`** proposed)
