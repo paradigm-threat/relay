@@ -1,6 +1,6 @@
 # Profile D gate evidence — SM-X210 (goals 7–8 / Q1–Q9)
 
-**Date (UTC):** 2026-12-05T18:11Z  
+**Date (UTC):** 2026-12-05T18:11Z (Chrome re-check ~18:30Z)  
 **Device:** Samsung Galaxy Tab A9+ `SM-X210` @ `10.0.0.144:5555` (adb)  
 **Android / build:** 16 · One UI `80000` · `BP2A.250605.031.A3.X210XXUDEZI1`  
 **clevos:** `net.clevertree.clevos` **0.2.0** (versionCode 2) — standalone  
@@ -50,20 +50,19 @@ Source checklist: `web/assets/ux-kit/profile-d/daily-apps-sm-x210.csv` (updated 
 | Settings | **PASS** | Drawer → `com.android.settings` (Connections). Also: chrome **Open Android Settings**; **Change default Home app** → role UI listing **One UI Home**. |
 | Play Store | **PASS** | → `com.android.vending/.AssetBrowserActivity` |
 | Gallery | **PASS** | → `com.sec.android.gallery3d` GalleryActivity |
-| Chrome | **FAIL** | Package installed but **user-disabled** (`enabled=3`); Main activity not startable; drawer search → “No matching apps.” Device state, not drawer UX for an enabled launcher. |
+| Chrome | **PASS** (re-check) | Later same day: `enabled=1`; LAUNCHER resolve → `com.android.chrome/…chrome.Main`; `am start` resumed top activity. QuizGate a11y remained bound. |
 | Samsung Home / Settings | **PASS*** | OEM Home is not a `LAUNCHER` activity (per kit: need not be). Reversal path from clevos Settings works (Default Home role UI shows One UI Home). Did **not** set clevos as Home. |
 
-**Goal 8 rollup:** **6/7 PASS**, Chrome **FAIL** (disabled on tablet). Matrix not fully green → goal **8** not signed off; **HOME remains no**.
+**Goal 8 rollup:** **7/7 PASS** on daily-apps matrix rows (Chrome re-enabled on device). **HOME remains no** — twelve-goal go/no-go and Home-role trial still incomplete.
 
 ---
 
 ## Blockers (HOME still no)
 
 1. **Go/no-go:** Twelve-goal gate incomplete; PROFILE_D verdict stays **No**.
-2. **Chrome row:** `com.android.chrome` disabled on SM-X210 — re-enable (or accept N/A) before claiming daily-apps complete.
-3. **Home role trial:** Goals 4–6 / Q7 Home-host path intentionally **not** exercised — do not enable shell/HOME as daily driver.
-4. **Package visibility / inventory (goal 10):** Not fully signed; Chrome disable vs drawer empty is environmental here but broader inventory comparison still open.
-5. **Goals 1–6, 9–12:** Prior code ships drawer/Settings/Recovery; this note does not re-sign the full gate.
+2. **Home role trial:** Goals 4–6 / Q7 Home-host path intentionally **not** exercised — do not enable shell/HOME as daily driver.
+3. **Package visibility / inventory (goal 10):** Broader inventory comparison still open.
+4. **Goals 1–6, 9–12:** Prior code ships drawer/Settings/Recovery; this note does not re-sign the full gate.
 
 ---
 

@@ -90,7 +90,7 @@ Ubuntu's `ergo` apt package is an unrelated quantum-chemistry program — do not
 
 ### Still open (needs a second physical/VM node or fleet creds)
 
-- Real two-machine LAN mesh: point node B's `RELAY_IRC_MESH_ADDR` at node A's Ergo (`CLEVOS_ERGO_LAN=1` → TLS :6697) or federate per-node Ergos. Requires a second box/VM with the gateway installed.
+- Real two-machine LAN mesh: point node B's `RELAY_IRC_MESH_ADDR` at node A's Ergo (`CLEVOS_ERGO_LAN=1` → TLS :6697) or federate per-node Ergos. Requires a second box/VM with the gateway installed. **2026-12-05 follow-up:** same-host two-gateway smoke remains green; multi-VM deferred (one VirtualBox `clevos-appliance` already up; second KVM peer not started — user-mode NAT lacks easy peer Ergo reach without extra net).
 - Joining the **fleet** Ergo on pub1 needs `RELAY_IRC_ACCOUNT` / `RELAY_IRC_PASSWORD` (or CertFP) issued by fleet ops — not minted locally.
 - mDNS auto-discovery of the Ergo hub (today: static `RELAY_IRC_MESH_ADDR`).
 

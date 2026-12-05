@@ -499,3 +499,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | **M1** SI seed cache + `POST /api/mcp/clevos-os` in relay-gateway (14 demo routines; classify → lookup HIT; confirm-gated destructive stubs) |
 | 2026-12-05 | Console model locked — dual input (CLI + natural language; SI classifies → cache/backends) + non-blocking concurrent jobs (not a REPL); [`docs/CHAT.md`](docs/CHAT.md); Profile D HOME unchanged |
 | 2026-12-05 | **M2** confirm-gated destructive execute (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) + **M3** local SI console on `/chat/` (`clevos-si-console.js` → classify/lookup); HOME still **no** |
+| 2026-12-05 | Profile D Chrome daily-apps row **PASS** on re-check (enabled=1); goal 8 matrix 7/7; **HOME still no**. Phase 10 multi-VM + Phase 9 bare-metal `--firmware` deferred |
