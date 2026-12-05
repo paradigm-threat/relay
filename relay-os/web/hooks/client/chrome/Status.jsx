@@ -11,7 +11,7 @@ function str(v) {
 
 export default function Status(props) {
   var title = str(props && props.title ? props.title : 'clevos')
-  var live = !!(props && props.live)
+  var live = props && props.live ? true : false
   var clock = str(props && props.clock ? props.clock : '')
   return (
     <header className="flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900/80">
