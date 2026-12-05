@@ -1,5 +1,13 @@
 [
   {
+    "id": "console",
+    "title": "Console",
+    "subtitle": "Talk to this computer",
+    "href": "/console/",
+    "icon": "/assets/ux-kit/assets/icons/console.svg",
+    "note": "Local IRC Console — Clevertree room UI + SI panel (panel.md) + MCP. Not fleet Chat."
+  },
+  {
     "id": "notepad",
     "title": "Notepad",
     "subtitle": "Native / WASM editor",
@@ -20,11 +28,11 @@
   {
     "id": "chat",
     "title": "Chat",
-    "subtitle": "Clevertree SI",
+    "subtitle": "Fleet · people",
     "href": "/si-chat/",
     "icon": "/assets/ux-kit/assets/app-tiles/chat-dark.svg",
     "externalHref": "https://clevertree.chat/",
-    "note": "SI Chat wrapper at /si-chat/ (avoids global Caddy /chat/* → :8098); → clevertree.chat; fleet IRC when mesh on (Phase 10)."
+    "note": "Fleet IRC Chat — same room UI as Console, different bus. No local sysinfo widgets."
   },
   {
     "id": "finder",
@@ -41,5 +49,13 @@
     "href": "/settings/",
     "icon": "/assets/ux-kit/assets/app-tiles/settings-dark.svg",
     "note": "IPFS local/remote toggles default on."
+  },
+  {
+    "id": "install-desktop",
+    "title": "Install desktop",
+    "subtitle": "Click here for instructions",
+    "href": "/apps/install-desktop/",
+    "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
+    "note": "Windows / Linux / macOS one-liners; forge Releases only."
   }
 ]

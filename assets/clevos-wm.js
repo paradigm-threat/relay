@@ -67,7 +67,7 @@
 
   function desktopBounds() {
     var status = $('.cv-status')
-    var dock = $('.cv-dock')
+    var dock = $('.cv-taskbar') || $('.cv-dock')
     var top = status ? status.getBoundingClientRect().bottom : 0
     var bottom = dock ? window.innerHeight - dock.getBoundingClientRect().top : 0
     return {

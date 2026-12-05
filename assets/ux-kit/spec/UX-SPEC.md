@@ -1,138 +1,95 @@
-# clevos — UX architecture & implementation specification
-**Version 1.0 · proposed · Web C → Android standalone → HOME/TV**
+# clevos · UX kit evolution 2.0
 
-## Product contract
-clevos (CleverScript OS) is a lean SI desktop. One binary, one product and one tip host; Clevertree Chat is the embedded intelligence surface, not a second app or codebase. Chat is why the chassis exists. Store/APK label is always **clevos**, including the optional `app.clevos.chat` flavor. The desktop supports SI with files, tools and fleet context. No generic dashboard, chat rewrite, compositor, DRM or heavy editor/video logic in CleverScript. The live park URL provided is https://clevos-five.vercel.app; clevos.app is not attached yet per the brief. This kit is a design proposal based on the supplied requirements, not a source-code or live runtime audit.
+Design handoff · proposed, not a live runtime audit. Brand: clevos / Clevertree Operating System. SI means system intelligence. The prior kit's slate/sky palette, mark, Horizon wallpaper, app icon language, responsive profiles, Finder/Notepad/Settings and app-owned recovery stay intact. This revision supersedes its Chat-first navigation and dock contracts; the original Profile D release gates remain unverified and unchanged. The source archive is named v2 but its core UX-SPEC and tokens are v1; the existing Profile D extension is retained as reference.
 
-## 1. Information architecture and navigation
-| Layer | Responsibility |
-|---|---|
-| Platform integration | Standalone launcher, device Home, TV leanback, kiosk |
-| Shared workspace | Tasks, window metadata, theme, startup, capability states, recovery |
-| Primary surfaces | Desktop and fullscreen SI Chat |
-| App presentations | Windowed or fullscreen task according to available capabilities |
-| Supporting tips | Finder, Notepad, Movies, Settings, All apps |
-| Services | Git, GitFS, IPFS, fleet relay, live reload |
+## 1. IA — Console is the primary SI entry
 
-Shell is device integration; standalone is launch integration; chat-first is startup preference. They are orthogonal, not distinct product identities. Desktop and SI have permanent navigation anchors: clevos wordmark returns to Desktop, SI Chat returns to fullscreen Chat, Desktop control always exits SI. Dock is running-task switcher, with optional pins; All apps handles discovery. Status chips inspect actual service health; Settings changes preferences. Shell survives app failure. Chat's internal rooms, messages and accounts are owned by Clevertree Chat.
+```mermaid
+flowchart TD
+  D[Desktop: apps only] <--> T[Persistent taskbar: Console / Desktop / All apps / running tasks / Notifications]
+  T <--> C[Console · This computer]
+  D --> F[Chat · Fleet]
+  T <--> F
+  T <--> N[Notifications]
+  N --> C
+  N --> S[Settings]
+  C --> R[Shared Clevertree Chat room UI: SI panel / transcript / composer]
+  F --> R
+  R -->|Console context| L[Private local IRC · loopback Ergo]
+  R -->|Chat context| M[Fleet IRC · LAN / public mesh]
+  L <--> B[This computer SI bot]
+  B <--> P[Local MCP tools · user and SI]
+  P --> H[Local OS variables / host actions / panel.md]
+  M <--> G[People and fleet SI]
+```
 
-| Route | Contract |
-|---|---|
-| `/` | Desktop workspace (SPA shell; dock/desktop stay mounted) |
-| `/?surface=chat` | Fullscreen SI **inside** the shell (WM maximize; no document unload) |
-| `/chat/?surface=chat` | Standalone chat document (deep link / embed host); prefer shell surface when already on `/` |
-| `/chat/` | Window **iframe** host content (opened via `clevosWM`, not a top-level navigation) |
-| `/notepad/` | Specialized Notepad iframe host |
-| Other app routes | Iframe-hosted application content for the window manager |
+The two room instances share the same UI implementation, not the same transcript, channel, draft, renderer authority or connection. Never switch a local room into a fleet room in place; open/focus the other app. The Console connection badge is “This computer”; Chat is “Fleet.” Local IRC is private to the host, not merely a channel name. No terminal-only app, compositor, extra chat stack or hardware telemetry across the fleet. The shell mounts existing room UI, supplies connection context and retains app tasks; it does not own bubbles, composer, accounts or room internals. 100% SI is the product north star, not a claim of current service availability.
 
-Launcher tiles and dock pins must not use top-level `<a href>` / `location` navigations for in-OS apps. External absolute URLs (e.g. Movies) may open as external WM windows or new tabs deliberately. Escape / browser Back dismiss or hide-to-dock; they must not leave the OS shell document. For normal launcher entry without explicit route, honor startup preference; explicit route/shortcut wins. Maintain one active Chat host per workspace by default; change presentation without remounting if possible. Verify embedded session restoration, drafts, and lifecycle instead of claiming guaranteed continuity.
+Navigation: Console always pinned and first; Desktop shows home without destroying tasks; All apps opens searchable drawer; Chat launches from home/drawer and appears in taskbar when loaded. Default proposed ordinary first launch: Desktop with prominent Console tile, then open Console; Settings offers Console or Desktop or last workspace. Existing explicit routes win. Console first-run always shows SI panel; future reopen preference is per room. At compact width, same room stacks panel above conversation, never a second app. Panel scrolls with content or collapses; composer remains reachable above taskbar and keyboard. Expanded room split only when room content >= 960px; at 200% zoom reflow to one column.
 
-### Profiles
-C: fullscreen browser preferred daily driver; B: native tip drawing; A: Linux appliance, GitFS read-only mount, desktop git/IPFS; D: one APK, HOME/LEANBACK + LAUNCHER; W: fullscreen browser first, Explorer replacement lab only; gateway: relay, no UI product. Shared state and tokens, platform-specific presentation. No codebase split.
+## 2. Taskbar — open, minimize, restore
 
-## 2. Core flows
-### FL-01 First launch, standalone
-1. Initialize static host and preferences independently of optional services.
-2. General entry first launch: Welcome to clevos; primary Open SI Chat, secondary Explore Desktop. Explicit chat-first link skips welcome.
-3. Enter chosen surface immediately. Recommended subsequent default: Chat; expose startup Desktop/Chat/last workspace. No mandatory infrastructure wizard or chassis account.
-4. Return to chosen surface on subsequent ordinary launches; explicit route overrides. No automatic Home request.
+Single bottom strip, fixed in shell work area; 80px desktop, 88px compact, plus OS safe inset. 64px minimum task targets, 56px other actions. Left pins Console / Desktop / All apps; middle running tasks; right Notifications. A running pinned Console changes state in place, never duplicates. Every loaded shell app has a task record until explicitly closed. On narrow screens running entries scroll horizontally in an independently labeled region, with a visible “Open apps (n)” disclosure listing all tasks; pins and bell stay reachable. At 320px or large text, two rows within the same strip (pins + bell then running region), height grows rather than shrinking targets. Do not pretend native external app intents remain running unless lifecycle evidence is available.
 
-### FL-02 Device Home consent (v2)
-1. Standalone is already usable. Settings > Startup & Home > Set as Home, or dismissible contextual prompt.
-2. Explain what pressing Android Home changes, installed apps remain accessible, and how to reverse.
-3. Invoke system role picker/settings. Handle denied, unavailable, granted and changed externally; query actual role.
-4. Default Home landing recommendation: Desktop with prominent SI; allow explicit chat-first preference. Do not repeatedly prompt after denial. Provide Android Settings access and app drawer.
-
-### SI-01 Chat-first workday
-Launch fullscreen Chat → ask SI in existing Chat (CLI-style **or** natural language; SI classifies) → may send further asks while prior jobs still run (non-blocking console) → Desktop → Finder (last location/root) → locate file → Copy path/CID or open → SI Chat → same conversation if supported → Desktop → Finder retains position. No automatic transfer of local file contents. Future Send to SI requires supported interface and explicit selection/destination disclosure. Browser external fallback retains shell independently; no guarantee external browser conversation state matches iframe. Product copy: **SI**, never “AI.”
-
-### SI-02 Fullscreen and window
-Status SI Chat always fullscreen; desktop Chat tile focuses window on expanded screens and opens fullscreen on compact/TV. Expand window → fullscreen same host; Desktop/restore → prior desktop and geometry. Hide retains task, close dismisses presentation without signing out. If persistent host impossible, supported restoration, clear loading state; document limitation. No second chat stack.
-
-### WM-01 Shell workday
-Desktop → Finder → Notepad above Finder → drag/resize → hide to dock → SI fullscreen → Desktop → restore Notepad → toggle theme. Preserve task state and unsaved data when supported; app owns save/discard/cancel. Focus raises window; maximize fills work area, restore restores geometry; keep titlebar on-screen; resize respects minimum; Show Desktop hides presentation, doesn't kill tasks. Dock distinguishes focused/running/hidden/pinned; context menu Restore, Hide, Close, Pin. Phone/TV use fullscreen tasks, not miniature windows.
-
-### FS-01 IPFS pointer
-Finder opens `reference.pdf.ipfs.json` → validate schema/CID → check verified accessible cache → resolve via local Kubo first if enabled → remote configured provider if enabled → native viewer/download. Preserve pointer on failure. Invalid pointer: Inspect pointer. No provider: Settings or Retry. CID unavailable: Copy CID/Retry. IPFS off: no new resolution; independently accessible local content may remain usable (policy decision). Do not enable disabled remote or rewrite CID. Remote requests may disclose CID to provider. Binaries never committed to Git. GitFS mounted tree read-only; use Copy if permitted. Display intended filename with IPFS badge; raw pointer in details. Finder virtualized list; no full filesystem promise on browser. Locations: Workspace, Desktop, Tips, Recent, permitted Device files; optional IPFS advanced view.
-
-### ER-01 Chat recovery
-Connecting to SI → trusted origin-validated readiness handshake if supported → ready or timeout. Iframe load alone is not reliable proof of rendered content. Keep Open in browser available; unconfirmed timeout must not be described as confirmed embedding policy. Retry / Open in browser / Desktop. No X-Frame/CSP bypass. Production Chat until actual mesh history support. Offline history and inference are separate capabilities.
-
-### ER-02 Runtime recovery
-Per-slot error: replace failed slot only. Update failure: validate in isolation, retain last-good, show Recovered / View error / Retry. Hook failure: static recovered shell independent of the failed hook, with SI, Finder, Notepad, Settings only if independently reachable, Retry desktop, diagnostics, Disable live reload. Process death: restore task metadata where supported; apps own unsaved data. Offline web launch only guaranteed with locally cached host/assets; no fake local inference.
-
-### TV-01 Leanback first run
-Launch from TV launcher → SI receives focus → Select opens fullscreen Chat or Desktop → D-pad navigation → Back restores prior focus. Large targets, text, explicit focus, no hover controls or drag/resize. Device HOME role distinct from leanback launch; not all TVs support replacement. Remote-friendly input and escape from iframe focus; no mandatory phone pairing.
-
-## 3. Visual system
-Desktop hierarchy: clevos brand, SI Chat primary tile, supporting tiles, quiet status and task dock. Fullscreen SI: slim host chrome, clevos and Desktop visible, content entirely app-owned; no chassis prompt competing with actual Chat. Proposed brand mark is open C plus forward chevron; no claim it is existing approved logo. Slate/sky, crisp, low decoration. Wallpaper calm and contrast-safe with optional mesh topology. Use system UI and monospace for paths/CIDs/code. Tokens in `tokens/`; use semantic colors. UI spacing 4/8/12/16/24/32/48/64; radii 4/8/12/16; status 48px, dock 64px, touch targets >=48dp. Focus must be visible (2px offset), contrast verify WCAG AA before release, no color-only states, keyboard/D-pad logical traversal; respect reduced motion, system bars and keyboard insets. App surfaces adapt without host remount. Responsive: compact <600px, medium 600–1023px, expanded >=1024px; TV determined by input/device profile, not width. Desktop large display supports windows; tablet optional; phone and TV fullscreen.
-
-## 4. Component contracts
-| Pattern | States / behavior |
-|---|---|
-| Status bar | Wordmark, surface switch, clock, theme, consolidated status on compact |
-| SI entry | Primary accent; Open / Continue based on known state, not fabricated conversation state |
-| Tile | Available, Soon/stub, device unsupported; avoid dead-end empty windows |
-| Dock | Focused, running, hidden, pinned; text/accessible labels, indicators |
-| Window | Icon/title, dirty indicator, hide, maximize/restore, close, app content slot; hit targets |
-| Live | Off, Watching, Applying, Recovered |
-| IPFS | Off, Connecting, Local, Remote, Unavailable; configuration distinct from reachability |
-| Mesh | Off, Discovering, Connected, Disconnected; not evidence of inference |
-| SI | Connecting, Remote, Local mesh when actually supported, Unavailable |
-| Network | Online, Offline, Unknown |
-| Finder rows | filename, storage badge, git status, availability; keyboard selection and virtualized data |
-| Dialog | clear title, reason, primary recovery, secondary cancel; restore focus |
-| Error boundary | scope error, retain navigation, retry, diagnostics |
-
-Settings sections: Appearance (System/Light/Dark, wallpaper, motion); Startup & Home; SI & Fleet (Chat/console: CLI + natural language, SI classifies; non-blocking concurrent jobs — not a wait-for-reply REPL; mesh + SI routine-cache chips when verified — see `docs/CHAT.md`, `docs/SI_ROUTINE_CACHE.md`; product copy: SI not “AI”); Files & IPFS; Developer; About clevos. Theme changes immediately in chassis; notify hosted apps only via supported contract, never inject CSS into remote Chat. IPFS master/local/remote default on, master preserves child choices, child disabled when master off. Runtime statuses separate. Kubo missing does not prevent startup. All apps stub v0; v2 drawer includes Workspace apps and permitted launchable Device apps. Notepad is native/WASM; Movies native players; Finder virtualized; CleverScript orchestrates only.
-
-## 5. Screen inventory
-| ID | Screen/state | Phase |
+| State | Visual | Activation |
 |---|---|---|
-| S01 | Welcome | v0 |
-| S02 | Desktop | v0 |
-| S03 | Fullscreen SI | v0 |
-| S04 | Windowed SI | v0 |
-| S05 | Generic window chrome | v0 |
-| S06 | Dock / tasks | v0 |
-| S07 | Finder workspace | v0 |
-| S08 | Finder file details | v0 |
-| S09 | IPFS resolution / error | v0 |
-| S10 | Notepad host | v0 |
-| S11 | Movies host | v0 |
-| S12 | All apps stub | v0 |
-| S13–S19 | Settings index, appearance, startup, IPFS, SI/fleet, developer, about | v0 |
-| S20 | Status popover | v0 |
-| S21 | Chat recovery | v0 |
-| S22–S24 | Tip error, live reload recovery, static recovered shell | v0 |
-| S25–S26 | Android fullscreen task / file access | v1 |
-| S27–S29 | Home consent, role management, device apps | v2 |
-| S30–S31 | TV first run / focus workspace | v2 |
+| Pinned, not open | icon + name + pin label/icon | open app |
+| Focused | accent border, strong bottom rule, “Active” | keep focused (no accidental hide) |
+| Running visible, unfocused | neutral surface + “Open” | raise/focus |
+| Minimized or Desktop-hidden | outlined marker + “Minimized” or “Hidden” | restore and focus |
+| Closed | remove unpinned entry; pin remains | opens new task |
 
-## 6. Copy deck
-See `copy-deck.json` for implementation strings. Brand always clevos. Use SI Chat label for navigation; Clevertree Chat inside host attribution only. Explain cause only if known, use action verbs. No fictional status.
+Notepad path: Desktop > Notepad > type a note > Minimize (not Close) > Desktop or previous visible task; Notepad remains with “Minimized” > click task entry > same note and bounds > close asks app to Save / Discard / Cancel if dirty. Desktop hides presentations without changing each task's prior bounds or closing any. Other open apps remain discoverable; focus is unique. Restore does not relaunch unless process is lost; in that case say “Reopening Notepad” and restore only recoverable state. No guarantee of unsaved content after process death. Context menu optional: Restore, Minimize, Close; all actions available without right click. Taskbar button labels include app and state; announcement on minimize/restore; focus returns to task entry on minimize and to title/content on restore. Keyboard Tab and Enter/Space; Esc closes overlays; no hover-only controls. Multiple instances if supported appear separately with distinct document titles; grouping later.
 
-## 7. Ranked open questions
-1. Critical: exact embeddable production Chat entry route; readiness and identity integration.
-2. Critical: host persistence, session/draft restoration and browser/native lifecycle.
-3. High: first-launch general entry choice vs immediate SI (recommend choice only general entry).
-4. High: supported file-to-SI sharing, explicit privacy boundaries.
-5. High: fleet memory scope, history permissions/retention vs inference cache.
-6. High: cached file access with IPFS master off (recommend independently accessible files allowed).
-7. Medium: default device Home landing (recommend Desktop, opt-in SI).
-8. Medium: pointer display naming (recommend intended filename + inspect raw).
-9. Medium: persisted workspace metadata vs app-owned document data.
-10. Lower: on-demand SI panels only after continuity works.
+## 3. First-run Console and jobs
 
-## 8. Release phases and acceptance
-**v0 Web C:** shared surfaces and route equivalence, window management/dock, responsive compact, light/dark, startup preference, Finder pointer recovery, live reload containment, static fallback, Chat external recovery; no false fleet capability. Acceptance: SI/Desktop one action each; preserve tasks on switch; no silent unsaved loss; failed tip doesn't break shell; pointer survives resolution failure; iframe never strands user.
+Fresh install reads bundled default `panel.md` (see file). The live file is local and writable only via authorized local MCP; exact widget placeholder syntax is proposed and must map to existing room renderer allowlist. Expanded view left SI panel (320–440px, preferred 360), right transcript/composer; no extra sidebars. Room header identifies local context even when panel hidden. Panel has “Hide SI panel” and the same header exposes “Show SI panel” afterward. Hide retains content and drafts. Panel file changes update in place, preserve scroll/focus, announce meaningful changes only. If missing or malformed use bundled read-only welcome and display a recovery action. No remote widget loading, arbitrary scripts, HTML or local file URLs. 
 
-**v1 Android standalone:** one APK clevos, shared tip host, launcher shortcut, adaptive fullscreen task, lifecycle, Back, keyboard/insets, permitted document picker/native playback, touch accessibility, verify WebView auth/embedding and fallback. Acceptance: process recreation restores metadata where supported, no false local file access, root Back normal, SI/desktop always reachable.
+User types plain language or CLI-style text (e.g., `uptime`). SI classifies intent and returns a message or a job chip. Queued → Working → Waiting for your approval (if consequential) → Finished / Failed / Cancelled / Interrupted. Composer never locks for a job; correlation ID associates replies, cards and notices. Approval states show action, scope, consequence and explicit Approve / Cancel; approval binds tool + arguments + host + expiry and is enforced server-side, not by chat text. Read-only tools may run under current authorization; both human and bot use the same MCP policy. No shell bypass or fleet tool invocation of local MCP. Cancellation only shown if supported; reconnect reconciles jobs instead of duplicating them. Unknown outcome says “Check whether this finished before trying again.”
 
-**v2 HOME/TV:** opt-in system Home role only after the Profile D Shell transition gate is green ([`docs/PROFILE_D_ANDROID.md`](../../../../docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict)). Requires a **native** installed-apps drawer (tip All-apps stub does not count), always-reachable All apps from dock/Desktop, Android Settings escape hatch, reversible Home with OEM launcher still installed, truthful Home-role reporting, recovery Home (All apps + Settings + retry if tip/WebView fails), correct package visibility, accurate consent copy, QuizGate Accessibility coexistence after install/Home trial, and a written daily-apps QA matrix on the target tablet (SM-X210). TV: leanback entry, D-pad focus/Back, OEM support checks. Acceptance: declined consent does not restrict standalone; role accurately reported; failure still provides essentials; every matrix app launches from the device drawer; all visible essential actions D-pad reachable on TV. **Until the gate is green, tablet Home yes-verdict = no.**
+Connection states: Connecting to this computer / Connected to this computer / Cannot connect to this computer / Reconnecting. Offline Internet alone does not prove local IRC unavailable or SI processing available. No local transport on a device: clear “Console is not available on this device yet” + Settings / Retry, never silently fall back to fleet. No automatic re-send on failure. Fleet Chat inherits the existing room UI, badge and connection states, and has no local widgets or host-action affordances. Local context does not imply Internet-free SI inference; disclose actual processing capability separately if known.
 
+## 4. Notifications and tray
 
-**Defer:** persistent side panels, local mesh history and inference, cross-device state sync, semantic file search, automated SI file actions, broad tip marketplace, Linux appliance onboarding, Windows shell replacement. Track time to SI, successful restoration and recovery without inspecting message contents.
+Bell opens an anchored panel on desktop, a full-width sheet above taskbar on compact. Header Notifications and Close; unread count is a number plus accessible label. Rows: icon + title + plain description + time + “New” if unread + explicit destination button + Dismiss. Opening panel does not mark all read. Opening a row or Mark as read changes read state; dismiss removes from list, optionally undo via polite status. Empty: “You're all caught up.” No alerts for every transient job update; completion, actionable failure, update available. Deduplicate by stable event ID. Deep-link to exact Console job or Settings section; if gone, show safe destination and “This item is no longer available.” No focus stealing, forced modal, or auto-open. Critical confirmation stays in Console; notification may point there but cannot approve. New notices polite, critical current-context errors assertive only when necessary. Time localized, absolute date accessible. Keep unread until explicit read/dismiss; proposed local retention 30 days for read notices, no auto-delete unread in MVP. No cross-bus content in notice payload without consent.
 
-## 9. Host contract and safeguards
-Platform adapter → shared host → CleverScript chassis → embedded Chat/specialized native apps → shared service adapters. Proposed events: host activate/setAppearance/restoreContext/shareFileReference (future); Chat ready/contextChanged/requestExternalOpen/requestDesktop (optional). Validate origins and message schemas; no secrets, tokens, document contents or messages in generic workspace state. Capabilities reflect runtime reality. See implementation JSON and TypeScript. This kit's prototype is offline and simulated, not connected to the production Chat service, native editors, IPFS, Android or fleet.
+In-shell status: connection state belongs to room header; Settings owns service details and updates; top chrome only brand and optional clock. Native `clevos-tray` belongs to host OS and may surface update alerts independently; same update event ID where integration exists, no invented Android shade. In-shell dismissal does not imply OS tray dismissal; if parity bridge unavailable both remain independent. Native alert opens authorized Settings route, not an automatic install. Android notifications remain OS-owned and Profile D recovery/QuizGate boundaries remain intact.
+
+## 5. Local system info
+
+Each metric has icon/compact chip/card variants; icon-only requires accessible name and is not the default. Default panel summary plus CPU, memory, disk; “Show more system details” opens local expanded health view in the same room. Gallery includes load, battery and network. Values always labeled with unit and sampling time; no invented health thresholds. CPU usage %, load 1/5/15 minute averages with core count if supplied, memory used/total, disk available/total for named local volume, battery % and charging, network connection state (not assumed Internet reachability). Loading “Checking…”, stale “Last checked [time]” plus cached local value, unsupported “Not available on this device”, error “Couldn't read this information” + Retry. Off-host is checked before reading data/cache: “Only on this computer” with no value, timestamp, cached value or retry that accesses peer. Never fetch peer stats, forward metric payloads, include values in fleet transcript or sync panel.md to fleet. Markdown widgets allowlisted by trusted renderer, not by message author. Local context derives from verified host binding and room transport; fail closed if unknown. No hardware widgets on desktop wallpaper in v2. Sample data in mockups is explicitly illustrative.
+
+## 6. Screen inventory / annotations
+
+| ID | Screen | Brief and behavior | Responsive |
+|---|---|---|---|
+| A | Desktop | existing Horizon wallpaper, clevos mark, primary Console tile with “Talk to this computer”; other large labeled tiles; no stats | 2 columns compact, 3–5 wide |
+| B1–B4 | Taskbar | Notepad open, minimized, multiple apps, restore; stable task entries and distinct labels | running disclosure at compact, fixed strip |
+| C1–C4 | Notifications | populated (update, finished, error), empty, read and dismiss, deep links | anchored panel / sheet |
+| D | Console | same room UI; local badge, SI panel open, transcript, job chips, composer | stack/collapse panel; composer reachable |
+| E | Chat | same room UI with Fleet badge, people and fleet SI; panel contains room welcome only | same breakpoints |
+| F | Status/tray | shell connection/notification vs host tray diagram, Settings update route | no second native shade |
+| G | Widget gallery | six local metrics in icon/chip/card variants and all unavailable states | wrapping cards |
+| H | Fresh Console | exact panel.md outline and no fake conversation, suggested questions | same room; accessible panel toggle |
+
+Every mockup supports dark/light. The browser prototype has a scenario selector outside the shell for inspection; not a product control. Supporting apps are illustrative placeholders, not redesigned internals.
+
+## 7. Accessibility and token delta
+
+Preserve v1 colors except new strong functional border token (light #64748B, dark #8293AA). v1 body 16 → 20px, small 14 → 18, xs 12 → 16, heading 24 → 28, hero 48 → 40 for less vertical dominance. System stack and mono unchanged. Line height 1.5 body / 1.25 headings. Dock 64 → taskbar 80 (compact 88); touch 48 → 56, task targets 64; status 48 → 56; icon 24 → 28, tile 40 → 48. SI panel 320/360/440; 3px focus ring + 3px offset. Preserve radii, spacing and elevation; reduce motion 180 → 140ms and honor reduced motion. Use solid surfaces behind text and controls, not wallpaper transparency. 4.5:1 minimum normal text, 3:1 meaningful graphics and control boundaries; aim 7:1 primary body text. Support browser zoom 200%, text scale, forced colors, keyboard, screen reader, D-pad and touch; no clipped labels or keyboard-obscured composer. Test actual Chat iframe focus bridge and native insets; the mockup alone cannot establish accessibility compliance.
+
+## 8. Phased MVP
+
+1. Visual kit now: preserve brand, adopt taskbar, two clearly labeled rooms, first-run panel, notices, widget state gallery and copy. Validate with older/low-vision users: find Console, minimize/restore Notepad, open completion notice, distinguish fleet from local. Target unassisted completion, no lost tasks or accidental close.
+2. Shell MVP: task registry and keyboard focus, room adapter and lifecycle, notification list/deep links, accessibility tests. Keep Profile D HOME/TV gate blocked pending existing validation.
+3. Local runtime MVP: package and configure loopback Ergo, authenticated private channel, local bot and MCP permissions, local Markdown renderer/allowlist, reconnection/job reconciliation and real metrics. Do not label connected or local until verified. Native tray event bridge optional after in-shell behavior.
+4. Later: opt-in wallpaper/app embeds (never default), more widgets, grouping, tray parity and optional remote fleet work not involving host-affinity violations.
+
+## 9. Remaining product judgments
+
+- Default startup Desktop with prominent Console versus opening Console immediately after install; recommended Desktop for recognition, test with target users. Console remains first pin either way.
+- Panel reopen preference after first use: recommend remember visibility per local room; first fresh open always expanded.
+- Notification retention and read/dismiss cross-device behavior: recommend local-only 30-day read retention, no sync until explicit policy.
+- Whether compact running-app disclosure is always visible or only under overflow: recommend always visible when tasks exist; test large text.
+
+No unresolved architectural alternatives: shared room UI, local Ergo vs fleet IRC, MCP-only host actions, strict local affinity, no wallpaper stats, no compositor and native tray separation are locked.

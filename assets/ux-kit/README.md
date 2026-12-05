@@ -1,11 +1,11 @@
-# clevos — complete UX kit
+# clevos — UX kit (v2 evolution)
 
-Design proposal for the single clevos product, based on the supplied chassis specification. No external fonts, stock images or proprietary icon libraries are included. All SVG art and wallpapers were generated for this kit. The proposed logo is not an approved existing brand mark.
+**clevos** = **CleverTree OS**. Kit v2 adds Console (local IRC), taskbar, notifications, and local-only sysinfo widgets. Slate/sky brand language retained.
 
 ## Start here
-- Open `index.html` for the asset and screen gallery.
-- Open `prototype/index.html` in a browser to explore the interactive chassis. If your browser restricts local files, run `python3 -m http.server 8000` from this folder, then visit `http://localhost:8000/`.
-- Read `spec/UX-SPEC.md` for the full IA, flows, screen inventory, behavior, accessibility, recovery and phases.
+- Open `index.html` (v2 gallery) or `index-v2.html`.
+- Read `spec/UX-SPEC.md` (v2) · default Console SI notes in `console/panel.md` / `spec/panel.md`.
+- Open `prototype/index.html` for the older interactive chassis if needed.
 - Use `spec/copy-deck.json` for UI text, `tokens/tokens.json` and `tokens/tokens.css` for theming, and `implementation/` for proposed integration metadata and workspace state.
 
 ## Asset inventory

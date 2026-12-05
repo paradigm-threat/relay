@@ -1,84 +1,114 @@
 {
-  "brand": {
-    "name": "clevos",
-    "tagline": "The lean SI desktop.",
-    "welcome": "Your SI workspace, ready when you are.",
-    "chat": "SI Chat",
-    "desktop": "Desktop",
-    "continue": "Continue your conversation.",
-    "apps": "All apps"
+  "identity": {
+    "brand": "clevos",
+    "expanded": "Clevertree Operating System",
+    "intelligence": "SI"
   },
-  "firstLaunch": {
+  "desktop": {
     "title": "Welcome to clevos",
-    "primary": "Open SI Chat",
-    "secondary": "Explore Desktop",
-    "hint": "Change your startup preference anytime in Settings."
+    "intro": "Choose an app to get started.",
+    "console": "Talk to this computer",
+    "chat": "Talk to people / fleet",
+    "notepad": "Write a note",
+    "finder": "Find your files",
+    "settings": "Change your settings",
+    "movies": "Watch movies"
   },
-  "finder": {
-    "empty": "This folder is empty.",
-    "emptyBody": "Files added here will appear in your workspace.",
-    "noResults": "No matching files.",
-    "readOnly": "Files in this mounted tree cannot be changed here.",
-    "noRecent": "Nothing opened yet.",
-    "soon": "More apps are coming.",
-    "unavailable": "This app is not supported on this device yet.",
-    "appError": "App could not open. Your other apps are still running.",
-    "unsaved": "Save your changes?",
-    "save": "Save",
-    "discard": "Discard",
-    "cancel": "Cancel"
+  "taskbar": {
+    "pins": [
+      "Console",
+      "Desktop",
+      "All apps"
+    ],
+    "states": [
+      "Pinned",
+      "Active",
+      "Open",
+      "Minimized",
+      "Hidden"
+    ],
+    "openApps": "Open apps ({count})",
+    "minimize": "{app} minimized. Restore from the taskbar.",
+    "restore": "{app} restored.",
+    "desktop": "Desktop. Open apps are still on the taskbar.",
+    "close": "Close {app}",
+    "unsaved": "Save your changes before closing?",
+    "actions": [
+      "Save and close",
+      "Discard",
+      "Cancel"
+    ]
   },
-  "chat": {
-    "connecting": "Connecting to SI…",
-    "timeout": "Chat is taking longer than expected.",
-    "blocked": "Chat cannot open inside clevos.",
-    "fallback": "You can continue using Clevertree Chat in your browser.",
-    "openBrowser": "Open in browser",
-    "retry": "Retry connection",
-    "offline": "You are offline. Locally available tools can still be used.",
-    "unavailable": "SI is unavailable.",
-    "meshOff": "Fleet mesh is off.",
-    "meshDisconnected": "No fleet connection.",
-    "history": "Local history available.",
-    "inferenceUnavailable": "SI processing unavailable."
+  "room": {
+    "local": "This computer",
+    "fleet": "Fleet",
+    "localDescription": "Private local room",
+    "fleetDescription": "Shared fleet room",
+    "localComposer": "Talk to this computer",
+    "fleetComposer": "Message the fleet",
+    "send": "Send",
+    "hide": "Hide SI panel",
+    "show": "Show SI panel",
+    "connecting": "Connecting to this computer",
+    "connected": "Connected to this computer",
+    "offline": "Cannot connect to this computer",
+    "retry": "Try again",
+    "reconnecting": "Reconnecting",
+    "unsupported": "Console is not available on this device yet",
+    "fleetOffline": "Could not connect to fleet",
+    "localOnly": "Only on this computer",
+    "draft": "Your message is still here. Try again when connected."
   },
-  "ipfs": {
-    "master": "Enable IPFS",
-    "masterDescription": "Resolve content-addressed files from their references.",
-    "local": "Local IPFS",
-    "localDescription": "Use an available local Kubo node.",
-    "remote": "Remote IPFS",
-    "remoteDescription": "Use configured remote providers when needed.",
-    "off": "IPFS is off. The file reference is still available.",
-    "missingKubo": "Local IPFS node not detected.",
-    "locating": "Locating content…",
-    "retrieving": "Retrieving content…",
-    "notFound": "This content could not be found through your enabled providers.",
-    "invalid": "This IPFS reference is invalid.",
-    "storage": "Pointer in Git. Content in IPFS.",
-    "disclosure": "Remote requests may disclose content IDs to your provider.",
-    "copy": "Copy CID",
-    "inspect": "Inspect pointer"
+  "jobs": {
+    "queued": "Waiting to start",
+    "running": "Working",
+    "approval": "Waiting for your approval",
+    "approvalDetail": "Review what will change on this computer before you approve.",
+    "approve": "Approve",
+    "cancel": "Cancel",
+    "completed": "Finished",
+    "failed": "Could not finish",
+    "cancelled": "Cancelled",
+    "interrupted": "Check whether this finished before trying again."
   },
-  "home": {
-    "title": "Make clevos your Home",
-    "body": "Open your SI workspace whenever you press Home on your device. Your installed Android apps remain available, and you can switch back to your previous Home app at any time in Android Settings.",
-    "primary": "Set as Home",
-    "secondary": "Not now",
-    "granted": "clevos is your Home app.",
-    "declined": "Your current Home app has not changed.",
-    "unavailable": "Home replacement is not supported on this device.",
-    "manage": "Change default Home app"
+  "notifications": {
+    "title": "Notifications",
+    "new": "New",
+    "count": "{count} unread",
+    "empty": "You’re all caught up.",
+    "emptyDetail": "New notifications will appear here.",
+    "markRead": "Mark as read",
+    "dismiss": "Dismiss",
+    "update": "An update is available",
+    "updateDetail": "A new version of clevos is ready to review.",
+    "updateAction": "Review update",
+    "job": "Your system check finished",
+    "jobDetail": "SI has posted the results in Console.",
+    "jobAction": "Open result",
+    "error": "Could not connect to fleet",
+    "errorAction": "Check connection",
+    "missing": "This item is no longer available."
   },
-  "runtime": {
-    "watching": "Live reload is active.",
-    "applying": "Applying changes…",
-    "updated": "Desktop updated.",
-    "failed": "Update could not be applied.",
-    "lastGood": "Your previous working version is still running.",
-    "recovered": "Recovered shell",
-    "recoveredBody": "The desktop script could not start. Essential tools are still available.",
-    "diagnostics": "View diagnostics",
-    "retry": "Retry desktop"
+  "sysinfo": {
+    "loading": "Checking…",
+    "stale": "Last checked {time}",
+    "unsupported": "Not available on this device",
+    "error": "Could not read this information",
+    "offHost": "Only on this computer",
+    "retry": "Retry",
+    "more": "Show more system details",
+    "labels": [
+      "CPU",
+      "Load",
+      "Memory",
+      "Disk",
+      "Battery",
+      "Network"
+    ]
+  },
+  "panel": {
+    "missing": "Could not open the SI panel. Showing the original welcome instead.",
+    "recover": "Restore welcome panel",
+    "privacy": "Local system details are not shared with fleet rooms."
   }
 }

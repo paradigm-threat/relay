@@ -1,0 +1,13 @@
+goal,name,trace,required evidence,status,tester,evidence
+1,Native device drawer,S29 S33 DA-01,"Eligible primary-user launcher inventory, launch evidence",NOT VERIFIED,,
+2,All apps reachable,S25 S32 SI-01-D,One action from unlocked surfaces and WebView failure,NOT VERIFIED,,
+3,Settings escape,S35 S37 S32,Android Settings without ADB,NOT VERIFIED,,
+4,Opt-in Home,S27 FL-02-D HR-01/02,System picker grant/deny,NOT VERIFIED,,
+5,Reversible Home,S54 ER-03-D,OEM Home restored under 60s,NOT VERIFIED,,
+6,Role truthfulness,S28 S45 HR-03,Actual role grant/deny/external change,NOT VERIFIED,,
+7,QuizGate coexistence,S46 S47 QG-01/02/03,install → ensure_a11y → open Hard quiz → open drawer; bind/drop/unlock tests,NOT VERIFIED,,
+8,Daily apps QA,daily-apps-sm-x210.csv,Execute seeded rows with evidence,NOT VERIFIED,,
+9,Native Recovery Home,S32 S49 ER-03/04-D,WebView dead/offline; apps/settings/retry,NOT VERIFIED,,
+10,Package visibility,S34 S51,Manifest/policy review and inventory comparison,NOT VERIFIED,,
+11,Copy accuracy,S27 S37 S54,Concrete paths and labels validated,NOT VERIFIED,,
+12,Go/no-go,Release control,Goals 1–11 pass; sign-off recorded,NOT VERIFIED,,

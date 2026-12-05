@@ -1,0 +1,31 @@
+id,screen,phase
+S25,Android fullscreen task host,v1
+S26,Android file permission,v1
+S27,Home consent,v2 blocked
+S28,Verified Home role management,v1 status / v2 blocked
+S29,Native device app drawer,v1
+S30,TV first launch,v2 blocked
+S31,TV focus workspace,v2 blocked
+S32,Native Recovery Home,v1
+S33,Drawer list density,v1
+S34,Drawer loading/empty/incomplete,v1
+S35,Native Settings index,v1
+S36,Appearance,v1
+S37,Startup & Home,v1 / v2 blocked
+S38,SI & Fleet,v1
+S39,Files & IPFS,v1
+S40,Apps & drawer,v1
+S41,Notifications,v1
+S42,Display & multitasking,v1
+S43,Developer,v1
+S44,About clevos,v1
+S45,Home role changed banner,v1
+S46,QuizGate parent state,v1 integration
+S47,Hard-lock coexistence,v2 blocked
+S48,Native TV drawer,v2 blocked
+S49,TV Recovery Home,v2 blocked
+S50,App launch failure,v1
+S51,Package visibility help,v1
+S52,Native task switcher,v1
+S53,Native diagnostics,v1
+S54,Reverse Home help,v1 / v2 blocked
