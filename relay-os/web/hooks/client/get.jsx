@@ -231,7 +231,6 @@ function wmCmd(msg) {
 }
 
 function readWmWins() {
-  // Prefer data-clevos-wm-wins (CS string). Do not .push — CleverScript forbids it.
   var raw = ''
   if (
     document &&
@@ -241,35 +240,12 @@ function readWmWins() {
     var attr = document.documentElement.getAttribute('data-clevos-wm-wins')
     if (attr) raw = attr
   }
-  try {
-    if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-      document.documentElement.setAttribute('data-clevos-debug-raw', raw ? str(raw.length) : 'empty')
-    }
-  } catch (e0) {}
-  if (!raw || raw === '[]') {
-    return []
-  }
+  if (!raw || raw === '[]') return []
   try {
     var data = JSON.parse(raw)
-    try {
-      if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-        document.documentElement.setAttribute(
-          'data-clevos-debug-parse',
-          data ? str(data.length) : 'null'
-        )
-      }
-    } catch (e1) {}
-    if (!data || !(data.length >= 0)) {
-      return []
-    }
+    if (!data || !(data.length >= 0)) return []
     return data
-  } catch (e) {
-    try {
-      if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-        document.documentElement.setAttribute('data-clevos-debug-err', field(e, 'message') || 'parse')
-      }
-    } catch (e3) {}
-  }
+  } catch (e) {}
   return []
 }
 
@@ -445,11 +421,6 @@ export default function ClevosShell() {
       }
       if (!rawPoll) rawPoll = '[]'
       setWinsJson(rawPoll)
-      try {
-        if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-          document.documentElement.setAttribute('data-clevos-debug-wins', str(rawPoll.length))
-        }
-      } catch (e2) {}
       if (
         document &&
         document.documentElement &&

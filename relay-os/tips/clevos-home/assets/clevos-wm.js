@@ -84,6 +84,72 @@
     return Math.max(min, Math.min(max, n))
   }
 
+
+  var PIN_IDS = { console: 1, home: 1, apps: 1 }
+
+  function syncTaskbarRunning() {
+    var bar = document.querySelector('.cv-taskbar')
+    if (!bar) return
+    var slot = bar.querySelector('.cv-taskbar-running')
+    if (!slot) return
+    var wins = list()
+    var html = []
+    var n = 0
+    for (var i = 0; i < wins.length; i++) {
+      var w = wins[i]
+      if (!w || !w.id || PIN_IDS[w.id]) continue
+      n++
+      var min = !!w.minimized
+      var focused = !!w.focused && !min
+      var stateLabel = min ? 'Minimized' : focused ? 'Active' : 'Open'
+      var cls = 'cv-taskbar-btn cv-taskbar-task inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-100 bg-transparent border-0 cursor-pointer'
+      if (focused) cls += ' is-focused'
+      else if (min) cls += ' is-min'
+      else cls += ' is-open'
+      var icon = w.icon
+        ? '<img src="' + String(w.icon).replace(/"/g, '') + '" alt="" width="28" height="28" />'
+        : ''
+      html.push(
+        '<button type="button" class="' +
+          cls +
+          '" data-clevos-win-id="' +
+          String(w.id).replace(/"/g, '') +
+          '" title="' +
+          stateLabel +
+          ' — ' +
+          String(w.title || w.id).replace(/"/g, '') +
+          '" aria-label="' +
+          String(w.title || w.id).replace(/"/g, '') +
+          ', ' +
+          stateLabel +
+          '">' +
+          icon +
+          '<span>' +
+          String(w.title || w.id).replace(/</g, '') +
+          '</span><span class="cv-taskbar-state text-xs text-slate-400">' +
+          stateLabel +
+          '</span></button>'
+      )
+    }
+    slot.setAttribute('aria-label', 'Open apps (' + n + ')')
+    var next = html.join('')
+    if (slot.getAttribute('data-clevos-wm-running-html') === next) return
+    slot.setAttribute('data-clevos-wm-running-html', next)
+    slot.innerHTML = next
+    var buttons = slot.querySelectorAll('[data-clevos-win-id]')
+    for (var b = 0; b < buttons.length; b++) {
+      ;(function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault()
+          var id = btn.getAttribute('data-clevos-win-id')
+          if (!id || !windows[id]) return
+          if (windows[id].el.classList.contains('is-minimized')) restore(id)
+          else focus(id)
+        })
+      })(buttons[b])
+    }
+  }
+
   function emit() {
     document.dispatchEvent(new CustomEvent('clevos:wm', { detail: { windows: list() } }))
     // CleverScript cannot hear CustomEvent (document.addEventListener is a stub) and
@@ -91,6 +157,9 @@
     try {
       document.documentElement.setAttribute('data-clevos-wm-wins', JSON.stringify(list()))
     } catch (e) {}
+    try {
+      syncTaskbarRunning()
+    } catch (e2) {}
   }
 
   /** Tip dir URLs (`/finder/`) return JSON listings; iframe needs real HTML. */
@@ -694,6 +763,14 @@
   }
 
   bindCsBridge()
+  try {
+    syncTaskbarRunning()
+    setInterval(function () {
+      try {
+        syncTaskbarRunning()
+      } catch (e) {}
+    }, 400)
+  } catch (e) {}
 })()
 
 /* embed mode for app pages loaded in iframes */
