@@ -176,11 +176,50 @@
     }
   }
 
+  function postToWindow(id, message) {
+    var w = windows[id]
+    if (!w || message == null) return false
+    var iframe = w.el.querySelector('iframe')
+    if (!iframe || !iframe.contentWindow) return false
+    try {
+      iframe.contentWindow.postMessage(message, '*')
+      return true
+    } catch (e) {
+      return false
+    }
+  }
+
+  function navigateWindow(id, href) {
+    var w = windows[id]
+    if (!w || !href) return false
+    var iframe = w.el.querySelector('iframe')
+    if (!iframe) return false
+    var embed = href.indexOf('http') === 0 && href.indexOf(location.origin) !== 0
+    var frameSrc = embed ? href : embedFrameSrc(href)
+    w.href = href
+    iframe.src = frameSrc
+    return true
+  }
+
   function open(opts) {
     opts = opts || {}
     var id = opts.id || 'win-' + Date.now()
     if (windows[id]) {
       focus(id)
+      if (opts.navigate && opts.href) navigateWindow(id, opts.href)
+      if (opts.message) {
+        // Delay so a navigated iframe can attach listeners; also covers already-loaded case.
+        var msg = opts.message
+        setTimeout(function () {
+          postToWindow(id, msg)
+        }, opts.navigate ? 120 : 0)
+      }
+      if (opts.title) {
+        windows[id].title = opts.title
+        var titleEl = $('.cv-win-title', windows[id].el)
+        if (titleEl) titleEl.textContent = opts.title
+        windows[id].el.setAttribute('aria-label', opts.title)
+      }
       return windows[id]
     }
 
@@ -491,6 +530,8 @@
     list: list,
     dismissFocused: dismissFocused,
     focusedId: focusedId,
+    postToWindow: postToWindow,
+    navigateWindow: navigateWindow,
   }
 
   /**
