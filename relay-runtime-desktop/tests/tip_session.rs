@@ -209,6 +209,26 @@ fn state_rerenders_never_reset_the_session() {
 }
 
 #[test]
+fn error_panel_paints_visible_text_on_the_desktop_surface() {
+    use relay_runtime_desktop::layout::build_layout;
+    use relay_runtime_desktop::paint::Painter;
+    use taffy::prelude::Size;
+
+    let mut s = session("export default function Shell() {\n  return <div>{</div>\n}\n", &[]);
+    s.start();
+    let layout = build_layout(s.view().unwrap().clone(), Size { width: 800.0, height: 600.0 });
+    let mut pixmap = tiny_skia::Pixmap::new(800, 600).unwrap();
+    Painter::default().paint_layout(&mut pixmap, &layout);
+
+    let px = pixmap.pixels();
+    let panel_bg = px.iter().filter(|p| (p.red(), p.green(), p.blue()) == (0x2a, 0x0f, 0x0f)).count();
+    // Panel text is light red/pink on the dark panel: high red, clearly brighter than the background.
+    let glyph = px.iter().filter(|p| p.red() > 0xc0 && p.green() > 0x70 && p.green() < 0xe0 && p.blue() < 0xe0).count();
+    assert!(panel_bg > 2_000, "panel background must be painted, got {panel_bg}");
+    assert!(glyph > 200, "panel text must be painted, got {glyph} glyph pixels");
+}
+
+#[test]
 fn verify_reports_contained_slots() {
     let shell = "import Dock from 'Dock.jsx'\nexport default function Shell() {\n  return <div>shell<Dock /></div>\n}\n";
     let modules = HashMap::from([("Dock.jsx".to_string(), "export default function Dock( {\n".to_string())]);
