@@ -80,16 +80,74 @@
     if (remote) remote.addEventListener('change', sync)
   }
 
+  function mcpBase() {
+    try {
+      var q = new URLSearchParams(location.search).get('mcp')
+      if (q) return q.replace(/\/$/, '')
+      var ls = localStorage.getItem('clevosMcpBase')
+      if (ls) return ls.replace(/\/$/, '')
+    } catch (e) {}
+    return 'http://127.0.0.1:8080'
+  }
+
+  function setChip(root, key, text, ok) {
+    var el = root.querySelector('[data-si-chip="' + key + '"]')
+    if (!el) return
+    el.textContent = text
+    el.classList.toggle('si-chip-hit', !!ok)
+    el.classList.toggle('si-chip-miss', !ok)
+  }
+
+  function bindSiFleet(root) {
+    root = root || document
+    var host = root.querySelector('#si-fleet-chips')
+    if (!host) return
+    var base = mcpBase()
+    fetch(base + '/api/mcp/clevos-os?health=1', { credentials: 'omit' })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          return { ok: r.ok, j: j }
+        })
+      })
+      .then(function (res) {
+        if (!res.ok || !res.j || res.j.mcpEnabled !== true) {
+          setChip(root, 'mcp', 'SI MCP: unreachable', false)
+          setChip(root, 'cache', 'SI cache: unknown', false)
+          setChip(root, 'fleet', 'Fleet arm: unknown', false)
+          return
+        }
+        setChip(root, 'mcp', 'SI MCP: ok', true)
+        var armed = res.j.cacheArmed === true
+        var seeds = res.j.seedCount != null ? res.j.seedCount : '?'
+        setChip(
+          root,
+          'cache',
+          armed ? 'SI cache: armed (' + seeds + ' seed)' : 'SI cache: off',
+          armed
+        )
+        var fleet = res.j.fleetArmed === true
+        setChip(root, 'fleet', fleet ? 'Fleet arm: on' : 'Fleet arm: local-only', fleet)
+      })
+      .catch(function () {
+        setChip(root, 'mcp', 'SI MCP: unreachable', false)
+        setChip(root, 'cache', 'SI cache: unknown', false)
+        setChip(root, 'fleet', 'Fleet arm: unknown', false)
+      })
+  }
+
   global.clevosSettings = {
     keys: KEYS,
     getIpfsPrefs: getIpfsPrefs,
     setIpfsPrefs: setIpfsPrefs,
     bindForm: bindForm,
+    bindSiFleet: bindSiFleet,
+    mcpBase: mcpBase,
   }
 
   if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', function () {
       bindForm(document)
+      bindSiFleet(document)
     })
   }
 })(typeof window !== 'undefined' ? window : globalThis)
