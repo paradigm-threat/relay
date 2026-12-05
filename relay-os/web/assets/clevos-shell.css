@@ -44,9 +44,9 @@ a {
   justify-content: space-between;
   gap: var(--cv-space-12);
   padding: var(--cv-space-8) var(--cv-space-16);
-  background: color-mix(in srgb, var(--cv-surface) 88%, transparent);
-  border-bottom: 1px solid var(--cv-border);
-  backdrop-filter: blur(8px);
+  /* Opaque by default — glass headers hide title text over desktop chrome */
+  background: var(--cv-surface-raised, #233247);
+  border-bottom: 1px solid var(--cv-border, #334155);
   min-height: 44px;
 }
 
@@ -267,10 +267,9 @@ a {
   gap: var(--cv-space-8);
   min-height: var(--cv-taskbar-height, 80px);
   padding: var(--cv-space-12) var(--cv-space-16);
-  background: color-mix(in srgb, var(--cv-surface) 94%, transparent);
-  border-top: 1px solid var(--cv-border);
+  background: var(--cv-surface-raised, #233247);
+  border-top: 1px solid var(--cv-border, #334155);
   box-shadow: var(--cv-shadow-window);
-  backdrop-filter: blur(10px);
 }
 
 .cv-taskbar-btn.is-focused {
@@ -371,8 +370,8 @@ a {
   justify-content: space-between;
   gap: var(--cv-space-12);
   padding: var(--cv-space-8) var(--cv-space-16);
-  background: var(--cv-surface);
-  border-bottom: 1px solid var(--cv-border);
+  background: var(--cv-surface-raised, #233247);
+  border-bottom: 1px solid var(--cv-border, #334155);
   min-height: 48px;
 }
 

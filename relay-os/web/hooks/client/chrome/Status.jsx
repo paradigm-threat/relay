@@ -20,7 +20,7 @@ export default function Status(props) {
   var clock = str(props && props.clock ? props.clock : '')
 
   return (
-    <header className="cv-status flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900/80 relative">
+    <header className="cv-status flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900 relative">
       <div className="flex items-center gap-2">
         <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width={28} height={28} />
         <span className="font-semibold">{title}</span>

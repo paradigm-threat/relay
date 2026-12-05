@@ -85,7 +85,7 @@
     'background:var(--cv-background,#0b141f);}',
     '.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;',
     'padding:8px 12px;border-bottom:1px solid var(--cv-border,#344658);',
-    'background:var(--cv-surface,#142130);flex-shrink:0;}',
+    'background:var(--cv-surface-raised,#233247);flex-shrink:0;opacity:1;}',
     '.bar h1{margin:0;font-size:20px;font-weight:650;}',
     '.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}',
     'button{min-height:32px;padding:6px 12px;border-radius:8px;cursor:pointer;',

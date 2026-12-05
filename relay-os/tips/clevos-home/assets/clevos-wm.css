@@ -12,8 +12,8 @@
   flex-direction: column;
   min-width: 280px;
   min-height: 180px;
-  background: var(--cv-surface);
-  border: 1px solid var(--cv-border);
+  background: var(--cv-surface, #172233);
+  border: 1px solid var(--cv-border, #334155);
   border-radius: var(--cv-radius-lg);
   box-shadow: var(--cv-shadow-window);
   overflow: hidden;
@@ -41,8 +41,8 @@
   gap: var(--cv-space-8);
   min-height: 40px;
   padding: 0 var(--cv-space-8) 0 var(--cv-space-12);
-  background: var(--cv-surface-raised);
-  border-bottom: 1px solid var(--cv-border);
+  background: var(--cv-surface-raised, #233247);
+  border-bottom: 1px solid var(--cv-border, #334155);
   cursor: grab;
   user-select: none;
   flex-shrink: 0;
@@ -114,7 +114,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--cv-background);
+  background: var(--cv-background, #0B1220);
   position: relative;
 }
 
@@ -124,7 +124,7 @@
   min-height: 0;
   border: 0;
   display: block;
-  background: var(--cv-background);
+  background: var(--cv-background, #0B1220);
 }
 
 /* During drag/resize, disable iframe hit-testing (classic SPA WM win). */
