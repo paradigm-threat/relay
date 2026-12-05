@@ -45,7 +45,7 @@ export default function Taskbar(props) {
     if (!notifications[i].read) unread++
   }
 
-  var pinButtons = pins.map(function (it) {
+  var pinButtons = pins.map((it) => {
     var running = null
     for (var j = 0; j < windows.length; j++) {
       if (field(windows[j], 'id') === field(it, 'id')) {
@@ -67,7 +67,7 @@ export default function Taskbar(props) {
         className={cls}
         title={field(it, 'title')}
         aria-label={field(it, 'title')}
-        onClick={function () {
+        onClick={() => {
           if (running && onWin) {
             onWin(running)
             return
@@ -82,13 +82,13 @@ export default function Taskbar(props) {
   })
 
   var winButtons = windows
-    .filter(function (w) {
+    .filter((w) => {
       for (var k = 0; k < pins.length; k++) {
         if (field(pins[k], 'id') === field(w, 'id')) return false
       }
       return true
     })
-    .map(function (w) {
+    .map((w) => {
       var min = isMin(w)
       var focused = isFocused(w) && !min
       var stateLabel = min ? 'Minimized' : focused ? 'Active' : 'Open'
@@ -104,7 +104,7 @@ export default function Taskbar(props) {
           className={cls}
           title={stateLabel + ' — ' + field(w, 'title')}
           aria-label={field(w, 'title') + ', ' + stateLabel}
-          onClick={function () {
+          onClick={() => {
             if (onWin) onWin(w)
           }}
         >
@@ -131,7 +131,7 @@ export default function Taskbar(props) {
           title="Notifications"
           aria-expanded={open ? 'true' : 'false'}
           aria-label={unread > 0 ? 'Notifications, ' + unread + ' new' : 'Notifications'}
-          onClick={function () {
+          onClick={() => {
             setOpen(!open)
             if (onRefreshNotifs) onRefreshNotifs()
           }}
@@ -155,7 +155,7 @@ export default function Taskbar(props) {
               <button
                 type="button"
                 className="text-sm text-slate-400 bg-transparent border-0 cursor-pointer"
-                onClick={function () {
+                onClick={() => {
                   setOpen(false)
                 }}
               >
@@ -165,7 +165,7 @@ export default function Taskbar(props) {
             {notifications.length === 0 ? (
               <p className="text-sm text-slate-400 px-2 py-4">You&apos;re all caught up.</p>
             ) : (
-              notifications.map(function (n) {
+              notifications.map((n) => {
                 return (
                   <div
                     key={str(n.id)}
@@ -181,7 +181,7 @@ export default function Taskbar(props) {
                         <button
                           type="button"
                           className="text-sm text-sky-400 bg-transparent border-0 cursor-pointer p-0"
-                          onClick={function () {
+                          onClick={() => {
                             if (onOpenNotif) onOpenNotif(n)
                             else if (n.href && typeof window !== 'undefined') {
                               window.open(str(n.href), '_blank', 'noopener,noreferrer')
@@ -195,7 +195,7 @@ export default function Taskbar(props) {
                       <button
                         type="button"
                         className="text-sm text-slate-400 bg-transparent border-0 cursor-pointer p-0"
-                        onClick={function () {
+                        onClick={() => {
                           if (onDismissNotif) onDismissNotif(str(n.id))
                         }}
                       >

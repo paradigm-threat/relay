@@ -380,7 +380,7 @@ export default function ClevosShell() {
     setNotifs(api.list())
     var p = api.checkDesktopUpdate()
     if (p && typeof p.then === 'function') {
-      p.then(function () {
+      p.then(() => {
         setNotifs(api.list())
       })
     }
