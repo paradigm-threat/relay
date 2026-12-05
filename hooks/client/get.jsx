@@ -80,7 +80,10 @@ function has(o, key) {
   if (!o || typeof o !== 'object') {
     return false
   }
-  return !!Object.keys(o).find((k) => k === key)
+  if (Object.keys(o).find((k) => k === key)) {
+    return true
+  }
+  return false
 }
 
 function pad2(n) {
