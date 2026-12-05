@@ -1,6 +1,6 @@
 # LAN fleet mesh (IRC-default Relay server)
 
-**Status:** IRC mesh + **M4–M6 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup + curated distro seed + **backends on miss**). mDNS discover stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh); channel-history stub `GET /api/si-cache/channel-history`. Appliance binds gateway **`0.0.0.0:8088`** so host-only peers can HIT SI/MCP (exposes on every NIC — prefer host-only / trusted LAN).
+**Status:** IRC mesh + **M4–M6 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup + curated distro seed + **backends on miss**). mDNS discover stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh); env merge [`../scripts/enable-si-cache-peers.sh`](../scripts/enable-si-cache-peers.sh) (keeps static `RELAY_SI_CACHE_PEERS`); peer smoke [`../scripts/si-cache-peer-smoke.sh`](../scripts/si-cache-peer-smoke.sh). Channel-history stub `GET /api/si-cache/channel-history`. Appliance binds gateway **`0.0.0.0:8088`** so host-only peers can HIT SI/MCP (exposes on every NIC — prefer host-only / trusted LAN + firewall).
 **Focus:** **100% SI** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.  
 **SI routine cache (architecture):** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) — Fastly-like edge HIT/MISS with **routine template keys + variable slots**; product language is **SI**, not “AI.”  
 **OS MCP (execution):** [`SI_OS_MCP.md`](SI_OS_MCP.md) — onboard agent and user share the same manage-my-OS tools (no private agent wiring).
@@ -91,26 +91,40 @@ Ubuntu's `ergo` apt package is an unrelated quantum-chemistry program — do not
 ### Still open (needs a second physical/VM node or fleet creds)
 
 - Real two-machine LAN mesh: point node B's `RELAY_IRC_MESH_ADDR` at node A's Ergo (`CLEVOS_ERGO_LAN=1` → TLS :6697) or federate per-node Ergos. Requires a second box/VM with the gateway installed.
-- **2026-12-05 — multi-VM host-only:** VirtualBox `clevos-appliance` with `nic2=hostonly` (`vboxnet0`). Guest **`192.168.56.101`** / `.102`. **Worked from host:** ping, SSH `:22`, Ergo TLS `:6697`; SI peer HTTP **HIT** with M6 + LAN bind (ops overlay, then rebuilt into OVA). **Still open:** NAT SSH `:2223` hang; multi-machine without static `RELAY_SI_CACHE_PEERS`. Same-host Ergo 2-node remains green.
+- **2026-12-05 — multi-VM host-only:** VirtualBox `clevos-appliance` with `nic2=hostonly` (`vboxnet0`). Guest lease **`192.168.56.103`** (earlier `.101`/`.102`). **Worked from host:** ping; SI/MCP on `:8088`; **PUT on guest → host MCP lookup `HIT` `source=lan`** with `RELAY_SI_CACHE_PEERS=http://192.168.56.103:8088` ([`si-cache-peer-smoke.sh`](../scripts/si-cache-peer-smoke.sh)). `validate-clevos-os-mcp.mjs` **PASS** on host-only. **Still open:** NAT SSH `:2223` hang; host-only SSH key for this lease; KVM `:2222` not running this session. Same-host Ergo 2-node remains green.
 - Joining the **fleet** Ergo on pub1 needs `RELAY_IRC_ACCOUNT` / `RELAY_IRC_PASSWORD` (or CertFP) issued by fleet ops — not minted locally.
-- mDNS auto-discovery of the Ergo hub (today: static `RELAY_IRC_MESH_ADDR`). SI cache HTTP peers: stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh) (`--self` / Avahi `_clevos-si._tcp`); gateway still reads static `RELAY_SI_CACHE_PEERS`.
+- mDNS auto-discovery of the Ergo hub (today: static `RELAY_IRC_MESH_ADDR`). SI cache HTTP peers: discover stub + [`enable-si-cache-peers.sh`](../scripts/enable-si-cache-peers.sh) merges mDNS browse into env **without wiping** static `RELAY_SI_CACHE_PEERS`.
+
+### LAN bind exposure (hardening)
+
+Appliance `RELAY_BIND=0.0.0.0:8088` serves **`/api/si-cache/*`** and **`/api/mcp/clevos-os`** on **every** NIC. Treat as **trusted host-only / lab LAN only**:
+
+| Control | Guidance |
+|---------|----------|
+| Prefer host-only | VirtualBox `nic2=hostonly` (`vboxnet0`); do not bridge SI to untrusted Wi‑Fi |
+| Loopback-only | systemd drop-in `Environment=RELAY_BIND=127.0.0.1:8088` when peers are not needed |
+| Host firewall allowlist | e.g. `ufw allow from 192.168.56.0/24 to any port 8088 proto tcp` and deny 8088 from other zones; or `iptables -A INPUT -i vboxnet0 -p tcp --dport 8088 -j ACCEPT` then drop elsewhere |
+| Peer list | Static + mDNS via `enable-si-cache-peers.sh` — still no gateway request IP allowlist (proposed later) |
+| Destructive MCP | Still **confirm-gated** (`confirm: true`); HIT never silent-executes — smoke: `node ../relay-gateway/scripts/validate-clevos-os-mcp.mjs http://192.168.56.x:8088` |
 
 ### `RELAY_SI_CACHE_PEERS` example (host ↔ VB guest)
 
-Validated 2026-12-05 on host-only once the guest served M4+ routes on a LAN bind:
+Validated 2026-12-05 (guest **`.103`**) — put on guest, lookup HIT `lan` on host:
 
 ```bash
-# Guest host-only address (vboxnet0 DHCP; example lease — check `ip -4 -br a`):
-export RELAY_SI_CACHE_PEERS=http://192.168.56.101:8088
-# Optional mDNS stub (prints the same env shape):
-# ./scripts/si-cache-mdns-discover.sh --self 8088
-# ./scripts/si-cache-mdns-discover.sh   # browse _clevos-si._tcp when Avahi is up
+# Guest host-only address (vboxnet0 DHCP — confirm with ping/nmap; lease moves):
+export RELAY_SI_CACHE_PEERS=http://192.168.56.103:8088
+# Merge into env (keeps any existing static peers; optional Avahi browse):
+# ./scripts/enable-si-cache-peers.sh --no-mdns "$RELAY_SI_CACHE_PEERS"
+# ./scripts/enable-si-cache-peers.sh   # also browse _clevos-si._tcp
+# One-shot smoke (spawns local gateway on :19088):
+# ./scripts/si-cache-peer-smoke.sh "$RELAY_SI_CACHE_PEERS"
 
 curl -sS "$RELAY_SI_CACHE_PEERS/api/si-cache"
 curl -sS "$RELAY_SI_CACHE_PEERS/api/mcp/clevos-os?health=1"
 ```
 
-Current appliance OVA ships M4–M6 + `RELAY_BIND=0.0.0.0:8088` — host can `curl http://192.168.56.x:8088/api/si-cache` directly on host-only. Loopback-only override: systemd drop-in `Environment=RELAY_BIND=127.0.0.1:8088`. Ergo-only: `openssl s_client -connect 192.168.56.x:6697`.
+Current appliance OVA ships M4–M6 + `RELAY_BIND=0.0.0.0:8088` — host can `curl http://192.168.56.x:8088/api/si-cache` directly on host-only. Ergo-only: `openssl s_client -connect 192.168.56.x:6697`.
 
 ## Phase hook
 

@@ -340,7 +340,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **partial** (VB host-only: Ergo `:6697` + SSH OK; SI peer HTTP **HIT**; appliance now ships M4–M6 + `RELAY_BIND=0.0.0.0:8088` — see [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node remains green
 - [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup → mesh history, non-blocking; Clevertree Chat iframe + `clevos-chat-prefer.js`). Settings SI & Fleet chips wired when MCP health verifies; Clevertree `!question` prefers local OS MCP before remote backends.
-- [x] LAN mDNS peer discovery **stub**: [`scripts/si-cache-mdns-discover.sh`](scripts/si-cache-mdns-discover.sh) (`_clevos-si._tcp` / `--self`); auto-wire into gateway env still open (today also static `RELAY_SI_CACHE_PEERS`)
+- [x] LAN mDNS peer discovery **stub**: [`scripts/si-cache-mdns-discover.sh`](scripts/si-cache-mdns-discover.sh) (`_clevos-si._tcp` / `--self`); env auto-wire [`scripts/enable-si-cache-peers.sh`](scripts/enable-si-cache-peers.sh) merges mDNS + static `RELAY_SI_CACHE_PEERS` (does not wipe static); peer smoke [`scripts/si-cache-peer-smoke.sh`](scripts/si-cache-peer-smoke.sh)
 
 ### Exit criteria
 
@@ -535,3 +535,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | **M6** backends on miss (builtin OS planner → put → HIT `source: backend`); MCP `os_fs_*` / `os_net_port_owner`; mDNS discover + channel-history stubs; HOME still **no** |
 | 2026-12-05 | Appliance LAN SI: `RELAY_BIND=0.0.0.0:8088` + M4–M6 payload/`si-cache` seed in OVA; VB refresh docs; HOME still **no** |
 | 2026-12-05 | Phase **14** started — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation + rAF; `@relay/jobs` cooperative API in relay-runtime; VISION/CHAT cross-links |
+| 2026-12-05 | Host↔VB SI peer **HIT `lan`** (guest `.103`); `enable-si-cache-peers.sh` + `si-cache-peer-smoke.sh`; LAN bind firewall notes; validate MCP host-only PASS; Profile D HOME still **no** (SM-X210 Samsung launcher) |

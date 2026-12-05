@@ -63,6 +63,10 @@ Gateway reads:
   RELAY_SI_SEED_PATH (M5 distro seed; else embed /opt/clevos/si-cache/…)
   RELAY_BIND (appliance: 0.0.0.0:8088 for host-only SI/MCP; else loopback)
 
+Merge SI peers (keeps static; optional mDNS):
+  $ROOT/scripts/enable-si-cache-peers.sh [http://peer:8088 …]
+  $ROOT/scripts/si-cache-peer-smoke.sh http://peer:8088
+
 Source before gateway:
   set -a; source $ENV_FILE; set +a
 
