@@ -1,7 +1,11 @@
 name: "clevos-home"
 version: "0.1.0"
-description: "clevos — CleverScript OS home (icon launcher). Park target: clevos.app"
+description: "clevos — CleverScript OS home (icon launcher). Park target: clevos.relaygateway.net (clevos.app apex later)"
 client:
   hooks:
     get:
       path: hooks/client/get.jsx
+server:
+  # Opt-in shared HTTP-01 + cert fan-out for catalog domains[] (multi-node park).
+  tls:
+    plugin: park
