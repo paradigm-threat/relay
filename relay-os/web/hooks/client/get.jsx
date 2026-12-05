@@ -231,18 +231,10 @@ function wmCmd(msg) {
 }
 
 function readWmWins() {
-  // Host JS arrays from clevosWM.list() are not CleverScript arrays — JSON
-  // round-trip into CS-native values. Attribute bridge is the same shape.
+  // Prefer data-clevos-wm-wins: tip can read the attribute (CS string), while
+  // clevosWM.list() returns a host array that JSON.stringify often turns into [].
   var raw = ''
-  if (has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.list === 'function') {
-    try {
-      raw = JSON.stringify(globalThis.clevosWM.list())
-    } catch (e) {
-      raw = ''
-    }
-  }
   if (
-    !raw &&
     document &&
     document.documentElement &&
     typeof document.documentElement.getAttribute === 'function'
@@ -250,17 +242,36 @@ function readWmWins() {
     var attr = document.documentElement.getAttribute('data-clevos-wm-wins')
     if (attr) raw = attr
   }
-  if (!raw) {
+  if (
+    (!raw || raw === '[]') &&
+    has(globalThis, 'clevosWM') &&
+    typeof globalThis.clevosWM.list === 'function'
+  ) {
+    try {
+      var listed = JSON.stringify(globalThis.clevosWM.list())
+      if (listed && listed !== '[]') raw = listed
+    } catch (e) {}
+  }
+  if (!raw || raw === '[]') {
     return []
   }
   try {
     var data = JSON.parse(raw)
-    if (!data || !(data.length >= 0)) {
+    if (!data) {
       return []
     }
     var out = []
-    for (var i = 0; i < data.length; i++) {
+    var n = data.length
+    if (!(n >= 0)) {
+      n = 0
+      for (var probe = 0; probe < 32; probe++) {
+        if (!data[probe]) break
+        n = probe + 1
+      }
+    }
+    for (var i = 0; i < n; i++) {
       var w = data[i]
+      if (!w) continue
       out.push({
         id: field(w, 'id'),
         title: field(w, 'title'),
