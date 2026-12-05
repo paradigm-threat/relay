@@ -115,6 +115,7 @@
         '.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}' +
         '.sub{margin-left:8px;opacity:.45;font-size:11px}' +
         '.empty{display:flex;align-items:center;justify-content:center;height:100%;min-height:160px;padding:24px;text-align:center;color:var(--cv-muted,#94a3b8);font-size:13px;line-height:1.5}' +
+        '.empty[hidden]{display:none!important}' +
         '</style><div class="vp" tabindex="0"><div class="spacer"></div><div class="win"></div><div class="empty" hidden></div></div>'
       this._viewport = this._root.querySelector('.vp')
       this._spacer = this._root.querySelector('.spacer')
