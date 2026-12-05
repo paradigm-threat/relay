@@ -2,12 +2,13 @@ mod embedded_server;
 mod git_mirror;
 mod http_host;
 mod ipfs_kubo;
+mod live_reload;
 mod verify;
 
 use anyhow::{Context, Result};
 use clap::Parser;
 use relay_runtime::host::HostHandle;
-use relay_runtime_desktop::run_desktop_window;
+use relay_runtime_desktop::{run_desktop_window_live, TipBundle};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -54,6 +55,10 @@ struct Args {
     /// Disable Kubo sidecar / IPFS gateway env (overrides default-on)
     #[arg(long)]
     no_ipfs: bool,
+
+    /// Re-run the tip in-window when working-tree hooks change (--repo only; also CLEVOS_LIVE=1)
+    #[arg(long)]
+    live: bool,
 }
 
 fn main() -> Result<()> {
@@ -143,14 +148,21 @@ fn main() -> Result<()> {
         "hooks/client/theme.yaml",
     )
     .unwrap_or_else(|_| default_theme());
-    let modules = load_hook_modules(&base_url, &repo_name, &branch, &hook_source)?;
+    let modules = collect_modules(&hook_source, |p| http_get_text(&base_url, &repo_name, &branch, p).ok());
 
-    run_desktop_window(
+    let live = args.live || std::env::var("CLEVOS_LIVE").is_ok_and(|v| v == "1");
+    let live_checkout = args.repo.clone().filter(|_| live);
+    let fallback_theme = theme_yaml.clone();
+    let hook_path = args.hook_path.clone();
+    run_desktop_window_live(
         &format!("Relay — {repo_name}"),
-        &hook_source,
-        &theme_yaml,
-        modules,
+        TipBundle { hook_source, theme_yaml, modules },
         host_handle,
+        move |reloader| {
+            if let Some(checkout) = live_checkout {
+                live_reload::spawn(checkout, hook_path, fallback_theme, reloader);
+            }
+        },
     )
     .map_err(|e| anyhow::anyhow!(e))?;
 
@@ -183,12 +195,8 @@ fn http_get_text(base: &str, repo: &str, branch: &str, path: &str) -> Result<Str
     resp.text().context("response body")
 }
 
-fn load_hook_modules(
-    base: &str,
-    repo: &str,
-    branch: &str,
-    hook_source: &str,
-) -> Result<HashMap<String, String>> {
+/// BFS over `import ... from '<path>.jsx|.js'` starting at the hook; `load` returns module source.
+fn collect_modules(hook_source: &str, load: impl Fn(&str) -> Option<String>) -> HashMap<String, String> {
     let mut modules = HashMap::new();
     let mut queue = simple_import_paths(hook_source);
     while let Some(import) = queue.pop() {
@@ -198,14 +206,14 @@ fn load_hook_modules(
         if modules.contains_key(&import) {
             continue;
         }
-        if let Ok(src) = http_get_text(base, repo, branch, &import) {
+        if let Some(src) = load(&import) {
             for nested in simple_import_paths(&src) {
                 queue.push(nested);
             }
             modules.insert(import, src);
         }
     }
-    Ok(modules)
+    modules
 }
 
 fn simple_import_paths(source: &str) -> Vec<String> {

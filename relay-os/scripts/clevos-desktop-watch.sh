@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Restart tip-host when shell tip / overlay CS changes (Phase 12 live reload MVP for desktop).
-# Usage: ./clevos-desktop-watch.sh [--repo PATH]
+# Phase 12 live reload for the desktop tip-host.
+# Default: one process with --live — tip/overlay edits re-run the hook in the open window (last-good on error).
+# --restart: legacy loop that kills and relaunches tip-host on change (needs inotify-tools).
+# Usage: ./clevos-desktop-watch.sh [--repo PATH] [--restart]
+# The checkout must be its own git repo (tip-host mirrors HEAD for the embedded gateway).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SIBLING="$(cd "$ROOT/.." && pwd)"
 REPO="${CLEVOS_SHELL_TIP:-$ROOT/tips/clevos-home}"
 OVERLAY="${CLEVOS_SHELL_OVERLAY:-$HOME/.clevos/shell}"
+MODE=live
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo) REPO="$2"; shift 2 ;;
+    --restart) MODE=restart; shift ;;
     *) echo "Unknown: $1" >&2; exit 1 ;;
   esac
 done
@@ -24,6 +29,17 @@ if [[ -z "$DESKTOP_BIN" ]]; then
     echo "Build relay-client-desktop or set CLEVOS_DESKTOP_BIN" >&2
     exit 1
   fi
+fi
+
+if [[ ! -e $REPO/.git ]]; then
+  echo "$REPO is not its own git repo; tip-host needs one (e.g. scripts/ensure-shell-overlay.sh or git init a copy)" >&2
+  exit 1
+fi
+
+if [[ $MODE == live ]]; then
+  [[ -d $OVERLAY ]] && export CLEVOS_SHELL_OVERLAY="$OVERLAY"
+  echo "Live reload in-window: $DESKTOP_BIN --repo $REPO --live"
+  exec "$DESKTOP_BIN" --repo "$REPO" --live
 fi
 
 WATCH_PATHS=("$REPO/hooks" "$REPO/apps.json")

@@ -22,7 +22,7 @@ name = "readme_http"
 path = "tests/readme_http.rs"
 
 [dependencies]
-relay-runtime = { path = "../../relay-runtime" }
+relay-runtime = { path = "../relay-runtime" }
 relay-runtime-desktop = { path = "../relay-runtime-desktop" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }

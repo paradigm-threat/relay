@@ -14,8 +14,27 @@ use tiny_skia::Pixmap;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::window::{Window, WindowAttributes, WindowId};
+
+/// Hook entry + theme + module map: everything needed to (re)run a tip in the window.
+#[derive(Clone, Debug)]
+pub struct TipBundle {
+    pub hook_source: String,
+    pub theme_yaml: String,
+    pub modules: HashMap<String, String>,
+}
+
+/// Cross-thread handle that swaps the running tip without restarting the process.
+#[derive(Clone)]
+pub struct TipReloader(EventLoopProxy<TipBundle>);
+
+impl TipReloader {
+    /// Returns false once the window has closed.
+    pub fn reload(&self, bundle: TipBundle) -> bool {
+        self.0.send_event(bundle).is_ok()
+    }
+}
 
 pub struct DesktopApp {
     title: String,
@@ -63,15 +82,22 @@ impl DesktopApp {
     }
 
     pub fn run(self) -> Result<(), String> {
-        let event_loop = EventLoop::new().map_err(|e| format!("event loop: {e}"))?;
+        self.run_with_reloader(|_| {})
+    }
+
+    pub fn run_with_reloader(self, on_ready: impl FnOnce(TipReloader)) -> Result<(), String> {
+        let event_loop = EventLoop::<TipBundle>::with_user_event()
+            .build()
+            .map_err(|e| format!("event loop: {e}"))?;
+        on_ready(TipReloader(event_loop.create_proxy()));
         let mut app = self;
         event_loop
             .run_app(&mut app)
             .map_err(|e| format!("run_app: {e}"))
     }
 
-    fn rerender(&mut self, reset: bool) {
-        match run_hook_to_vnode_stable(
+    fn rerender(&mut self, reset: bool) -> bool {
+        let ok = match run_hook_to_vnode_stable(
             &self.hook_source,
             self.host.clone(),
             &self.theme_yaml,
@@ -85,14 +111,35 @@ impl DesktopApp {
                     height: self.height as f32,
                 };
                 self.layout = Some(build_layout(r.vnode, viewport));
+                true
             }
             Err(e) => {
                 tracing::error!("hook run failed: {e}");
+                false
             }
-        }
+        };
         if let Some(w) = &self.window {
             w.request_redraw();
         }
+        ok
+    }
+
+    /// Swap in a new tip and re-run the hook in place; on failure restore the last-good tip.
+    fn apply_bundle(&mut self, bundle: TipBundle) {
+        let last_good = TipBundle {
+            hook_source: std::mem::replace(&mut self.hook_source, bundle.hook_source),
+            theme_yaml: std::mem::replace(&mut self.theme_yaml, bundle.theme_yaml),
+            modules: std::mem::replace(&mut self.modules, bundle.modules),
+        };
+        if self.rerender(true) {
+            tracing::info!("live reload: tip re-run in window");
+            return;
+        }
+        tracing::warn!("live reload: new tip failed; keeping last-good");
+        self.hook_source = last_good.hook_source;
+        self.theme_yaml = last_good.theme_yaml;
+        self.modules = last_good.modules;
+        self.rerender(true);
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -147,7 +194,11 @@ impl DesktopApp {
     }
 }
 
-impl ApplicationHandler for DesktopApp {
+impl ApplicationHandler<TipBundle> for DesktopApp {
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, bundle: TipBundle) {
+        self.apply_bundle(bundle);
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -223,4 +274,15 @@ pub fn run_desktop_window(
     host: HostHandle,
 ) -> Result<(), String> {
     DesktopApp::new(title, hook_source, theme_yaml, modules, host).run()
+}
+
+/// Like [`run_desktop_window`], but hands `on_ready` a [`TipReloader`] for in-window live reload.
+pub fn run_desktop_window_live(
+    title: &str,
+    bundle: TipBundle,
+    host: HostHandle,
+    on_ready: impl FnOnce(TipReloader),
+) -> Result<(), String> {
+    DesktopApp::new(title, bundle.hook_source, bundle.theme_yaml, bundle.modules, host)
+        .run_with_reloader(on_ready)
 }

@@ -62,6 +62,10 @@ Host glue: [`web/assets/clevos-fallback.js`](../web/assets/clevos-fallback.js) +
 
 Browser MVP: [`web/assets/clevos-live-reload.js`](../web/assets/clevos-live-reload.js) (polls watched tip paths when `?live=1` or local host).
 
+Desktop tip-host (in-window, no restart): `relay-client-desktop --repo <tip-git-repo> --live` (or `CLEVOS_LIVE=1`; [`scripts/clevos-desktop-watch.sh`](../scripts/clevos-desktop-watch.sh) defaults to it). A watcher thread polls `hooks/` (+ `CLEVOS_SHELL_OVERLAY`) every 400 ms, debounces 120 ms, rebuilds hook + `theme.yaml` + import closure **from the working tree** (the embedded gateway serves committed HEAD only), and posts it to the winit loop as a `TipBundle`. The window swaps the module map and re-runs the hook with fresh state; if the new tip fails, it restores and re-runs the last-good bundle. Verified on Xvfb: entry edit, module-only edit, and a syntax error (→ last-good) all applied in the same PID.
+
+Known gap: the stock `tips/clevos-home/hooks/client/get.jsx` uses `function () {}` expressions that the desktop CleverScript parser rejects, and the desktop painter currently shows no text even for simple hooks (cold start too) — renderer work, independent of reload.
+
 ## Hybrid chrome
 
 Status / dock / wallpaper / menu chrome = **CleverScript**. Finder lists, Notepad, video = **native** (see NATIVE_COMPONENTS).

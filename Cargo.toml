@@ -6,6 +6,7 @@ members = [
 ]
 exclude = [
     "relay-gateway",
+    "relay-runtime",
     "relay-old",
     "relay2",
 ]
