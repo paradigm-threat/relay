@@ -4,7 +4,7 @@
 **Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
 **Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
 
-**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway `src/inference_cache.rs` · `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) (tiers, token asymmetry, toolchain) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway `src/inference_cache.rs` · `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -15,6 +15,20 @@ Narrow context-based asks to the most commonly requested **routines** — starti
 Uncached questions go to **built-in backends** (no user configuration) — **after** v0. If the OS layer does not know, high-quality backends answer, then the result is **cached**. Asks that are not OS-level routines are still cached by the best available means in the **OS-level distribution repo** (distributes OS files + cached SI requests). Across Relay generally: when backends are used and a question is common, the cache appears in-repo / DB so later hits are immediate.
 
 **Agent rule:** every OS action the onboard SI can take is an **MCP tool** the user can call too — see [`SI_OS_MCP.md`](SI_OS_MCP.md). Cache stores **plans that name MCP tools**, not a private side channel.
+
+### Token asymmetry → cache plans, not megaprompts (**validated**)
+
+Typical LLM traffic for “answer / solution” work is **input-heavy**: production chat/agent traces often show ~**3:1 to 50:1** input:output (Azure / Mooncake / BurstGPT summaries; RAG and tool loops skew higher). OS-routine SI is closer to **classification + compact tool plans** than to long-form drafting — so durable cache entries must be **`template_id` + slots + MCP plan/result**, never raw megaprompt transcripts or console chrome.
+
+| Do cache | Do not treat as the HIT payload |
+|----------|----------------------------------|
+| Normalized routine template + typed slots | Full multi-turn chat / system / tool-schema dumps |
+| Compact MCP plans + short outcomes | Backend request bodies “for reproducibility” |
+| Curated seed JSON in distro | Unredacted user traffic promoted wholesale |
+
+**Massive-cache scenarios** (agent tool-loop replay, pasted logs, chat chrome, embedding corpora) are identified and **simplified** before put/promote — strip chrome, key by template, separate human conversational context from routine execution records. Storage tiers (git references vs tip-local / LAN / IPFS) and preprocessor toolchain: [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md).
+
+**Scope:** proper end result for OS routines is **manage this OS** via MCP — not “answer any question on earth.”
 
 ### Console input + concurrency (locked)
 
@@ -170,13 +184,13 @@ Basic **git** ops and SI auto-curation must resolve from **local / LAN / distro 
 
 | Layer | Role |
 |-------|------|
-| **Gateway SI cache** | Durable disk + LAN peer HTTP (`RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS`) |
+| **Gateway SI cache** | Durable disk + LAN peer HTTP (`RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS`) — **plans**, not transcripts |
 | **OS MCP** | Sole execution / classify / lookup API — [`SI_OS_MCP.md`](SI_OS_MCP.md) |
-| **OS distribution repo** | Ships OS files **and** curated demo SI seed — [`../si-cache/`](../si-cache/) (M5; privacy-redacted) |
+| **OS distribution repo** | Lean: curated demo SI **seed** + indexes / CID **pointers** — [`../si-cache/`](../si-cache/) (M5; privacy-redacted). Bulky blobs → tip-local / IPFS ([`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md)) |
 | **Fleet IRC mesh** | Discovery, history continuity, `SI_CACHE WARM` / `INVALIDATE` ([`FLEET_MESH.md`](FLEET_MESH.md)) |
-| **Chat / SI UI** | Consumer; Settings → **SI & Fleet** shows truthful connection / cache capability |
+| **Chat / SI UI** | Consumer of routine lane; conversational chrome stays in session store — **not** git |
 
-Broader Relay principle: **common backend answers become durable cache** (repo and/or DB) so peers and future sessions answer immediately. Same pattern as Fastly’s edge HIT, applied to git-native distribution + fleet mesh—not only to a CDN POPs product.
+Broader Relay principle: **common backend answers become durable cache** (compact plans in repo and/or DB) so peers and future sessions answer immediately. Same pattern as Fastly’s edge HIT, applied to git-native distribution + fleet mesh—not only to a CDN POPs product. Full tier matrix + Profile C vs full-OS toolchain: [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md).
 
 ---
 
@@ -232,6 +246,7 @@ Nothing above blocks starting **M1**. Revisit #3 and #1 only before **M4/M5**.
 
 - OS MCP tool catalog: [`SI_OS_MCP.md`](SI_OS_MCP.md)
 - SI OS curation (git history + offline cache growth): [`SI_OS_CURATION.md`](SI_OS_CURATION.md)
+- Cache storage tiers / token asymmetry / toolchain split: [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md)
 - Profile C console / Chat: [`CHAT.md`](CHAT.md), home `/chat/` · Settings IA: UX kit **SI & Fleet**
 - Fleet: [`FLEET_MESH.md`](FLEET_MESH.md)
 - Git / IPFS: [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md)

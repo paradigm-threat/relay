@@ -8,7 +8,7 @@
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
 **Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.” SI also **curates** OS git history offline-first ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)).
 
-**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · [`docs/KEYBOARD.md`](docs/KEYBOARD.md) · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_CACHE_STORAGE.md`](docs/SI_CACHE_STORAGE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · [`docs/KEYBOARD.md`](docs/KEYBOARD.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -326,6 +326,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 - [x] Document SI-first fleet mesh vision (VISION + FLEET_MESH)
 - [x] Document SI routine cache architecture (template keys, slots, edge HIT/MISS, distro promotion) — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
+- [x] Document SI cache **storage** (token asymmetry → plans not megaprompts; git references vs tip-local/LAN/IPFS; routine vs chat; Profile C vs full-OS toolchain) — [`docs/SI_CACHE_STORAGE.md`](docs/SI_CACHE_STORAGE.md)
 - [x] Document OS MCP tool surface (agent = user access; demo manage-my-OS catalog) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); build milestones M0–M5 in SI_ROUTINE_CACHE
 - [x] Document console model — dual input (CLI + natural language; SI classifies) + non-blocking concurrent jobs — [`docs/CHAT.md`](docs/CHAT.md)
 - [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
@@ -604,3 +605,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | WM keyboard templates — `clevos` / `windows` / `ubuntu` chords; Settings picker; [`docs/KEYBOARD.md`](docs/KEYBOARD.md) |
 | 2026-12-05 | Phase **16** SI OS curation docs (C0) — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md); git routine seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP; VISION + Git/IPFS/Finder cross-links; C1–C5 planned |
 | 2026-12-05 | Phase **16 C1** — seed `os.git.*` (G1–G7) in `si-cache/` + gateway embed; MCP `os_git_*` stubs (confirm-gated mutators); offline HIT `source: distro`; HOME still **no** |
+| 2026-12-05 | SI cache storage docs — token asymmetry validated; git=references / plans-not-prompts; routine vs chat; OSS preprocessor vs native `os_*` MCP; [`docs/SI_CACHE_STORAGE.md`](docs/SI_CACHE_STORAGE.md); HOME still **no** |

@@ -3,7 +3,7 @@
 **Status:** **M6 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP + curated distro seed + **built-in backends on miss** (local OS planner; optional hosted URL); MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
 **Scope:** Help the user **manage this OS** — not a general chatbot.  
-**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 

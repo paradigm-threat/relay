@@ -3,7 +3,7 @@
 **Status:** **C1 landed** — git routine seed + `os_git_*` MCP stubs (offline HIT); C2–C5 open.  
 **Product language:** Always **SI** (system intelligence), never “AI” in clevos / Relay product copy. External **LLM backends** may be cited as optional fallbacks only.  
 **Scope:** Among other jobs, **SI curates the OS** — especially **when / how / how often** to save into the local filesystem as **git commits**, driven by **user rules**, frequency, topics, and allowlists.  
-**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · Phase **16** in [`../PHASES.md`](../PHASES.md) · gateway `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · Phase **16** in [`../PHASES.md`](../PHASES.md) · gateway `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -14,9 +14,10 @@ clevos treats the user desktop / shell overlay as **git-native** ([`GIT_DESKTOP.
 1. Decide **when** and **how** to commit (cadence, batching, message shape).
 2. Honor **user curation rules** — what may enter history; text vs binary policy.
 3. Keep **binaries off git blobs** — store **IPFS** addresses / pointer metadata in git instead ([`IPFS.md`](IPFS.md); Finder surfaces pointers — [`FINDER.md`](FINDER.md)).
-4. Grow a **strong local cache** of **git-related routines** + SI request/actions so basic git ops **and** hands-off auto-curation work **offline / local / LAN by default** — external backends become **optional**, not required once the cache is rich enough.
+4. Grow a **strong local cache** of **git-related routines** + compact SI **plans** (not megaprompt transcripts) so basic git ops **and** hands-off auto-curation work **offline / local / LAN by default** — external backends become **optional**, not required once the cache is rich enough.
+5. Keep **git lean**: repo stores seed / indexes / IPFS **pointers**; bulky analyzer packages and blobs live tip-local / LAN / IPFS ([`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md)). Auto-curation writes **routine execution records**, never chat chrome.
 
-Aligns with existing edge pattern: classify → routine cache HIT → MCP plan → execute ([`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) M1–M6). Console stays **non-blocking** ([`CHAT.md`](CHAT.md)).
+Aligns with existing edge pattern: classify → routine cache HIT → MCP plan → execute ([`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) M1–M6). Console stays **non-blocking** ([`CHAT.md`](CHAT.md)). Token-asymmetry rationale (cache plans, not prompts): [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md).
 
 ```
 User rules + topics + cadence
@@ -89,11 +90,13 @@ Git history remains small and reviewable; content stays on the content-addressed
 
 | Layer | Role for curation |
 |-------|-------------------|
-| **Distro seed** | Ship `os.git.*` templates (status, add, commit, log, diff, stash, branch) — see catalog in [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) |
-| **Local durable cache** | Every successful classify/plan/put from console or auto-worker |
+| **Distro seed** | Ship `os.git.*` templates (status, add, commit, log, diff, stash, branch) — see catalog in [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md); **compact plans only** |
+| **Local durable cache** | Successful classify/**plan**/put from console or auto-worker — strip conversational chrome before put ([`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md)) |
 | **LAN fleet** | Peer HIT for shared fleet machines ([`FLEET_MESH.md`](FLEET_MESH.md)) |
-| **Local OS planner** | Miss path without network (M6); preferred over hosted URL |
+| **Local OS planner** + optional full-OS **preprocessor** libs | Miss path without network (M6); first-pass analyzers before hosted inference |
 | **External LLM backends** | **Optional** fallback when local/LAN/distro miss and user/ops enable them — never the default once offline hit-rate targets are met |
+
+**Routine vs chat:** curation workers and `os.git.*` HITs use the **routine execution** lane. Human console transcripts stay in Chat/session storage and must not enter git history or distro seed.
 
 ### Success metrics (**proposed**)
 
@@ -143,7 +146,8 @@ Confirm policy: commit of allowlisted text = mild (Settings “trusted curation�
 ## Cross-links (implementers)
 
 - Routine cache + M0–M6 + **git seed catalog**: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)
-- OS MCP tools (incl. proposed `os_git_*`): [`SI_OS_MCP.md`](SI_OS_MCP.md)
+- Cache storage tiers / plans-not-prompts / toolchain: [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md)
+- OS MCP tools (incl. `os_git_*`): [`SI_OS_MCP.md`](SI_OS_MCP.md)
 - Git desktop / GitFS / overlay auto-commit: [`GIT_DESKTOP.md`](GIT_DESKTOP.md)
 - IPFS pointers: [`IPFS.md`](IPFS.md)
 - Finder places / SI-aware FS: [`FINDER.md`](FINDER.md)
