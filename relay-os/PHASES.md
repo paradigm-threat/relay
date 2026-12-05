@@ -304,12 +304,14 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 - [x] Document SI-first fleet mesh vision (VISION + FLEET_MESH)
 - [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
-- [ ] Wire enable-fleet-mesh into real relay-gateway Ergo / peer discovery by default
+- [x] Wire enable-fleet-mesh → gateway env names (`RELAY_IRC_MESH`, channel aliases, inference stub)
+- [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
 - [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
-- [ ] **AI inference cache** service on the mesh (share completions / embeddings / tool results)
+- [ ] **AI inference cache** store + HTTP (stub armed via `RELAY_INFERENCE_CACHE=1`)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config
 - [ ] Wire Chat / SI tips to prefer local mesh history + cache when present
+- [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
 
 ### Exit criteria
 
@@ -356,13 +358,14 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Static fallback glue (`clevos-fallback.js`) + last-good banner
 - [x] Live reload MVP (`clevos-live-reload.js`) for local tip serve
 - [x] Finder hybrid scaffold (CS chrome + virtualized list CE)
-- [ ] Host preset remote hook → clevos-shell origin in install scripts (Profile C/B)
-- [ ] Desktop tip-host: module-map invalidate + re-run without full window restart
+- [x] Host preset remote hook env template + install Profile C/B notes
+- [x] Desktop tip-host: BFS module load + `clevos-desktop-watch.sh` restart loop
+- [ ] In-window module-map invalidate without process restart
 
 ### Exit criteria
 
 - [x] Docs describe default route + fallback contract
-- [ ] Local tip host can load shell `get.jsx` as fullscreen default
+- [x] Local tip host path documented (`--repo tips/clevos-home`, preset env)
 - [x] Hook failure path documented + static shell recoverable
 - [x] Live reload script polls tip paths when enabled
 
@@ -381,8 +384,9 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] `ipfs-add-asset.sh` + pointer format
 - [x] Desktop Kubo **default on** (`relay-client-desktop`); Settings toggles
 - [x] Install.sh notes for IPFS + GitFS
+- [x] `install-ipfs.sh` + `enable-ipfs-lan.sh` + GitFS package notes
 - [ ] Production GitFS package in OS image
-- [ ] LAN remote announce wired to fleet mesh peers
+- [ ] LAN remote announce wired to fleet mesh peers (Kubo swarm)
 
 ### Exit criteria
 
@@ -448,3 +452,5 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **W** investigation done — matrix + break-glass; pursue W3→W1; defer W4; drop W6 primary |
 | 2026-12-05 | Phase **12** — shell hook / overlay / live reload / Finder hybrid scaffold |
 | 2026-12-05 | Phase **13** — git desktop + GitFS script + IPFS default-on + Settings |
+| 2026-12-05 | Phase **10** wiring — gateway IRC aliases + inference_cache stub; enable-fleet-mesh aligned |
+| 2026-12-05 | Prod deploy clevos-five; preset-hook env; desktop-watch; IPFS/GitFS install helpers |

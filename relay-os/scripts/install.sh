@@ -61,11 +61,15 @@ Profile C — clevos web fullscreen (default client-hook shell)
      Install Kubo (\`ipfs\`) or set IPFS_BIN — docs/IPFS.md
      Settings → IPFS file service (master / local / remote)
 
-4. Install launcher (local override):
+4. Preset remote hook (client-web / kiosk):
+     set -a; source $ROOT/templates/clevos-preset-hook.env; set +a
+     # RELAY_PUBLIC_PRESET_REMOTE_HOOK → …/hooks/client/get.jsx
+
+5. Install launcher (local override):
      RELAY_WEB_URL=http://127.0.0.1:8090/ $ROOT/scripts/install-web-launcher.sh
      RELAY_WEB_URL=http://127.0.0.1:8090/ gtk-launch clevos-web-fullscreen
 
-5. Production: https://clevos.app/ (after Vercel + DNS)
+6. Production: https://clevos-five.vercel.app/ (clevos.app DNS pending)
    Deploy root: $ROOT/web/
    Shell tip: $ROOT/tips/clevos-home (hooks/client/get.jsx)
    Movies: fan-edits → https://flashbackrepository.org/
@@ -81,7 +85,9 @@ Profile B — IDE only
   cargo build -p relay-client-desktop
   # IPFS starts by default; disable with RELAY_DESKTOP_IPFS=0 or --no-ipfs
   relay-client-desktop --repo $ROOT/tips/clevos-home
+  # Live CS: $ROOT/scripts/clevos-desktop-watch.sh --repo $ROOT/tips/clevos-home
   # preset hook: hooks/client/get.jsx (clevos-shell)
+  set -a; source $ROOT/templates/clevos-preset-hook.env; set +a
 EOF
     ;;
   gateway)

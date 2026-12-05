@@ -39,6 +39,14 @@ Apply with `init-git-desktop.sh` or copy into a tip.
 ./scripts/gitfs-mount.sh --desktop ~/Desktop --tip "$ROOT/tips/clevos-home"
 ```
 
+### Package notes (full OS)
+
+| Need | Notes |
+|------|-------|
+| FUSE | `fuse3` / `libfuse` on Ubuntu |
+| GitFS | Install `gitfs` (PyPI/`pip install gitfs` historically) or set `GITFS_BIN` to a compatible FUSE git mount; script falls back to worktree symlinks |
+| Profile C | No mount required — Finder uses working trees |
+
 Finder lists GitFS mount paths when present; otherwise the working tree. Dirty/clean and branch metadata surface as Finder badges (scaffold).
 
 ## Overlay auto-commit

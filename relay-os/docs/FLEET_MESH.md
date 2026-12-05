@@ -1,6 +1,6 @@
 # LAN fleet mesh (IRC-default Relay server)
 
-**Status:** Planned — document now; implement after Profile C shell is solid.  
+**Status:** Wiring started — `enable-fleet-mesh.sh` writes gateway-native env; gateway accepts aliases + inference-cache stub. LAN mDNS discovery and real cache store still open.  
 **Focus:** **100% SI (AI)** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.
 
 ## North star

@@ -190,11 +190,18 @@ fn load_hook_modules(
     hook_source: &str,
 ) -> Result<HashMap<String, String>> {
     let mut modules = HashMap::new();
-    for import in simple_import_paths(hook_source) {
-        if import.starts_with("react") {
+    let mut queue = simple_import_paths(hook_source);
+    while let Some(import) = queue.pop() {
+        if import.starts_with("react") || import.starts_with('@') {
+            continue;
+        }
+        if modules.contains_key(&import) {
             continue;
         }
         if let Ok(src) = http_get_text(base, repo, branch, &import) {
+            for nested in simple_import_paths(&src) {
+                queue.push(nested);
+            }
             modules.insert(import, src);
         }
     }

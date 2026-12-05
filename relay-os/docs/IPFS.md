@@ -43,4 +43,9 @@ Helper: [`scripts/ipfs-add-asset.sh`](../scripts/ipfs-add-asset.sh) → writes p
 
 ## Install
 
+```bash
+./scripts/install-ipfs.sh          # checks PATH / IPFS_BIN
+./scripts/enable-ipfs-lan.sh       # flags remote/LAN share in ~/.config/clevos/relay.env
+```
+
 Profile A/B/C install notes ensure `ipfs` on PATH or document Kubo install. Gateway profile may pin shared fleet assets later.

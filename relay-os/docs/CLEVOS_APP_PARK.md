@@ -19,12 +19,19 @@ cd /home/ari/dev/relay/relay-os
 cd web && vercel --prod --yes --scope clevertrees-projects
 ```
 
-## Domain status
+## Domain status (ops next)
 
 - **clevos.app** is **not available** to register (already taken / owned elsewhere).
 - Adding it to this team failed with `domain_already_exists` (different Vercel context or registrar).
 - Until ownership is transferred or a new domain is chosen, use **https://clevos-five.vercel.app** as the public Profile C URL.
 - Launcher default remains `https://clevos.app/` in docs; override with `RELAY_WEB_URL=https://clevos-five.vercel.app/` until DNS lands.
+
+### Next ops steps
+
+1. Confirm who owns **clevos.app** (registrar / other Vercel team) and transfer or release.
+2. Or pick an alternate (`clevos.dev`, `getcleavos.app`, …) and `vercel domains add`.
+3. Point apex + `www` at project **clevos** (`clevertrees-projects`).
+4. Update launcher / park catalog `productionUrl` when live.
 
 ### When domain is owned
 
