@@ -355,17 +355,27 @@
     focus(id)
   }
 
+  function setMaximizeChrome(w, maximized) {
+    var maxBtn = $('[data-wm="maximize"] img', w.el)
+    if (maximized) {
+      if (maxBtn) maxBtn.src = ICON + 'restore.svg'
+      $('[data-wm="maximize"]', w.el).setAttribute('title', 'Restore')
+      $('[data-wm="maximize"]', w.el).setAttribute('aria-label', 'Restore')
+    } else {
+      if (maxBtn) maxBtn.src = ICON + 'maximize.svg'
+      $('[data-wm="maximize"]', w.el).setAttribute('title', 'Maximize')
+      $('[data-wm="maximize"]', w.el).setAttribute('aria-label', 'Maximize')
+    }
+  }
+
   function toggleMaximize(id) {
     var w = windows[id]
     if (!w) return
-    var maxBtn = $('[data-wm="maximize"] img', w.el)
     if (w.el.classList.contains('is-maximized')) {
       w.el.classList.remove('is-maximized')
       if (w.restore) setGeometry(w.el, w.restore)
       w.restore = null
-      if (maxBtn) maxBtn.src = ICON + 'maximize.svg'
-      $('[data-wm="maximize"]', w.el).setAttribute('title', 'Maximize')
-      $('[data-wm="maximize"]', w.el).setAttribute('aria-label', 'Maximize')
+      setMaximizeChrome(w, false)
     } else {
       w.restore = readGeometry(w.el)
       var b = desktopBounds()
@@ -376,12 +386,95 @@
         height: Math.max(180, b.height),
       })
       w.el.classList.add('is-maximized')
-      if (maxBtn) maxBtn.src = ICON + 'restore.svg'
-      $('[data-wm="maximize"]', w.el).setAttribute('title', 'Restore')
-      $('[data-wm="maximize"]', w.el).setAttribute('aria-label', 'Restore')
+      setMaximizeChrome(w, true)
     }
     focus(id)
     emit()
+  }
+
+  /** Win/GNOME-style: unmaximize if maximized, else minimize focused. */
+  function restoreOrUnmaximize(id) {
+    var w = windows[id]
+    if (!w) return
+    if (w.el.classList.contains('is-maximized')) {
+      toggleMaximize(id)
+      return
+    }
+    minimize(id)
+  }
+
+  function snap(id, side) {
+    var w = windows[id]
+    if (!w) return
+    if (w.el.classList.contains('is-maximized')) {
+      w.el.classList.remove('is-maximized')
+      w.restore = null
+      setMaximizeChrome(w, false)
+    }
+    var b = desktopBounds()
+    var half = Math.floor(b.width / 2)
+    var g =
+      side === 'right'
+        ? {
+            left: b.left + half,
+            top: b.top,
+            width: Math.max(280, b.width - half),
+            height: Math.max(180, b.height),
+          }
+        : {
+            left: b.left,
+            top: b.top,
+            width: Math.max(280, half),
+            height: Math.max(180, b.height),
+          }
+    setGeometry(w.el, g)
+    focus(id)
+    emit()
+  }
+
+  function snapLeft(id) {
+    snap(id, 'left')
+  }
+
+  function snapRight(id) {
+    snap(id, 'right')
+  }
+
+  function nudge(id, dx, dy) {
+    var w = windows[id]
+    if (!w) return
+    if (w.el.classList.contains('is-maximized')) return
+    var g = readGeometry(w.el)
+    g.left += dx || 0
+    g.top += dy || 0
+    setGeometry(w.el, g)
+    focus(id)
+    emit()
+  }
+
+  function cycleFocus(reverse) {
+    var ids = Object.keys(windows).filter(function (k) {
+      return !windows[k].el.classList.contains('is-minimized')
+    })
+    if (!ids.length) ids = Object.keys(windows)
+    if (!ids.length) return
+    var cur = focusedId()
+    var idx = ids.indexOf(cur)
+    var next
+    if (idx < 0) {
+      next = ids[0]
+    } else if (reverse) {
+      next = ids[(idx - 1 + ids.length) % ids.length]
+    } else {
+      next = ids[(idx + 1) % ids.length]
+    }
+    restore(next)
+  }
+
+  function showDesktop() {
+    Object.keys(windows).forEach(function (id) {
+      minimize(id)
+    })
   }
 
   /** Isolate iframes during drag/resize so pointer hit-testing stays on the chrome. */
@@ -511,7 +604,12 @@
     return true
   }
 
+  /**
+   * Escape-only fallback when clevos-keyboard-templates.js is not loaded.
+   * Full chord templates own keydown via capture listener when present.
+   */
   function onKeyDown(e) {
+    if (window.clevosKeyboard) return
     if (!e || e.key !== 'Escape') return
     if (dismissFocused()) {
       e.preventDefault()
@@ -525,7 +623,13 @@
     close: close,
     minimize: minimize,
     restore: restore,
+    restoreOrUnmaximize: restoreOrUnmaximize,
     toggleMaximize: toggleMaximize,
+    snapLeft: snapLeft,
+    snapRight: snapRight,
+    nudge: nudge,
+    cycleFocus: cycleFocus,
+    showDesktop: showDesktop,
     focus: focus,
     list: list,
     dismissFocused: dismissFocused,
