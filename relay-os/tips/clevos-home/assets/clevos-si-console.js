@@ -3,13 +3,13 @@
  * Prefer order: si_classify → si_cache_lookup → si_mesh_history → (remote backends deferred).
  * Same tools as the onboard agent (agent = user). Product language: SI, never "AI".
  *
- * Endpoint default: http://127.0.0.1:8080/api/mcp/clevos-os
+ * Endpoint default: http://127.0.0.1:8088/api/mcp/clevos-os
  * Override: ?mcp=URL  or  localStorage clevos.si.mcpUrl
  */
 (function () {
   'use strict';
 
-  var DEFAULT_MCP = 'http://127.0.0.1:8080/api/mcp/clevos-os';
+  var DEFAULT_MCP = 'http://127.0.0.1:8088/api/mcp/clevos-os';
   var jobSeq = 0;
   var jobs = [];
 

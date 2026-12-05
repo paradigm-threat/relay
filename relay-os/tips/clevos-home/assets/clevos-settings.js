@@ -87,7 +87,7 @@
       var ls = localStorage.getItem('clevosMcpBase')
       if (ls) return ls.replace(/\/$/, '')
     } catch (e) {}
-    return 'http://127.0.0.1:8080'
+    return 'http://127.0.0.1:8088'
   }
 
   function setChip(root, key, text, ok) {

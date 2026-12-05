@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  var DEFAULT_GW = 'http://127.0.0.1:8080';
+  var DEFAULT_GW = 'http://127.0.0.1:8088';
 
   function gwBase() {
     try {
