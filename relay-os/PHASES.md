@@ -327,8 +327,9 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Wire enable-fleet-mesh → gateway env names (`RELAY_IRC_MESH`, channel aliases, inference stub)
 - [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
 - [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
-- [ ] **M1–M2:** seed SI routine cache + `/api/mcp/clevos-os` (classify/lookup/put + OS stubs; confirm-on-destructive) — template id + slots, not exact prompt only
-- [ ] **M4:** SI routine / inference cache store + HTTP (stub armed via `RELAY_INFERENCE_CACHE=1` / alias `RELAY_SI_CACHE`)
+- [x] **M1:** seed SI routine cache + `/api/mcp/clevos-os` (classify/lookup/put + OS stubs; confirm-gated destructive stubs) — template id + slots, not exact prompt only
+- [ ] **M2:** destructive OS tools **execute** only with `confirm: true` (M1 returns confirm_required / stubbed)
+- [ ] **M4:** SI routine / inference cache store + HTTP (fleet arm via `RELAY_INFERENCE_CACHE=1` / alias `RELAY_SI_CACHE`)
 - [ ] **M5:** Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted; curated demo first)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
@@ -494,3 +495,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Profile D native shell chrome (device drawer / Settings / Recovery + QuizGate Q1–Q9 status/no-bypass) in `android/clevos` standalone **0.2.0**; UX kit v2 tip-published; **HOME still no** until twelve-goal + Q1–Q9 evidence |
 | 2026-12-05 | SI routine cache vision — Fastly-like edge HIT/MISS with routine templates + slots; [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md); product language **SI** (not “AI”); Phase 10 + VISION + fleet/Chat cross-links |
 | 2026-12-05 | SI OS MCP + build milestones — manage-my-OS demo catalog; agent=user MCP contract [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); M0–M5 in SI_ROUTINE_CACHE; Phase 10 steps refined |
+| 2026-12-05 | **M1** SI seed cache + `POST /api/mcp/clevos-os` in relay-gateway (14 demo routines; classify → lookup HIT; confirm-gated destructive stubs) |
