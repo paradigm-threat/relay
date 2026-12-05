@@ -231,9 +231,8 @@ function wmCmd(msg) {
 }
 
 function readWmWins() {
-  if (has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.list === 'function') {
-    return globalThis.clevosWM.list()
-  }
+  // Prefer the attribute bridge: tip sandbox globalThis !== window, so
+  // clevosWM.list() is often a stub that returns [] while WM still publishes wins.
   if (!document || !document.documentElement || typeof document.documentElement.getAttribute !== 'function') {
     return []
   }
@@ -243,9 +242,22 @@ function readWmWins() {
   }
   try {
     var data = JSON.parse(raw)
-    if (data && data.length >= 0) {
-      return data
+    if (!data || !(data.length >= 0)) {
+      return []
     }
+    var out = []
+    for (var i = 0; i < data.length; i++) {
+      var w = data[i]
+      out.push({
+        id: field(w, 'id'),
+        title: field(w, 'title'),
+        icon: field(w, 'icon'),
+        minimized: field(w, 'minimized'),
+        maximized: field(w, 'maximized'),
+        focused: field(w, 'focused'),
+      })
+    }
+    return out
   } catch (e) {}
   return []
 }

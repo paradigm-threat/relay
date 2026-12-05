@@ -61,6 +61,20 @@ if [[ -f "$ROOT/si-cache/README.md" ]]; then
   cp "$ROOT/si-cache/README.md" "$WEB/si-cache/README.md"
 fi
 
+# Desktop notepad files (Install-OS.md etc.)
+if [[ -d "$ROOT/tips/clevos-home/Desktop" ]]; then
+  mkdir -p "$WEB/Desktop"
+  cp -a "$ROOT/tips/clevos-home/Desktop/." "$WEB/Desktop/"
+fi
+# Console (local IRC + SI panel)
+if [[ -f "$ROOT/tips/clevos-home/console/index.html" ]]; then
+  mkdir -p "$WEB/console"
+  cp "$ROOT/tips/clevos-home/console/index.html" "$WEB/console/index.html"
+  if [[ -d "$ROOT/tips/clevos-home/console" ]]; then
+    find "$ROOT/tips/clevos-home/console" -maxdepth 1 -type f ! -name 'index.html' -exec cp {} "$WEB/console/" \;
+  fi
+fi
+
 if [[ ! -f "$WEB/assets/clevos-shell.css" ]]; then
   echo "warn: missing web/assets/clevos-shell.css" >&2
 fi
