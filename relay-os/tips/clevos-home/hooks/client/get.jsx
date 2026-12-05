@@ -5,10 +5,19 @@
  */
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
-import { schedule } from '@relay/jobs'
 import Status from 'hooks/client/chrome/Status.jsx'
 import Dock from 'hooks/client/chrome/Dock.jsx'
 import Wallpaper from 'hooks/client/chrome/Wallpaper.jsx'
+
+// Park wasm (relay-web-assets) predates `@relay/jobs`. Use host setInterval
+// one-shot until the embed runtime is republished with jobs_module.
+function schedule(fn, ms) {
+  var id = null
+  id = setInterval(() => {
+    clearInterval(id)
+    fn()
+  }, ms)
+}
 
 var DEFAULT_APPS = [
   {
@@ -238,7 +247,7 @@ function openApp(app) {
   }
 
   if (!wmReady()) {
-    // WM script still loading — cooperative @relay/jobs retries (non-blocking).
+    // WM script still loading — cooperative schedule retries (non-blocking).
     // Never fall back to location.href (keeps SPA shell intact).
     // Declare then assign: CS analysis binds names after init, so a self-ref
     // inside `var retry = () => …` is "Undefined variable: retry".
