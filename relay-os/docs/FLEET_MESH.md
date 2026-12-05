@@ -1,6 +1,6 @@
 # LAN fleet mesh (IRC-default Relay server)
 
-**Status:** Wiring started — `enable-fleet-mesh.sh` writes gateway-native env; gateway accepts aliases + inference-cache stub. LAN mDNS discovery and real cache store still open.  
+**Status:** IRC mesh + **M4 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup). LAN mDNS auto-discovery and multi-VM Ergo still open.  
 **Focus:** **100% SI** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.  
 **SI routine cache (architecture):** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) — Fastly-like edge HIT/MISS with **routine template keys + variable slots**; product language is **SI**, not “AI.”  
 **OS MCP (execution):** [`SI_OS_MCP.md`](SI_OS_MCP.md) — onboard agent and user share the same manage-my-OS tools (no private agent wiring).
@@ -49,7 +49,7 @@ flowchart LR
 |-------|-------------|
 | Fleet `#relay` IRC sync (pub1 / mesh) | Production pattern to **generalize** to LAN/home fleets |
 | Clevertree Chat / console / SI panels | Consumers of mirrored channels + history; dual input + non-blocking jobs — see [`CHAT.md`](CHAT.md) |
-| `relay-gateway` | Hosts IRC client/server hooks + future inference-cache endpoints |
+| `relay-gateway` | Hosts IRC client/server hooks + SI cache MCP + `/api/si-cache/*` peer HTTP (M4) |
 | Profile **C** web | UI front door; mesh runs as **server** services under the hood |
 | Profile **A** / **gateway** | Install paths that enable the full server + IRC mesh by default |
 
@@ -68,7 +68,7 @@ scripts/ergo-local.sh install     # Ergo 2.19.1 release (sha256-verified) → ~/
 scripts/ergo-local.sh start       # loopback 127.0.0.1:6667 (CLEVOS_ERGO_LAN=1 adds self-signed TLS :6697 on all NICs)
 scripts/ergo-local.sh register    # NickServ account = hostname; writes ~/.config/clevos/irc-mesh.env (0600, never commit)
 scripts/ergo-local.sh unit        # optional: systemd --user service clevos-ergo
-scripts/enable-fleet-mesh.sh      # RELAY_IRC_MESH=1, #relay, 127.0.0.1:6667, TLS off, inference-cache stub
+scripts/enable-fleet-mesh.sh      # RELAY_IRC_MESH=1, #relay, 127.0.0.1:6667, TLS off, SI cache fleet arm
 
 set -a; . ~/.config/clevos/relay.env; . ~/.config/clevos/irc-mesh.env; set +a
 relay-gateway serve --repo <bare-repos-dir> --bind 127.0.0.1:8088
@@ -91,7 +91,7 @@ Ubuntu's `ergo` apt package is an unrelated quantum-chemistry program — do not
 ### Still open (needs a second physical/VM node or fleet creds)
 
 - Real two-machine LAN mesh: point node B's `RELAY_IRC_MESH_ADDR` at node A's Ergo (`CLEVOS_ERGO_LAN=1` → TLS :6697) or federate per-node Ergos. Requires a second box/VM with the gateway installed.
-- **2026-12-05 — VirtualBox `clevos-appliance` SSH blocked:** NAT forward `127.0.0.1:2223→22` accepts TCP but **banner exchange hangs** (~137s abort). No multi-VM mesh / in-guest IRC evidence from that path this session. Use **same-host Ergo 2-node** (table above) or **KVM** `run-appliance.sh` SSH `:2222` / QMP instead. Powered appliance off after the hang.
+- **2026-12-05 — multi-VM blocked:** VirtualBox `clevos-appliance` is **NAT-only** (`nic1=nat`, SSH forward `:2223→22`). Earlier SSH banner hang on that forward; even when the guest is up, peer Ergo on `:6697` is not reachable from the host/LAN without a host-only/bridged NIC or extra port forwards. No second KVM peer started. Unblock: attach host-only/bridged NIC + `CLEVOS_ERGO_LAN=1`, then point a second gateway at that LAN IP. Same-host Ergo 2-node (table above) remains green. SI cache peer HTTP (`RELAY_SI_CACHE_PEERS`) works without multi-VM Ergo.
 - Joining the **fleet** Ergo on pub1 needs `RELAY_IRC_ACCOUNT` / `RELAY_IRC_PASSWORD` (or CertFP) issued by fleet ops — not minted locally.
 - mDNS auto-discovery of the Ergo hub (today: static `RELAY_IRC_MESH_ADDR`).
 

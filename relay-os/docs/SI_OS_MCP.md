@@ -1,6 +1,6 @@
 # SI OS MCP (manage-my-OS tool surface)
 
-**Status:** **M2 runtime** in `relay-gateway` — seed cache + MCP surface; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
+**Status:** **M4 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP; MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
 **Scope:** Help the user **manage this OS** — not a general chatbot.  
 **Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`

@@ -46,6 +46,7 @@ When Profile **gateway** / **os** enables the SI fleet mesh (Phase 10):
 - Chat should prefer **local mesh channel history**, **SI routine cache**, and peers over cold cloud-only fetches.
 - IRC remains the default Relay server bus ([`FLEET_MESH.md`](FLEET_MESH.md)).
 - Until mesh is live on a host, Chat still works against production `clevertree.chat` (and may still use distro-bundled cache when present).
+- **Status:** local SI console + Settings SI & Fleet chips prefer verified MCP cache (`local`/`lan`/`distro`). Clevertree iframe **mesh-history prefer** still open (cloud embed unchanged).
 
 ## Native note
 

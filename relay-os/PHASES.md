@@ -330,15 +330,15 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
 - [x] **M1:** seed SI routine cache + `/api/mcp/clevos-os` (classify/lookup/put + OS stubs; confirm-gated destructive stubs) — template id + slots, not exact prompt only
 - [x] **M2:** destructive OS tools **execute** only with `confirm: true` (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) — HIT never silent-executes
-- [ ] **M4:** SI routine / inference cache store + HTTP (fleet arm via `RELAY_INFERENCE_CACHE=1` / alias `RELAY_SI_CACHE`)
+- [x] **M4:** SI routine durable store + `/api/si-cache/*` peer HTTP + LAN lookup + IRC `SI_CACHE WARM`/`INVALIDATE` (`RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS`) — backends on miss still deferred
 - [ ] **M5:** Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted; curated demo first)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
-- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **blocked** this session: VB appliance SSH banner hang on `:2223` ([`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node remains the green evidence
-- [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup, non-blocking; Clevertree Chat iframe remains). Mesh history prefer still open.
-- [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
+- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **blocked** (VirtualBox `clevos-appliance` is NAT-only; user-mode NAT lacks easy peer Ergo reach without host-only/bridged NIC or port forwards — see [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node + SI cache peer HTTP remain the green evidence
+- [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup, non-blocking; Clevertree Chat iframe remains). Settings SI & Fleet chips wired when MCP health verifies; Clevertree mesh-history prefer still open.
+- [ ] LAN mDNS / auto peer list (today: static `RELAY_SI_CACHE_PEERS` / `RELAY_MASTER_PEER_LIST`)
 
 ### Exit criteria
 
@@ -501,3 +501,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | **M2** confirm-gated destructive execute (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) + **M3** local SI console on `/chat/` (`clevos-si-console.js` → classify/lookup); HOME still **no** |
 | 2026-12-05 | Profile D Chrome daily-apps row **PASS** on re-check (enabled=1); goal 8 matrix 7/7; **HOME still no**. Phase 10 multi-VM + Phase 9 bare-metal `--firmware` deferred |
 | 2026-12-05 | VB appliance SSH `:2223` banner hang documented (no multi-VM / VB GitFS evidence); Ergo loopback re-up; host `clevos-gitfs` remount smoke OK; KVM guest GitFS/mesh remain prior green |
+| 2026-12-05 | **M4** SI durable store + `/api/si-cache/*` LAN peer HTTP + IRC `SI_CACHE WARM`/`INVALIDATE`; Settings SI & Fleet chips; multi-VM still blocked (VB NAT-only); HOME still **no** |

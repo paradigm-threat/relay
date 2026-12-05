@@ -26,6 +26,7 @@ upsert RELAY_IRC_ENABLED 1
 upsert RELAY_IRC_MESH_CHANNEL '#relay'
 upsert RELAY_FLEET_CHANNEL '#relay'
 upsert RELAY_INFERENCE_CACHE 1
+upsert RELAY_SI_CACHE 1
 # Local Ergo default when not using pub1 TLS mesh
 if ! grep -q '^RELAY_IRC_MESH_ADDR=' "$ENV_FILE" 2>/dev/null; then
   echo 'RELAY_IRC_MESH_ADDR=127.0.0.1:6667' >>"$ENV_FILE"
@@ -42,10 +43,11 @@ Gateway reads:
   RELAY_IRC_MESH_CHANNEL / RELAY_FLEET_CHANNEL
   RELAY_IRC_MESH_ADDR, RELAY_IRC_TLS
   RELAY_IRC_ACCOUNT + RELAY_IRC_PASSWORD (set separately / irc-mesh.env)
-  RELAY_INFERENCE_CACHE (stub)
+  RELAY_INFERENCE_CACHE / RELAY_SI_CACHE (fleet arm + LAN SI store)
+  RELAY_SI_CACHE_PEERS (optional comma HTTP bases for peer HIT)
 
 Source before gateway:
   set -a; source $ENV_FILE; set +a
 
-Docs: $ROOT/docs/FLEET_MESH.md
+Docs: $ROOT/docs/FLEET_MESH.md · $ROOT/docs/SI_ROUTINE_CACHE.md
 EOF

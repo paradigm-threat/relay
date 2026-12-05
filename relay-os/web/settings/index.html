@@ -34,7 +34,7 @@
         />
         <div>
           <h1 class="cv-window-title">Settings</h1>
-          <p class="cv-muted" style="margin: 0">IPFS + appearance</p>
+          <p class="cv-muted" style="margin: 0">IPFS + SI &amp; Fleet + appearance</p>
         </div>
       </div>
 
@@ -65,6 +65,21 @@
         <input type="checkbox" id="live-toggle" /> Enable live reload (`clevos.live`)
       </label>
 
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">SI &amp; Fleet</h2>
+      <p class="cv-muted">
+        Verified chips only (local MCP health). Console accepts CLI + natural language; jobs are non-blocking.
+        Product: <strong>SI</strong>, not “AI.”
+      </p>
+      <div id="si-fleet-chips" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px">
+        <span class="cv-chip" data-si-chip="mcp">SI MCP: …</span>
+        <span class="cv-chip" data-si-chip="cache">SI cache: …</span>
+        <span class="cv-chip" data-si-chip="fleet">Fleet arm: …</span>
+      </div>
+      <p class="cv-muted" style="font-size: 0.9em">
+        HIT sources when verified: <code>local</code> / <code>lan</code> / <code>distro</code>.
+        Override MCP base with <code>localStorage.clevosMcpBase</code>.
+      </p>
+
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">System</h2>
       <div class="cv-muted">
         <label style="display: block; margin-bottom: 8px">
@@ -72,9 +87,6 @@
         </label>
         <label style="display: block; margin-bottom: 8px">
           <input type="checkbox" disabled /> Overlay auto-commit — off by default
-        </label>
-        <label style="display: block">
-          <input type="checkbox" disabled /> Fleet mesh — Phase 10
         </label>
       </div>
 
