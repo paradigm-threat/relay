@@ -72,7 +72,27 @@ virt-manager --connect qemu:///system --show-domain-console clevos-smoke
 scripts/vm/create-smoke-vm.sh --vbox
 ```
 
-Overrides: `--name`, `--iso`, or env `CLEVOS_VM_RAM_MB`, `CLEVOS_VM_CPUS`, `CLEVOS_VM_DISK_GB`.
+Overrides: `--name`, `--iso`, `--url`, or env `CLEVOS_VM_RAM_MB`, `CLEVOS_VM_CPUS`, `CLEVOS_VM_DISK_GB`.
+
+### Unattended (KVM, no installer clicks)
+
+```bash
+sg libvirt -c 'scripts/vm/create-smoke-vm.sh --autoinstall'   # sg only until you re-login after setup-host
+```
+
+Boots `casper/vmlinuz` from the ISO with `autoinstall` and a NoCloud seed CD (`~/VMs/seed/<name>/seed.iso`, rendered from [`scripts/vm/autoinstall/user-data`](../scripts/vm/autoinstall/user-data)). The desktop installer runs on its own (~10–20 min) and powers off; then `virsh -c qemu:///system start clevos-smoke`. The installed guest has:
+
+- user `clevos` / password `clevos` (NAT-only smoke VM), GDM autologin, no initial-setup or screen lock
+- `openssh-server` with the host's `~/.ssh/id_ed25519.pub` authorized
+- `/usr/local/bin/guest-smoke-c` (copy of `scripts/vm/guest-smoke-c.sh`) autostarted on login → Firefox `--kiosk` at `--url` (default clevos-five)
+
+```bash
+IP=$(virsh -c qemu:///system domifaddr clevos-smoke | awk '/ipv4/{sub(/\/.*/,"",$4);print $4}')
+ssh clevos@$IP
+virsh -c qemu:///system screenshot clevos-smoke /tmp/smoke.png
+```
+
+### Interactive
 
 In the guest:
 
@@ -128,6 +148,12 @@ python3 -m http.server 8080 --directory .
 # Guest (VirtualBox NAT):    curl http://10.0.2.2:8080/scripts/install.sh
 # Guest (bridged, any):      curl http://<HOST_LAN_IP>:8080/scripts/install.sh
 ```
+
+## Runs
+
+| Date | Hypervisor | Install | Session | Result |
+|------|------------|---------|---------|--------|
+| 2026-12-05 | KVM (libvirt 12.0, 6 GiB / 4 vCPU, NAT) | `--autoinstall`, 24.04.5 desktop minimal, ~9 min unattended | GNOME Wayland, Firefox kiosk | Profile C **pass**: home icons, Finder + Settings windows, light/dark toggle, maximize, hide → dock restore. Idle 1.6 GiB used. |
 
 ## Checklist per run
 

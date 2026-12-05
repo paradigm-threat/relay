@@ -1,0 +1,61 @@
+#cloud-config
+# Ubuntu 24.04 desktop autoinstall for the Profile C smoke VM (rendered by create-smoke-vm.sh --autoinstall).
+# Result: user clevos (GDM autologin), sshd, no initial-setup / screen lock, clevos kiosk on login.
+autoinstall:
+  version: 1
+  source:
+    id: ubuntu-desktop-minimal
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  timezone: Etc/UTC
+  identity:
+    hostname: @HOSTNAME@
+    realname: clevos
+    username: clevos
+    password: '@PASSWORD_HASH@'
+  ssh:
+    install-server: true
+    allow-pw: true
+    authorized-keys: [@SSH_KEYS@]
+  storage:
+    layout:
+      name: direct
+  codecs:
+    install: false
+  drivers:
+    install: false
+  late-commands:
+    - |
+      set -e
+      T=/target
+      mkdir -p $T/etc/gdm3 $T/etc/firefox/policies $T/etc/xdg/autostart $T/etc/dconf/profile \
+        $T/etc/dconf/db/local.d $T/home/clevos/.config
+      cat > $T/etc/gdm3/custom.conf <<'EOF'
+      [daemon]
+      AutomaticLoginEnable=true
+      AutomaticLogin=clevos
+      EOF
+      echo yes > $T/home/clevos/.config/gnome-initial-setup-done
+      chown -R 1000:1000 $T/home/clevos/.config
+      printf 'user-db:user\nsystem-db:local\n' > $T/etc/dconf/profile/user
+      cat > $T/etc/dconf/db/local.d/00-clevos-smoke <<'EOF'
+      [org/gnome/desktop/session]
+      idle-delay=uint32 0
+      [org/gnome/desktop/screensaver]
+      lock-enabled=false
+      EOF
+      curtin in-target -- dconf update
+      cat > $T/etc/firefox/policies/policies.json <<'EOF'
+      {"policies": {"DontCheckDefaultBrowser": true, "OverrideFirstRunPage": "", "DisableTelemetry": true}}
+      EOF
+      echo '@GUEST_SMOKE_B64@' | base64 -d > $T/usr/local/bin/guest-smoke-c
+      chmod 755 $T/usr/local/bin/guest-smoke-c
+      cat > $T/etc/xdg/autostart/clevos-smoke-c.desktop <<'EOF'
+      [Desktop Entry]
+      Type=Application
+      Name=clevos (Profile C smoke)
+      Exec=/usr/local/bin/guest-smoke-c --wait @URL@
+      X-GNOME-Autostart-enabled=true
+      EOF
+  shutdown: poweroff
