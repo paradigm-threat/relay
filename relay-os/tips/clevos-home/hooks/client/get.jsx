@@ -241,16 +241,35 @@ function readWmWins() {
     var attr = document.documentElement.getAttribute('data-clevos-wm-wins')
     if (attr) raw = attr
   }
+  try {
+    if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-clevos-debug-raw', raw ? str(raw.length) : 'empty')
+    }
+  } catch (e0) {}
   if (!raw || raw === '[]') {
     return []
   }
   try {
     var data = JSON.parse(raw)
+    try {
+      if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute(
+          'data-clevos-debug-parse',
+          data ? str(data.length) : 'null'
+        )
+      }
+    } catch (e1) {}
     if (!data || !(data.length >= 0)) {
       return []
     }
     return data
-  } catch (e) {}
+  } catch (e) {
+    try {
+      if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute('data-clevos-debug-err', field(e, 'message') || 'parse')
+      }
+    } catch (e3) {}
+  }
   return []
 }
 
@@ -405,7 +424,13 @@ export default function ClevosShell() {
     // CS document.addEventListener is a no-op stub — poll WM wins attribute instead.
     setWins(readWmWins())
     var pollId = setInterval(() => {
-      setWins(readWmWins())
+      var got = readWmWins()
+      setWins(got)
+      try {
+        if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+          document.documentElement.setAttribute('data-clevos-debug-wins', str(got.length))
+        }
+      } catch (e2) {}
       if (
         document &&
         document.documentElement &&
