@@ -1,6 +1,7 @@
 /**
  * clevos-shell — default client-hook OS route (tip path: clevos-home).
  * Park: clevos.app · chrome modules + apps.json tiles
+ * SPA: tiles open via window.clevosWM (no document navigation).
  */
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
@@ -22,6 +23,7 @@ var DEFAULT_APPS = [
     subtitle: 'fan-edits / Flashback',
     href: 'https://flashbackrepository.org/',
     icon: '/assets/ux-kit/assets/app-tiles/movies-dark.svg',
+    external: true,
   },
   {
     id: 'chat',
@@ -86,11 +88,105 @@ function has(o, key) {
   return false
 }
 
-function pad2(n) {
-  if (n < 10) {
-    return '0' + n
+function isExternalHref(href) {
+  if (!href) {
+    return false
   }
-  return '' + n
+  if (href.indexOf('http://') === 0 || href.indexOf('https://') === 0) {
+    try {
+      if (has(globalThis, 'location') && href.indexOf(globalThis.location.origin) === 0) {
+        return false
+      }
+    } catch (e) {}
+    return true
+  }
+  return false
+}
+
+function ensureWmAssets() {
+  if (!has(globalThis, 'document')) {
+    return
+  }
+  var doc = globalThis.document
+  if (!doc.querySelector('link[data-clevos-wm-css]')) {
+    var css = doc.createElement('link')
+    css.rel = 'stylesheet'
+    css.href = '/assets/clevos-wm.css'
+    css.setAttribute('data-clevos-wm-css', '1')
+    doc.head.appendChild(css)
+  }
+  if (!doc.querySelector('link[data-clevos-shell-css]')) {
+    var shell = doc.createElement('link')
+    shell.rel = 'stylesheet'
+    shell.href = '/assets/clevos-shell.css'
+    shell.setAttribute('data-clevos-shell-css', '1')
+    doc.head.appendChild(shell)
+  }
+  if (!doc.querySelector('script[data-clevos-wm]')) {
+    var s = doc.createElement('script')
+    s.src = '/assets/clevos-wm.js'
+    s.defer = true
+    s.setAttribute('data-clevos-wm', '1')
+    doc.head.appendChild(s)
+  }
+}
+
+function wmReady() {
+  return has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.open === 'function'
+}
+
+function openApp(app) {
+  if (!app) {
+    return
+  }
+  var id = field(app, 'id')
+  var href = field(app, 'href')
+  var title = field(app, 'title') || id
+  var icon = field(app, 'icon')
+  var external = field(app, 'external') === 'true' || isExternalHref(href)
+
+  if (
+    field(app, 'native') &&
+    has(globalThis, 'clevosHost') &&
+    typeof globalThis.clevosHost.launchNative === 'function'
+  ) {
+    try {
+      globalThis.clevosHost.launchNative(field(app, 'native'), field(app, 'nativeHref') || null)
+      return
+    } catch (e) {}
+  }
+
+  if (!wmReady()) {
+    // WM script still loading — retry briefly; never fall back to location.href.
+    var tries = 0
+    var timerId = null
+    timerId = setInterval(() => {
+      tries = tries + 1
+      if (wmReady()) {
+        clearInterval(timerId)
+        openApp(app)
+      } else if (tries > 40) {
+        clearInterval(timerId)
+      }
+    }, 50)
+    return
+  }
+
+  var width = 860
+  var height = 580
+  if (id === 'notepad') {
+    width = 720
+    height = 520
+  }
+  globalThis.clevosWM.open({
+    id: id,
+    title: title,
+    icon: icon,
+    href: href,
+    external: external,
+    width: width,
+    height: height,
+  })
 }
 
 // Date.now() traps the browser WASM runtime (std::time is unimplemented on
@@ -115,6 +211,13 @@ export default function ClevosShell() {
   var clockState = useState(clockNow())
   var clock = clockState[0]
   var setClock = clockState[1]
+  var winsState = useState([])
+  var wins = winsState[0]
+  var setWins = winsState[1]
+
+  useEffect(() => {
+    ensureWmAssets()
+  }, [])
 
   // CleverScript fetch is synchronous: { ok, status, text } (same contract as StyleContext).
   useEffect(() => {
@@ -146,14 +249,68 @@ export default function ClevosShell() {
     }
   }, [])
 
+  useEffect(() => {
+    var onWm = (ev) => {
+      if (ev && ev.detail && ev.detail.windows) {
+        setWins(ev.detail.windows)
+      } else if (wmReady()) {
+        setWins(globalThis.clevosWM.list())
+      }
+    }
+    var onSurface = (ev) => {
+      var s = ''
+      if (ev && ev.detail && has(ev.detail, 'surface')) {
+        s = str(ev.detail.surface)
+      }
+      if (s === 'chat') {
+        openApp({
+          id: 'chat',
+          title: 'Chat',
+          href: '/chat/',
+          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+        })
+        if (wmReady()) {
+          globalThis.clevosWM.toggleMaximize('chat')
+        }
+      }
+    }
+    if (has(globalThis, 'document')) {
+      globalThis.document.addEventListener('clevos:wm', onWm)
+      globalThis.document.addEventListener('clevos:surface', onSurface)
+    }
+    if (wmReady()) {
+      setWins(globalThis.clevosWM.list())
+    }
+    // Honor pending ?surface=chat if surface.js already fired before mount.
+    try {
+      if (
+        has(globalThis, 'document') &&
+        globalThis.document.documentElement.classList.contains('cv-surface-chat-pending')
+      ) {
+        onSurface({ detail: { surface: 'chat' } })
+        globalThis.document.documentElement.classList.remove('cv-surface-chat-pending')
+      }
+    } catch (e) {}
+    return () => {
+      if (has(globalThis, 'document')) {
+        globalThis.document.removeEventListener('clevos:wm', onWm)
+        globalThis.document.removeEventListener('clevos:surface', onSurface)
+      }
+    }
+  }, [])
+
   var tiles = apps.map((app) => {
     var stub = field(app, 'status') === 'stub'
+    var aid = field(app, 'id')
     return (
-      <a
-        key={field(app, 'id')}
-        href={field(app, 'href')}
+      <button
+        key={aid}
+        type="button"
+        onClick={() => {
+          openApp(app)
+        }}
         className={
-          'relative flex flex-col items-center gap-2 p-3 rounded-xl no-underline text-inherit w-28 border border-transparent hover:border-slate-500 hover:bg-slate-800/60' +
+          'relative flex flex-col items-center gap-2 p-3 rounded-xl text-inherit w-28 border border-transparent hover:border-slate-500 hover:bg-slate-800/60 bg-transparent cursor-pointer' +
           (stub ? ' opacity-90' : '')
         }
       >
@@ -175,25 +332,69 @@ export default function ClevosShell() {
           {stub ? 'Stub — ' : ''}
           {field(app, 'subtitle')}
         </span>
-      </a>
+      </button>
     )
   })
 
-  var dockItems = [
-    { id: 'home', title: 'Home', href: '/', icon: '/assets/ux-kit/assets/brand/mark-dark.svg' },
-    { id: 'finder', title: 'Finder', href: '/finder/', icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg' },
-    { id: 'settings', title: 'Settings', href: '/settings/', icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg' },
+  var dockPins = [
+    { id: 'home', title: 'Home', icon: '/assets/ux-kit/assets/brand/mark-dark.svg', role: 'home' },
+    {
+      id: 'finder',
+      title: 'Finder',
+      href: '/finder/',
+      icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg',
+    },
+    {
+      id: 'settings',
+      title: 'Settings',
+      href: '/settings/',
+      icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg',
+    },
   ]
+
+  function onDockOpen(item) {
+    if (field(item, 'role') === 'home') {
+      if (wmReady() && typeof globalThis.clevosWM.dismissFocused === 'function') {
+        globalThis.clevosWM.dismissFocused()
+      }
+      return
+    }
+    openApp(item)
+  }
+
+  function onDockWin(w) {
+    if (!wmReady()) {
+      return
+    }
+    var id = field(w, 'id')
+    if (field(w, 'minimized') === 'true') {
+      globalThis.clevosWM.restore(id)
+    } else {
+      globalThis.clevosWM.focus(id)
+    }
+  }
+
+  function onAllApps() {
+    openApp({
+      id: 'apps',
+      title: 'All apps',
+      subtitle: 'Drawer stub',
+      href: '/apps/',
+      icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
+      status: 'stub',
+    })
+  }
 
   return (
     <StyleContext src="hooks/client/theme.yaml">
       <Wallpaper>
-        <Status title="clevos" live={live} clock={clock} />
+        <Status title="clevos" live={live} clock={clock} onAllApps={onAllApps} />
         <div className="px-8 pt-8 pb-2">
           <p className="text-sky-400 text-xs tracking-widest uppercase mb-1">CleverScript OS</p>
           <h1 className="text-3xl font-bold tracking-tight m-0">clevos</h1>
           <p className="mt-2 text-slate-400 max-w-xl text-sm">
-            Default client-hook shell. Git desktop · IPFS binaries · live CS edit.
+            Default client-hook shell. Apps open as windows — dock stays mounted. Git desktop ·
+            IPFS binaries · live CS edit.
           </p>
           {loadErr ? (
             <p className="mt-2 text-amber-400 text-xs">Using built-in apps list ({loadErr})</p>
@@ -202,7 +403,7 @@ export default function ClevosShell() {
         <main className="flex-1 px-8 py-6">
           <div className="flex flex-wrap gap-6">{tiles}</div>
         </main>
-        <Dock items={dockItems} />
+        <Dock pins={dockPins} windows={wins} onOpen={onDockOpen} onWin={onDockWin} />
       </Wallpaper>
     </StyleContext>
   )

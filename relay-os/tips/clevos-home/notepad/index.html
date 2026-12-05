@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>clevos Notepad</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-notepad-element.js" defer></script>
+    <style>
+      html,
+      body {
+        height: 100%;
+      }
+      body.clevos-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .np-shell {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .np-shell clevos-notepad {
+        flex: 1;
+        min-height: 0;
+      }
+      html.cv-embed .np-chrome {
+        display: none;
+      }
+    </style>
+  </head>
+  <body class="clevos-shell">
+    <header class="cv-status np-chrome">
+      <a class="cv-brand" href="/">
+        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+        <span data-theme-label>Light</span>
+      </button>
+    </header>
+    <div class="np-shell">
+      <clevos-notepad></clevos-notepad>
+    </div>
+  </body>
+</html>

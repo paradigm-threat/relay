@@ -1,5 +1,6 @@
 /**
  * Shell status bar chrome (CleverScript).
+ * SPA: All apps opens via callback (no <a href>).
  */
 import React from 'react'
 
@@ -13,8 +14,9 @@ export default function Status(props) {
   var title = str(props && props.title ? props.title : 'clevos')
   var live = props && props.live ? true : false
   var clock = str(props && props.clock ? props.clock : '')
+  var onAllApps = props && props.onAllApps ? props.onAllApps : null
   return (
-    <header className="flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900/80">
+    <header className="cv-status flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900/80">
       <div className="flex items-center gap-2">
         <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width={28} height={28} />
         <span className="font-semibold">{title}</span>
@@ -26,9 +28,15 @@ export default function Status(props) {
       </div>
       <div className="flex items-center gap-3">
         {clock ? <span className="text-xs text-slate-400">{clock}</span> : null}
-        <a href="/apps/" className="text-xs text-sky-400 no-underline">
+        <button
+          type="button"
+          className="text-xs text-sky-400 bg-transparent border-0 cursor-pointer p-0"
+          onClick={() => {
+            if (onAllApps) onAllApps()
+          }}
+        >
           All apps
-        </a>
+        </button>
       </div>
     </header>
   )

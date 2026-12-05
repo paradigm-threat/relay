@@ -21,14 +21,14 @@ Same mechanism as [relay-client-web](../../relay-client-web/README.md). The tip 
 
 ```
 tips/clevos-home/           # aka clevos-shell
-  hooks/client/get.jsx      # default OS route
+  hooks/client/get.jsx      # default OS route (SPA: tiles → clevosWM, no href nav)
   apps.json
   hooks/client/chrome/      # status, dock, wallpaper — CS modules
-  apps/                     # app descriptors / launch contracts
-  assets/                   # IPFS pointer stubs only (CIDs)
+  apps/ chat/ finder/ …     # iframe hosts for WM windows (+ apps.json launch contracts)
+  assets/                   # clevos-wm.js/css + ux-kit + IPFS pointer stubs
   fallback/                 # notes / mirrors for static recovery
   .gitignore                # repo rules — no binaries
-  index.html                # static fallback mirror source for web/
+  index.html                # static fallback SPA shell (source for web/)
 ```
 
 ## Overlay merge

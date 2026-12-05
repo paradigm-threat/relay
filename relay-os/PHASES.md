@@ -19,13 +19,13 @@
 | ClevOS Shell (home) | [`tips/clevos-home`](tips/clevos-home) | Phase **12** — default client hook + chrome/ |
 | Notepad | Native OS + WASM CE ([`native/clevos-notepad`](native/clevos-notepad)) | Phase **11** (kit/static = preview stub) |
 | Movie Player | `fan-edits` / flashbackrepository.org | **wired** ([MOVIES.md](tips/clevos-home/MOVIES.md)) |
-| Chat | `/chat/` → [clevertree.chat](https://clevertree.chat/) | **Phase 8** live wrapper ([`docs/CHAT.md`](docs/CHAT.md)) |
+| Chat | `/chat/` (+ `?surface=chat` fullscreen) → [clevertree.chat](https://clevertree.chat/) | **Phase 8** — one clevos app SI surface ([`docs/CHAT.md`](docs/CHAT.md)) |
 | Finder / Settings / All apps | [`tips/clevos-stubs`](tips/clevos-stubs) | Finder hybrid scaffold + Settings IPFS (Phase 12–13) |
-| UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) | **landed** (TV leanback art = reference only) |
+| UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (+ tip `assets/ux-kit/`) | **updated** (complete kit; park needs tip republish) |
 | Catalog tips | Any tip via `apps.json` | ongoing |
 | Web park | **clevos.app** → home | Vercel live: [clevos-five.vercel.app](https://clevos-five.vercel.app); custom domain pending ([park notes](docs/CLEVOS_APP_PARK.md)) |
 | Fleet mesh | IRC default + channel mirrors/history + AI inference cache | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) |
-| Android desktop / TV | Profile **D** | documented intent |
+| Android desktop / TV | Profile **D** | standalone APK `net.clevertree.clevos` ([`android/clevos`](android/clevos)) |
 | Windows shell layer | Profile **W** — replace/sideline Explorer | investigate — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
 ---
@@ -54,13 +54,17 @@
 | **C — Web fullscreen** (`web`) | **No** | **Preferred** — clevos.app / `:8090` home |
 | **B — IDE only** (`ide`) | **No** | Native tip-host |
 | **A — Whole OS** (`os`) | Netinst | Lean session appliance |
-| **D — Android desktop/TV** (`android-desktop`) | Device | Later — Android shell under clevos |
+| **D — Android desktop/TV** (`android-desktop`) | Device | Standalone tip-host APK live; **HOME / shell blocked** until [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) is green |
 | **W — Windows shell** (`windows-shell`) | No (Win host) | Investigate — clevos as shell layer / Explorer replace |
 | **gateway** | **No** | Local Relay **server** — IRC + mesh **on by default** |
 
 ### Profile D — Android desktop / TV (intent)
 
-Mimic common Android shell (launcher/drawer, app loading, typical Settings, TV leanback) under **clevos**; same tip apps. Not built yet — see [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md) and [`VISION.md`](VISION.md).
+Mimic common Android shell (launcher/drawer, app loading, typical Settings, TV leanback) under **clevos**; same tip apps. **Standalone APK is live** (`net.clevertree.clevos`); tip-park “All apps” is a stub and does **not** count as a device drawer.
+
+**Tablet Home yes-verdict:** **No** until every item in the [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) passes (native installed-apps drawer, All apps affordance, Settings escape, opt-in/reversible Home, QuizGate a11y coexistence, daily-apps QA matrix on SM-X210, etc.). Do not recommend enabling `shell` / HOME as daily driver before that gate is green.
+
+See [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md), shell UX prompt [`docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md`](docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md), and [`VISION.md`](VISION.md).
 
 Details: [`docs/NETWORK_INSTALL.md`](docs/NETWORK_INSTALL.md), [`docs/INSTALL_EXISTING_UBUNTU.md`](docs/INSTALL_EXISTING_UBUNTU.md).
 
@@ -91,7 +95,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder stub remains |
 | **9** | Branded lean image (optional) | `not started` |
 | **10** | SI fleet mesh (IRC default, cache) | `in progress` — local Ergo + 2-node same-host mesh OK (both nodes learn each other via RESYNC→HELLO); LAN/fleet blocked on 2nd node / creds |
-| **D** | Android desktop/TV | `documented` |
+| **D** | Android desktop/TV | `standalone live` · HOME blocked on transition gate |
 | **W** | Windows shell / Explorer replace | `investigate done` — pursue W3→W1 |
 | **11** | Native components / Notepad dual-ship | `done` |
 | **12** | Shell hook + unified FS + live reload | `done` — desktop in-window reload; desktop renders clevos-home (text, colors, layout; icons still unpainted) |
@@ -472,3 +476,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase 10 local Ergo + 2-node same-host mesh; Phase 12 desktop in-window live reload; Phase 13 IPFS multiaddr exchange over IRC; clevos.app RDAP check |
 | 2026-12-05 | Libvirt `--autoinstall` smoke VM (installed guest, zero clicks) green; installed-guest idle RSS; `ipfs-mesh-peers.sh` static peering + mDNS |
 | 2026-12-05 | Gateway RESYNC→HELLO (late joiner learns peers); native read-only `clevos-gitfs` (GitFS decision); desktop renders clevos-home (CS-subset tip + theme, style module, painter fixes); VirtualBox copy of smoke guest; `USER_TEST_CHECKLIST.md` |
+| 2026-12-05 | Product: one clevos app (Chat = SI surface / optional flavor); Profile D Android scaffold; `?surface=chat` fullscreen |

@@ -18,14 +18,14 @@ Shell is device integration; standalone is launch integration; chat-first is sta
 
 | Route | Contract |
 |---|---|
-| `/` | Desktop workspace (explicit route) |
-| `/?surface=chat` | Fullscreen SI |
-| `/chat/?surface=chat` | Equivalent direct fullscreen SI |
-| `/chat/` | Window host content |
-| `/notepad/` | Specialized Notepad host |
-| Other app routes | Hosted application content |
+| `/` | Desktop workspace (SPA shell; dock/desktop stay mounted) |
+| `/?surface=chat` | Fullscreen SI **inside** the shell (WM maximize; no document unload) |
+| `/chat/?surface=chat` | Standalone chat document (deep link / embed host); prefer shell surface when already on `/` |
+| `/chat/` | Window **iframe** host content (opened via `clevosWM`, not a top-level navigation) |
+| `/notepad/` | Specialized Notepad iframe host |
+| Other app routes | Iframe-hosted application content for the window manager |
 
-For normal launcher entry without explicit route, honor startup preference; explicit route/shortcut wins. Maintain one active Chat host per workspace by default; change presentation without remounting if possible. Verify embedded session restoration, drafts, and lifecycle instead of claiming guaranteed continuity. Back navigates overlays, then app-owned history if supported, then workspace history. Do not trap root standalone back.
+Launcher tiles and dock pins must not use top-level `<a href>` / `location` navigations for in-OS apps. External absolute URLs (e.g. Movies) may open as external WM windows or new tabs deliberately. Escape / browser Back dismiss or hide-to-dock; they must not leave the OS shell document. For normal launcher entry without explicit route, honor startup preference; explicit route/shortcut wins. Maintain one active Chat host per workspace by default; change presentation without remounting if possible. Verify embedded session restoration, drafts, and lifecycle instead of claiming guaranteed continuity.
 
 ### Profiles
 C: fullscreen browser preferred daily driver; B: native tip drawing; A: Linux appliance, GitFS read-only mount, desktop git/IPFS; D: one APK, HOME/LEANBACK + LAUNCHER; W: fullscreen browser first, Explorer replacement lab only; gateway: relay, no UI product. Shared state and tokens, platform-specific presentation. No codebase split.
@@ -129,7 +129,8 @@ See `copy-deck.json` for implementation strings. Brand always clevos. Use SI Cha
 
 **v1 Android standalone:** one APK clevos, shared tip host, launcher shortcut, adaptive fullscreen task, lifecycle, Back, keyboard/insets, permitted document picker/native playback, touch accessibility, verify WebView auth/embedding and fallback. Acceptance: process recreation restores metadata where supported, no false local file access, root Back normal, SI/desktop always reachable.
 
-**v2 HOME/TV:** opt-in system Home role, installed apps drawer, reversible integration, independent recovery Home, TV leanback entry, D-pad focus/Back, OEM support checks. Acceptance: declined consent does not restrict, role accurately reported, failure still provides essentials, all visible essential actions D-pad reachable.
+**v2 HOME/TV:** opt-in system Home role only after the Profile D Shell transition gate is green ([`docs/PROFILE_D_ANDROID.md`](../../../../docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict)). Requires a **native** installed-apps drawer (tip All-apps stub does not count), always-reachable All apps from dock/Desktop, Android Settings escape hatch, reversible Home with OEM launcher still installed, truthful Home-role reporting, recovery Home (All apps + Settings + retry if tip/WebView fails), correct package visibility, accurate consent copy, QuizGate Accessibility coexistence after install/Home trial, and a written daily-apps QA matrix on the target tablet (SM-X210). TV: leanback entry, D-pad focus/Back, OEM support checks. Acceptance: declined consent does not restrict standalone; role accurately reported; failure still provides essentials; every matrix app launches from the device drawer; all visible essential actions D-pad reachable on TV. **Until the gate is green, tablet Home yes-verdict = no.**
+
 
 **Defer:** persistent side panels, local mesh history and inference, cross-device state sync, semantic file search, automated SI file actions, broad tip marketplace, Linux appliance onboarding, Windows shell replacement. Track time to SI, successful restoration and recovery without inspecting message contents.
 

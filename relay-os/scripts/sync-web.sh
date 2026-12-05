@@ -27,15 +27,28 @@ cp "$ROOT/tips/clevos-home/fallback/README.md" "$WEB/fallback/README.md" 2>/dev/
 if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
   find "$ROOT/tips/clevos-home/assets" -maxdepth 1 -type f \( -name '*.ipfs.json' -o -name 'README.md' -o -name '.gitkeep' \) \
     -exec cp {} "$WEB/assets/tip-assets/" \;
+  # Shell chrome (WM / theme / fallback) — tip is park source of truth
+  find "$ROOT/tips/clevos-home/assets" -maxdepth 1 -type f \( -name 'clevos-*.js' -o -name 'clevos-*.css' \) \
+    -exec cp {} "$WEB/assets/" \;
 fi
-cp "$ROOT/tips/clevos-notepad/index.html" "$WEB/notepad/index.html"
-cp "$ROOT/tips/clevos-notepad/hooks/client/get.jsx" "$WEB/notepad/hooks/client/get.jsx"
+# App hosts: prefer tip copies (SPA iframe targets on park), else stubs / notepad tip
+for app in chat finder settings apps; do
+  if [[ -f "$ROOT/tips/clevos-home/$app/index.html" ]]; then
+    mkdir -p "$WEB/$app"
+    cp "$ROOT/tips/clevos-home/$app/index.html" "$WEB/$app/index.html"
+  else
+    cp "$ROOT/tips/clevos-stubs/$app/index.html" "$WEB/$app/index.html"
+  fi
+done
+if [[ -f "$ROOT/tips/clevos-home/notepad/index.html" ]]; then
+  mkdir -p "$WEB/notepad/hooks/client"
+  cp "$ROOT/tips/clevos-home/notepad/index.html" "$WEB/notepad/index.html"
+  cp "$ROOT/tips/clevos-home/notepad/hooks/client/get.jsx" "$WEB/notepad/hooks/client/get.jsx"
+else
+  cp "$ROOT/tips/clevos-notepad/index.html" "$WEB/notepad/index.html"
+  cp "$ROOT/tips/clevos-notepad/hooks/client/get.jsx" "$WEB/notepad/hooks/client/get.jsx"
+fi
 # Keep WASM + CE in web/assets (build: native/clevos-notepad/build-wasm.sh)
-
-cp "$ROOT/tips/clevos-stubs/chat/index.html" "$WEB/chat/index.html"
-cp "$ROOT/tips/clevos-stubs/finder/index.html" "$WEB/finder/index.html"
-cp "$ROOT/tips/clevos-stubs/settings/index.html" "$WEB/settings/index.html"
-cp "$ROOT/tips/clevos-stubs/apps/index.html" "$WEB/apps/index.html"
 
 if [[ ! -f "$WEB/assets/clevos-shell.css" ]]; then
   echo "warn: missing web/assets/clevos-shell.css" >&2

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Finder · clevos</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-finder-list-element.js" defer></script>
+    <script src="/assets/clevos-fallback.js" defer></script>
+  </head>
+  <body class="clevos-shell">
+    <header class="cv-status">
+      <a class="cv-brand" href="/">
+        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+        <span data-theme-label>Light</span>
+      </button>
+    </header>
+
+    <div class="cv-panel">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px">
+        <img
+          src="/assets/ux-kit/assets/app-tiles/finder-dark.svg"
+          alt=""
+          width="48"
+          height="48"
+          style="border-radius: 22%"
+        />
+        <div>
+          <h1 class="cv-window-title">Finder</h1>
+          <p class="cv-muted" style="margin: 0">
+            CS chrome · native virtualized list · git / IPFS badges
+          </p>
+        </div>
+      </div>
+      <div
+        style="
+          display: grid;
+          grid-template-columns: 160px 1fr;
+          gap: 0;
+          min-height: 280px;
+          border: 1px solid var(--cv-border);
+          border-radius: var(--cv-radius-md);
+          overflow: hidden;
+        "
+      >
+        <aside style="background: var(--cv-surface-sunken); padding: 16px">
+          <p class="cv-muted" style="margin: 0 0 8px; font-size: 12px">PLACES</p>
+          <div data-place="desktop">Desktop (git)</div>
+          <div data-place="shell">Shell tip</div>
+          <div data-place="overlay">Shell overlay</div>
+          <div data-place="gitfs">GitFS mount</div>
+        </aside>
+        <div style="padding: 0; display: flex; flex-direction: column; min-height: 280px">
+          <div
+            class="cv-muted"
+            style="padding: 8px 12px; border-bottom: 1px solid var(--cv-border); font-size: 12px"
+            id="path-bar"
+          >
+            ~/Desktop
+          </div>
+          <clevos-finder-list id="file-list" style="flex: 1"></clevos-finder-list>
+        </div>
+      </div>
+      <p class="cv-muted" style="margin-top: 12px; font-size: 12px">
+        Demo rows only in the browser. OS host supplies real directory listings + GitFS paths.
+        Binaries appear as <code>*.ipfs.json</code> pointers.
+      </p>
+      <p style="margin-top: 16px">
+        <a class="cv-btn cv-btn-primary" href="/">Back to home</a>
+      </p>
+    </div>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var list = document.getElementById('file-list')
+        var demo = []
+        for (var i = 0; i < 200; i++) {
+          demo.push({
+            name: i === 0 ? 'REPO_RULES.md' : i === 1 ? 'clip.mp4.ipfs.json' : 'note-' + i + '.txt',
+            kind: 'file',
+            git: i % 17 === 0 ? 'M' : i % 41 === 0 ? '?' : '',
+            ipfs: i === 1 || i % 53 === 0,
+          })
+        }
+        if (list) list.rows = demo
+      })
+    </script>
+  </body>
+</html>

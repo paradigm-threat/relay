@@ -61,7 +61,7 @@ Static HTML/textarea Notepad is a **preview stub** until WASM CE is loaded.
   "id": "notepad",
   "title": "Notepad",
   "href": "/notepad/",
-  "icon": "/assets/ux-kit/app-icons/notepad.svg",
+  "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
   "native": "clevos-notepad",
   "nativeHref": "native:clevos-notepad"
 }

@@ -13,7 +13,7 @@
 
 Verified 2026-12-05: launcher renders on the park (header, five app tiles, dock). TLS is Let's Encrypt `CN=clevos.relaygateway.net` (expires 2027-03-05). Unknown Hosts are still refused at TLS.
 
-UX kit SVGs/tokens are mirrored under [`../tips/clevos-home/assets/ux-kit/`](../tips/clevos-home/assets/ux-kit/) (full kit including PNG mockups/wallpapers also in [`../web/assets/ux-kit/`](../web/assets/ux-kit/)). **Tip republish is still required** before park `/assets/ux-kit/*` stops 404ing. Remaining gap: tile targets `/notepad/`, `/chat/`, `/finder/`, `/settings/` are not in the tip yet.
+UX kit SVGs/tokens are mirrored under [`../tips/clevos-home/assets/ux-kit/`](../tips/clevos-home/assets/ux-kit/) (full kit including PNG mockups/wallpapers also in [`../web/assets/ux-kit/`](../web/assets/ux-kit/)). Shell SPA chrome (`clevos-wm.js` / CSS) and app hosts (`/notepad/`, `/chat/`, `/finder/`, `/settings/`, `/apps/`) live in the tip so tiles open as in-page windows. **Tip republish is required** before park serves the SPA shell + app iframe targets.
 
 ## Architecture
 

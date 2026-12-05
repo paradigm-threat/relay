@@ -6,6 +6,8 @@
   var windows = {}
   var layer = null
   var cascade = 0
+  var historyBound = false
+  var suppressHist = false
 
   function $(sel, root) {
     return (root || document).querySelector(sel)
@@ -17,6 +19,50 @@
     layer.id = 'cv-wm-layer'
     document.body.appendChild(layer)
     return layer
+  }
+
+  function focusedId() {
+    var id = null
+    Object.keys(windows).forEach(function (k) {
+      if (windows[k].el.classList.contains('is-focused') && !windows[k].el.classList.contains('is-minimized')) {
+        id = k
+      }
+    })
+    return id
+  }
+
+  function syncHistory(id, action) {
+    if (suppressHist) return
+    try {
+      if (!historyBound) {
+        historyBound = true
+        window.addEventListener('popstate', onPopState)
+      }
+      if (action === 'open') {
+        if (history.state && history.state.clevosWin === id) return
+        history.pushState({ clevosWin: id }, '', '#win=' + encodeURIComponent(id))
+      } else if (action === 'close' || action === 'minimize') {
+        if (history.state && history.state.clevosWin === id) {
+          suppressHist = true
+          history.pushState({ clevosShell: 1 }, '', location.pathname + location.search)
+          suppressHist = false
+        }
+      }
+    } catch (e) {}
+  }
+
+  function onPopState(ev) {
+    var st = ev && ev.state
+    if (st && st.clevosWin && windows[st.clevosWin]) {
+      focus(st.clevosWin)
+      return
+    }
+    var id = focusedId()
+    if (id) {
+      minimize(id)
+      return
+    }
+    // No focused window — stay on shell (do not leave the OS document).
   }
 
   function desktopBounds() {
@@ -214,6 +260,7 @@
     })
 
     focus(id)
+    syncHistory(id, 'open')
     emit()
     return state
   }
@@ -221,6 +268,7 @@
   function close(id) {
     var w = windows[id]
     if (!w) return
+    syncHistory(id, 'close')
     w.el.remove()
     delete windows[id]
     emit()
@@ -231,6 +279,7 @@
     if (!w) return
     w.el.classList.add('is-minimized')
     w.el.classList.remove('is-focused')
+    syncHistory(id, 'minimize')
     emit()
   }
 
@@ -344,6 +393,22 @@
     })
   }
 
+  function dismissFocused() {
+    var id = focusedId()
+    if (!id) return false
+    minimize(id)
+    return true
+  }
+
+  function onKeyDown(e) {
+    if (!e || e.key !== 'Escape') return
+    if (dismissFocused()) {
+      e.preventDefault()
+    }
+  }
+
+  document.addEventListener('keydown', onKeyDown)
+
   window.clevosWM = {
     open: open,
     close: close,
@@ -352,6 +417,8 @@
     toggleMaximize: toggleMaximize,
     focus: focus,
     list: list,
+    dismissFocused: dismissFocused,
+    focusedId: focusedId,
   }
 })()
 

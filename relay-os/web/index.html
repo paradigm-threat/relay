@@ -16,12 +16,14 @@
   </head>
   <body class="clevos-shell wallpaper clevos-desktop">
     <header class="cv-status">
-      <a class="cv-brand" href="/">
+      <button type="button" class="cv-brand" id="btn-home" title="Show desktop">
         <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
         <span>clevos</span>
-      </a>
+      </button>
       <div class="cv-status-actions">
-        <a class="cv-btn cv-btn-ghost" href="/chat/?surface=chat" title="Fullscreen SI Chat">SI Chat</a>
+        <button type="button" class="cv-btn cv-btn-ghost" id="btn-si-chat" title="Fullscreen SI Chat">
+          SI Chat
+        </button>
         <span id="clock" class="cv-muted" style="font-size: var(--cv-type-caption-size)"></span>
         <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
           <img
@@ -218,6 +220,29 @@
       })
 
       document.addEventListener('clevos:wm', syncDock)
+
+      function openChatFullscreen() {
+        openApp({
+          id: 'chat',
+          title: 'Chat',
+          subtitle: 'Clevertree SI',
+          href: '/chat/',
+          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+        })
+        if (window.clevosWM) window.clevosWM.toggleMaximize('chat')
+      }
+
+      document.getElementById('btn-home').addEventListener('click', function () {
+        if (window.clevosWM && window.clevosWM.dismissFocused) window.clevosWM.dismissFocused()
+      })
+      document.getElementById('btn-si-chat').addEventListener('click', openChatFullscreen)
+      document.addEventListener('clevos:surface', function (ev) {
+        if (ev && ev.detail && ev.detail.surface === 'chat') openChatFullscreen()
+      })
+      if (document.documentElement.classList.contains('cv-surface-chat-pending')) {
+        openChatFullscreen()
+        document.documentElement.classList.remove('cv-surface-chat-pending')
+      }
 
       function boot() {
         renderGrid(apps)

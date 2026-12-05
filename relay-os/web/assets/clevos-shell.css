@@ -57,6 +57,11 @@ a {
   font-weight: var(--cv-type-body-strong-weight);
   color: var(--cv-text);
   text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
 }
 
 .cv-brand img {

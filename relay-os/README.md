@@ -16,7 +16,7 @@ Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
 | Notepad | [`tips/clevos-notepad`](tips/clevos-notepad) |
 | Stub apps (Chat / Finder / Settings / All apps) | [`tips/clevos-stubs`](tips/clevos-stubs) |
 | Movies | sibling [`fan-edits`](../fan-edits) (wired from home `apps.json`) |
-| UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) |
+| UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (mirrored in tip `assets/ux-kit/`) |
 
 ## See something (local)
 
@@ -41,7 +41,9 @@ gtk-launch clevos-web-fullscreen
 | [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) | Profile W — Windows shell / Explorer replace (investigate) |
 | [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) | IRC default + LAN SI fleet mesh |
 | [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) | Native vs CleverScript; Notepad dual-ship |
-| [`docs/CHAT.md`](docs/CHAT.md) | SI Chat → clevertree.chat + fleet IRC |
+| [`docs/CHAT.md`](docs/CHAT.md) | SI Chat inside one **clevos** APK (`?surface=chat`) |
+| [`docs/CLEVOS_UX_CHATGPT_PROMPT.md`](docs/CLEVOS_UX_CHATGPT_PROMPT.md) | Prompt to flush out multi-surface UX |
+| [`android/clevos/`](android/clevos/) | Profile D APK **clevos** (`app.clevos`) flavors scaffold |
 | [`native/clevos-notepad`](native/clevos-notepad) | Notepad Rust core → OS binary + WASM |
 | [`native/clevos-gitfs`](native/clevos-gitfs) | Read-only GitFS FUSE mount (Phase 13) |
 | [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) | themed-styler source of truth |

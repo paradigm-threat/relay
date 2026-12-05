@@ -1,6 +1,6 @@
 /**
  * Profile C surface deep links — one clevos app, Chat as SI mode.
- * ?surface=chat → fullscreen Chat (/chat/?surface=chat)
+ * ?surface=chat → fullscreen Chat inside the SPA shell (no document navigation).
  * @see docs/CHAT.md
  */
 ;(function (global) {
@@ -16,16 +16,24 @@
     return (params().get('surface') || '').toLowerCase()
   }
 
-  /** On shell home: bounce chat-first deep links to fullscreen Chat. */
-  function redirectHomeToChatIfNeeded() {
+  /**
+   * On shell home: request fullscreen Chat without unloading the desktop document.
+   * Listeners: static index.html openApp, or CS get.jsx.
+   */
+  function requestHomeChatSurface() {
     if (surface() !== 'chat') return false
     var path = (global.location.pathname || '/').replace(/\/$/, '') || '/'
     if (path !== '/' && path !== '') return false
-    global.location.replace('/chat/?surface=chat')
+    try {
+      document.documentElement.classList.add('cv-surface-chat-pending')
+      document.dispatchEvent(
+        new CustomEvent('clevos:surface', { detail: { surface: 'chat' } })
+      )
+    } catch (e) {}
     return true
   }
 
-  /** On /chat/: enable fullscreen SI chrome. */
+  /** On /chat/: enable fullscreen SI chrome (standalone chat document). */
   function applyChatSurface() {
     if (surface() !== 'chat') return false
     try {
@@ -36,13 +44,15 @@
   }
 
   function boot() {
-    if (redirectHomeToChatIfNeeded()) return
+    if (requestHomeChatSurface()) return
     applyChatSurface()
   }
 
   global.clevosSurface = {
     surface: surface,
-    redirectHomeToChatIfNeeded: redirectHomeToChatIfNeeded,
+    requestHomeChatSurface: requestHomeChatSurface,
+    /** @deprecated use requestHomeChatSurface — kept for callers */
+    redirectHomeToChatIfNeeded: requestHomeChatSurface,
     applyChatSurface: applyChatSurface,
   }
 
