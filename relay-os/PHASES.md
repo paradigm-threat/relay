@@ -338,7 +338,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
-- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **partial** (VB `clevos-appliance` host-only up: Ergo `:6697` + SSH OK on `192.168.56.102`; SI peer HTTP blocked on loopback `RELAY_BIND` + pre-M4 OVA gateway — see [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node remains green
+- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **partial** (VB host-only: Ergo `:6697` + SSH OK; SI peer HTTP **HIT** with M6 binary + temporary LAN `RELAY_BIND` — stock OVA still loopback/pre-M4; see [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node remains green
 - [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup → mesh history, non-blocking; Clevertree Chat iframe + `clevos-chat-prefer.js`). Settings SI & Fleet chips wired when MCP health verifies; Clevertree `!question` prefers local OS MCP before remote backends.
 - [x] LAN mDNS peer discovery **stub**: [`scripts/si-cache-mdns-discover.sh`](scripts/si-cache-mdns-discover.sh) (`_clevos-si._tcp` / `--self`); auto-wire into gateway env still open (today also static `RELAY_SI_CACHE_PEERS`)
 
