@@ -329,7 +329,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
 - [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
 - [x] **M1:** seed SI routine cache + `/api/mcp/clevos-os` (classify/lookup/put + OS stubs; confirm-gated destructive stubs) — template id + slots, not exact prompt only
-- [ ] **M2:** destructive OS tools **execute** only with `confirm: true` (M1 returns confirm_required / stubbed)
+- [x] **M2:** destructive OS tools **execute** only with `confirm: true` (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) — HIT never silent-executes
 - [ ] **M4:** SI routine / inference cache store + HTTP (fleet arm via `RELAY_INFERENCE_CACHE=1` / alias `RELAY_SI_CACHE`)
 - [ ] **M5:** Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted; curated demo first)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
@@ -337,7 +337,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config (needs 2nd machine/VM with gateway)
-- [ ] **M3:** Wire Chat / SI tips to prefer local mesh history + **routine cache** (MCP plans) when present
+- [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup, non-blocking; Clevertree Chat iframe remains). Mesh history prefer still open.
 - [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
 
 ### Exit criteria
@@ -498,3 +498,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | SI OS MCP + build milestones — manage-my-OS demo catalog; agent=user MCP contract [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); M0–M5 in SI_ROUTINE_CACHE; Phase 10 steps refined |
 | 2026-12-05 | **M1** SI seed cache + `POST /api/mcp/clevos-os` in relay-gateway (14 demo routines; classify → lookup HIT; confirm-gated destructive stubs) |
 | 2026-12-05 | Console model locked — dual input (CLI + natural language; SI classifies → cache/backends) + non-blocking concurrent jobs (not a REPL); [`docs/CHAT.md`](docs/CHAT.md); Profile D HOME unchanged |
+| 2026-12-05 | **M2** confirm-gated destructive execute (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) + **M3** local SI console on `/chat/` (`clevos-si-console.js` → classify/lookup); HOME still **no** |

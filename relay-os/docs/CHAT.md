@@ -37,7 +37,7 @@ The console is **one input surface** that accepts **both**:
 
 Console / Chat asks (CLI-style **or** natural language — see **Console model** above) should eventually hit the **SI routine cache** before backends when the ask matches a common **routine template** (variable slots like paths may differ). Hits return **MCP tool plans** for manage-my-OS routines ([`SI_OS_MCP.md`](SI_OS_MCP.md)); architecture: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Settings → **SI & Fleet** may show truthful cache / mesh chips only when verified. Cache / tool work must not block the input; concurrent jobs are the default.
 
-**M3 wiring (not yet):** call the same gateway endpoint Chat will use later — `POST /api/mcp/clevos-os` → `si_classify` then `si_cache_lookup` (see gateway `docs/CLEVOS_OS_MCP.md`). Do not build a parallel private path.
+**M3 local console:** `/chat/` hosts a non-blocking SI console strip (`/assets/clevos-si-console.js`) that calls `POST /api/mcp/clevos-os` → `si_classify` then `si_cache_lookup` (default gateway `http://127.0.0.1:8080`; override with `?mcp=` or `localStorage.clevosMcpBase`). Clevertree Chat iframe remains the cloud SI surface. Do not build a parallel private host API — MCP only. See gateway `docs/CLEVOS_OS_MCP.md`.
 
 ## Fleet IRC expectation
 

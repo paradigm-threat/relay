@@ -1,6 +1,6 @@
 # SI routine cache (edge pattern)
 
-**Status:** **M0 docs** + **M1** seed cache + `/api/mcp/clevos-os` in `relay-gateway` (in-process store). LAN persist / backends = M4.  
+**Status:** **M0–M3** — seed/MCP + confirm-gated execute (M2) + Profile C local SI console prefer-cache (M3). LAN persist / backends = M4.  
 **Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
 **Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
 
@@ -116,8 +116,8 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 |-----------|-------------|-----------|
 | **M0 — Docs** | Architecture + MCP catalog + demo list + proposed defaults | Docs merged; Profile D HOME untouched |
 | **M1 — Seed cache + MCP surface** | Local JSON seed of demo templates; `/api/mcp/clevos-os` tools for classify/lookup/put + read-only OS stubs + confirm-gated destructive stubs | `si_cache_lookup` HIT on seed; user and agent call same tools |
-| **M2 — Destructive execute + confirm** | Shutdown / restart / pkg install **execute** only with `confirm: true` (M1 already gates / stubs) | HIT never silent-executes destructive tools |
-| **M3 — Console / Chat prefer cache** | Profile C Chat or console path: classify → lookup before any backend | Repeated ask with different slots still HIT; truthful HIT chip when Settings supports it |
+| **M2 — Destructive execute + confirm** | Shutdown / restart / pkg install **execute** only with `confirm: true` (simulated unless `RELAY_OS_MCP_REAL_EXEC=1`) | HIT never silent-executes destructive tools — **done** in gateway |
+| **M3 — Console / Chat prefer cache** | Profile C Chat local SI console (`clevos-si-console.js`): classify → lookup before backends; HIT chip; confirm before destructive execute | Repeated ask with different slots still HIT — **local console done**; Settings chips / mesh history still open |
 | **M4 — LAN + backends** | Gateway store/HTTP (replace stub); miss → built-in backends; IRC warm/invalidate | Peer B HITs after A’s put; `RELAY_INFERENCE_CACHE` / alias live |
 | **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline |
 

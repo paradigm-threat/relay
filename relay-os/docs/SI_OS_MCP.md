@@ -1,6 +1,6 @@
 # SI OS MCP (manage-my-OS tool surface)
 
-**Status:** **M1 runtime** in `relay-gateway` — seed cache + MCP surface live.  
+**Status:** **M2 runtime** in `relay-gateway` — seed cache + MCP surface; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
 **Scope:** Help the user **manage this OS** — not a general chatbot.  
 **Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
@@ -38,7 +38,7 @@ Local gateway / appliance hosts a dedicated Streamable HTTP MCP server (same JSO
 
 **v0 binding:** prefer loopback (`127.0.0.1`); same host binding as the gateway HTTP listener. Auth: session token / local peer trust (**proposed** for later — M1 is open like other local MCP demos).
 
-Reuse gateway ideas from `POST /api/mcp/:repo` (`tools/list` schemas, `isError` tool results, `readOnlyHint`). OS tools that mutate state set `readOnlyHint: false` and may require `confirm: true`. Destructive tools in M1 return `confirm_required` / stubbed plans and **do not execute** (M2).
+Reuse gateway ideas from `POST /api/mcp/:repo` (`tools/list` schemas, `isError` tool results, `readOnlyHint`). OS tools that mutate state set `readOnlyHint: false` and may require `confirm: true`. Destructive tools without confirm return `confirm_required` / `executed: false`. With `confirm: true` they **execute** (M2: simulated by default; set `RELAY_OS_MCP_REAL_EXEC=1` for host shutdown/apt/nmcli). Cache HIT never silent-executes.
 
 ---
 
