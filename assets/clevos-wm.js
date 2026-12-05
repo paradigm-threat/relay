@@ -218,14 +218,14 @@
         href +
         '" title="' +
         (opts.title || '') +
-        '" referrerpolicy="no-referrer-when-downgrade"></iframe>'
+        '" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
     } else {
       bodyHtml =
         '<iframe src="' +
         frameSrc +
         '" title="' +
         (opts.title || '') +
-        '" allow="clipboard-read; clipboard-write"></iframe>'
+        '" loading="lazy" allow="clipboard-read; clipboard-write"></iframe>'
     }
 
     el.innerHTML =
@@ -345,20 +345,47 @@
     emit()
   }
 
+  /** Isolate iframes during drag/resize so pointer hit-testing stays on the chrome. */
+  function beginInteract(el) {
+    el.classList.add('is-interacting')
+  }
+
+  function endInteract(el) {
+    el.classList.remove('is-interacting')
+  }
+
   function wireDrag(state) {
     var bar = $('.cv-win-titlebar', state.el)
     var startX, startY, orig
+    var raf = 0
+    var pending = null
+    function applyMove() {
+      raf = 0
+      if (!pending) return
+      state.el.style.left = pending.left + 'px'
+      state.el.style.top = pending.top + 'px'
+      pending = null
+    }
     function onMove(e) {
       if (state.el.classList.contains('is-maximized')) return
       var dx = e.clientX - startX
       var dy = e.clientY - startY
       var b = desktopBounds()
-      var left = clamp(orig.left + dx, b.left - orig.width + 80, b.right - 80)
-      var top = clamp(orig.top + dy, b.top, b.bottom - 40)
-      state.el.style.left = left + 'px'
-      state.el.style.top = top + 'px'
+      pending = {
+        left: clamp(orig.left + dx, b.left - orig.width + 80, b.right - 80),
+        top: clamp(orig.top + dy, b.top, b.bottom - 40),
+      }
+      if (!raf) {
+        raf = window.requestAnimationFrame
+          ? window.requestAnimationFrame(applyMove)
+          : (applyMove(), 0)
+      }
     }
     function onUp() {
+      if (raf && window.cancelAnimationFrame) window.cancelAnimationFrame(raf)
+      raf = 0
+      if (pending) applyMove()
+      endInteract(state.el)
       document.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerup', onUp)
     }
@@ -367,6 +394,7 @@
       if (e.button !== 0) return
       focus(state.id)
       if (state.el.classList.contains('is-maximized')) return
+      beginInteract(state.el)
       startX = e.clientX
       startY = e.clientY
       orig = readGeometry(state.el)
@@ -380,6 +408,14 @@
     handles.forEach(function (h) {
       var dir = h.getAttribute('data-resize')
       var startX, startY, orig
+      var raf = 0
+      var pending = null
+      function applyResize() {
+        raf = 0
+        if (!pending) return
+        setGeometry(state.el, pending)
+        pending = null
+      }
       function onMove(e) {
         var dx = e.clientX - startX
         var dy = e.clientY - startY
@@ -399,9 +435,18 @@
           g.height = Math.max(180, orig.height - dy)
           g.top = orig.top + (orig.height - g.height)
         }
-        setGeometry(state.el, g)
+        pending = g
+        if (!raf) {
+          raf = window.requestAnimationFrame
+            ? window.requestAnimationFrame(applyResize)
+            : (applyResize(), 0)
+        }
       }
       function onUp() {
+        if (raf && window.cancelAnimationFrame) window.cancelAnimationFrame(raf)
+        raf = 0
+        if (pending) applyResize()
+        endInteract(state.el)
         document.removeEventListener('pointermove', onMove)
         document.removeEventListener('pointerup', onUp)
       }
@@ -410,6 +455,7 @@
         e.preventDefault()
         e.stopPropagation()
         focus(state.id)
+        beginInteract(state.el)
         startX = e.clientX
         startY = e.clientY
         orig = readGeometry(state.el)
