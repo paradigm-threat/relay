@@ -2,6 +2,8 @@
 
 **Status:** image build + OVA export + netinst/existing-box provisioning share one script. See Phase 9 in [`../PHASES.md`](../PHASES.md).
 
+**Still open (2026-12-05):** real Ubuntu Server netinst guest smoke; old-laptop `--firmware` run; optional PXE. KVM qcow2 + VirtualBox OVA kiosk path already green.
+
 One root script, [`scripts/image/clevos-provision.sh`](../scripts/image/clevos-provision.sh), turns a **stock Ubuntu 26.04** system into the lean clevos appliance (Profile A). Every install path runs the same script:
 
 | Path | How | Use when |

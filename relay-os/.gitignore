@@ -6,3 +6,8 @@ native/clevos-notepad/target/
 native/clevos-notepad/pkg/
 native/clevos-gitfs/target/
 dist/
+android/clevos/local.properties
+android/clevos/keystore.properties
+android/clevos/.gradle/
+android/clevos/**/build/
+android/clevos/app/build/

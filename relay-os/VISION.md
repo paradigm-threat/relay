@@ -78,9 +78,23 @@ Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Ic
 | **W — Windows shell** (`windows-shell`) | No (existing Windows) | Investigate — clevos as shell / Explorer replace |
 | **gateway** | No | Local Relay **server** — IRC + mesh defaults on |
 
+### Product shape — one clevos app (locked)
+
+**Ship one product binary / APK named clevos** that runs as fullscreen **OS shell** or **standalone** window. **Clevertree Chat** is the primary SI surface *inside* clevos (fullscreen mode / deep link / optional store **flavor**)—not a second app name, architecture, or competing OS. Launcher and store title stay **clevos**.
+
+| Mode | Meaning |
+|------|---------|
+| Shell | Home / leanback / kiosk; owns launcher chrome + tip apps |
+| Standalone | Normal launcher icon → same tip host |
+| Chat-first | Default route / shortcut = fullscreen Chat; shell apps still reachable |
+
+Two store listings are a **distribution** choice only (`BUILD_FLAVOR=chat`), same codebase. Do **not** maintain two divergent products. See [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md) · [`docs/CHAT.md`](docs/CHAT.md).
+
 ### Profile D — Android desktop / TV (intent)
 
 Try an **Android desktop (and TV)** experience under the **clevos** brand: launcher / app drawer, app viewing & loading (tip apps + host Android apps where allowed), typical Settings (prefer host settings; thin tip wrappers only if needed), and a TV/leanback layout variant. Same tip apps (Notepad, Movies, Chat, catalog) appear as first-class apps. **Does not replace Profile C**; exploration after C is solid. Prefer association with the **clevos.app** family (device-class shell or Android client loading the same tips).
+
+**One APK named clevos** (`net.clevertree.clevos`): product flavors `shell` | `standalone` | optional `chat`; `HOME` / `LEANBACK_LAUNCHER` + normal `LAUNCHER` activities share one tip host. Scaffold: [`android/clevos/`](android/clevos/). **HOME blocked** until [PROFILE_D_ANDROID gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) + QuizGate Q1–Q9 are green.
 
 ### Profile W — Windows shell layer (investigate)
 

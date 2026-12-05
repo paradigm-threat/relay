@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Clevos" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <item name="android:statusBarColor">@color/clevos_slate</item>
+    <item name="android:navigationBarColor">@color/clevos_slate</item>
+    <item name="android:windowBackground">@color/clevos_slate</item>
+    <item name="colorPrimary">@color/clevos_sky</item>
+    <item name="colorPrimaryDark">@color/clevos_slate</item>
+    <item name="colorAccent">@color/clevos_sky</item>
+  </style>
+</resources>

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  clevos Profile D — CleverTree LLC package net.clevertree.clevos
+  One APK branded clevos; flavors change entry role only.
+  HOME / shell daily-driver remains blocked until the twelve-goal gate is green.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+  <!-- Phone + tablet + TV: do not require touchscreen or leanback. -->
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <uses-feature android:name="android.software.leanback" android:required="false" />
+
+  <!--
+    Package visibility (Android 11+): scoped to MAIN/LAUNCHER discovery for the
+    native device drawer. Broader QUERY_ALL_PACKAGES is intentionally not used.
+    Completeness must still be verified against the SM-X210 daily-apps matrix.
+  -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.HOME" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.SETTINGS" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.HOME_SETTINGS" />
+    </intent>
+    <intent>
+      <action android:name="android.settings.MANAGE_DEFAULT_APPS_SETTINGS" />
+    </intent>
+    <package android:name="net.clevertree.quizgate" />
+  </queries>
+
+  <application
+      android:allowBackup="true"
+      android:icon="@drawable/ic_launcher"
+      android:banner="@drawable/ic_banner"
+      android:label="@string/app_name"
+      android:supportsRtl="true"
+      android:usesCleartextTraffic="false"
+      android:hardwareAccelerated="true"
+      android:theme="@style/Theme.Clevos">
+
+    <!-- Standalone / default: launcher + TV leanback -->
+    <activity
+        android:name=".StandaloneActivity"
+        android:exported="true"
+        android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+        android:launchMode="singleTask"
+        android:theme="@style/Theme.Clevos"
+        android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="clevos" android:host="surface" android:pathPrefix="/chat" />
+      </intent-filter>
+    </activity>
+
+    <!-- Shell: optional home (enabled in shell flavor merge) — not recommended until gate passes -->
+    <activity
+        android:name=".ShellHomeActivity"
+        android:exported="true"
+        android:enabled="false"
+        android:label="@string/app_name"
+        android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+        android:launchMode="singleTask"
+        android:theme="@style/Theme.Clevos"
+        android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.HOME" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <!-- Chat-first (chat flavor adds LAUNCHER via merge) -->
+    <activity
+        android:name=".ChatFirstActivity"
+        android:exported="true"
+        android:label="@string/app_name"
+        android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+        android:launchMode="singleTask"
+        android:theme="@style/Theme.Clevos"
+        android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="clevos" android:host="chat" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

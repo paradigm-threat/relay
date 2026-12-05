@@ -62,7 +62,7 @@
 
 Mimic common Android shell (launcher/drawer, app loading, typical Settings, TV leanback) under **clevos**; same tip apps. **Standalone APK is live** (`net.clevertree.clevos`); tip-park “All apps” is a stub and does **not** count as a device drawer.
 
-**Tablet Home yes-verdict:** **No** until every item in the [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) passes (native installed-apps drawer, All apps affordance, Settings escape, opt-in/reversible Home, QuizGate a11y coexistence, daily-apps QA matrix on SM-X210, etc.). Do not recommend enabling `shell` / HOME as daily driver before that gate is green.
+**Tablet Home yes-verdict:** **No** until every item in the [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) passes (native installed-apps drawer, All apps affordance, Settings escape, opt-in/reversible Home, daily-apps QA matrix on SM-X210, etc.) **and** the explicit [QuizGate minima](docs/PROFILE_D_ANDROID.md#quizgate-minima-for-tablet-home-yes) (a11y bind, Hard lock no-bypass, `ensure_a11y` smoke, widget/return-to-app). Do not recommend enabling `shell` / HOME as daily driver before that gate is green.
 
 See [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md), shell UX prompt [`docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md`](docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md), and [`VISION.md`](VISION.md).
 
@@ -485,3 +485,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Gateway RESYNC→HELLO (late joiner learns peers); native read-only `clevos-gitfs` (GitFS decision); desktop renders clevos-home (CS-subset tip + theme, style module, painter fixes); VirtualBox copy of smoke guest; `USER_TEST_CHECKLIST.md` |
 | 2026-12-05 | Product: one clevos app (Chat = SI surface / optional flavor); Profile D Android scaffold; `?surface=chat` fullscreen |
 | 2026-12-05 | Phase **9** started — `scripts/image/` appliance build (cloud image + cloud-init, no sudo) → qcow2 + OVA; shared `clevos-provision.sh` for netinst/existing boxes; Weston kiosk (cage 0.2.1 aborts on Firefox 161); first-boot identity + Ergo mesh account; KVM smoke + VirtualBox OVA boot green ([`docs/IMAGE.md`](docs/IMAGE.md)) |
+| 2026-12-05 | Profile D native shell chrome (device drawer / Settings / Recovery + QuizGate Q1–Q9 status/no-bypass) in `android/clevos` standalone **0.2.0**; UX kit v2 tip-published; **HOME still no** until twelve-goal + Q1–Q9 evidence |
