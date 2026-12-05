@@ -1,0 +1,29 @@
+[workspace]
+
+[package]
+name = "clevos-gitfs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "clevos GitFS — read-only FUSE view of a git repo's HEAD, branches and tags"
+readme = "README.md"
+
+[lib]
+name = "clevos_gitfs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clevos-gitfs"
+path = "src/main.rs"
+
+[dependencies]
+ctrlc = "3"
+fuser = { version = "0.19", default-features = false }
+git2 = { version = "0.18", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = true
+opt-level = "s"

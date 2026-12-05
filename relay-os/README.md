@@ -35,6 +35,7 @@ gtk-launch clevos-web-fullscreen
 | [`docs/NETWORK_INSTALL.md`](docs/NETWORK_INSTALL.md) | Profiles incl. C / D |
 | [`docs/INSTALL_EXISTING_UBUNTU.md`](docs/INSTALL_EXISTING_UBUNTU.md) | No-reinstall paths |
 | [`docs/VIRTUALBOX.md`](docs/VIRTUALBOX.md) | VM recipe |
+| [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md) | Open virt-manager / VirtualBox, start smoke VM, click-test |
 | [`docs/CLEVOS_APP_PARK.md`](docs/CLEVOS_APP_PARK.md) | clevos.app park notes |
 | [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md) | Profile D Android desktop/TV |
 | [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) | Profile W — Windows shell / Explorer replace (investigate) |
@@ -42,6 +43,7 @@ gtk-launch clevos-web-fullscreen
 | [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) | Native vs CleverScript; Notepad dual-ship |
 | [`docs/CHAT.md`](docs/CHAT.md) | SI Chat → clevertree.chat + fleet IRC |
 | [`native/clevos-notepad`](native/clevos-notepad) | Notepad Rust core → OS binary + WASM |
+| [`native/clevos-gitfs`](native/clevos-gitfs) | Read-only GitFS FUSE mount (Phase 13) |
 | [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) | themed-styler source of truth |
 | [`web/`](web/) | Static deploy root (home + notepad) |
 | [`web/assets/ux-kit/`](web/assets/ux-kit/) | Drop zone for UX kit zip |

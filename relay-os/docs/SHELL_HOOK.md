@@ -64,7 +64,14 @@ Browser MVP: [`web/assets/clevos-live-reload.js`](../web/assets/clevos-live-relo
 
 Desktop tip-host (in-window, no restart): `relay-client-desktop --repo <tip-git-repo> --live` (or `CLEVOS_LIVE=1`; [`scripts/clevos-desktop-watch.sh`](../scripts/clevos-desktop-watch.sh) defaults to it). A watcher thread polls `hooks/` (+ `CLEVOS_SHELL_OVERLAY`) every 400 ms, debounces 120 ms, rebuilds hook + `theme.yaml` + import closure **from the working tree** (the embedded gateway serves committed HEAD only), and posts it to the winit loop as a `TipBundle`. The window swaps the module map and re-runs the hook with fresh state; if the new tip fails, it restores and re-runs the last-good bundle. Verified on Xvfb: entry edit, module-only edit, and a syntax error (→ last-good) all applied in the same PID.
 
-Known gap: the stock `tips/clevos-home/hooks/client/get.jsx` uses `function () {}` expressions that the desktop CleverScript parser rejects, and the desktop painter currently shows no text even for simple hooks (cold start too) — renderer work, independent of reload.
+Desktop cold start renders the stock tip (2026-12-05; regression test `relay-runtime-desktop/tests/clevos_home.rs`):
+
+![clevos-home on the desktop tip-host](img/clevos-home-desktop.png)
+
+- **Tip written in the CleverScript subset:** arrow callbacks (no `function () {}` expressions), no `new` / `throw`, `.map` instead of `.push`, synchronous `fetch` → `{ ok, status, text }`, and a `field(obj, key)` helper because a missing key throws. `StyleContext` gets `src="hooks/client/theme.yaml"` (shipped with the tip).
+- **Desktop host** resolves `@clevertree/style`, relay modules, and `@clevertree/video` like the gateway runner does.
+- **Painter:** glyphs were all drawn at the window origin (ab_glyph `draw` coordinates are relative to the glyph bounds) and non-black text was dropped (pixels were not premultiplied). Text now blends in place, inherits `color` / `fontSize` from its parent, is measured with the real font, and the root background fills the window. Array children (`fragment`) are spliced into their parent; text-only elements flow as wrapping rows; `flexWrap` and `rgb()/rgba()` are parsed.
+- **Still missing:** `<img>` painting (tile and dock icons), font weight, borders and radius, and arbitrary Tailwind values (`text-[10px]`). The JSX lexer splits text into word tokens and loses the original spacing (`client - hook`).
 
 ## Hybrid chrome
 

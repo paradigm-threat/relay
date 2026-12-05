@@ -22,16 +22,20 @@ done
 
 GITFS_BIN="${GITFS_BIN:-}"
 if [[ -z "$GITFS_BIN" ]]; then
-  if command -v gitfs >/dev/null 2>&1; then
-    GITFS_BIN=$(command -v gitfs)
-  fi
+  for cand in "$(command -v clevos-gitfs || true)" "$ROOT/native/clevos-gitfs/target/release/clevos-gitfs" \
+    "$(command -v gitfs || true)"; do
+    if [[ -n "$cand" && -x "$cand" ]]; then
+      GITFS_BIN="$cand"
+      break
+    fi
+  done
 fi
 
 mkdir -p "$MOUNT/desktop" "$MOUNT/shell-tip"
 
 if [[ -z "$GITFS_BIN" ]]; then
   cat <<EOF
-GitFS binary not found (install gitfs / set GITFS_BIN).
+GitFS binary not found (run scripts/install-native-gitfs.sh / set GITFS_BIN).
 
 Profile C fallback: use working trees directly:
   desktop: $DESKTOP
@@ -47,8 +51,7 @@ EOF
   exit 0
 fi
 
-# Typical gitfs: gitfs REPO MOUNTPOINT
-# Implementations vary; document and attempt common form.
+# clevos-gitfs and presslabs gitfs both take: BIN REPO MOUNTPOINT
 echo "==> mounting with $GITFS_BIN"
 "$GITFS_BIN" "$DESKTOP" "$MOUNT/desktop" &
 "$GITFS_BIN" "$TIP" "$MOUNT/shell-tip" &

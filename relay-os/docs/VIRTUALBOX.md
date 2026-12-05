@@ -1,5 +1,7 @@
 # VM test recipe (KVM default, VirtualBox secondary)
 
+**Just want to click-test?** → [`USER_TEST_CHECKLIST.md`](USER_TEST_CHECKLIST.md) (open virt-manager or VirtualBox, start the VM, log in as `clevos`/`clevos`, what to click).
+
 ## Why
 
 Reproduce Relay OS / clevos install on another computer without bare-metal risk. Prefer **network install** (Ubuntu netinst + HTTP bootstrap) so guests stay small.
@@ -92,6 +94,17 @@ ssh clevos@$IP
 virsh -c qemu:///system screenshot clevos-smoke /tmp/smoke.png
 ```
 
+### Same guest in VirtualBox
+
+libvirt VMs never appear in the VirtualBox Manager. To get a VirtualBox copy of the installed smoke guest (KVM VM must be shut off; no sudo):
+
+```bash
+scripts/vm/import-to-virtualbox.sh        # → "clevos-smoke-vb" in VirtualBox (6 GiB / 4 vCPU, EFI, NAT)
+VBoxManage startvm clevos-smoke-vb        # or VirtualBox GUI → Start
+```
+
+It streams the qcow2 out through `virsh vol-download`, converts it to VDI (~8 GiB, about 1 min), and registers the VM with a SATA disk. Display is **VBoxVGA**: with VMSVGA the guest's `vmwgfx` driver logs "unsupported hypervisor" (VirtualBox 7.2 runs on the KVM backend here) and the screen stays on the boot splash, even though the guest has booted and SSH works.
+
 ### Interactive
 
 In the guest:
@@ -154,6 +167,7 @@ python3 -m http.server 8080 --directory .
 | Date | Hypervisor | Install | Session | Result |
 |------|------------|---------|---------|--------|
 | 2026-12-05 | KVM (libvirt 12.0, 6 GiB / 4 vCPU, NAT) | `--autoinstall`, 24.04.5 desktop minimal, ~9 min unattended | GNOME Wayland, Firefox kiosk | Profile C **pass**: home icons, Finder + Settings windows, light/dark toggle, maximize, hide → dock restore. Idle 1.6 GiB used. |
+| 2026-12-05 | VirtualBox 7.2.6 (KVM backend, 6 GiB / 4 vCPU, NAT, EFI) | `import-to-virtualbox.sh` copy of the KVM guest | GNOME, Firefox kiosk | Boots to clevos home in ~60 s with **VBoxVGA** ([screenshot](img/vm-smoke/virtualbox-profile-c.png)); VMSVGA freezes on the splash (vmwgfx). Click-test pending user. |
 
 ## Checklist per run
 

@@ -1,0 +1,20 @@
+# clevos-shell theme. Tailwind utilities (bg-slate-950, px-8, …) resolve in themed-styler;
+# selectors here only cover what utilities do not.
+themes:
+  default:
+    variables:
+      bg: "#020617"
+      text: "#f1f5f9"
+      muted: "#94a3b8"
+      accent: "#38bdf8"
+    selectors:
+      body:
+        backgroundColor: "var(bg)"
+        color: "var(text)"
+      "h1, p, span, a":
+        color: "var(text)"
+  light:
+    inherits: default
+  dark:
+    inherits: default
+current_theme: dark

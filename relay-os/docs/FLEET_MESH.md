@@ -83,7 +83,7 @@ Ubuntu's `ergo` apt package is an unrelated quantum-chemistry program — do not
 | Gateway (`e10b429`, release build) SASL → local Ergo, joins `#relay` | OK — `irc_mesh: joined account=paradigm channel=#relay` |
 | Node HELLO / RESYNC posted; CHATHISTORY replays them to a late joiner | OK |
 | Second node (`paradigm-b`, own account) joins; node A lists it in `nodes` | OK — `{"paradigm-b": {"role": "replica", ...}}` |
-| Node B learns node A | Not yet — A's HELLO predates B's join and there are no repos to manifest; B only learns A on A's next HELLO/manifest. Fix idea: answer `RESYNC` with `HELLO`. |
+| Node B learns node A | OK (re-run same day) — gateway now answers any live `RESYNC` from another node with `HELLO` (rate-limited to one per 5s; replayed HELLOs are dropped by `collapse_replay`, so a late joiner needs the live answer). B's `nodes` = `{"paradigm": {"role": "replica", ...}}` within 1s of joining |
 | Kubo multiaddr exchange over `#relay` (`scripts/ipfs-mesh-irc.py`) | OK — node B reads node A's `IPFS peer=… addrs=…` from history and would dial it |
 
 ### Still open (needs a second physical/VM node or fleet creds)

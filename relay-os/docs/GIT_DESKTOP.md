@@ -34,24 +34,32 @@ Apply with `init-git-desktop.sh` or copy into a tip.
 
 ## GitFS (full OS)
 
+**Default: [`native/clevos-gitfs`](../native/clevos-gitfs)** — read-only Rust FUSE mount (`fuser` + `git2`), 1.2 MiB release binary, no `libfuse-dev` (mounts through `fusermount3`).
+
 ```bash
-# Requires fuse + gitfs (or compatible). Profile C skips if unavailable.
+./scripts/install-native-gitfs.sh            # → ~/.local/bin/clevos-gitfs
 ./scripts/gitfs-mount.sh --desktop ~/Desktop --tip "$ROOT/tips/clevos-home"
+ls ~/clevos-gitfs/shell-tip/HEAD             # tip tree at HEAD; branches/ and tags/ alongside
+fusermount3 -u ~/clevos-gitfs/shell-tip      # unmount (or Ctrl-C a foreground clevos-gitfs)
 ```
+
+Layout: `HEAD/`, `branches/<name>/`, `tags/<name>/` (ref `/` shown as `%2F`). Opening a subdirectory of a work tree (a tip inside the monorepo) scopes every ref to that subtree. `HEAD/` follows new commits within ~1s. The mount is `ro` — **writes go to the working tree**, then commit.
 
 ### Package notes (full OS)
 
 | Need | Notes |
 |------|-------|
-| FUSE | `fuse3` / `libfuse` on Ubuntu |
-| GitFS | Set `GITFS_BIN` to a compatible FUSE git mount; script falls back to worktree symlinks |
+| FUSE | `fuse3` (`fusermount3`) on Ubuntu; no dev headers needed |
+| GitFS | `gitfs-mount.sh` picks `clevos-gitfs` on `PATH` → crate `target/release` → legacy `gitfs`; `GITFS_BIN` overrides; falls back to worktree symlinks |
 | Profile C | No mount required — Finder uses working trees |
 
-**Packaging status (2026-12-05):** no `gitfs` in Ubuntu 26.04 archives; PyPI `gitfs` 0.5.1 (presslabs, 2019) fails to build on Python 3.14 (pins an old `pygit2`/`cffi`). FUSE itself is fine (`/dev/fuse` 0666, `fusermount3` present). Options for the OS image — **decision needed before Phase 9**:
+**Decision (2026-12-05):** option 1 below shipped as the default.
 
-1. **Native read-only GitFS** in Rust (`fuser` + `git2`, both already in the dependency tree style of `relay-client-desktop`): mount `HEAD` + branches read-only; writes go to the working tree. Smallest, matches the native-components rule.
-2. Vendor presslabs gitfs in a pinned Python 3.11 venv — heavy, unmaintained upstream.
-3. No FUSE: keep worktree symlinks (current fallback) and surface git state via libgit2 in Finder.
+1. **Native read-only GitFS** in Rust — **chosen**; smallest, matches the native-components rule.
+2. Vendor presslabs gitfs in a pinned Python 3.11 venv — rejected: no Ubuntu 26.04 package, PyPI `gitfs` 0.5.1 fails to build on Python 3.14, unmaintained upstream.
+3. No FUSE: worktree symlinks — kept as the fallback when no binary is installed.
+
+**Smoke (host, 2026-12-05):** mounted the monorepo and `tips/clevos-home`; read files through `HEAD/` and `branches/main/`, exec bits preserved, `touch` → `Read-only file system`, clean unmount via both `fusermount3 -u` and Ctrl-C. Still open: run it inside the OS image (Phase 9).
 
 Finder lists GitFS mount paths when present; otherwise the working tree. Dirty/clean and branch metadata surface as Finder badges (scaffold).
 

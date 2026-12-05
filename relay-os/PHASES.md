@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 done; Phase **8** Chat wired; Phase **W** investigation complete; Phases **12–13** shell hook / git / IPFS in progress; Phase **10** mesh next  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat wired; Phase **W** investigation complete; Phase **13** GitFS (native Rust) + IPFS landed — OS-image mount smoke left; Phase **10** local mesh green, LAN/fleet blocked on 2nd machine / creds. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -90,12 +90,12 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **7** | Starter apps + bootstrap | `done` |
 | **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder stub remains |
 | **9** | Branded lean image (optional) | `not started` |
-| **10** | SI fleet mesh (IRC default, cache) | `in progress` — local Ergo + 2-node same-host mesh OK; LAN/fleet blocked on 2nd node / creds |
+| **10** | SI fleet mesh (IRC default, cache) | `in progress` — local Ergo + 2-node same-host mesh OK (both nodes learn each other via RESYNC→HELLO); LAN/fleet blocked on 2nd node / creds |
 | **D** | Android desktop/TV | `documented` |
 | **W** | Windows shell / Explorer replace | `investigate done` — pursue W3→W1 |
 | **11** | Native components / Notepad dual-ship | `done` |
-| **12** | Shell hook + unified FS + live reload | `done` (desktop in-window reload landed; renderer text gap noted) |
-| **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS package needs decision |
+| **12** | Shell hook + unified FS + live reload | `done` — desktop in-window reload; desktop renders clevos-home (text, colors, layout; icons still unpainted) |
+| **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
 
 ---
 
@@ -233,7 +233,9 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] VM host tooling: `scripts/vm/` (setup-host, create-smoke-vm, guest-smoke-c); Ubuntu 24.04.5.1 desktop ISO in `~/VMs/iso`
 - [x] Profile C smoke in KVM guest — sudo-free QEMU/KVM live session, Firefox kiosk → clevos-five: home, Finder, Settings, dock hide/restore, maximize OK; theme iframe desync found + fixed ([`docs/VM_USER_KVM.md`](docs/VM_USER_KVM.md))
 - [x] Profile C smoke in **installed** libvirt guest — `create-smoke-vm.sh --autoinstall` (unattended 24.04.5 desktop → GDM autologin → Firefox kiosk clevos-five); Finder / Settings / theme / maximize / dock restore pass ([`docs/VIRTUALBOX.md`](docs/VIRTUALBOX.md#runs))
-- [ ] VirtualBox / netinst guest (deferred Phase 9)
+- [x] VirtualBox guest — `scripts/vm/import-to-virtualbox.sh` copies the installed KVM guest → `clevos-smoke-vb`; boots to the Profile C kiosk (VBoxVGA; VMSVGA freezes on this KVM-backed host)
+- [ ] Netinst guest (deferred Phase 9)
+- [ ] User click-test in virt-manager / VirtualBox ([checklist](docs/USER_TEST_CHECKLIST.md))
 - [x] Measure idle RSS in VM — live session 2.09 GiB used (Firefox ≈ 527 MiB); installed guest (GNOME Wayland + Firefox kiosk) **1.6 GiB used** of 6 GiB (Firefox 475 MiB, gnome-shell 390 MiB)
 
 ### Exit criteria
@@ -316,6 +318,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
+- [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config (needs 2nd machine/VM with gateway)
 - [ ] Wire Chat / SI tips to prefer local mesh history + cache when present
 - [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
@@ -368,6 +371,8 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Host preset remote hook env template + install Profile C/B notes
 - [x] Desktop tip-host: BFS module load + `clevos-desktop-watch.sh` restart loop
 - [x] In-window module-map invalidate without process restart (`relay-client-desktop --live`, `TipBundle`/`TipReloader`, last-good on error)
+- [x] Desktop renders stock clevos-home: tip in CleverScript subset + `theme.yaml`; desktop host resolves `@clevertree/style`; painter glyph position / blending / text inheritance fixed (`relay-runtime-desktop/tests/clevos_home.rs`, [screenshot](docs/img/clevos-home-desktop.png))
+- [ ] Desktop `<img>` painting (tile + dock icons), font weight, borders
 
 ### Exit criteria
 
@@ -392,7 +397,8 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Desktop Kubo **default on** (`relay-client-desktop`); Settings toggles
 - [x] Install.sh notes for IPFS + GitFS
 - [x] `install-ipfs.sh` + `enable-ipfs-lan.sh` + GitFS package notes
-- [ ] Production GitFS package in OS image — no Ubuntu pkg; PyPI gitfs broken on py3.14; options in [GIT_DESKTOP](docs/GIT_DESKTOP.md) (decision needed)
+- [x] GitFS decision: native read-only Rust mount [`native/clevos-gitfs`](native/clevos-gitfs) (`fuser` + `git2`, 1.2 MiB, `HEAD/` · `branches/` · `tags/`, subdir scoping); `install-native-gitfs.sh`; `gitfs-mount.sh` prefers it; host mount smoke OK
+- [ ] Ship `clevos-gitfs` in the OS image (Phase 9)
 - [x] LAN remote announce wired to fleet mesh peers (Kubo swarm): mDNS + static peering (`ipfs-mesh-peers.sh`) and automatic multiaddr exchange over `#relay` ([`scripts/ipfs-mesh-irc.py`](scripts/ipfs-mesh-irc.py))
 
 ### Exit criteria
@@ -465,3 +471,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Sudo-free QEMU/KVM path + QMP driver; Profile C smoke passed in guest; theme iframe sync fix |
 | 2026-12-05 | Phase 10 local Ergo + 2-node same-host mesh; Phase 12 desktop in-window live reload; Phase 13 IPFS multiaddr exchange over IRC; clevos.app RDAP check |
 | 2026-12-05 | Libvirt `--autoinstall` smoke VM (installed guest, zero clicks) green; installed-guest idle RSS; `ipfs-mesh-peers.sh` static peering + mDNS |
+| 2026-12-05 | Gateway RESYNC→HELLO (late joiner learns peers); native read-only `clevos-gitfs` (GitFS decision); desktop renders clevos-home (CS-subset tip + theme, style module, painter fixes); VirtualBox copy of smoke guest; `USER_TEST_CHECKLIST.md` |
