@@ -85,6 +85,8 @@ UX-kit detail (still **HOME = no** until evidence): [`../web/assets/ux-kit/spec/
 
 **Current verdict (tablet):** **No** — native drawer / Settings / Recovery / QuizGate status chrome ship in `android/clevos` standalone, but the twelve-goal gate (including **Q1–Q9** device evidence on SM-X210) is **not** signed off. Do not enable or recommend `shell` / HOME as daily driver.
 
+**ADB spot-check (2026-12-05):** SM-X210 `10.0.0.144:5555` — `net.clevertree.clevos` **0.2.0** installed; Home role holder remains **`com.sec.android.app.launcher`** (Samsung). **HOME still no** — do not flip.
+
 ### QuizGate minima (for tablet Home yes)
 
 QuizGate (`net.clevertree.quizgate`) does **not** define a separate “OS replacement” product gate; the parent tablet (SM-X210) **requires** these behaviors to remain true before clevos Home can be judged **yes**. Source of truth for QuizGate itself: `/home/ari/dev/tablet/quizgate` (`README.md`, `AGENTS.md`, `docs/ACCESSIBILITY.md`, `docs/WIDGET.md`, `docs/PLAY_STORE.md`).
