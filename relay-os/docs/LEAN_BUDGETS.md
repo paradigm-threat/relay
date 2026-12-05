@@ -1,5 +1,6 @@
 # Lean budgets (Phase 0 baselines)
 
+Architecture / bottleneck narrative: [`PERFORMANCE.md`](PERFORMANCE.md).  
 Measurement method: record on bare metal when possible; note VirtualBox overhead separately in Phase 6.
 
 ## OS session (profiles A / host DE)

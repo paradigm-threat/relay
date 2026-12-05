@@ -21,7 +21,7 @@ The console is **one input surface** that accepts **both**:
 
 **SI** figures out which form the user typed and how to run it: `si_classify` → routine-cache lookup (`si_cache_lookup`) and/or backends / MCP tool plans ([`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md)). There is no separate “CLI mode” vs “chat mode” the user must pick. Product language stays **SI**, never “AI.”
 
-**Non-blocking (not a REPL):** the console does **not** wait for one reply before accepting the next message. The user may keep sending commands and asks while prior work is still running. **SI** queues, schedules, and sorts jobs in a modern concurrent style (overlapping work, progress per job) — **not** a single-threaded wait-for-reply REPL.
+**Non-blocking (not a REPL):** the console does **not** wait for one reply before accepting the next message. The user may keep sending commands and asks while prior work is still running. **SI** queues, schedules, and sorts jobs in a modern concurrent style (overlapping work, progress per job) — **not** a single-threaded wait-for-reply REPL. Tip CleverScript mirrors this with cooperative `@relay/jobs` (see [`PERFORMANCE.md`](PERFORMANCE.md)).
 
 **MCP contract:** every OS action SI can take is an MCP tool the user can call too (agent = user access). No private host APIs.
 

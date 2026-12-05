@@ -117,7 +117,10 @@ Investigate running **clevos as a shell layer on Windows** — including replaci
 
 ## Performance posture
 
-See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md). Chromium is fine as an **app** (and for Profile C); it must not be mandatory **compositor chrome**.
+See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md) (numeric budgets) and [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) (bottlenecks, rendering, virt/microVM spectrum, CleverScript concurrency roadmap). Chromium is fine as an **app** (and for Profile C); it must not be mandatory **compositor chrome**.
+
+- **Tips stay cooperative:** long CleverScript work yields via `@relay/jobs` / host helpers — not a single-thread REPL freeze. SI console is already **non-blocking** ([`docs/CHAT.md`](docs/CHAT.md)).
+- **VM-like speed ≠ only classic VMs:** prefer bare metal / containers / KVM / microVMs by workload; full appliance VMs still win for shareable kiosk images.
 
 ## Non-goals
 
@@ -130,6 +133,7 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md). Chromium is fine as an **app
 - Fleet mesh doc — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)  
 - SI routine cache — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)  
 - SI OS MCP (manage-my-OS tools; agent = user access) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)  
+- Performance & concurrency — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)  
 - Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
 - Git desktop / GitFS — [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)  
 - IPFS — [`docs/IPFS.md`](docs/IPFS.md)  

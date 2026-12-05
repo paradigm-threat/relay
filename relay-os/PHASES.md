@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`). User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -8,7 +8,7 @@
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
 **Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.”
 
-**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -100,6 +100,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **11** | Native components / Notepad dual-ship | `done` |
 | **12** | Shell hook + unified FS + live reload | `done` — desktop in-window reload; desktop renders clevos-home (text, colors, layout; icons still unpainted) |
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
+| **14** | Performance & concurrency | `started` — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation; `@relay/jobs` cooperative API |
 
 ---
 
@@ -450,6 +451,33 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ---
 
+## Phase 14 — Performance & concurrency
+
+**Goal:** Document and land near-term wins for Profile C rendering / iframe WM, CleverScript cooperative jobs, and a virt spectrum that is not “classic VM only” — without blocking SI backends or appliance shipping.
+
+**Contract:** [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · SI non-blocking console [`docs/CHAT.md`](docs/CHAT.md) · runtime [`PERF_FEATURE_FLAGS.md`](../relay-runtime/docs/PERF_FEATURE_FLAGS.md) · `@relay/jobs`
+
+### Steps
+
+- [x] Write [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) — prioritized bottlenecks, rendering map, threading today/gaps, CS multi-thread roadmap, containers/microVM/KVM/appliance
+- [x] Cross-link VISION / LEAN_BUDGETS / CHAT / PHASES
+- [x] WM near-term: iframe `pointer-events: none` while interacting; rAF geometry; lazy iframes
+- [x] Runtime near-term: `@relay/jobs` cooperative enqueue + `RELAY_PERF_CS_JOBS_YIELD` / `RELAY_PERF_CS_WORKERS` flags
+- [x] Tip adoption: shell `openApp` WM-ready retries use `@relay/jobs.schedule` (non-blocking)
+- [ ] Measure Profile C idle + drag jank on KVM guest; update LEAN_BUDGETS if needed
+- [ ] CS worker isolates (Phase B in PERFORMANCE.md) behind `RELAY_PERF_CS_WORKERS`
+- [ ] Evaluate Firecracker/cloud-hypervisor for headless gateway/SI density (not Profile C chrome)
+
+### Exit criteria
+
+- [x] PERFORMANCE.md + VISION link published
+- [x] WM interact isolation shipped in tip + `web/` via sync
+- [x] `@relay/jobs` loadable + unit tests green
+- [x] At least one tip path uses jobs for deferred work (`get.jsx` WM-ready retry)
+- [ ] Worker isolates documented as optional flag path (implementation may follow)
+
+---
+
 ## Open preference (optional)
 
 Default stack above stands unless you override:
@@ -503,3 +531,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | VB appliance SSH `:2223` banner hang documented (no multi-VM / VB GitFS evidence); Ergo loopback re-up; host `clevos-gitfs` remount smoke OK; KVM guest GitFS/mesh remain prior green |
 | 2026-12-05 | **M4** SI durable store + `/api/si-cache/*` LAN peer HTTP + IRC `SI_CACHE WARM`/`INVALIDATE`; Settings SI & Fleet chips; multi-VM still blocked (VB NAT-only); HOME still **no** |
 | 2026-12-05 | **M5** curated SI demo seed in [`si-cache/`](si-cache/) + tip/`web/si-cache` + payload; gateway loads `RELAY_SI_SEED_PATH` (embed fallback); distro put redacts home/PII; backends still deferred; HOME still **no** |
+| 2026-12-05 | Phase **14** started — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation + rAF; `@relay/jobs` cooperative API in relay-runtime; VISION/CHAT cross-links |

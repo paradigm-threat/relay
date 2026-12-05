@@ -127,6 +127,15 @@
   background: var(--cv-background);
 }
 
+/* During drag/resize, disable iframe hit-testing (classic SPA WM win). */
+.cv-win.is-interacting {
+  will-change: left, top, width, height;
+}
+
+.cv-win.is-interacting .cv-win-body iframe {
+  pointer-events: none;
+}
+
 .cv-win-body .cv-win-external-bar {
   display: flex;
   align-items: center;

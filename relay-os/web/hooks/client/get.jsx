@@ -5,6 +5,7 @@
  */
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
+import { schedule } from '@relay/jobs'
 import Status from 'hooks/client/chrome/Status.jsx'
 import Dock from 'hooks/client/chrome/Dock.jsx'
 import Wallpaper from 'hooks/client/chrome/Wallpaper.jsx'
@@ -237,18 +238,18 @@ function openApp(app) {
   }
 
   if (!wmReady()) {
-    // WM script still loading — retry briefly; never fall back to location.href.
+    // WM script still loading — cooperative @relay/jobs retries (non-blocking).
+    // Never fall back to location.href (keeps SPA shell intact).
     var tries = 0
-    var timerId = null
-    timerId = setInterval(() => {
+    var retry = () => {
       tries = tries + 1
       if (wmReady()) {
-        clearInterval(timerId)
         openApp(app)
-      } else if (tries > 40) {
-        clearInterval(timerId)
+      } else if (tries <= 40) {
+        schedule(retry, 50)
       }
-    }, 50)
+    }
+    schedule(retry, 50)
     return
   }
 
