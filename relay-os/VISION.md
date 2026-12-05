@@ -49,6 +49,7 @@ Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) →
 | Notepad | Native OS binary + web CE/WASM ([`native/clevos-notepad`](native/clevos-notepad)) | Phase 11 (CS/static = preview stub) |
 | Movie Player | `fan-edits` (Flashback) | **Native** players only (ExternalPlay / TheaterPlayer) |
 | Chat / console | `/chat/` → clevertree.chat (SI; CLI + natural language; non-blocking) | Phase 8 — [`docs/CHAT.md`](docs/CHAT.md) |
+| Finder | Hybrid list CE + associations | Phase **15** — search/index, history, IPFS hosted list ([`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)) |
 | Catalog tips | Any Relay tip | Home via `apps.json` / catalog |
 | Web park | **clevos.app** → home | Park when DNS/catalog ready |
 | Fleet mesh / IRC / SI cache | Relay server defaults | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) |
@@ -137,6 +138,7 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md) (numeric budgets) and [`docs/
 - Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
 - Git desktop / GitFS — [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)  
 - IPFS — [`docs/IPFS.md`](docs/IPFS.md)  
+- Finder / search / FS index — [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)  
 - `relay-client-web` — Web shell (fullscreen / preset hook)  
 - `fan-edits` — Movie Player tip (Flashback)  
 - `themed-styler` — style engine  

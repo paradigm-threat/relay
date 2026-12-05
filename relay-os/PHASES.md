@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`). User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A landed; B–E planned). User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -8,7 +8,7 @@
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
 **Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.”
 
-**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -20,7 +20,7 @@
 | Notepad | Native OS + WASM CE ([`native/clevos-notepad`](native/clevos-notepad)) | Phase **11** (kit/static = preview stub) |
 | Movie Player | `fan-edits` / flashbackrepository.org | **wired** ([MOVIES.md](tips/clevos-home/MOVIES.md)) |
 | Chat / console | `/chat/` (+ `?surface=chat` fullscreen) → [clevertree.chat](https://clevertree.chat/) | **Phase 8** — SI surface: CLI + natural language; non-blocking jobs ([`docs/CHAT.md`](docs/CHAT.md)) |
-| Finder / Settings / All apps | [`tips/clevos-stubs`](tips/clevos-stubs) | Finder hybrid scaffold + Settings IPFS (Phase 12–13) |
+| Finder / Settings / All apps | [`tips/clevos-stubs`](tips/clevos-stubs) + home `finder/` | Phase **15** — Pass A landed; search/index planned ([`docs/FINDER.md`](docs/FINDER.md)) |
 | UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (+ tip `assets/ux-kit/`) | **updated** (complete kit; park needs tip republish) |
 | Catalog tips | Any tip via `apps.json` | ongoing |
 | Web park | **clevos.app** → home | Vercel live: [clevos-five.vercel.app](https://clevos-five.vercel.app); custom domain pending ([park notes](docs/CLEVOS_APP_PARK.md)) |
@@ -92,7 +92,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **5** | Styler — regression + docs cleanup | `done` |
 | **6** | Visible clevos shell (Profile C) | `done` |
 | **7** | Starter apps + bootstrap | `done` |
-| **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder stub remains |
+| **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder continues in Phase **15** |
 | **9** | Branded lean image (optional) | `in progress` — `scripts/image/`: one provision script for qcow2 / OVA / netinst; KVM + VirtualBox OVA boot to the Weston kiosk; gateway + Ergo mesh + IPFS + GitFS on first boot; old-laptop + real server-ISO netinst left |
 | **10** | SI fleet mesh (IRC default, SI routine cache) | `in progress` — local Ergo + 2-node same-host mesh OK; inference_cache stub armed; routine-template architecture documented; LAN/fleet + real cache store still open |
 | **D** | Android desktop/TV | `standalone live` · HOME blocked on transition gate |
@@ -101,6 +101,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **12** | Shell hook + unified FS + live reload | `done` — desktop in-window reload; desktop renders clevos-home (text, colors, layout; icons still unpainted) |
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
 | **14** | Performance & concurrency | `started` — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation; `@relay/jobs` cooperative API |
+| **15** | Finder — menus, search, FS/IPFS | `started` — Pass A landed; docs for B–E ([`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)) |
 
 ---
 
@@ -278,7 +279,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 - [x] Clevertree Chat / SI tip wrapper on home (`/chat/` → clevertree.chat)
 - [ ] Grow `apps.json` from catalog list
-- [ ] Optional Finder-like tip (native later)
+- [x] Finder hybrid scaffold (Phase 12) — continued build in Phase **15** ([`docs/FINDER.md`](docs/FINDER.md))
 - [x] Document Chat ↔ fleet IRC ([`docs/CHAT.md`](docs/CHAT.md), [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md))
 
 ### Exit criteria
@@ -479,6 +480,41 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ---
 
+## Phase 15 — Finder: associations, search, FS / IPFS
+
+**Goal:** Continue building Finder as a **real filesystem** surface: Pass A open/menus (in flight), then local search+index, history/tombstones, network/IPFS hosted list, deeper native FS.
+
+**Contract:** [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) · associations skeleton in [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) · IPFS [`docs/IPFS.md`](docs/IPFS.md) · GitFS [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)
+
+### Passes
+
+| Pass | Focus | Status |
+|------|-------|--------|
+| **A** | Context menus, click mode, MIME / Open with… | **landed** — do not fork open paths |
+| **B** | Local search + on-device index | planned |
+| **C** | Search history + deleted tombstones | planned |
+| **D** | LAN auto-search; `GET /api/ipfs/hosted` + Finder IPFS place | planned |
+| **E** | Deeper native FS / host bridge / picker | planned |
+
+### Steps
+
+- [x] Architecture docs: [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md); VISION / IPFS / GitFS / park cross-links
+- [x] **Pass A:** associations + context menus + Settings click mode (`feat(finder)` open UX)
+- [ ] **Pass B:** index store + crawler + Finder search UI (reuse list CE + Pass A open)
+- [ ] **Pass C:** tombstones + “show deleted” + retention setting
+- [ ] **Pass D:** OS/gateway hosted-list API; Finder place; optional LAN query scope
+- [ ] **Pass E:** host FS list/watch bridge; Finder as attach/picker for Notepad/Chat
+
+### Exit criteria
+
+- [x] Pass A: open text file → Notepad; click mode persists; Open with… works (shipped; park tip republish may lag)
+- [ ] Pass B: local name search returns indexed hits without full-tree walk per keystroke
+- [ ] Pass C: deleted name still findable via tombstone (retention honored)
+- [ ] Pass D: Finder lists currently hosted IPFS pins via API when Kubo up
+- [ ] Docs stay authoritative as passes land (update this phase + FINDER_SEARCH checklist)
+
+---
+
 ## Open preference (optional)
 
 Default stack above stands unless you override:
@@ -536,3 +572,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Appliance LAN SI: `RELAY_BIND=0.0.0.0:8088` + M4–M6 payload/`si-cache` seed in OVA; VB refresh docs; HOME still **no** |
 | 2026-12-05 | Phase **14** started — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation + rAF; `@relay/jobs` cooperative API in relay-runtime; VISION/CHAT cross-links |
 | 2026-12-05 | Host↔VB SI peer **HIT `lan`** (guest `.103`); `enable-si-cache-peers.sh` + `si-cache-peer-smoke.sh`; LAN bind firewall notes; validate MCP host-only PASS; Profile D HOME still **no** (SM-X210 Samsung launcher) |
+| 2026-12-05 | Phase **15** started — Finder search/FS docs ([`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)); Pass A landed; Passes B–E planned (index, tombstones, IPFS hosted list, native FS) |

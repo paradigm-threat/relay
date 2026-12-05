@@ -1,7 +1,7 @@
 # Shell hook (clevos default client route)
 
 **Status:** Phase 12  
-**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md)
+**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`FINDER.md`](FINDER.md)
 
 ## Default route
 
@@ -75,4 +75,4 @@ Desktop cold start renders the stock tip (2026-12-05; regression test `relay-run
 
 ## Hybrid chrome
 
-Status / dock / wallpaper / menu chrome = **CleverScript**. Finder lists, Notepad, video = **native** (see NATIVE_COMPONENTS).
+Status / dock / wallpaper / menu chrome = **CleverScript**. Finder lists, Notepad, video = **native** (see NATIVE_COMPONENTS). Finder search / FS index roadmap: [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md).

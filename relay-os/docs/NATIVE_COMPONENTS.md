@@ -1,7 +1,7 @@
 # Native components (clevos / Relay)
 
-**Status:** Principle locked · Notepad dual-ship in Phase 11  
-**Related:** [`../PHASES.md`](../PHASES.md) Phase 11 · [`../VISION.md`](../VISION.md)
+**Status:** Principle locked · Notepad dual-ship in Phase 11 · Finder Pass A landed  
+**Related:** [`../PHASES.md`](../PHASES.md) Phase 11 · Phase **15** Finder · [`../VISION.md`](../VISION.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md)
 
 ## Principle
 
@@ -33,7 +33,7 @@ Do **not** implement full text editors or video pipelines in CleverScript.
 
 Contract: [`SHELL_HOOK.md`](SHELL_HOOK.md) · stub UI [`../tips/clevos-stubs/finder/`](../tips/clevos-stubs/finder/) · CE [`../tips/clevos-home/assets/clevos-finder-list-element.js`](../tips/clevos-home/assets/clevos-finder-list-element.js) (synced → `web/assets/`).
 
-**Finder open / associations (skeleton):** `clevos-associations.js` — click mode (`clevos.finder.clickMode`), MIME defaults (`text/plain` → Notepad), Open with… chooser. Notepad open hook: WM `/notepad/?ticket=` + `sessionStorage` ticket, or `postMessage` `{ type: 'clevos:open-file', name, path, text }`.
+**Finder open / associations (skeleton):** `clevos-associations.js` — click mode (`clevos.finder.clickMode`), MIME defaults (`text/plain` → Notepad), Open with… chooser. Notepad open hook: WM `/notepad/?ticket=` + `sessionStorage` ticket, or `postMessage` `{ type: 'clevos:open-file', name, path, text }`. Full Finder + search plan: [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) (Pass A owns open; Passes B–E add index/history/network — do not fork open paths).
 
 ## Notepad dual-ship
 

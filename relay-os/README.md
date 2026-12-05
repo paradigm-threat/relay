@@ -42,6 +42,8 @@ gtk-launch clevos-web-fullscreen
 | [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) | IRC default + LAN SI fleet mesh |
 | [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) | SI routine cache — template keys, slots, edge HIT/MISS |
 | [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) | Native vs CleverScript; Notepad dual-ship |
+| [`docs/FINDER.md`](docs/FINDER.md) | Finder hybrid + Pass A–E overview |
+| [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) | Search index, tombstones, IPFS hosted list |
 | [`docs/CHAT.md`](docs/CHAT.md) | SI Chat inside one **clevos** APK (`?surface=chat`) |
 | [`docs/CLEVOS_UX_CHATGPT_PROMPT.md`](docs/CLEVOS_UX_CHATGPT_PROMPT.md) | Prompt to flush out multi-surface UX |
 | [`android/clevos/`](android/clevos/) | Profile D APK **clevos** (`app.clevos`) flavors scaffold |

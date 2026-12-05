@@ -1,7 +1,7 @@
 # IPFS file service (clevos)
 
 **Status:** Phase 13 · **Default: on**  
-**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · desktop Kubo sidecar in `relay-client-desktop`
+**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) (hosted list API / Finder place) · desktop Kubo sidecar in `relay-client-desktop`
 
 ## Behavior
 
@@ -63,3 +63,7 @@ scripts/ipfs-mesh-peers.sh status
 Same-subnet nodes also find each other via Kubo mDNS with no list. `Peering.Peers` keeps listed peers connected (Kubo re-dials) across subnets/VLANs. Exchanging multiaddrs automatically over the IRC mesh (`#relay` presence) is Phase 10 work; until then the list is static.
 
 Profile A/B/C install notes ensure `ipfs` on PATH or document Kubo install. Gateway profile may pin shared fleet assets later.
+
+## Finder: hosted list API (planned)
+
+Until IPFS trees browse like a local FS, the OS/gateway should expose **currently hosted / pinned** items so Finder can use IPFS like a file server place and search can include them. Contract sketch: `GET /api/ipfs/hosted` — see [`FINDER_SEARCH.md`](FINDER_SEARCH.md) Pass **D**. Pointer files (`.ipfs.json`) remain the git-side source of truth for assets in tips.

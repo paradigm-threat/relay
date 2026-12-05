@@ -1,7 +1,7 @@
 # Git-first desktop + GitFS
 
 **Status:** Phase 13  
-**Related:** [`SHELL_HOOK.md`](SHELL_HOOK.md) · [`IPFS.md`](IPFS.md)
+**Related:** [`SHELL_HOOK.md`](SHELL_HOOK.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md)
 
 ## Defaults
 
@@ -61,7 +61,7 @@ Layout: `HEAD/`, `branches/<name>/`, `tags/<name>/` (ref `/` shown as `%2F`). Op
 
 **Smoke (host, 2026-12-05):** mounted the monorepo and `tips/clevos-home`; read files through `HEAD/` and `branches/main/`, exec bits preserved, `touch` → `Read-only file system`, clean unmount via both `fusermount3 -u` and Ctrl-C. **Re-smoke same day:** background `clevos-gitfs REPO MOUNT &` → `HEAD/` · `branches/` · `tags/` + RO `touch` fail + `fusermount3 -u` (do **not** pipeline `gitfs-mount.sh` in a way that waits on FUSE — mounts are backgrounded but tooling that blocks on the script/session still hangs). KVM appliance guest GitFS already green ([`IMAGE.md`](IMAGE.md)); KVM `:2222` not up this pass. **VB OVA SSH** (`:2223` banner hang) blocks in-guest re-check — do not wait on that path.
 
-Finder lists GitFS mount paths when present; otherwise the working tree. Dirty/clean and branch metadata surface as Finder badges (scaffold).
+Finder lists GitFS mount paths when present; otherwise the working tree. Dirty/clean and branch metadata surface as Finder badges (scaffold). Search/index treats GitFS roots as Pass **B** crawl targets; tombstones (Pass **C**) complement git history rather than replacing it — [`FINDER_SEARCH.md`](FINDER_SEARCH.md).
 
 ## Overlay auto-commit
 
