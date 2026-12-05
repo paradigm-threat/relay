@@ -1,6 +1,6 @@
 /**
  * SI console (M3+) — dual input (CLI-style + natural language), non-blocking jobs.
- * Prefer order: si_classify → si_cache_lookup → si_mesh_history → (remote backends deferred).
+ * Prefer order: si_classify → si_cache_lookup (backends on miss) → si_mesh_history → remote Chat.
  * Same tools as the onboard agent (agent = user). Product language: SI, never "AI".
  *
  * Endpoint default: http://127.0.0.1:8088/api/mcp/clevos-os
@@ -243,7 +243,7 @@
                 ) +
                 (meshHit
                   ? '\n\nPrefer: local mesh history (before remote backends).'
-                  : '\n\nNon-OS ask — no local mesh hit; remote backends deferred. Clevertree Chat iframe remains above.'),
+                  : '\n\nNon-OS ask — no local mesh hit; use Clevertree Chat iframe above for general SI.'),
             },
             listEl
           );
