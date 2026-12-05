@@ -1,0 +1,14 @@
+id,screen,scenario,review focus
+A,Desktop,desktop,Console first and no wallpaper metrics
+B1,Notepad open,notepad,Task entry visible
+B2,Notepad minimized,minimized,Task entry persists
+B3,Multiple apps,multi,Open and hidden states
+B4,Notepad restored,restored,Content preserved
+C1,Notifications,notices,Unread and dismiss and routes
+C2,Empty notifications,empty,Clear empty state
+D,Console,console,Local room and working job
+E,Chat,fleet,Same room and fleet badge
+F,Status versus tray,tray,Separate ownership
+G,Sysinfo gallery,gallery,Local-only metric and failure states
+H,First-run Console,first,Default-open panel
+IA,Architecture,ia,Two buses and common room UI

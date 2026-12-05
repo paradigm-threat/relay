@@ -137,7 +137,7 @@ Classic type-2 VMs (VirtualBox appliances) still win for **shareable OVA**, Wind
 2. GPU-friendly appliance session (virtio-GPU / lighter kiosk engine)  
 3. Firecracker/cloud-hypervisor for headless SI/gateway fleet  
 4. Fewer iframes — trusted tips as custom elements in one document  
-5. Optional Profile B native tip-host as low-RAM daily path  
+5. Optional Profile B native tip-host as low-RAM daily path — **experience recognition** vs web for the same mode, not pixel match ([`../VISION.md`](../VISION.md) § Cross-platform UI)
 
 ---
 
@@ -146,6 +146,8 @@ Classic type-2 VMs (VirtualBox appliances) still win for **shareable OVA**, Wind
 | Doc | Role |
 |-----|------|
 | [`LEAN_BUDGETS.md`](LEAN_BUDGETS.md) | Numeric idle/WASM budgets |
+| [`CROSS_PLATFORM_STACK.md`](CROSS_PLATFORM_STACK.md) | Profiles, painters, distribution sizes, Windows vs Ubuntu |
+| [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · [`SERVER_PORTS.md`](SERVER_PORTS.md) | Server light mesh / publisher; port matrix |
 | [`CHAT.md`](CHAT.md) | Non-blocking SI console |
 | [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) | CS vs native split |
 | [`VM_USER_KVM.md`](VM_USER_KVM.md) / [`VIRTUALBOX.md`](VIRTUALBOX.md) | Guest recipes |

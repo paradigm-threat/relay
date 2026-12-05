@@ -1,0 +1,16 @@
+flowchart TD
+  D[Desktop: apps only] <--> T[Persistent taskbar: Console / Desktop / All apps / running tasks / Notifications]
+  T <--> C[Console · This computer]
+  D --> F[Chat · Fleet]
+  T <--> F
+  T <--> N[Notifications]
+  N --> C
+  N --> S[Settings]
+  C --> R[Shared Clevertree Chat room UI: SI panel / transcript / composer]
+  F --> R
+  R -->|Console context| L[Private local IRC · loopback Ergo]
+  R -->|Chat context| M[Fleet IRC · LAN / public mesh]
+  L <--> B[This computer SI bot]
+  B <--> P[Local MCP tools · user and SI]
+  P --> H[Local OS variables / host actions / panel.md]
+  M <--> G[People and fleet SI]

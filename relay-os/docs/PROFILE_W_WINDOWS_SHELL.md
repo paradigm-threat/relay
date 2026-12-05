@@ -1,7 +1,18 @@
 # Profile W — Windows shell layer (investigation)
 
-**Status:** Investigation **complete** (docs) — first spike recommended; not production.  
-**Goal:** Find credible ways to run **clevos / Relay OS as a shell layer on Windows**, including options that **replace or sideline Explorer** (`explorer.exe`) so the clevos desktop (Profile C web + window manager, or a native host) is the primary surface.
+**Status:** Investigation complete · **W3 package shipped** (2026-12-05) — test on Windows PC via SMB / forge.  
+**Goal:** Run **clevos** as a shell layer on Windows. Track **W3** first (Edge/Chrome `--app=` + **clevos-tray** system tray companion).
+
+**Install now**
+
+| Path | Location |
+|------|----------|
+| Dual-forge repos | https://github.com/paradigm-threat/clevos · https://gitlab.com/clevertree/clevos |
+| LAN SMB | `\\nobiserv.local\Public\Relay\clevos-windows\` (`latest\Install-Clevos.ps1`) |
+| One-liner | `irm https://github.com/paradigm-threat/clevos/releases/latest/download/install.ps1 \| iex` (after first Release tag) |
+| In-shell docs | Desktop tile **Install desktop** → `/apps/install-desktop/` |
+
+Tray + notifications: OS companion + in-shell Bell panel; updates from forge Releases only — [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md).
 
 ## Why
 
@@ -73,6 +84,7 @@ If already stuck without taskbar:
 
 ## Related
 
+- Cross-platform stack (why W3 matches Ubuntu C/A): [`CROSS_PLATFORM_STACK.md`](CROSS_PLATFORM_STACK.md)
 - Profile **C** web desktop + WM: [`../web/`](../web/)
 - Profile **D** Android: [`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md)
 - Fleet mesh (SI): [`FLEET_MESH.md`](FLEET_MESH.md)

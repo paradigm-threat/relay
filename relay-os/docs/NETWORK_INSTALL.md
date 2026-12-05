@@ -11,7 +11,7 @@ Bootstrap is HTTP-first. **Production web:** [clevos.app](https://clevos.app).
 | `--profile=web` | **C — clevos web** (preferred) | No | Home tip / kiosk → clevos.app or local `:8090` |
 | `--profile=ide` | B — IDE only | No | Native tip host |
 | `--profile=os` | A — Whole OS | Yes | Session + services |
-| `--profile=gateway` | Relay **server** | No | Gateway + **IRC mesh defaults** (channel mirrors, SI routine cache — Phase 10) |
+| `--profile=gateway` | Relay **server** | No | **Light mesh** by default (IRC edge + git + SI cache); optional **publisher full** — [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · [`SERVER_PORTS.md`](SERVER_PORTS.md) |
 | `--profile=android-desktop` | **D — Android desktop/TV** | Device image | Later — Android shell under clevos |
 | `--profile=windows-shell` | **W — Windows shell** | No (Win host) | Investigate — Explorer replace / shell layer |
 
@@ -46,11 +46,15 @@ Documented intent only: Android desktop/TV launcher mimicking common shell apps 
 
 ## Profile W note
 
-Investigate only: clevos as a **Windows shell layer** (possible `explorer.exe` replace / kiosk / fullscreen Profile C). See [`PROFILE_W_WINDOWS_SHELL.md`](PROFILE_W_WINDOWS_SHELL.md) and Phase **W** in [`../PHASES.md`](../PHASES.md).
+**W3 shipped:** Edge/Chrome `--app=` + optional `clevos-tray`. Install from dual-forge [`paradigm-threat/clevos`](https://github.com/paradigm-threat/clevos) / [`clevertree/clevos`](https://gitlab.com/clevertree/clevos) or `\\nobiserv.local\Public\Relay\clevos-windows\`. See [`PROFILE_W_WINDOWS_SHELL.md`](PROFILE_W_WINDOWS_SHELL.md) · [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md).
+
+## Profile gateway note
+
+Server version of clevos/Relay (no kiosk required). **Default role = light mesh node**; promote to **publisher full node** when this host should own Ergo, park TLS, and catalog origin. Production reference: Linode `pub1` / `mesh1` / `mesh2`. Rackspace Spot is retired. Full orientation: [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md).
 
 ## Fleet mesh / IRC (server profiles)
 
-**100% SI focus.** Profiles **gateway** and **os** treat **IRC as a default Relay server feature** so LAN boxes auto-join a fleet mesh (channel mirrors + history, SI routine / inference cache, extensible services). Profile **web** stays lean (UI only). See [`FLEET_MESH.md`](FLEET_MESH.md), [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md), [`SI_OS_MCP.md`](SI_OS_MCP.md), and Phase 10 in [`../PHASES.md`](../PHASES.md).
+**100% SI focus.** Profiles **gateway** and **os** treat **IRC as a default Relay server feature** so LAN boxes auto-join a fleet mesh (channel mirrors + history, SI routine / inference cache, extensible services). Profile **web** stays lean (UI only). See [`FLEET_MESH.md`](FLEET_MESH.md), [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md), [`SI_OS_MCP.md`](SI_OS_MCP.md), [`SERVER_PORTS.md`](SERVER_PORTS.md), and Phase 10 in [`../PHASES.md`](../PHASES.md).
 
 ## Domain
 

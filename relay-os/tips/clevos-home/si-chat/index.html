@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-clevos-room-context="fleet">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Chat · clevos SI</title>
+    <title>Chat · Fleet · clevos</title>
     <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
@@ -60,7 +60,9 @@
         <span>clevos</span>
       </a>
       <div class="cv-status-actions">
+        <span class="cv-chip" title="Fleet IRC mesh">Fleet</span>
         <a class="cv-btn cv-btn-ghost" href="/" id="link-desktop">Desktop</a>
+        <a class="cv-btn cv-btn-ghost" href="/console/">Console</a>
         <a
           class="cv-btn"
           href="https://clevertree.chat/"
@@ -75,10 +77,10 @@
     </header>
 
     <div class="cv-banner-si cv-banner-stub" role="status" style="border-color: var(--cv-accent)">
-      <span class="cv-chip">SI</span>
+      <span class="cv-chip">Chat</span>
       <div>
-        <strong>Clevertree Chat</strong> + local <strong>SI console</strong> (cache → mesh → backends).
-        Fullscreen: <code>?surface=chat</code>. CLI or plain speech; console is non-blocking.
+        Same Clevertree room UI as Console · bus is <strong>fleet IRC</strong> (people / mesh).
+        Local system details stay on Console only. Fullscreen: <code>?surface=chat</code>.
       </div>
     </div>
 

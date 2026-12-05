@@ -1,4 +1,4 @@
-# clevos (CleverScript OS)
+# clevos (CleverTree OS)
 
 Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
 

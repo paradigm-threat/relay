@@ -70,7 +70,7 @@ fn clevos_home_hook_renders_and_paints_light_text_on_dark_shell() {
     .expect("clevos-home hook runs on the desktop runtime");
     relay_runtime_desktop::assert_text_contains(
         &r.text,
-        &["CleverScript OS", "Notepad", "Movies", "Chat", "Finder", "Settings", "UTC"],
+        &["CleverTree OS", "Notepad", "Movies", "Chat", "Finder", "Settings", "UTC"],
     )
     .unwrap_or_else(|e| panic!("{e}; got {:?}", r.text));
     assert!(!r.text.contains("Theme error") && !r.text.contains("[StyleContext]"), "{}", r.text);

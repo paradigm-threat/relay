@@ -5,7 +5,9 @@ Copy everything inside the fenced block below into ChatGPT (or similar). Paste f
 ---
 
 ````
-You are a senior product designer + UX architect for a multi-surface OS/chat product. Help me flush out the end-to-end UX for **clevos** (CleverScript OS). Be concrete: flows, screens, information architecture, empty/error states, and Android/web differences. Prefer one coherent IA over a pile of disconnected screens.
+You are a senior product designer + UX architect for a multi-surface OS/chat product. Help me flush out the end-to-end UX for **clevos** (CleverTree OS — formerly phrased “CleverScript OS” in older docs; CleverScript is the tip language only). Be concrete: flows, screens, information architecture, empty/error states, and Android/web differences. Prefer one coherent IA over a pile of disconnected screens.
+
+**Superseded for Console / taskbar / notifications work by** [`CLEVOS_UX_CHATGPT_PROMPT_V2.md`](CLEVOS_UX_CHATGPT_PROMPT_V2.md) + kit UX-SPEC v2.
 
 ## Product identity
 

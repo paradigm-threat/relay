@@ -10,7 +10,7 @@ SIBLING="$(cd "$ROOT/.." && pwd)"
 
 usage() {
   cat <<EOF
-clevos (CleverScript OS) install stub
+clevos (CleverTree OS) install stub
 
 Usage: $0 --profile=web|ide|os|gateway|android-desktop|windows-shell
 
@@ -19,7 +19,7 @@ Usage: $0 --profile=web|ide|os|gateway|android-desktop|windows-shell
   os              (A) Whole OS session + services
   gateway         Relay server — IRC + LAN fleet mesh on by default (Phase 10)
   android-desktop (D) Android desktop/TV shell — documented intent only
-  windows-shell   (W) Windows shell / Explorer replace — investigate only
+  windows-shell   (W) Windows W3 — Edge/Chrome --app= + clevos-tray (forge/SMB)
 
 EOF
 }
@@ -144,13 +144,14 @@ EOF
     ;;
   windows-shell)
     cat <<EOF
-Profile W — Windows shell layer (investigate only)
+Profile W — Windows W3 (shipped package)
 
-Investigate clevos as a shell on Windows (possible explorer.exe replace,
-Assigned Access kiosk, or fullscreen Profile C). Not implementing yet.
+LAN:  \\\\nobiserv.local\\Public\\Relay\\clevos-windows\\latest\\Install-Clevos.ps1
+Forge: https://github.com/paradigm-threat/clevos
+  irm https://github.com/paradigm-threat/clevos/releases/latest/download/install.ps1 | iex
 
 See: $ROOT/docs/PROFILE_W_WINDOWS_SHELL.md
-     Phase W in $ROOT/PHASES.md
+     $ROOT/docs/DESKTOP_DISTRIBUTION.md
 EOF
     ;;
   *)

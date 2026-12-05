@@ -22,9 +22,9 @@ One root script, [`scripts/image/clevos-provision.sh`](../scripts/image/clevos-p
 | Piece | Default |
 |-------|---------|
 | Base | Ubuntu 26.04 LTS minimal (same glibc as the build host → host-built Relay binaries run as-is) |
-| Session | tty1 autologin `clevos` → **Weston kiosk-shell** → **Firefox kiosk** (Mozilla deb, not snap). No GNOME, no display manager. Crash-loop guard drops to the tty1 shell after 5 fast exits; `CLEVOS_KIOSK=0` in `kiosk.env` (or `touch /run/clevos-nokiosk`) skips it |
+| Session | tty1 autologin `clevos` → **Weston kiosk-shell** → **Firefox kiosk** (Mozilla deb, not snap). Same web tip stack as Profile C (not Skia). Orientation: [`CROSS_PLATFORM_STACK.md`](CROSS_PLATFORM_STACK.md). No GNOME, no display manager. Crash-loop guard drops to the tty1 shell after 5 fast exits; `CLEVOS_KIOSK=0` in `kiosk.env` (or `touch /run/clevos-nokiosk`) skips it |
 | Start page | local tip host `http://127.0.0.1:8090/` (`clevos-web.service`, works offline). Change `CLEVOS_URL` in `/etc/clevos/kiosk.env` (e.g. `https://clevos-five.vercel.app/`) |
-| Relay server | `relay-gateway.service` on **`0.0.0.0:8088`** (SI/MCP LAN peers; host-only preferred), **IRC mesh on** (`/etc/clevos/relay.env` from `enable-fleet-mesh.sh`); seed at `/opt/clevos/si-cache/` |
+| Relay server | `relay-gateway.service` on **`0.0.0.0:8088`** (SI/MCP LAN peers; host-only preferred), **IRC mesh on** (`/etc/clevos/relay.env` from `enable-fleet-mesh.sh`); seed at `/opt/clevos/si-cache/`. LAN gateway hybrid — public fleet roles: [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · ports: [`SERVER_PORTS.md`](SERVER_PORTS.md) |
 | IRC | `clevos-ergo.service` — Ergo hub, loopback `:6667` + self-signed TLS `:6697` on the LAN; first boot registers a NickServ account = hostname (`clevos-mesh-register.service`, creds in `/var/lib/clevos/irc-mesh.env`, 0600) |
 | IPFS | `clevos-ipfs.service` — Kubo `lowpower` profile, peer id minted on first boot (`--no-ipfs` to skip) |
 | GitFS | `clevos-gitfs` in `/usr/local/bin` + `fuse3` (`/opt/clevos/scripts/gitfs-mount.sh`) |

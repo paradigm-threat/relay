@@ -1,0 +1,23 @@
+{
+  "base_archive_sha256": "0160a081d5d163ce2865f4fd7fc04b3a6f85d304772e7f984bc0f940bec049d6",
+  "version": "2.0-proposed",
+  "added": [
+    "assets/icons/display.svg",
+    "assets/icons/list.svg",
+    "assets/icons/notifications.svg",
+    "profile-d/README.md",
+    "profile-d/copy-deck-additions.json",
+    "profile-d/daily-apps-sm-x210.csv",
+    "profile-d/gate-traceability.csv",
+    "profile-d/index.html",
+    "profile-d/screen-inventory.csv",
+    "spec/PROFILE-D-ANDROID.md"
+  ],
+  "modified": [
+    "README.md",
+    "index.html"
+  ],
+  "removed": [],
+  "gate": "NO-GO / NOT VERIFIED",
+  "manifest_note": "manifest.json and change manifest also regenerated; base assets preserved."
+}

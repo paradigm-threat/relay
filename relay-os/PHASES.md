@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
-**Brand:** **clevos** = CleverScript OS. **Production park:** [clevos.app](https://clevos.app).  
+**Brand:** **clevos** = CleverTree OS. **Production park:** [clevos.app](https://clevos.app).  
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
 **Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.” SI also **curates** OS git history offline-first ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)).
 
@@ -57,7 +57,7 @@
 | **A — Whole OS** (`os`) | Netinst | Lean session appliance |
 | **D — Android desktop/TV** (`android-desktop`) | Device | Standalone tip-host APK live; **HOME / shell blocked** until [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) is green |
 | **W — Windows shell** (`windows-shell`) | No (Win host) | Investigate — clevos as shell layer / Explorer replace |
-| **gateway** | **No** | Local Relay **server** — IRC + mesh **on by default** |
+| **gateway** | **No** | Relay **server** — light mesh default / publisher optional — [`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) |
 
 ### Profile D — Android desktop / TV (intent)
 
@@ -97,7 +97,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **9** | Branded lean image (optional) | `in progress` — `scripts/image/`: one provision script for qcow2 / OVA / netinst; KVM + VirtualBox OVA boot to the Weston kiosk; gateway + Ergo mesh + IPFS + GitFS on first boot; old-laptop + real server-ISO netinst left |
 | **10** | SI fleet mesh (IRC default, SI routine cache) | `in progress` — local Ergo + 2-node same-host mesh OK; inference_cache stub armed; routine-template architecture documented; LAN/fleet + real cache store still open |
 | **D** | Android desktop/TV | `standalone live` · HOME blocked on transition gate |
-| **W** | Windows shell / Explorer replace | `investigate done` — pursue W3→W1 |
+| **W** | Windows shell / Explorer replace | `W3 package` — dual-forge clevos + SMB; PC smoke → W2/W1 |
 | **11** | Native components / Notepad dual-ship | `done` |
 | **12** | Shell hook + unified FS + live reload | `done` — desktop in-window reload; desktop renders clevos-home (text, colors, layout; icons still unpainted) |
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
@@ -320,7 +320,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 **Goal:** Relay **server** installs treat **IRC as a default service** alongside other server features. LAN machines **automatically** form a fleet mesh for SI. **SI routine cache** answers common OS (then general) asks immediately on template HIT — Fastly-like edge pattern with **routine template keys + variable slots** ([`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)). Console / Chat accepts **CLI-style and natural language** (SI classifies); work is **non-blocking** concurrent jobs — [`docs/CHAT.md`](docs/CHAT.md).
 
-**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/CHAT.md`](docs/CHAT.md)
+**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) · [`docs/SERVER_PORTS.md`](docs/SERVER_PORTS.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/CHAT.md`](docs/CHAT.md)
 
 ### Steps
 
@@ -330,6 +330,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Document OS MCP tool surface (agent = user access; demo manage-my-OS catalog) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); build milestones M0–M5 in SI_ROUTINE_CACHE
 - [x] Document console model — dual input (CLI + natural language; SI classifies) + non-blocking concurrent jobs — [`docs/CHAT.md`](docs/CHAT.md)
 - [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
+- [x] Document server light mesh vs publisher full (Linode live / Rackspace retired) — [`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) · [`docs/SERVER_PORTS.md`](docs/SERVER_PORTS.md)
 - [x] Wire enable-fleet-mesh → gateway env names (`RELAY_IRC_MESH`, channel aliases, inference stub)
 - [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
 - [x] Channel **mirrors + history** stub (same-host): `GET /api/si-cache/channel-history` (+ mesh-history); multi-machine still open

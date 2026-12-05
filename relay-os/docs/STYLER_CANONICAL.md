@@ -1,5 +1,7 @@
 # themed-styler canonical source (Phase 1)
 
+**Product role:** shared style resolve for every host (web CSS sheet vs flat native maps). Goal is **experience recognition** across OS painters — not pixel match. See [`../VISION.md`](../VISION.md) § Cross-platform UI · [`CROSS_PLATFORM_STACK.md`](CROSS_PLATFORM_STACK.md) · [`../../relay-runtime/docs/STYLE_RESOLUTION.md`](../../relay-runtime/docs/STYLE_RESOLUTION.md).
+
 ## Product canonical (Relay builds)
 
 **Single path for `relay-runtime` / CI:**

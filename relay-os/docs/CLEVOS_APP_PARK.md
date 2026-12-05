@@ -30,7 +30,7 @@ flowchart LR
   pub1 --> tip
 ```
 
-- **Compute:** Linode (Akamai) — `pub1` publisher, `mesh1` / `mesh2` replicas. `fleet` A = pub1 only.
+- **Compute:** Linode (Akamai) — `pub1` **publisher full**, `mesh1` / `mesh2` **light mesh**. `fleet` A = pub1 only. Server profile: [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md).
 - **DNS for `relaygateway.net`:** Vercel DNS (team in `relay-gateway/relay.env` `VERCEL_TEAM_ID`). There are no Relay nameservers; parks CNAME/ALIAS to `fleet.relaygateway.net`.
 - **Routing + TLS:** signed `relay-master` catalog `domains[]` → `/opt/relay/state/parked-domains.{json,txt}`; tip `.relay.yaml` `server.tls.plugin: park` admits the Host to the TLS allowlist. See [`RELAY_NETWORK_DNS.md`](../../relay-gateway/docs/RELAY_NETWORK_DNS.md).
 

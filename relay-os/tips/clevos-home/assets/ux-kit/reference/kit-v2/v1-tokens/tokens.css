@@ -1,0 +1,35 @@
+/* clevos theme tokens */
+:root[data-theme="light"] {
+  --canvas: #F1F5F9;
+  --surface: #FFFFFF;
+  --surfaceRaised: #E8F0F6;
+  --border: #CBD5E1;
+  --text: #0F172A;
+  --muted: #475569;
+  --accent: #0369A1;
+  --accentSoft: #E0F2FE;
+  --onAccent: #FFFFFF;
+  --danger: #B91C1C;
+  --success: #166534;
+  --warning: #92400E;
+  --focus: #0369A1;
+  --shadow: 0 12px 36px #0f172a18;
+}
+:root[data-theme="dark"] {
+  --canvas: #0B1220;
+  --surface: #172233;
+  --surfaceRaised: #233247;
+  --border: #334155;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --accent: #7DD3FC;
+  --accentSoft: #164E63;
+  --onAccent: #082F49;
+  --danger: #FCA5A5;
+  --success: #86EFAC;
+  --warning: #FCD34D;
+  --focus: #7DD3FC;
+  --shadow: 0 12px 36px #0005;
+}
+:root { --font-ui: system-ui, sans-serif; --font-mono: ui-monospace, monospace; --radius: 12px; --motion: 180ms; --status-height: 48px; --dock-height: 64px; --touch: 48px; }
+@media(prefers-reduced-motion:reduce){:root{--motion:0ms}}

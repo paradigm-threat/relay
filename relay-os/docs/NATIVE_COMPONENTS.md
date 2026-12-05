@@ -10,7 +10,7 @@
 | **CleverScript tips** | Orchestration, layout, SI chrome, light UI, wiring |
 | **Native components** | Heavy or latency-sensitive surfaces that must feel OS-fast |
 
-Do **not** implement full text editors or video pipelines in CleverScript.
+Do **not** implement full text editors or video pipelines in CleverScript. Tip chrome across hosts aims for **experience recognition** (same designed UI/UX for a given mode), not pixel match — [`../VISION.md`](../VISION.md) § Cross-platform UI.
 
 ## Surface map
 

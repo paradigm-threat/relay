@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=ClevOS (Web Fullscreen)
-Comment=clevos — CleverScript OS home (Profile C)
+Comment=clevos — CleverTree OS home (Profile C)
 TryExec=chromium-browser
 Exec=sh -c 'URL="${RELAY_WEB_URL:-https://clevos-five.vercel.app/}"; if command -v chromium-browser >/dev/null; then exec chromium-browser --app="$URL" --start-fullscreen; elif command -v google-chrome >/dev/null; then exec google-chrome --app="$URL" --start-fullscreen; elif command -v chromium >/dev/null; then exec chromium --app="$URL" --start-fullscreen; else exec xdg-open "$URL"; fi'
 Terminal=false

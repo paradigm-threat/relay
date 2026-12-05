@@ -7,7 +7,7 @@ import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
 import { schedule as jobsSchedule } from '@relay/jobs'
 import Status from 'hooks/client/chrome/Status.jsx'
-import Dock from 'hooks/client/chrome/Dock.jsx'
+import Taskbar from 'hooks/client/chrome/Taskbar.jsx'
 import Wallpaper from 'hooks/client/chrome/Wallpaper.jsx'
 
 // Prefer @relay/jobs; fall back to host setInterval if schedule export is absent
@@ -30,6 +30,13 @@ function schedule(fn, ms) {
 
 var DEFAULT_APPS = [
   {
+    id: 'console',
+    title: 'Console',
+    subtitle: 'Talk to this computer',
+    href: '/console/',
+    icon: '/assets/ux-kit/assets/icons/console.svg',
+  },
+  {
     id: 'notepad',
     title: 'Notepad',
     subtitle: 'Native / WASM editor',
@@ -47,7 +54,7 @@ var DEFAULT_APPS = [
   {
     id: 'chat',
     title: 'Chat',
-    subtitle: 'Clevertree SI',
+    subtitle: 'Fleet · people',
     // /chat/* is stolen by global Caddy → :8098; tip SI surface lives here.
     href: '/si-chat/',
     icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
@@ -253,6 +260,8 @@ function openApp(app) {
   var icon = field(app, 'icon')
   var external = field(app, 'external') === 'true' || isExternalHref(href)
 
+  // Prefer native host when available, but still open a WM task so the taskbar
+  // keeps a restore target (standard OS: minimized apps stay listed).
   if (
     field(app, 'native') &&
     has(globalThis, 'clevosHost') &&
@@ -260,7 +269,6 @@ function openApp(app) {
   ) {
     try {
       globalThis.clevosHost.launchNative(field(app, 'native'), field(app, 'nativeHref') || null)
-      return
     } catch (e) {}
   }
 
@@ -326,6 +334,9 @@ export default function ClevosShell() {
   var winsState = useState([])
   var wins = winsState[0]
   var setWins = winsState[1]
+  var notifState = useState([])
+  var notifs = notifState[0]
+  var setNotifs = notifState[1]
 
   useEffect(() => {
     ensureWmAssets()
@@ -358,6 +369,20 @@ export default function ClevosShell() {
     }, 30000)
     return () => {
       clearInterval(id)
+    }
+  }, [])
+
+  useEffect(() => {
+    var api = has(globalThis, 'clevosNotifications') ? globalThis.clevosNotifications : null
+    if (!api) {
+      return
+    }
+    setNotifs(api.list())
+    var p = api.checkDesktopUpdate()
+    if (p && typeof p.then === 'function') {
+      p.then(function () {
+        setNotifs(api.list())
+      })
     }
   }, [])
 
@@ -441,23 +466,29 @@ export default function ClevosShell() {
     )
   })
 
-  var dockPins = [
-    { id: 'home', title: 'Home', icon: '/assets/ux-kit/assets/brand/mark-dark.svg', role: 'home' },
+  var taskbarPins = [
     {
-      id: 'finder',
-      title: 'Finder',
-      href: '/finder/',
-      icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg',
+      id: 'console',
+      title: 'Console',
+      href: '/console/',
+      icon: '/assets/ux-kit/assets/icons/console.svg',
     },
     {
-      id: 'settings',
-      title: 'Settings',
-      href: '/settings/',
-      icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg',
+      id: 'home',
+      title: 'Desktop',
+      icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
+      role: 'home',
+    },
+    {
+      id: 'apps',
+      title: 'All apps',
+      href: '/apps/',
+      icon: '/assets/ux-kit/assets/icons/apps.svg',
+      status: 'stub',
     },
   ]
 
-  function onDockOpen(item) {
+  function onTaskbarOpen(item) {
     if (field(item, 'role') === 'home') {
       if (wmReady()) {
         wmCmd({ op: 'dismissFocused' })
@@ -467,7 +498,7 @@ export default function ClevosShell() {
     openApp(item)
   }
 
-  function onDockWin(w) {
+  function onTaskbarWin(w) {
     if (!wmReady()) {
       return
     }
@@ -479,27 +510,44 @@ export default function ClevosShell() {
     }
   }
 
-  function onAllApps() {
-    openApp({
-      id: 'apps',
-      title: 'All apps',
-      subtitle: 'Drawer stub',
-      href: '/apps/',
-      icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
-      status: 'stub',
-    })
+  function dismissNotif(id) {
+    var api = has(globalThis, 'clevosNotifications') ? globalThis.clevosNotifications : null
+    if (api) {
+      api.dismiss(id)
+      setNotifs(api.list())
+    }
+  }
+
+  function refreshNotifs() {
+    var api = has(globalThis, 'clevosNotifications') ? globalThis.clevosNotifications : null
+    if (api) setNotifs(api.list())
+  }
+
+  function openNotif(n) {
+    if (n && n.href && typeof window !== 'undefined') {
+      if (String(n.href).indexOf('/console') === 0 || String(n.kind) === 'job') {
+        openApp({
+          id: 'console',
+          title: 'Console',
+          href: '/console/',
+          icon: '/assets/ux-kit/assets/icons/console.svg',
+        })
+        return
+      }
+      window.open(String(n.href), '_blank', 'noopener,noreferrer')
+    }
   }
 
   return (
     <StyleContext src="hooks/client/theme.yaml">
       <Wallpaper>
-        <Status title="clevos" live={live} clock={clock} onAllApps={onAllApps} />
+        <Status title="clevos" live={live} clock={clock} />
         <div className="px-8 pt-8 pb-2">
-          <p className="text-sky-400 text-xs tracking-widest uppercase mb-1">CleverScript OS</p>
+          <p className="text-sky-400 text-xs tracking-widest uppercase mb-1">CleverTree OS</p>
           <h1 className="text-3xl font-bold tracking-tight m-0">clevos</h1>
           <p className="mt-2 text-slate-400 max-w-xl text-sm">
-            Default client-hook shell. Apps open as windows — dock stays mounted. Git desktop ·
-            IPFS binaries · live CS edit.
+            Talk to this computer with Console. Open apps stay on the taskbar — including when
+            minimized.
           </p>
           {loadErr ? (
             <p className="mt-2 text-amber-400 text-xs">Using built-in apps list ({loadErr})</p>
@@ -508,7 +556,16 @@ export default function ClevosShell() {
         <main className="flex-1 px-8 py-6">
           <div className="flex flex-wrap gap-6">{tiles}</div>
         </main>
-        <Dock pins={dockPins} windows={wins} onOpen={onDockOpen} onWin={onDockWin} />
+        <Taskbar
+          pins={taskbarPins}
+          windows={wins}
+          notifications={notifs}
+          onOpen={onTaskbarOpen}
+          onWin={onTaskbarWin}
+          onDismissNotif={dismissNotif}
+          onRefreshNotifs={refreshNotifs}
+          onOpenNotif={openNotif}
+        />
       </Wallpaper>
     </StyleContext>
   )

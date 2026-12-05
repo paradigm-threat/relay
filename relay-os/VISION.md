@@ -1,8 +1,8 @@
-# clevos — CleverScript OS
+# clevos — CleverTree OS
 
 **Living phases:** [`PHASES.md`](PHASES.md) (update as work proceeds).
 
-**Brand:** **clevos** = CleverScript OS (formerly “Relay OS”). Checkout path may still be `relay-os`.
+**Brand:** **clevos** = CleverTree OS (formerly “Relay OS”). Checkout path may still be `relay-os`.
 
 **Production web:** **[clevos.app](https://clevos.app)** — Profile C fullscreen (home tip + apps). Local: `http://127.0.0.1:8090/` (`web/`). Deploy: Vercel project **clevos**; DNS attach when domain is ready.
 
@@ -15,7 +15,7 @@ clevos is a **lean, high-compat Linux desktop** that installs and feels fast on 
 - **OS session** must be fast and light.
 - **CleverScript tip apps** may be slower (orchestration language by design).
 - **Chrome, Cursor, Flatpaks** run as normal Linux apps (optional cost).
-- **Console (Chat / SI surface):** accepts **both** command-line style input and plain spoken natural language; **SI** classifies and routes (routine cache / backends). The console is **non-blocking** — users keep sending while prior work runs; SI queues/schedules concurrent jobs (not a wait-for-reply REPL). Details: [`docs/CHAT.md`](docs/CHAT.md).
+- **Console vs Chat:** same Clevertree room UI; **Console** talks to **this computer** over private **local IRC** (+ SI panel / local sysinfo); **Chat** talks to **people / fleet** over fleet IRC. Dual input (CLI + natural language); **non-blocking** jobs. Details: [`docs/CHAT.md`](docs/CHAT.md).
 - **SI routine cache** is a **core OS capability**: common asks (starting with **basic OS routines** — “help me manage my OS”) resolve by **routine template + variable slots** so answers return **immediately** when the scenario matches — even if filenames/paths differ. Cached answers are **compact MCP tool plans** (not megaprompt transcripts — input tokens typically dwarf outputs for this workload). The onboard agent and the user share one MCP surface ([`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)). Uncached asks hit **built-in backends** (no user configuration), then cache **plans**. Git holds **references** / curated seed; bulky blobs and optional full-OS preprocessor libs live tip-local / LAN / IPFS ([`docs/SI_CACHE_STORAGE.md`](docs/SI_CACHE_STORAGE.md)). Scope is manage-this-OS — not open-world Q&A. Pattern mirrors edge HIT/MISS (see Fastly **AI** Accelerator only as an external citation). Contract: [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md).
 - **SI curates the OS** — among other jobs, decides **when / how / how often** to save into the local filesystem as **git commits**, driven by **user rules**, frequency, and topics. Users automate their own **file-saving history** (allowlists; text vs binary). **Binaries** stay on the network via **IPFS** addresses while git stores pointers/metadata. A strong cache of **git routines** + SI **plans** means basic git ops **and** hands-off auto-curation work **offline / local / LAN by default**; external LLM backends become optional once the cache is rich enough. Conversational chrome stays out of git. Contract: [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md).
 - **Relay server** (on every LAN box that runs it) defaults to **IRC + fleet mesh** so peers share channels, history, and **SI routine / inference cache** automatically.
@@ -72,6 +72,21 @@ Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Ic
 
 **Primary styler for clevos tip / web UI surfaces** (all platforms). Host DE themes stay separate.
 
+## Cross-platform UI — experience parity (locked)
+
+**Ambition:** one authoring model (CleverScript tips + themed-styler + park natives) that competes with **Flutter / React Native** as a stop for shipping the **same app** across web, desktop tip-host, and native mobile — not a second CSS stack per OS, and not a pixel lab.
+
+**Done means recognition, not pixels.** Someone who only ever designed and QA’d the **web / responsive** version of a tip should look at the **native** Android (or iOS / desktop tip-host) build — not WebView — and say *that is the interface I designed*. Hierarchy, affordances, navigation, spacing intent, theme tokens, interaction flow, and performance *feel* for that mode (phone vs desktop) match. Subpixel fonts, exact scroll physics, and bit-identical frames are **non-goals**.
+
+| Do | Don’t |
+|----|--------|
+| Same tip + same resolve SoT on every host | Fork layouts per OS “because native” |
+| Match **rendering mode** (mobile vs desktop breakpoints / density) | Demand identical pixels across engines |
+| Improve host painters over time toward recognition | Block ship on pixel diffs |
+| Keep heavy surfaces as natives with a shared CS API | Reimplement editors/video in CleverScript for “parity” |
+
+**Hosts stay pluggable** (browser / WebView shell chrome / Skia tip-host / Android views). Contract above; painters below. Full briefing (Ubuntu vs Linux, Firefox kiosk, Rust reuse, gaps, sizes): [`docs/CROSS_PLATFORM_STACK.md`](docs/CROSS_PLATFORM_STACK.md). Detail: [`relay-runtime/docs/STYLE_RESOLUTION.md`](../relay-runtime/docs/STYLE_RESOLUTION.md) · crate path [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) · Android recognition gate [`relay-runtime/docs/ANDROID_WEB_TEST.md`](../relay-runtime/docs/ANDROID_WEB_TEST.md).
+
 ## Install profiles
 
 | Profile | Reinstall? | Role |
@@ -80,8 +95,8 @@ Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Ic
 | **B — IDE only** (`ide`) | No | Native tip-host window |
 | **A — Whole OS** (`os`) | Netinst default | Appliance / VB image |
 | **D — Android desktop/TV** (`android-desktop`) | Device-dependent | Later — Android shell mimic under clevos |
-| **W — Windows shell** (`windows-shell`) | No (existing Windows) | Investigate — clevos as shell / Explorer replace |
-| **gateway** | No | Local Relay **server** — IRC + mesh defaults on |
+| **W — Windows shell** (`windows-shell`) | No (existing Windows) | W3 package — dual-forge `clevos` + tray ([`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md)) |
+| **gateway** | No | Relay **server** — **light mesh** by default, **publisher full** optional ([`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) · [`docs/SERVER_PORTS.md`](docs/SERVER_PORTS.md)) |
 
 ### Product shape — one clevos app (locked)
 
@@ -105,6 +120,10 @@ Try an **Android desktop (and TV)** experience under the **clevos** brand: launc
 
 Investigate running **clevos as a shell layer on Windows** — including replacing or sidelining **Explorer**. Investigation complete: pursue **W3 fullscreen → W1 Shell** (VM + break-glass); defer native Win host; see [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md).
 
+### Profile gateway — server / mesh node
+
+Headless Relay **server** (Linode-proven; Rackspace Spot retired). **Default = light mesh node** (git + HTTP + IRC edge). **Optional = publisher full node** (Ergo hub, park sites, SSR, mail/IPFS seed). Same stack hosts websites, IRC, IPFS, SI/MCP, and tip theater/cast paths. See [`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) · [`docs/SERVER_PORTS.md`](docs/SERVER_PORTS.md) · live `pub1` / `mesh1` / `mesh2`.
+
 ## Recommended stack
 
 | Piece | Choice |
@@ -114,7 +133,7 @@ Investigate running **clevos as a shell layer on Windows** — including replaci
 | Preferred app UX | **clevos web** (Profile C) + **clevos.app** |
 | SI / chat spine | IRC (default on Relay server) + Clevertree Chat / console (dual input, non-blocking) |
 | LAN fleet | Auto mesh: channel mirrors, history, SI routine / inference cache |
-| Styles | themed-styler |
+| Styles | themed-styler (experience recognition across hosts — not pixels) |
 | Heavy apps | Chrome / Cursor as clients |
 | Test | VirtualBox + netinst + HTTP bootstrap (+ multi-VM mesh later) |
 
@@ -127,7 +146,8 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md) (numeric budgets) and [`docs/
 
 ## Non-goals
 
-- OS-in-CleverScript; strip Flutter/JS from host DE; second tip CSS stack; custom kernel; Chromium-as-compositor as default session; flagship-only defaults.
+- OS-in-CleverScript; rewrite host DE chrome in Flutter/Iced/JS; second tip CSS stack; custom kernel; Chromium-as-compositor as default session; flagship-only defaults; **pixel-identical** cross-engine frames.
+- Competing with Flutter/RN is about **shared tip authoring + experience recognition** (§ Cross-platform UI), not adopting those frameworks for the shell.
 
 ## Related siblings
 
@@ -139,6 +159,8 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md) (numeric budgets) and [`docs/
 - SI OS MCP (manage-my-OS tools; agent = user access) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)  
 - SI OS curation (git history + offline-first cache) — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)  
 - Performance & concurrency — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)  
+- Cross-platform stack / Windows vs Ubuntu / sizes — [`docs/CROSS_PLATFORM_STACK.md`](docs/CROSS_PLATFORM_STACK.md)  
+- Server / light mesh vs publisher — [`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) · [`docs/SERVER_PORTS.md`](docs/SERVER_PORTS.md)  
 - Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
 - Keyboard shortcut templates — [`docs/KEYBOARD.md`](docs/KEYBOARD.md)  
 - Git desktop / GitFS — [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)  

@@ -3,7 +3,8 @@
 **Status:** IRC mesh + **M4–M6 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup + curated distro seed + **backends on miss**). mDNS discover stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh); env merge [`../scripts/enable-si-cache-peers.sh`](../scripts/enable-si-cache-peers.sh) (keeps static `RELAY_SI_CACHE_PEERS`); peer smoke [`../scripts/si-cache-peer-smoke.sh`](../scripts/si-cache-peer-smoke.sh). Channel-history stub `GET /api/si-cache/channel-history`. Appliance binds gateway **`0.0.0.0:8088`** so host-only peers can HIT SI/MCP (exposes on every NIC — prefer host-only / trusted LAN + firewall).
 **Focus:** **100% SI** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.  
 **SI routine cache (architecture):** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) — Fastly-like edge HIT/MISS with **routine template keys + variable slots**; product language is **SI**, not “AI.”  
-**OS MCP (execution):** [`SI_OS_MCP.md`](SI_OS_MCP.md) — onboard agent and user share the same manage-my-OS tools (no private agent wiring).
+**OS MCP (execution):** [`SI_OS_MCP.md`](SI_OS_MCP.md) — onboard agent and user share the same manage-my-OS tools (no private agent wiring).  
+**Public / VPS server roles** (light mesh vs publisher full, Linode live + Rackspace retired): [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · ports [`SERVER_PORTS.md`](SERVER_PORTS.md).
 
 ## North star
 
@@ -48,7 +49,7 @@ flowchart LR
 | Piece | How it fits |
 |-------|-------------|
 | Fleet `#relay` IRC sync (pub1 / mesh) | Production pattern to **generalize** to LAN/home fleets |
-| Clevertree Chat / console / SI panels | Consumers of mirrored channels + history; dual input + non-blocking jobs — see [`CHAT.md`](CHAT.md) |
+| Clevertree Chat / Console / SI panels | **Same room UI**, two buses: **Console** = private local IRC (this host + OS SI bot + MCP); **Chat** = fleet IRC. Dual input + non-blocking jobs — [`CHAT.md`](CHAT.md). Sysinfo widgets are local-host only. |
 | `relay-gateway` | Hosts IRC client/server hooks + SI cache MCP + `/api/si-cache/*` peer HTTP (M4) |
 | Profile **C** web | UI front door; mesh runs as **server** services under the hood |
 | Profile **A** / **gateway** | Install paths that enable the full server + IRC mesh by default |
