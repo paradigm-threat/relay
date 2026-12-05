@@ -1,0 +1,17 @@
+[
+  {
+    "id": "notepad",
+    "title": "Notepad",
+    "subtitle": "Simple text pad",
+    "href": "/notepad/",
+    "badge": "N"
+  },
+  {
+    "id": "movies",
+    "title": "Movies",
+    "subtitle": "fan-edits / Flashback",
+    "href": "https://flashbackrepository.org/",
+    "badge": "M",
+    "note": "Opens fan-edits tip. TheaterPlayer may be off; ExternalPlay / VLC on some hosts."
+  }
+]

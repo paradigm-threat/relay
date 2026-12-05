@@ -1,0 +1,4 @@
+web/.vercel/
+web/.env.local
+*.pid
+.DS_Store

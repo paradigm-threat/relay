@@ -1,0 +1,7 @@
+name: "clevos-notepad"
+version: "0.1.0"
+description: "clevos Notepad — simple CleverScript text pad"
+client:
+  hooks:
+    get:
+      path: hooks/client/get.jsx

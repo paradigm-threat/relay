@@ -1,0 +1,12 @@
+{
+  "schema": "relay.catalog-repo.v1",
+  "repo": "clevos-home",
+  "description": "clevos — CleverScript OS home (icon launcher)",
+  "tier": "primary",
+  "forge_url": "https://gitlab.com/clevertree/clevos-home.git",
+  "publish_branch": "main",
+  "domains": ["clevos.app", "www.clevos.app"],
+  "production_url": "https://clevos-five.vercel.app",
+  "clientHook": "hooks/client/get.jsx",
+  "notes": "Draft catalog. Vercel project clevos is live at production_url. Attach clevos.app when domain ownership is available. Tip sources: relay-os/tips/clevos-home."
+}
