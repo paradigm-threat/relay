@@ -47,9 +47,13 @@ struct Args {
     #[arg(long, default_value = "hooks/client/get.jsx")]
     hook_path: String,
 
-    /// Start Kubo (ipfs daemon) if needed and point gateway at local IPFS HTTP API
+    /// Force-enable Kubo (legacy; IPFS is on by default)
     #[arg(long)]
     ipfs: bool,
+
+    /// Disable Kubo sidecar / IPFS gateway env (overrides default-on)
+    #[arg(long)]
+    no_ipfs: bool,
 }
 
 fn main() -> Result<()> {
@@ -87,11 +91,17 @@ fn main() -> Result<()> {
         if let Some(checkout) = &args.repo {
             git_mirror::ensure_is_git_repo(checkout)?;
             git_mirror::warn_if_dirty(checkout)?;
-            let ipfs_sidecar = ipfs_kubo::IpfsSidecar::ensure(args.ipfs)?;
+            // clevos: IPFS on by default; --no-ipfs or RELAY_DESKTOP_IPFS=0 disables
+            let ipfs_on = if args.ipfs {
+                true
+            } else {
+                ipfs_kubo::IpfsSidecar::want_enabled(true, args.no_ipfs)
+            };
+            let ipfs_sidecar = ipfs_kubo::IpfsSidecar::ensure(ipfs_on)?;
             if let Some(sidecar) = ipfs_sidecar {
                 Box::leak(Box::new(sidecar));
             }
-            let ipfs_env: Vec<(String, String)> = if args.ipfs || std::env::var("RELAY_DESKTOP_IPFS").ok().as_deref() == Some("1") {
+            let ipfs_env: Vec<(String, String)> = if ipfs_on {
                 ipfs_kubo::IpfsSidecar::gateway_env()
             } else {
                 Vec::new()

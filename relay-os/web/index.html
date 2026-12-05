@@ -1,168 +1,256 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>clevos</title>
-    <style>
-      :root {
-        --bg: #020617;
-        --panel: #1e293b;
-        --panel-hover: #334155;
-        --border: #475569;
-        --text: #f1f5f9;
-        --muted: #94a3b8;
-        --accent: #0284c7;
-        --sky: #38bdf8;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        font-family: system-ui, sans-serif;
-        background: var(--bg);
-        color: var(--text);
-        display: flex;
-        flex-direction: column;
-      }
-      header {
-        padding: 2.5rem 2rem 1rem;
-      }
-      .eyebrow {
-        color: var(--sky);
-        font-size: 0.75rem;
-        letter-spacing: 0.15em;
-        text-transform: uppercase;
-        margin: 0 0 0.25rem;
-      }
-      h1 {
-        margin: 0;
-        font-size: 2.25rem;
-        letter-spacing: -0.02em;
-      }
-      .lede {
-        color: var(--muted);
-        max-width: 36rem;
-        margin: 0.75rem 0 0;
-      }
-      main {
-        flex: 1;
-        padding: 1.5rem 2rem;
-      }
-      .grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1.5rem;
-      }
-      a.tile {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.5rem;
-        width: 7rem;
-        padding: 1rem;
-        border-radius: 0.75rem;
-        background: color-mix(in srgb, var(--panel) 80%, transparent);
-        border: 1px solid var(--border);
-        color: inherit;
-        text-decoration: none;
-      }
-      a.tile:hover {
-        background: var(--panel-hover);
-      }
-      .badge {
-        width: 3.5rem;
-        height: 3.5rem;
-        border-radius: 1rem;
-        background: var(--accent);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: #fff;
-      }
-      .title {
-        font-size: 0.875rem;
-        font-weight: 600;
-        text-align: center;
-      }
-      .sub {
-        font-size: 0.75rem;
-        color: var(--muted);
-        text-align: center;
-      }
-      footer {
-        padding: 1rem 2rem;
-        font-size: 0.75rem;
-        color: var(--muted);
-        border-top: 1px solid #1e293b;
-      }
-      .hook-note {
-        margin-top: 1rem;
-        font-size: 0.7rem;
-        color: #64748b;
-      }
-    </style>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-fallback.js" defer></script>
+    <script src="/assets/clevos-live-reload.js" defer></script>
+    <script src="/assets/clevos-settings.js" defer></script>
   </head>
-  <body>
-    <header>
-      <p class="eyebrow">CleverScript OS</p>
-      <h1>clevos</h1>
-      <p class="lede">
-        Tip apps on a lean web desktop. Production park: clevos.app
-      </p>
+  <body class="clevos-shell wallpaper clevos-desktop">
+    <header class="cv-status">
+      <a class="cv-brand" href="/">
+        <img src="/assets/ux-kit/app-icons/home.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <div class="cv-status-actions">
+        <span id="clock" class="cv-muted" style="font-size: var(--cv-type-caption-size)"></span>
+        <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+          <img
+            class="icon"
+            src="/assets/ux-kit/icons/svg/24/brightness-line.svg"
+            alt=""
+            width="18"
+            height="18"
+          />
+          <span data-theme-label>Light</span>
+        </button>
+      </div>
     </header>
-    <main>
-      <div class="grid" id="grid"></div>
-      <p class="hook-note">
-        Static preview of the home shell. CleverScript entry:
-        <code>hooks/client/get.jsx</code> (WASM / park). Movies → fan-edits
-        (ExternalPlay on some hosts).
-      </p>
-    </main>
-    <footer>Profile C — web fullscreen</footer>
+
+    <div class="cv-desktop">
+      <div class="cv-desktop-scroll">
+        <section class="cv-hero">
+          <p class="cv-eyebrow">CleverScript OS</p>
+          <h1>clevos</h1>
+          <p class="cv-lede">
+            Default client-hook shell (static fallback). Apps open as windows — drag, resize,
+            maximize, or hide to the dock. Git desktop · IPFS for binaries.
+          </p>
+          <p id="live-chip" class="cv-muted" style="display: none; margin-top: 8px; font-size: 12px">
+            Live reload active
+          </p>
+          <p id="load-err" class="cv-muted" style="display: none; margin-top: 8px; font-size: 12px"></p>
+        </section>
+        <main>
+          <div id="grid" class="cv-grid" aria-label="Pinned apps"></div>
+        </main>
+      </div>
+
+      <div class="cv-dock">
+        <div class="cv-dock-inner" id="dock">
+          <button type="button" class="cv-btn" id="dock-apps" title="All apps">
+            <img
+              class="icon"
+              src="/assets/ux-kit/icons/svg/24/app-launcher-line.svg"
+              alt=""
+              width="18"
+              height="18"
+            />
+            All apps
+            <span class="cv-chip cv-chip-stub">Stub</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <script>
-      const fallback = [
+      const DEFAULT_APPS = [
         {
           id: 'notepad',
           title: 'Notepad',
-          subtitle: 'Simple text pad',
+          subtitle: 'Native / WASM editor',
           href: '/notepad/',
-          badge: 'N',
+          icon: '/assets/ux-kit/app-icons/notepad.svg',
+          native: 'clevos-notepad',
+          nativeHref: 'native:clevos-notepad',
         },
         {
           id: 'movies',
           title: 'Movies',
           subtitle: 'fan-edits / Flashback',
           href: 'https://flashbackrepository.org/',
-          badge: 'M',
+          icon: '/assets/ux-kit/app-icons/movies.svg',
+          external: true,
+        },
+        {
+          id: 'chat',
+          title: 'Chat',
+          subtitle: 'Clevertree SI',
+          href: '/chat/',
+          icon: '/assets/ux-kit/app-icons/chat.svg',
+          externalHref: 'https://clevertree.chat/',
+        },
+        {
+          id: 'finder',
+          title: 'Finder',
+          subtitle: 'Git + IPFS files',
+          href: '/finder/',
+          icon: '/assets/ux-kit/app-icons/finder.svg',
+        },
+        {
+          id: 'settings',
+          title: 'Settings',
+          subtitle: 'IPFS + prefs',
+          href: '/settings/',
+          icon: '/assets/ux-kit/app-icons/settings.svg',
         },
       ]
-      function render(apps) {
-        const grid = document.getElementById('grid')
-        grid.innerHTML = ''
-        apps.forEach((app) => {
-          const a = document.createElement('a')
-          a.className = 'tile'
-          a.href = app.href
-          a.innerHTML =
-            '<div class="badge">' +
-            (app.badge || '?') +
-            '</div><span class="title">' +
-            app.title +
-            '</span><span class="sub">' +
-            (app.subtitle || '') +
-            '</span>'
-          grid.appendChild(a)
+
+      let apps = DEFAULT_APPS.slice()
+
+      function openApp(app) {
+        // OS / tip-host bridge: prefer native binary when available
+        if (
+          app.native &&
+          window.clevosHost &&
+          typeof window.clevosHost.launchNative === 'function'
+        ) {
+          try {
+            window.clevosHost.launchNative(app.native, app.nativeHref || null)
+            return
+          } catch (e) {
+            console.warn('native launch failed, falling back to web', e)
+          }
+        }
+        if (!window.clevosWM) return
+        window.clevosWM.open({
+          id: app.id,
+          title: app.title,
+          icon: app.icon,
+          href: app.href,
+          external: !!app.external,
+          width: app.id === 'notepad' ? 720 : 860,
+          height: app.id === 'notepad' ? 520 : 580,
         })
       }
+
+      function renderGrid(list) {
+        const grid = document.getElementById('grid')
+        grid.innerHTML = ''
+        list.forEach((app) => {
+          const stub = app.status === 'stub'
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'cv-tile' + (stub ? ' is-stub' : '')
+          btn.dataset.appId = app.id
+          btn.innerHTML =
+            (stub ? '<span class="cv-chip cv-chip-soon">Soon</span>' : '') +
+            '<span class="cv-tile-icon"><img src="' +
+            (app.icon || '') +
+            '" alt="" /></span>' +
+            '<span class="cv-tile-title">' +
+            (app.title || '') +
+            '</span>' +
+            '<span class="cv-tile-sub">' +
+            (stub ? 'Stub — ' : '') +
+            (app.subtitle || '') +
+            '</span>'
+          btn.addEventListener('click', () => openApp(app))
+          grid.appendChild(btn)
+        })
+      }
+
+      function syncDock() {
+        const dock = document.getElementById('dock')
+        dock.querySelectorAll('[data-dock-win]').forEach((el) => el.remove())
+        if (!window.clevosWM) return
+        window.clevosWM.list().forEach((w) => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className =
+            'cv-btn cv-dock-task' + (w.minimized ? ' is-min' : ' is-open')
+          b.dataset.dockWin = w.id
+          b.title = w.minimized ? 'Show ' + w.title : w.title
+          b.innerHTML =
+            (w.icon
+              ? '<img class="icon" src="' + w.icon + '" alt="" width="18" height="18" />'
+              : '') +
+            '<span>' +
+            w.title +
+            '</span>'
+          b.addEventListener('click', () => {
+            if (w.minimized) window.clevosWM.restore(w.id)
+            else window.clevosWM.focus(w.id)
+          })
+          dock.appendChild(b)
+        })
+      }
+
+      function tickClock() {
+        const el = document.getElementById('clock')
+        if (!el) return
+        el.textContent = new Date().toLocaleTimeString([], {
+          hour: 'numeric',
+          minute: '2-digit',
+        })
+      }
+      tickClock()
+      setInterval(tickClock, 30000)
+
+      document.getElementById('dock-apps').addEventListener('click', () => {
+        openApp({
+          id: 'apps',
+          title: 'All apps',
+          subtitle: 'Drawer stub',
+          href: '/apps/',
+          icon: '/assets/ux-kit/app-icons/home.svg',
+          status: 'stub',
+        })
+      })
+
+      document.addEventListener('clevos:wm', syncDock)
+
+      function boot() {
+        renderGrid(apps)
+        syncDock()
+        try {
+          if (window.clevosShell) window.clevosShell.markHookOk()
+          if (window.clevosLive && window.clevosLive.active) {
+            var chip = document.getElementById('live-chip')
+            if (chip) chip.style.display = 'block'
+          }
+        } catch (e) {}
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot)
+      } else {
+        boot()
+      }
+
       fetch('/apps.json')
-        .then((r) => r.json())
-        .then(render)
-        .catch(() => render(fallback))
+        .then((r) => {
+          if (!r.ok) throw new Error('apps.json ' + r.status)
+          return r.json()
+        })
+        .then((data) => {
+          if (data && data.length) {
+            apps = data
+            renderGrid(apps)
+          }
+        })
+        .catch((e) => {
+          const err = document.getElementById('load-err')
+          err.style.display = 'block'
+          err.textContent = 'Using built-in apps list (' + e.message + ')'
+        })
     </script>
   </body>
 </html>

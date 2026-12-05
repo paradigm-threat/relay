@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Reject binary-ish staged files unless they look like IPFS pointer JSON.
+set -euo pipefail
+
+BINARY_EXT='mp4|mkv|mov|avi|webm|mp3|wav|flac|zip|tar|gz|7z|iso|png|jpg|jpeg|gif|webp|ico|pdf|wasm|so|dylib|dll|exe|o|a'
+
+fail=0
+while IFS= read -r -d '' f; do
+  base=$(basename "$f")
+  case "$base" in
+    *.ipfs.json) continue ;;
+  esac
+  if echo "$f" | grep -Eiq "\.($BINARY_EXT)$"; then
+    echo "clevos repo rules: refuse binary in git: $f" >&2
+    echo "  use scripts/ipfs-add-asset.sh and commit the .ipfs.json pointer" >&2
+    fail=1
+  fi
+  # Heuristic: large files without pointer suffix
+  if [[ -f "$f" ]]; then
+    size=$(wc -c <"$f" | tr -d ' ')
+    if [[ "$size" -gt 1048576 ]] && [[ "$base" != *.ipfs.json ]]; then
+      if file -b --mime-encoding "$f" 2>/dev/null | grep -qi binary; then
+        echo "clevos repo rules: refuse large binary: $f ($size bytes)" >&2
+        fail=1
+      fi
+    fi
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACM)
+
+if [[ "$fail" -ne 0 ]]; then
+  exit 1
+fi
+exit 0

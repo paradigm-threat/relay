@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=clevos Notepad
+Comment=Native clevos text editor (Phase 11)
+Exec=clevos-notepad
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;
+StartupNotify=true

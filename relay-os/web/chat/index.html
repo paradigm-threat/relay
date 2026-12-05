@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat · clevos SI</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-theme.js" defer></script>
+    <style>
+      html,
+      body {
+        height: 100%;
+      }
+      body.clevos-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .chat-frame {
+        flex: 1;
+        min-height: 0;
+        border: 0;
+        width: 100%;
+        background: var(--cv-surface-sunken);
+      }
+      html.cv-embed .cv-status,
+      html.cv-embed .cv-banner-si {
+        display: none !important;
+      }
+      html.cv-embed body {
+        min-height: 100%;
+      }
+    </style>
+  </head>
+  <body class="clevos-shell">
+    <header class="cv-status">
+      <a class="cv-brand" href="/">
+        <img src="/assets/ux-kit/app-icons/home.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <div class="cv-status-actions">
+        <a
+          class="cv-btn"
+          href="https://clevertree.chat/"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Open clevertree.chat</a
+        >
+        <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+          <span data-theme-label>Light</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="cv-banner-si cv-banner-stub" role="status" style="border-color: var(--cv-accent)">
+      <span class="cv-chip cv-chip-soon">SI</span>
+      <div>
+        <strong>Clevertree Chat</strong> — SI surface for clevos. Expects fleet
+        <strong>IRC</strong> when Relay server / mesh is on (Phase 10). Embedding may be blocked by
+        the host; use “Open clevertree.chat” if the frame is empty.
+      </div>
+    </div>
+
+    <iframe
+      class="chat-frame"
+      title="Clevertree Chat"
+      src="https://clevertree.chat/"
+      referrerpolicy="no-referrer-when-downgrade"
+      allow="clipboard-read; clipboard-write"
+    ></iframe>
+  </body>
+</html>

@@ -1,0 +1,42 @@
+[workspace]
+
+[package]
+name = "clevos-notepad"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "clevos Notepad — native OS binary + WASM editor core"
+readme = "README.md"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "clevos_notepad"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clevos-notepad"
+path = "src/bin/clevos_notepad.rs"
+required-features = ["native-ui"]
+
+[features]
+default = ["native-ui"]
+native-ui = ["eframe", "egui"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+
+[dependencies.eframe]
+version = "0.29"
+optional = true
+default-features = true
+
+[dependencies.egui]
+version = "0.29"
+optional = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1"
+
+[profile.release]
+lto = true
+opt-level = "s"

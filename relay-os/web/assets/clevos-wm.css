@@ -1,0 +1,271 @@
+/* clevos window manager */
+#cv-wm-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.cv-win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  min-height: 180px;
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius-lg);
+  box-shadow: var(--cv-shadow-window);
+  overflow: hidden;
+  pointer-events: auto;
+  color: var(--cv-text);
+}
+
+.cv-win.is-focused {
+  box-shadow: var(--cv-shadow-overlay);
+  border-color: color-mix(in srgb, var(--cv-accent) 45%, var(--cv-border));
+}
+
+.cv-win.is-maximized {
+  border-radius: 0;
+  resize: none;
+}
+
+.cv-win.is-minimized {
+  display: none !important;
+}
+
+.cv-win-titlebar {
+  display: flex;
+  align-items: center;
+  gap: var(--cv-space-8);
+  min-height: 40px;
+  padding: 0 var(--cv-space-8) 0 var(--cv-space-12);
+  background: var(--cv-surface-raised);
+  border-bottom: 1px solid var(--cv-border);
+  cursor: grab;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.cv-win-titlebar:active {
+  cursor: grabbing;
+}
+
+.cv-win-titlebar img.app {
+  width: 20px;
+  height: 20px;
+  border-radius: 22%;
+  flex-shrink: 0;
+}
+
+.cv-win-title {
+  flex: 1;
+  font-size: var(--cv-type-control-size);
+  font-weight: var(--cv-type-control-weight);
+  line-height: var(--cv-type-control-line-height);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cv-win-controls {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.cv-win-controls button {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--cv-radius-xs);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.cv-win-controls button:hover {
+  background: color-mix(in srgb, var(--cv-border) 55%, transparent);
+}
+
+.cv-win-controls button.cv-win-close:hover {
+  background: color-mix(in srgb, var(--cv-danger) 35%, transparent);
+}
+
+.cv-win-controls img {
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  /* kit SVG as img: dark ink; invert lightly on dark theme */
+  filter: none;
+}
+
+[data-theme='dark'] .cv-win-controls img,
+[data-theme='dark'] .cv-dock-task img.icon {
+  filter: invert(0.85) brightness(1.1);
+}
+
+.cv-win-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--cv-background);
+  position: relative;
+}
+
+.cv-win-body iframe {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  display: block;
+  background: var(--cv-background);
+}
+
+.cv-win-body .cv-win-external-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cv-space-12);
+  flex-wrap: wrap;
+  padding: var(--cv-space-8) var(--cv-space-12);
+  border-bottom: 1px solid var(--cv-border);
+  background: var(--cv-surface-raised);
+  flex-shrink: 0;
+}
+
+/* resize handles */
+.cv-win-handle {
+  position: absolute;
+  z-index: 2;
+}
+
+.cv-win-handle.n {
+  top: -3px;
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.cv-win-handle.s {
+  bottom: -3px;
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.cv-win-handle.e {
+  right: -3px;
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.cv-win-handle.w {
+  left: -3px;
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.cv-win-handle.ne {
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  cursor: nesw-resize;
+}
+.cv-win-handle.nw {
+  top: -4px;
+  left: -4px;
+  width: 12px;
+  height: 12px;
+  cursor: nwse-resize;
+}
+.cv-win-handle.se {
+  bottom: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  cursor: nwse-resize;
+}
+.cv-win-handle.sw {
+  bottom: -4px;
+  left: -4px;
+  width: 12px;
+  height: 12px;
+  cursor: nesw-resize;
+}
+
+.cv-win.is-maximized .cv-win-handle {
+  display: none;
+}
+
+/* dock task buttons for minimized / open windows */
+.cv-dock-task {
+  position: relative;
+}
+
+.cv-dock-task.is-min::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cv-accent);
+  transform: translateX(-50%);
+}
+
+.cv-dock-task.is-open::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cv-accent);
+  transform: translateX(-50%);
+  opacity: 0.7;
+}
+
+body.clevos-desktop {
+  overflow: hidden;
+  height: 100vh;
+}
+
+body.clevos-desktop .cv-desktop {
+  height: calc(100vh - 44px);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+body.clevos-desktop .cv-desktop-scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+
+/* embedded app pages: hide outer shell chrome */
+html.cv-embed body > .cv-status,
+html.cv-embed .cv-banner-stub,
+html.cv-embed .cv-dock {
+  display: none !important;
+}
+
+html.cv-embed body.clevos-shell {
+  min-height: 100%;
+}
+
+html.cv-embed .cv-window-bar .cv-btn[href='/'] {
+  display: none;
+}

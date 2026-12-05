@@ -6,6 +6,7 @@ Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
 - **Phases:** [`PHASES.md`](PHASES.md)
 - **Production park:** [clevos.app](https://clevos.app) → `clevos-home`
 - **Preferred UX:** Profile C web fullscreen — `./scripts/install.sh --profile=web`
+- **SI focus:** Relay **server** profiles default to **IRC + LAN fleet mesh** (channel mirrors, history, AI inference cache) — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)
 
 ## Tips in this tree
 
@@ -13,7 +14,9 @@ Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
 |-----|------|
 | OS home (icons) | [`tips/clevos-home`](tips/clevos-home) |
 | Notepad | [`tips/clevos-notepad`](tips/clevos-notepad) |
+| Stub apps (Chat / Finder / Settings / All apps) | [`tips/clevos-stubs`](tips/clevos-stubs) |
 | Movies | sibling [`fan-edits`](../fan-edits) (wired from home `apps.json`) |
+| UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) |
 
 ## See something (local)
 
@@ -34,6 +37,11 @@ gtk-launch clevos-web-fullscreen
 | [`docs/VIRTUALBOX.md`](docs/VIRTUALBOX.md) | VM recipe |
 | [`docs/CLEVOS_APP_PARK.md`](docs/CLEVOS_APP_PARK.md) | clevos.app park notes |
 | [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md) | Profile D Android desktop/TV |
+| [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) | Profile W — Windows shell / Explorer replace (investigate) |
+| [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) | IRC default + LAN SI fleet mesh |
+| [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md) | Native vs CleverScript; Notepad dual-ship |
+| [`docs/CHAT.md`](docs/CHAT.md) | SI Chat → clevertree.chat + fleet IRC |
+| [`native/clevos-notepad`](native/clevos-notepad) | Notepad Rust core → OS binary + WASM |
 | [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) | themed-styler source of truth |
 | [`web/`](web/) | Static deploy root (home + notepad) |
 | [`web/assets/ux-kit/`](web/assets/ux-kit/) | Drop zone for UX kit zip |

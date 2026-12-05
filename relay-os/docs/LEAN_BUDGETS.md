@@ -32,6 +32,16 @@ Measurement method: record on bare metal when possible; note VirtualBox overhead
 | Fullscreen | `clevos-web-fullscreen` `.desktop` or `https://clevos.app/` |
 | Idle with servers stopped | Same as stock Ubuntu |
 
+## Profile gateway / A (Relay server + SI fleet mesh)
+
+| Metric | Target |
+|--------|--------|
+| IRC | **On by default** with server profile (Phase 10) |
+| Mesh idle cost | Prefer light local IRC + cache; measure before locking RSS |
+| AI inference cache | Disk-backed; share hits across LAN peers |
+
+Profile **C** must not require mesh daemons. See [`FLEET_MESH.md`](FLEET_MESH.md).
+
 ## Profile D (Android desktop/TV)
 
 Budgets TBD when exploration starts; must not regress Profile C lean defaults.

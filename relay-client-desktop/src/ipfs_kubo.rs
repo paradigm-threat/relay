@@ -1,4 +1,5 @@
-//! Optional Kubo (IPFS) sidecar for local desktop repos with thin assets.
+//! Kubo (IPFS) sidecar for local desktop repos with thin assets.
+//! Default: **on** (clevos / Relay desktop). Disable with `RELAY_DESKTOP_IPFS=0` or `--no-ipfs`.
 
 use anyhow::{Context, Result};
 use std::path::PathBuf;
@@ -10,18 +11,38 @@ pub struct IpfsSidecar {
 }
 
 impl IpfsSidecar {
-    /// Start when `RELAY_DESKTOP_IPFS=1` or `ipfs_auto` is true. No-op if `ipfs id` already works.
+    /// Resolve whether IPFS auto-start is enabled.
+    /// Priority: explicit `force_off` → env `RELAY_DESKTOP_IPFS=0|1` → `default_on`.
+    pub fn want_enabled(default_on: bool, force_off: bool) -> bool {
+        if force_off {
+            return false;
+        }
+        match std::env::var("RELAY_DESKTOP_IPFS").ok().as_deref() {
+            Some("0") | Some("false") | Some("off") => false,
+            Some("1") | Some("true") | Some("on") => true,
+            _ => default_on,
+        }
+    }
+
+    /// Start when enabled. No-op if `ipfs id` already works.
+    /// If enabled but `ipfs` missing, log a warning and return `Ok(None)` (non-fatal).
     pub fn ensure(ipfs_auto: bool) -> Result<Option<Self>> {
-        let enabled = ipfs_auto
-            || std::env::var("RELAY_DESKTOP_IPFS").ok().as_deref() == Some("1");
-        if !enabled {
+        if !ipfs_auto {
             return Ok(None);
         }
         if ipfs_api_ready() {
             tracing::info!("ipfs daemon already reachable on :5001");
             return Ok(Some(Self { child: None }));
         }
-        let ipfs = which_ipfs()?;
+        let ipfs = match which_ipfs() {
+            Ok(p) => p,
+            Err(e) => {
+                tracing::warn!(
+                    "IPFS enabled by default but CLI missing ({e}); install Kubo or set IPFS_BIN; continuing without sidecar"
+                );
+                return Ok(None);
+            }
+        };
         tracing::info!("starting kubo daemon ({})", ipfs.display());
         let child = Command::new(&ipfs)
             .arg("daemon")
@@ -38,7 +59,9 @@ impl IpfsSidecar {
             }
             std::thread::sleep(Duration::from_millis(250));
         }
-        anyhow::bail!("ipfs daemon did not become ready within 15s");
+        tracing::warn!("ipfs daemon did not become ready within 15s; continuing without sidecar");
+        let _ = child;
+        Ok(None)
     }
 
     pub fn gateway_env() -> Vec<(String, String)> {

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>All apps (stub) · clevos</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-theme.js" defer></script>
+  </head>
+  <body class="clevos-shell wallpaper">
+    <header class="cv-status">
+      <a class="cv-brand" href="/">
+        <img src="/assets/ux-kit/app-icons/home.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+        <span data-theme-label>Light</span>
+      </button>
+    </header>
+
+    <div class="cv-banner-stub" role="status">
+      <span class="cv-chip cv-chip-stub">Stub</span>
+      <div>
+        <strong>Stub — not live.</strong>
+        App drawer search is cosmetic. List mirrors <code>apps.json</code> only.
+      </div>
+    </div>
+
+    <section class="cv-hero" style="padding-bottom: 0">
+      <p class="cv-eyebrow">All apps</p>
+      <h1>Drawer</h1>
+      <p class="cv-lede">Installed vs planned — stubs marked Soon.</p>
+      <label class="cv-muted" style="display: block; margin-top: 16px; font-size: 12px">
+        Search (stub)
+        <input
+          id="search"
+          type="search"
+          placeholder="Filter titles…"
+          style="
+            display: block;
+            width: min(100%, 320px);
+            margin-top: 6px;
+            padding: 8px 12px;
+            border-radius: var(--cv-radius-sm);
+            border: 1px solid var(--cv-border);
+            background: var(--cv-surface);
+            color: var(--cv-text);
+            font: inherit;
+          "
+        />
+      </label>
+    </section>
+
+    <main>
+      <div id="grid" class="cv-grid" aria-label="All apps"></div>
+    </main>
+
+    <div class="cv-dock">
+      <div class="cv-dock-inner">
+        <a class="cv-btn cv-btn-primary" href="/">Back to home</a>
+      </div>
+    </div>
+
+    <script>
+      let apps = []
+      function render(list) {
+        const grid = document.getElementById('grid')
+        grid.innerHTML = ''
+        list.forEach((app) => {
+          const stub = app.status === 'stub'
+          const a = document.createElement('a')
+          a.className = 'cv-tile' + (stub ? ' is-stub' : '')
+          a.href = app.href
+          if (app.href && app.href.indexOf('http') === 0) {
+            a.target = '_blank'
+            a.rel = 'noopener noreferrer'
+          }
+          a.innerHTML =
+            (stub ? '<span class="cv-chip cv-chip-soon">Soon</span>' : '') +
+            '<span class="cv-tile-icon"><img src="' +
+            (app.icon || '') +
+            '" alt="" /></span>' +
+            '<span class="cv-tile-title">' +
+            (app.title || '') +
+            '</span>' +
+            '<span class="cv-tile-sub">' +
+            (stub ? 'Stub' : 'Live') +
+            '</span>'
+          grid.appendChild(a)
+        })
+      }
+      fetch('/apps.json')
+        .then((r) => r.json())
+        .then((data) => {
+          apps = data || []
+          render(apps)
+        })
+        .catch(() => {
+          render([])
+        })
+      document.getElementById('search').addEventListener('input', (e) => {
+        const q = (e.target.value || '').toLowerCase()
+        render(
+          apps.filter(
+            (a) =>
+              !q ||
+              (a.title && a.title.toLowerCase().indexOf(q) >= 0) ||
+              (a.subtitle && a.subtitle.toLowerCase().indexOf(q) >= 0)
+          )
+        )
+      })
+    </script>
+  </body>
+</html>

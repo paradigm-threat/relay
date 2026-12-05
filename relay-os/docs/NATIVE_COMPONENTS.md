@@ -1,0 +1,82 @@
+# Native components (clevos / Relay)
+
+**Status:** Principle locked · Notepad dual-ship in Phase 11  
+**Related:** [`../PHASES.md`](../PHASES.md) Phase 11 · [`../VISION.md`](../VISION.md)
+
+## Principle
+
+| Layer | Responsibility |
+|-------|----------------|
+| **CleverScript tips** | Orchestration, layout, SI chrome, light UI, wiring |
+| **Native components** | Heavy or latency-sensitive surfaces that must feel OS-fast |
+
+Do **not** implement full text editors or video pipelines in CleverScript.
+
+## Surface map
+
+| Surface | Native form | CleverScript role |
+|---------|-------------|-------------------|
+| Video / media (web + mobile) | Platform player (TheaterPlayer / ExternalPlay / host AV) | Tip chrome, playlists, SI panels |
+| Notepad (OS) | Local OS binary `clevos-notepad` | Launcher / catalog / WM entry |
+| Notepad (web) | Custom element `<clevos-notepad>` + **WASM** (same core) | Home tile, WM iframe host |
+| **Finder** | Native **virtualized file list** (OS/WASM CE scaffold) | Chrome, sidebar, path bar, git/IPFS badges |
+| Future heavy apps | Native binary and/or WASM CE | Same split |
+
+## Finder hybrid
+
+| Piece | Owner |
+|-------|-------|
+| Window chrome, sidebar labels, path bar, SI panels | CleverScript / static shell chrome |
+| Scrollable directory rows (thousands of entries) | Native virtualized list (`<clevos-finder-list>` scaffold) |
+| Git status badge | Host/`libgit2` or GitFS metadata → props on list rows |
+| IPFS badge | `.ipfs.json` pointers → CID resolve via local IPFS |
+
+Contract: [`SHELL_HOOK.md`](SHELL_HOOK.md) · stub UI [`../tips/clevos-stubs/finder/`](../tips/clevos-stubs/finder/) · CE [`../web/assets/clevos-finder-list-element.js`](../web/assets/clevos-finder-list-element.js).
+
+## Notepad dual-ship
+
+Shared Rust crate: [`../native/clevos-notepad`](../native/clevos-notepad)
+
+```mermaid
+flowchart LR
+  core[clevos_notepad_core]
+  core --> bin[clevos-notepad_binary]
+  core --> wasm[notepad_wasm]
+  wasm --> ce["clevos-notepad_CE"]
+  home[clevos-home] --> bin
+  home --> ce
+```
+
+| Target | Artifact |
+|--------|----------|
+| Linux OS | `cargo build -p clevos-notepad --bin clevos-notepad` → `target/.../clevos-notepad` |
+| Web | `wasm-pack` / `wasm-bindgen` → [`../web/assets/notepad-wasm/`](../web/assets/notepad-wasm/) + [`../web/assets/clevos-notepad-element.js`](../web/assets/clevos-notepad-element.js) |
+
+Static HTML/textarea Notepad is a **preview stub** until WASM CE is loaded.
+
+## `apps.json` launch contract
+
+```json
+{
+  "id": "notepad",
+  "title": "Notepad",
+  "href": "/notepad/",
+  "icon": "/assets/ux-kit/app-icons/notepad.svg",
+  "native": "clevos-notepad",
+  "nativeHref": "native:clevos-notepad"
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `href` | Web / WM iframe path (WASM CE page) |
+| `native` | Binary / app id for OS host |
+| `nativeHref` | Optional `native:` URI for shell hosts |
+
+**Profile C (browser):** always open `href` (WASM).  
+**OS / tip-host with bridge:** if `window.clevosHost.launchNative` exists, prefer `native`; else `href`.  
+**Desktop file:** [`../scripts/clevos-notepad.desktop`](../scripts/clevos-notepad.desktop).
+
+## Video policy
+
+Movies / fan-edits stay on **native** platform players. See [`../tips/clevos-home/MOVIES.md`](../tips/clevos-home/MOVIES.md).

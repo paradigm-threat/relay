@@ -2,3 +2,5 @@ web/.vercel/
 web/.env.local
 *.pid
 .DS_Store
+native/clevos-notepad/target/
+native/clevos-notepad/pkg/

@@ -1,124 +1,52 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>clevos Notepad</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-notepad-element.js" defer></script>
     <style>
-      * {
-        box-sizing: border-box;
-      }
+      html,
       body {
-        margin: 0;
-        min-height: 100vh;
+        height: 100%;
+      }
+      body.clevos-shell {
         display: flex;
         flex-direction: column;
-        font-family: system-ui, sans-serif;
-        background: #f5f5f4;
-        color: #1c1917;
+        min-height: 100%;
       }
-      header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.75rem 1rem;
-        background: #e7e5e4;
-        border-bottom: 1px solid #d6d3d1;
-      }
-      header a {
-        font-size: 0.75rem;
-        color: #0369a1;
-        text-decoration: none;
-      }
-      h1 {
-        margin: 0;
-        font-size: 1.125rem;
-      }
-      .actions {
-        display: flex;
-        gap: 0.5rem;
-      }
-      button {
-        padding: 0.25rem 0.75rem;
-        border-radius: 0.25rem;
-        border: 0;
-        cursor: pointer;
-        font-size: 0.875rem;
-      }
-      button.clear {
-        background: #d6d3d1;
-      }
-      button.save {
-        background: #0284c7;
-        color: #fff;
-      }
-      textarea {
+      .np-shell {
         flex: 1;
-        width: 100%;
-        padding: 1rem;
-        border: 0;
-        resize: none;
-        font: 1rem/1.5 ui-monospace, monospace;
-        background: #fafaf9;
-        outline: none;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
       }
-      footer {
-        padding: 0.5rem 1rem;
-        font-size: 0.75rem;
-        color: #78716c;
-        border-top: 1px solid #d6d3d1;
-        background: #e7e5e4;
+      .np-shell clevos-notepad {
+        flex: 1;
+        min-height: 0;
       }
-      .hook-note {
-        font-size: 0.65rem;
-        color: #a8a29e;
+      html.cv-embed .np-chrome {
+        display: none;
       }
     </style>
   </head>
-  <body>
-    <header>
-      <div>
-        <a href="/">clevos</a>
-        <h1>Notepad</h1>
-      </div>
-      <div class="actions">
-        <button type="button" class="clear" id="clear">Clear</button>
-        <button type="button" class="save" id="save">Save</button>
-      </div>
+  <body class="clevos-shell">
+    <header class="cv-status np-chrome">
+      <a class="cv-brand" href="/">
+        <img src="/assets/ux-kit/app-icons/home.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+        <span data-theme-label>Light</span>
+      </button>
     </header>
-    <textarea id="pad" placeholder="Type notes…"></textarea>
-    <footer>
-      <span id="status">Ready</span>
-      <div class="hook-note">
-        Static preview. CleverScript: hooks/client/get.jsx (session persist stub).
-      </div>
-    </footer>
-    <script>
-      const pad = document.getElementById('pad')
-      const status = document.getElementById('status')
-      const KEY = 'clevos-notepad-draft'
-      try {
-        const saved = localStorage.getItem(KEY)
-        if (saved) pad.value = saved
-      } catch (e) {}
-      pad.addEventListener('input', () => {
-        status.textContent = 'Editing'
-      })
-      document.getElementById('clear').onclick = () => {
-        pad.value = ''
-        status.textContent = 'Cleared'
-        try {
-          localStorage.removeItem(KEY)
-        } catch (e) {}
-      }
-      document.getElementById('save').onclick = () => {
-        try {
-          localStorage.setItem(KEY, pad.value)
-          status.textContent = 'Saved (localStorage preview)'
-        } catch (e) {
-          status.textContent = 'Saved in session only'
-        }
-      }
-    </script>
+    <div class="np-shell">
+      <clevos-notepad></clevos-notepad>
+    </div>
   </body>
 </html>

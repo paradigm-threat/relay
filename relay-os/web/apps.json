@@ -2,16 +2,44 @@
   {
     "id": "notepad",
     "title": "Notepad",
-    "subtitle": "Simple text pad",
+    "subtitle": "Native / WASM editor",
     "href": "/notepad/",
-    "badge": "N"
+    "icon": "/assets/ux-kit/app-icons/notepad.svg",
+    "native": "clevos-notepad",
+    "nativeHref": "native:clevos-notepad"
   },
   {
     "id": "movies",
     "title": "Movies",
     "subtitle": "fan-edits / Flashback",
     "href": "https://flashbackrepository.org/",
-    "badge": "M",
-    "note": "Opens fan-edits tip. TheaterPlayer may be off; ExternalPlay / VLC on some hosts."
+    "icon": "/assets/ux-kit/app-icons/movies.svg",
+    "external": true,
+    "note": "Native platform players only. Opens fan-edits tip."
+  },
+  {
+    "id": "chat",
+    "title": "Chat",
+    "subtitle": "Clevertree SI",
+    "href": "/chat/",
+    "icon": "/assets/ux-kit/app-icons/chat.svg",
+    "externalHref": "https://clevertree.chat/",
+    "note": "SI Chat wrapper → clevertree.chat; fleet IRC when mesh on (Phase 10)."
+  },
+  {
+    "id": "finder",
+    "title": "Finder",
+    "subtitle": "Git + IPFS files",
+    "href": "/finder/",
+    "icon": "/assets/ux-kit/app-icons/finder.svg",
+    "note": "CS chrome + native virtualized list; git/IPFS badges."
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "subtitle": "IPFS + prefs",
+    "href": "/settings/",
+    "icon": "/assets/ux-kit/app-icons/settings.svg",
+    "note": "IPFS local/remote toggles default on."
   }
 ]

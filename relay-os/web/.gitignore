@@ -1,2 +1,5 @@
-.vercel
-.env*
+# Deploy tree — keep build/runtime local only
+.vercel/
+.env.local
+*.pid
+.DS_Store

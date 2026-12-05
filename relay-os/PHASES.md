@@ -1,13 +1,14 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 (Profile C home + starter apps) complete for local visible shell; Phase 8+ next  
+**Status:** Phases 0–7 + 11 done; Phase **8** Chat wired; Phase **W** investigation complete; Phases **12–13** shell hook / git / IPFS in progress; Phase **10** mesh next  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
 **Brand:** **clevos** = CleverScript OS. **Production park:** [clevos.app](https://clevos.app).  
-**UX preference:** Profile **C — web fullscreen** (clevos-home icons).
+**UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
+**Product focus:** **100% SI (AI)** — IRC + LAN fleet mesh are **default Relay server** features.
 
-**Related:** plan `ClevOS Web Apps` · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -15,13 +16,17 @@
 
 | App | Tip / source | Status |
 |-----|--------------|--------|
-| ClevOS Home | [`tips/clevos-home`](tips/clevos-home) | **done** (Phase 6) |
-| Notepad | [`tips/clevos-notepad`](tips/clevos-notepad) | **done** (Phase 7) |
+| ClevOS Shell (home) | [`tips/clevos-home`](tips/clevos-home) | Phase **12** — default client hook + chrome/ |
+| Notepad | Native OS + WASM CE ([`native/clevos-notepad`](native/clevos-notepad)) | Phase **11** (kit/static = preview stub) |
 | Movie Player | `fan-edits` / flashbackrepository.org | **wired** ([MOVIES.md](tips/clevos-home/MOVIES.md)) |
-| Chat | Clevertree Chat ± tip | Phase 8 |
+| Chat | `/chat/` → [clevertree.chat](https://clevertree.chat/) | **Phase 8** live wrapper ([`docs/CHAT.md`](docs/CHAT.md)) |
+| Finder / Settings / All apps | [`tips/clevos-stubs`](tips/clevos-stubs) | Finder hybrid scaffold + Settings IPFS (Phase 12–13) |
+| UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) | **landed** (TV leanback art = reference only) |
 | Catalog tips | Any tip via `apps.json` | ongoing |
 | Web park | **clevos.app** → home | Vercel live: [clevos-five.vercel.app](https://clevos-five.vercel.app); custom domain pending ([park notes](docs/CLEVOS_APP_PARK.md)) |
+| Fleet mesh | IRC default + channel mirrors/history + AI inference cache | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) |
 | Android desktop / TV | Profile **D** | documented intent |
+| Windows shell layer | Profile **W** — replace/sideline Explorer | investigate — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
 ---
 
@@ -32,10 +37,13 @@
 | Kernel / ABI | Mainline Linux via **Debian** or **Ubuntu LTS** | Old hardware, VB, Chrome/Cursor |
 | Preferred UX | **clevos web** Profile C + **clevos.app** | Visible tip OS without reinstall |
 | Tip styles | **themed-styler** | One engine |
+| SI spine | **IRC** on Relay server | Default bus for chat + mesh |
+| LAN fleet | Auto mesh + AI inference cache | SI locality / cost |
 | Heavy apps | Chrome, Cursor, Flatpak | Optional cost |
-| VM test | **VirtualBox** + netinst | Multi-machine |
+| VM test | **VirtualBox** + netinst | Multi-machine (+ mesh later) |
 
-**Not default:** Domicile/Chromium-as-compositor, custom kernel, OS-in-CleverScript.
+**Not default:** Domicile/Chromium-as-compositor, custom kernel, OS-in-CleverScript.  
+**Server default:** IRC + fleet mesh services (see Phase 10).
 
 ---
 
@@ -47,7 +55,8 @@
 | **B — IDE only** (`ide`) | **No** | Native tip-host |
 | **A — Whole OS** (`os`) | Netinst | Lean session appliance |
 | **D — Android desktop/TV** (`android-desktop`) | Device | Later — Android shell under clevos |
-| **gateway** | **No** | Local gateway |
+| **W — Windows shell** (`windows-shell`) | No (Win host) | Investigate — clevos as shell layer / Explorer replace |
+| **gateway** | **No** | Local Relay **server** — IRC + mesh **on by default** |
 
 ### Profile D — Android desktop / TV (intent)
 
@@ -55,11 +64,15 @@ Mimic common Android shell (launcher/drawer, app loading, typical Settings, TV l
 
 Details: [`docs/NETWORK_INSTALL.md`](docs/NETWORK_INSTALL.md), [`docs/INSTALL_EXISTING_UBUNTU.md`](docs/INSTALL_EXISTING_UBUNTU.md).
 
+### Profile W — Windows shell layer (investigate)
+
+Investigate ways to run **clevos / Relay OS as a shell layer on Windows**, including replacing or sidelining **`explorer.exe`**, so SI tip apps and the Profile C desktop can be the primary surface on existing Windows PCs. **Research only until exit criteria** — see [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) and Phase **W**.
+
 ---
 
 ## North star (short)
 
-Lean Linux + **clevos** tip desktop. CleverScript = front-facing tip apps only. themed-styler = primary tip styler. Chrome/Cursor optional.
+Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchestration / light UI; **native components** (OS binary / WASM CE) for heavy surfaces (Notepad, video). Relay **server** = IRC + LAN fleet mesh. themed-styler = primary tip styler. Chrome/Cursor optional.
 
 ---
 
@@ -75,9 +88,12 @@ Lean Linux + **clevos** tip desktop. CleverScript = front-facing tip apps only. 
 | **5** | Styler — regression + docs cleanup | `done` |
 | **6** | Visible clevos shell (Profile C) | `done` |
 | **7** | Starter apps + bootstrap | `done` |
-| **8** | App roadmap (Chat, catalog icons) | `not started` |
+| **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder stub remains |
 | **9** | Branded lean image (optional) | `not started` |
+| **10** | SI fleet mesh (IRC default, cache) | `documented` — **next implement** |
 | **D** | Android desktop/TV | `documented` |
+| **W** | Windows shell / Explorer replace | `investigate done` — pursue W3→W1 |
+| **11** | Native components / Notepad dual-ship | `done` |
 
 ---
 
@@ -242,20 +258,21 @@ Lean Linux + **clevos** tip desktop. CleverScript = front-facing tip apps only. 
 
 ---
 
-## Phase 8 — App roadmap tips
+## Phase 8 — App roadmap tips (SI)
 
-**Goal:** More tip apps; Chat; catalog-driven icons.
+**Goal:** More tip apps; **SI Chat**; catalog-driven icons.
 
 ### Steps
 
-- [ ] Clevertree Chat integration / tip wrapper
+- [x] Clevertree Chat / SI tip wrapper on home (`/chat/` → clevertree.chat)
 - [ ] Grow `apps.json` from catalog list
-- [ ] Optional Finder-like tip
+- [ ] Optional Finder-like tip (native later)
+- [x] Document Chat ↔ fleet IRC ([`docs/CHAT.md`](docs/CHAT.md), [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md))
 
 ### Exit criteria
 
-- Chat reachable from clevos home
-- Home remains generic launcher
+- [x] Chat / SI reachable from clevos home
+- [x] Home remains generic launcher
 
 ---
 
@@ -272,8 +289,128 @@ Lean Linux + **clevos** tip desktop. CleverScript = front-facing tip apps only. 
 ### Exit criteria
 
 - Image/OVA boots to lean session on VB and a designated old-laptop test box
-- Tip host + gateway present; heavy apps optional
+- Tip host + gateway present; **IRC + mesh defaults on** for server/appliance profiles; heavy apps optional
 - Network install path still documented and tested
+
+---
+
+## Phase 10 — SI fleet mesh (IRC default)
+
+**Goal:** Relay **server** installs treat **IRC as a default service** alongside other server features. LAN machines **automatically** form a fleet mesh for SI.
+
+**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)
+
+### Steps
+
+- [x] Document SI-first fleet mesh vision (VISION + FLEET_MESH)
+- [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
+- [ ] Wire enable-fleet-mesh into real relay-gateway Ergo / peer discovery by default
+- [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
+- [ ] **AI inference cache** service on the mesh (share completions / embeddings / tool results)
+- [ ] Extensible mesh service registry (future features plug in without new install modes)
+- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config
+- [ ] Wire Chat / SI tips to prefer local mesh history + cache when present
+
+### Exit criteria
+
+- Fresh **gateway** / **os** bootstrap → IRC mesh **on** without a separate “enable IRC” step
+- Two LAN nodes mirror at least one channel + retain history for SI
+- Inference cache hit visible across peers for a repeated SI request
+- Profile **C** web-only path stays lean (no mandatory mesh daemon)
+
+---
+
+## Phase 11 — Native components / Notepad dual-ship
+
+**Goal:** Heavy surfaces ship as **native** (OS binary and/or web custom element + WASM). CleverScript only orchestrates.
+
+**Contract:** [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md)
+
+### Steps
+
+- [x] Document native vs CleverScript split (VISION + NATIVE_COMPONENTS + Movies policy)
+- [x] Scaffold [`native/clevos-notepad`](native/clevos-notepad) Rust core
+- [x] OS binary `clevos-notepad` + `.desktop` / [`scripts/install-native-notepad.sh`](scripts/install-native-notepad.sh)
+- [x] WASM + `<clevos-notepad>` custom element; replace textarea stub in web notepad
+- [x] `apps.json` `native` / `nativeHref`; WM prefers `clevosHost.launchNative` when present
+
+### Exit criteria
+
+- [x] Same editor core builds as Linux binary and WASM
+- [x] Profile C notepad page uses `<clevos-notepad>` (WASM), not a CS-only editor
+- [x] OS can launch `clevos-notepad` via desktop entry / `native:` contract
+- [x] Movies remain on native players (no CS video rewrite)
+
+---
+
+## Phase 12 — Shell hook + unified FS + live reload
+
+**Goal:** clevos is the **default client-hook** OS route; tip FS + user overlay; static fallback; live CS edit → re-run hook.
+
+**Contract:** [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)
+
+### Steps
+
+- [x] Document shell hook, overlay, fallback, live reload
+- [x] Tip layout: `hooks/client/chrome/`, `apps/`, `assets/`, `fallback/`, `.gitignore`
+- [x] Static fallback glue (`clevos-fallback.js`) + last-good banner
+- [x] Live reload MVP (`clevos-live-reload.js`) for local tip serve
+- [x] Finder hybrid scaffold (CS chrome + virtualized list CE)
+- [ ] Host preset remote hook → clevos-shell origin in install scripts (Profile C/B)
+- [ ] Desktop tip-host: module-map invalidate + re-run without full window restart
+
+### Exit criteria
+
+- [x] Docs describe default route + fallback contract
+- [ ] Local tip host can load shell `get.jsx` as fullscreen default
+- [x] Hook failure path documented + static shell recoverable
+- [x] Live reload script polls tip paths when enabled
+
+---
+
+## Phase 13 — Git desktop + GitFS + IPFS default
+
+**Goal:** Desktop/overlay are git repos with tip rules; GitFS on full OS; IPFS on by default for binaries (local + remote toggles).
+
+**Contract:** [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md) · [`docs/IPFS.md`](docs/IPFS.md)
+
+### Steps
+
+- [x] Repo-rules template + `init-git-desktop.sh` + overlay ensure script
+- [x] `gitfs-mount.sh` for Profiles A/B (no-op / instruct if gitfs missing)
+- [x] `ipfs-add-asset.sh` + pointer format
+- [x] Desktop Kubo **default on** (`relay-client-desktop`); Settings toggles
+- [x] Install.sh notes for IPFS + GitFS
+- [ ] Production GitFS package in OS image
+- [ ] LAN remote announce wired to fleet mesh peers
+
+### Exit criteria
+
+- [x] Fresh desktop init → git repo + ignore/pre-commit rules
+- [x] Binary add path writes `.ipfs.json` pointer only
+- [x] IPFS settings UI (master / local / remote) default on
+- [ ] Full OS mount smoke on VB with GitFS
+
+---
+
+## Phase W — Windows shell layer (investigate)
+
+**Goal:** Investigate how **clevos / Relay OS** can act as a **shell layer on Windows**, including options that **replace or sideline `explorer.exe`**.
+
+**Contract:** [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md)
+
+### Steps
+
+- [x] Document investigation tracks (Winlogon Shell, Assigned Access, fullscreen browser, native host, companion, soft shells)
+- [x] Compare Win10 vs Win11 feasibility and break-glass restore of Explorer
+- [x] Recommend first experiment (W3 fullscreen → W1 user `Shell` on VM only)
+- [x] Record pursue / defer / drop decision in changelog
+
+### Exit criteria
+
+- [x] Written matrix + recommended first spike
+- [x] Break-glass restore procedure documented
+- [x] No production claim of Explorer replacement until spike proves safe rollback (lab rule in PROFILE_W)
 
 ---
 
@@ -302,3 +439,12 @@ Default stack above stands unless you override:
 | 2026-12-05 | Rebrand **clevos**; clevos-home + notepad tips; Movies→fan-edits; park notes clevos.app; Profile D documented |
 | 2026-12-05 | Phase 6/7 exit — local two-icon home visible via run-clevos-local.sh |
 | 2026-12-05 | Unified `web/` for Vercel; Profile D doc; UX-kit drop zone; notepad at `/notepad/` |
+| 2026-12-05 | Phase 10 planned — IRC default on Relay server; LAN fleet mesh; channel mirrors/history; AI inference cache; 100% SI focus |
+| 2026-12-05 | UX kit landed — home/notepad restyle; Chat/Finder/Settings/Apps stubs; all badges + Soon chips |
+| 2026-12-05 | Desktop WM — apps open as resizable / maximizable / hidable windows with dock restore |
+| 2026-12-05 | Phase **W** planned — investigate Windows shell layer / Explorer (`explorer.exe`) replace for clevos |
+| 2026-12-05 | Phase **11** — native components principle; Notepad = OS binary + WASM CE; video stays native |
+| 2026-12-05 | Phase **8** — Chat wrapper → clevertree.chat; CHAT.md fleet IRC note |
+| 2026-12-05 | Phase **W** investigation done — matrix + break-glass; pursue W3→W1; defer W4; drop W6 primary |
+| 2026-12-05 | Phase **12** — shell hook / overlay / live reload / Finder hybrid scaffold |
+| 2026-12-05 | Phase **13** — git desktop + GitFS script + IPFS default-on + Settings |

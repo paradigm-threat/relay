@@ -10,36 +10,58 @@
 
 clevos is a **lean, high-compat Linux desktop** that installs and feels fast on **old laptops by default**. Under the hood it is mainline Linux (Ubuntu/Debian). CleverScript does **not** rewrite the OS internals.
 
+**Product focus: 100% SI (AI).** The desktop and tip apps exist so **SI** is always reachable — chat, panels, cache, and fleet memory — not as a generic Linux distro with AI bolted on.
+
 - **OS session** must be fast and light.
 - **CleverScript tip apps** may be slower (orchestration language by design).
 - **Chrome, Cursor, Flatpaks** run as normal Linux apps (optional cost).
+- **Relay server** (on every LAN box that runs it) defaults to **IRC + fleet mesh** so peers share channels, history, and **AI inference cache** automatically.
+
+## Fleet mesh (Relay server default)
+
+LAN computers running Relay **server** features act as an **automatic fleet mesh**:
+
+| Default service | Purpose |
+|-----------------|---------|
+| **IRC** | Always-on bus (not optional) — same spine as production `#relay` mesh |
+| **Channel mirrors + history** | Peers mirror rooms; CHATHISTORY / local retain for SI continuity |
+| **AI inference cache** | Share SI completions / embeddings / tool results across the LAN |
+| **Future mesh services** | Anything we add later plugs into the same peer fabric |
+
+Profile **C** stays the lean **web** front door. Profile **gateway** / **A** enable the full server stack (IRC mesh on by default). Details: [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md).
 
 ## Preferred UX: Profile C — web fullscreen (clevos.app)
 
-Daily driver: **fullscreen browser → clevos-home tip → tip apps**. No DE replacement.
+Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) → tip apps**. No DE replacement. Default client hook: `hooks/client/get.jsx` ([`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)).
 
-- Local: kiosk / launcher → gateway or static tip server.
-- Production: park **clevos.app** → **clevos-home**.
+- Local: kiosk / launcher → gateway or static tip server; **static `web/` fallback** if the hook fails.
+- Production: park **clevos.app** → shell tip / static shell.
+- **Git-first:** desktop + shell overlay are git repos; full OS uses **GitFS** ([`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)).
+- **IPFS on by default** for binaries (CID pointers in git) ([`docs/IPFS.md`](docs/IPFS.md)).
 
 ## Apps roadmap
 
 | App | Tip / source | Status |
 |-----|--------------|--------|
-| ClevOS Home | [`tips/clevos-home`](tips/clevos-home) | Phase 6 |
-| Notepad | [`tips/clevos-notepad`](tips/clevos-notepad) | Phase 7 |
-| Movie Player | `fan-edits` (Flashback) | Wire icon; ExternalPlay path |
-| Chat | Clevertree Chat ± tip | Phase 8 |
+| ClevOS Shell (home) | [`tips/clevos-home`](tips/clevos-home) | Phase 12 — default client hook |
+| Notepad | Native OS binary + web CE/WASM ([`native/clevos-notepad`](native/clevos-notepad)) | Phase 11 (CS/static = preview stub) |
+| Movie Player | `fan-edits` (Flashback) | **Native** players only (ExternalPlay / TheaterPlayer) |
+| Chat | `/chat/` → clevertree.chat (SI) | Phase 8 — [`docs/CHAT.md`](docs/CHAT.md) |
 | Catalog tips | Any Relay tip | Home via `apps.json` / catalog |
 | Web park | **clevos.app** → home | Park when DNS/catalog ready |
+| Fleet mesh / IRC / AI cache | Relay server defaults | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) |
 | Android desktop / TV | Profile **D** | Documented; try after C |
+| Windows shell layer | Profile **W** | Investigate Explorer replace / shell layer — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
 Home is a **generic launcher** (`apps.json`) — not hard-coded forever to two apps.
 
 ## What CleverScript is for
 
-**Only front-facing user scripts and tip apps** — same git-repo-as-app model as web/Android.
+**Orchestration, layout, SI chrome, light UI, and wiring** — same **git-repo-as-app** model as web/Android. User desktop is a git repo by default; binaries tracked as **IPFS** CIDs, not git blobs.
 
-Not for: compositor, DRM, stock panel/dock, system daemons, or rewriting Flutter/Iced/JS DE chrome.
+Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Iced/JS DE chrome, **or heavy latency-sensitive surfaces** (full text editors, video pipelines).
+
+**Native components** own those heavy surfaces — OS binaries and/or web custom elements + WASM. See [`docs/NATIVE_COMPONENTS.md`](docs/NATIVE_COMPONENTS.md).
 
 ## What themed-styler is for
 
@@ -53,11 +75,16 @@ Not for: compositor, DRM, stock panel/dock, system daemons, or rewriting Flutter
 | **B — IDE only** (`ide`) | No | Native tip-host window |
 | **A — Whole OS** (`os`) | Netinst default | Appliance / VB image |
 | **D — Android desktop/TV** (`android-desktop`) | Device-dependent | Later — Android shell mimic under clevos |
-| **gateway** | No | Local gateway only |
+| **W — Windows shell** (`windows-shell`) | No (existing Windows) | Investigate — clevos as shell / Explorer replace |
+| **gateway** | No | Local Relay **server** — IRC + mesh defaults on |
 
 ### Profile D — Android desktop / TV (intent)
 
 Try an **Android desktop (and TV)** experience under the **clevos** brand: launcher / app drawer, app viewing & loading (tip apps + host Android apps where allowed), typical Settings (prefer host settings; thin tip wrappers only if needed), and a TV/leanback layout variant. Same tip apps (Notepad, Movies, Chat, catalog) appear as first-class apps. **Does not replace Profile C**; exploration after C is solid. Prefer association with the **clevos.app** family (device-class shell or Android client loading the same tips).
+
+### Profile W — Windows shell layer (investigate)
+
+Investigate running **clevos as a shell layer on Windows** — including replacing or sidelining **Explorer**. Investigation complete: pursue **W3 fullscreen → W1 Shell** (VM + break-glass); defer native Win host; see [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md).
 
 ## Recommended stack
 
@@ -66,9 +93,11 @@ Try an **Android desktop (and TV)** experience under the **clevos** brand: launc
 | Base | Ubuntu 24.04+ / Debian; mainline Linux |
 | Session (whole-OS profile A) | COSMIC if packaged; else niri/labwc + waybar |
 | Preferred app UX | **clevos web** (Profile C) + **clevos.app** |
+| SI / chat spine | IRC (default on Relay server) + Clevertree Chat |
+| LAN fleet | Auto mesh: channel mirrors, history, AI inference cache |
 | Styles | themed-styler |
 | Heavy apps | Chrome / Cursor as clients |
-| Test | VirtualBox + netinst + HTTP bootstrap |
+| Test | VirtualBox + netinst + HTTP bootstrap (+ multi-VM mesh later) |
 
 ## Performance posture
 
@@ -81,7 +110,11 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md). Chromium is fine as an **app
 ## Related siblings
 
 - `relay-runtime` — CleverScript + VNode + style_resolve  
-- `relay-gateway` — Git-native server / local peer  
+- `relay-gateway` — Git-native server / local peer; **IRC mesh** + future AI cache  
+- Fleet mesh doc — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)  
+- Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
+- Git desktop / GitFS — [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)  
+- IPFS — [`docs/IPFS.md`](docs/IPFS.md)  
 - `relay-client-web` — Web shell (fullscreen / preset hook)  
 - `fan-edits` — Movie Player tip (Flashback)  
 - `themed-styler` — style engine  

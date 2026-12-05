@@ -1,0 +1,17 @@
+{
+  "name": "clevos-notepad",
+  "type": "module",
+  "description": "clevos Notepad — native OS binary + WASM editor core",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "files": [
+    "clevos_notepad_bg.wasm",
+    "clevos_notepad.js",
+    "clevos_notepad.d.ts"
+  ],
+  "main": "clevos_notepad.js",
+  "types": "clevos_notepad.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

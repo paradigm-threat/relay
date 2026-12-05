@@ -11,10 +11,11 @@ Bootstrap is HTTP-first. **Production web:** [clevos.app](https://clevos.app).
 | `--profile=web` | **C — clevos web** (preferred) | No | Home tip / kiosk → clevos.app or local `:8090` |
 | `--profile=ide` | B — IDE only | No | Native tip host |
 | `--profile=os` | A — Whole OS | Yes | Session + services |
-| `--profile=gateway` | Gateway only | No | Local gateway |
+| `--profile=gateway` | Relay **server** | No | Gateway + **IRC mesh defaults** (channel mirrors, AI cache — Phase 10) |
 | `--profile=android-desktop` | **D — Android desktop/TV** | Device image | Later — Android shell under clevos |
+| `--profile=windows-shell` | **W — Windows shell** | No (Win host) | Investigate — Explorer replace / shell layer |
 
-Aliases: `c`→web, `b`→ide, `a`→os, `d`→android-desktop.
+Aliases: `c`→web, `b`→ide, `a`→os, `d`→android-desktop, `w`→windows-shell.
 
 ## Intended UX
 
@@ -28,6 +29,14 @@ curl -fsSL https://<HOST>/clevos/install.sh | bash -s -- --profile=web
 ## Profile D note
 
 Documented intent only: Android desktop/TV launcher mimicking common shell apps (drawer, settings, tip + Android app loading) under the **clevos** brand / clevos.app family. See [`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md).
+
+## Profile W note
+
+Investigate only: clevos as a **Windows shell layer** (possible `explorer.exe` replace / kiosk / fullscreen Profile C). See [`PROFILE_W_WINDOWS_SHELL.md`](PROFILE_W_WINDOWS_SHELL.md) and Phase **W** in [`../PHASES.md`](../PHASES.md).
+
+## Fleet mesh / IRC (server profiles)
+
+**100% SI focus.** Profiles **gateway** and **os** treat **IRC as a default Relay server feature** so LAN boxes auto-join a fleet mesh (channel mirrors + history, AI inference cache, extensible services). Profile **web** stays lean (UI only). See [`FLEET_MESH.md`](FLEET_MESH.md) and Phase 10 in [`../PHASES.md`](../PHASES.md).
 
 ## Domain
 
