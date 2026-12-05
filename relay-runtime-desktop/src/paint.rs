@@ -11,17 +11,36 @@ pub struct Painter {
     font: FontRef<'static>,
 }
 
+fn embedded_font() -> FontRef<'static> {
+    FontRef::try_from_slice(include_bytes!("../assets/DejaVuSans.ttf")).expect("embedded font")
+}
+
 impl Default for Painter {
     fn default() -> Self {
-        let font = FontRef::try_from_slice(include_bytes!("../assets/DejaVuSans.ttf"))
-            .expect("embedded font");
-        Self { font }
+        Self { font: embedded_font() }
     }
+}
+
+/// Advance width of `text` in the embedded font — what [`Painter`] will actually draw.
+pub fn measure_text(text: &str, size: f32) -> f32 {
+    thread_local! {
+        static FONT: FontRef<'static> = embedded_font();
+    }
+    FONT.with(|font| {
+        let scaled = font.as_scaled(PxScale::from(size));
+        text.chars().map(|ch| scaled.h_advance(scaled.glyph_id(ch))).sum()
+    })
 }
 
 impl Painter {
     pub fn paint_layout(&self, pixmap: &mut Pixmap, layout: &LayoutTree) {
-        pixmap.fill(tiny_skia::Color::from_rgba8(245, 244, 240, 255));
+        // The root background covers the whole window (like <html>/<body>), not just its box.
+        let page = layout
+            .nodes
+            .get(&layout.root)
+            .and_then(|n| n.style.background_color)
+            .unwrap_or(tiny_skia::Color::from_rgba8(245, 244, 240, 255));
+        pixmap.fill(page);
         self.paint_node_id(pixmap, &layout.tree, layout.root, &layout.nodes, 0.0, 0.0);
     }
 
@@ -117,12 +136,7 @@ impl Painter {
     ) {
         let scale = PxScale::from(size);
         let scaled = self.font.as_scaled(scale);
-        let (r, g, b, a_base) = (
-            (color.red() * 255.0) as u8,
-            (color.green() * 255.0) as u8,
-            (color.blue() * 255.0) as u8,
-            (color.alpha() * 255.0) as u8,
-        );
+        let (r, g, b, a_base) = (color.red(), color.green(), color.blue(), color.alpha());
         let mut pen_x = x;
         for ch in text.chars() {
             let id = scaled.glyph_id(ch);
@@ -132,23 +146,35 @@ impl Painter {
                 position: point(pen_x + scaled.h_side_bearing(id), y),
             };
             if let Some(outline) = self.font.outline_glyph(glyph) {
+                // `draw` yields coordinates relative to the glyph's pixel bounds.
+                let bounds = outline.px_bounds();
+                let (ox, oy) = (bounds.min.x as i64, bounds.min.y as i64);
                 outline.draw(|gx, gy, v| {
                     if v <= 0.0 {
                         return;
                     }
-                    let px = gx as u32;
-                    let py = gy as u32;
-                    if px >= pixmap.width() || py >= pixmap.height() {
+                    let (px, py) = (ox + i64::from(gx), oy + i64::from(gy));
+                    if px < 0 || py < 0 || px >= i64::from(pixmap.width()) || py >= i64::from(pixmap.height()) {
                         return;
                     }
+                    let (px, py) = (px as u32, py as u32);
                     let idx = (py * pixmap.width() + px) as usize;
                     let pixels = pixmap.pixels_mut();
                     if idx >= pixels.len() {
                         return;
                     }
-                    let a = (v * f32::from(a_base)) as u8;
-                    pixels[idx] = tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, a)
-                        .unwrap_or(pixels[idx]);
+                    // Source-over in premultiplied space: glyph coverage scales the text alpha.
+                    let sa = v.min(1.0) * a_base;
+                    let dst = pixels[idx];
+                    let over = |s: f32, d: u8| (s * sa * 255.0 + f32::from(d) * (1.0 - sa)).round() as u8;
+                    let out_a = over(1.0, dst.alpha());
+                    pixels[idx] = tiny_skia::PremultipliedColorU8::from_rgba(
+                        over(r, dst.red()).min(out_a),
+                        over(g, dst.green()).min(out_a),
+                        over(b, dst.blue()).min(out_a),
+                        out_a,
+                    )
+                    .unwrap_or(dst);
                 });
             }
             pen_x += scaled.h_advance(id);

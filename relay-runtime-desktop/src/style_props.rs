@@ -9,6 +9,7 @@ pub struct StyleProps {
     pub flex_direction: FlexDirection,
     pub justify_content: JustifyContent,
     pub align_items: AlignItems,
+    pub flex_wrap: bool,
     pub flex_grow: f32,
     pub flex_shrink: f32,
     pub width: Option<f32>,
@@ -113,6 +114,7 @@ pub fn parse_style(map: &HashMap<String, String>) -> StyleProps {
                     _ => AlignItems::Stretch,
                 };
             }
+            "flexWrap" => s.flex_wrap = val == "wrap" || val == "wrap-reverse",
             "flex" | "flexGrow" => {
                 if let Ok(n) = val.parse::<f32>() {
                     s.flex_grow = n;
@@ -225,5 +227,33 @@ pub fn parse_color(s: &str) -> Option<Color> {
         };
         return Some(Color::from_rgba8(r, g, b, a));
     }
-    None
+    let args = s
+        .strip_prefix("rgba(")
+        .or_else(|| s.strip_prefix("rgb("))?
+        .strip_suffix(')')?;
+    let parts: Vec<&str> = args.split(|c| c == ',' || c == '/' || c == ' ').filter(|p| !p.is_empty()).collect();
+    let channel = |p: &str| p.parse::<f32>().ok().map(|v| v.clamp(0.0, 255.0) as u8);
+    let (r, g, b) = (channel(parts.first()?)?, channel(parts.get(1)?)?, channel(parts.get(2)?)?);
+    let a = match parts.get(3) {
+        Some(p) => match p.strip_suffix('%') {
+            Some(pct) => pct.parse::<f32>().ok()? / 100.0,
+            None => p.parse::<f32>().ok()?,
+        },
+        None => 1.0,
+    };
+    Some(Color::from_rgba8(r, g, b, (a.clamp(0.0, 1.0) * 255.0).round() as u8))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_hex_rgb_and_rgba_colors() {
+        assert_eq!(parse_color("#0f172a"), Some(Color::from_rgba8(15, 23, 42, 255)));
+        assert_eq!(parse_color("rgb(15, 23, 42)"), Some(Color::from_rgba8(15, 23, 42, 255)));
+        assert_eq!(parse_color("rgba(15,23,42,0.8)"), Some(Color::from_rgba8(15, 23, 42, 204)));
+        assert_eq!(parse_color("rgb(15 23 42 / 50%)"), Some(Color::from_rgba8(15, 23, 42, 128)));
+        assert_eq!(parse_color("slategray"), None);
+    }
 }

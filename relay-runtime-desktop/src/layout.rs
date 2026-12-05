@@ -22,10 +22,23 @@ pub struct LayoutTree {
     pub nodes: HashMap<NodeId, LayoutNode>,
 }
 
+/// CSS-inherited text properties carried from an element to its descendants.
+#[derive(Clone, Copy)]
+struct Inherited {
+    color: Option<tiny_skia::Color>,
+    font_size: f32,
+}
+
+impl Default for Inherited {
+    fn default() -> Self {
+        Self { color: None, font_size: 16.0 }
+    }
+}
+
 pub fn build_layout(vnode: VNode, viewport: Size<f32>) -> LayoutTree {
     let mut tree = TaffyTree::new();
     let mut nodes = HashMap::new();
-    let root = build_node(&mut tree, &mut nodes, vnode);
+    let root = build_node(&mut tree, &mut nodes, vnode, Inherited::default());
     let _ = tree.compute_layout(
         root,
         taffy::Size {
@@ -44,11 +57,13 @@ fn build_node(
     tree: &mut TaffyTree,
     nodes: &mut HashMap<NodeId, LayoutNode>,
     vnode: VNode,
+    inherited: Inherited,
 ) -> NodeId {
     match vnode {
         VNode::Text(text) => {
             let style = StyleProps {
-                font_size: 16.0,
+                font_size: inherited.font_size,
+                color: inherited.color,
                 ..Default::default()
             };
             let taffy_style = text_style(&style, &text);
@@ -93,7 +108,22 @@ fn build_node(
                     }
                 })
                 .unwrap_or_default();
-            let style = parse_style(&style_map);
+            let mut style = parse_style(&style_map);
+            if style.color.is_none() {
+                style.color = inherited.color;
+            }
+            if !style_map.contains_key("fontSize") {
+                style.font_size = inherited.font_size;
+            }
+            let children = flatten_fragments(children);
+            let text_run = !children.is_empty() && children.iter().all(|c| matches!(c, VNode::Text(_)));
+            if text_run {
+                // The JSX lexer hands words over as separate text nodes; flow them like inline text.
+                style.flex_direction = PropFlexDir::Row;
+                style.flex_wrap = true;
+                style.align_items = PropAlign::FlexStart;
+            }
+            let child_inherited = Inherited { color: style.color, font_size: style.font_size };
             let handler_id = props.get("onClick").and_then(|p| {
                 if let PropValue::HandlerId(id) = p {
                     Some(*id)
@@ -103,9 +133,12 @@ fn build_node(
             });
             let child_ids: Vec<NodeId> = children
                 .into_iter()
-                .map(|c| build_node(tree, nodes, c))
+                .map(|c| build_node(tree, nodes, c, child_inherited))
                 .collect();
-            let taffy_style = element_style(&style, &tag);
+            let mut taffy_style = element_style(&style, &tag);
+            if text_run && style.gap <= 0.0 {
+                taffy_style.gap.width = LengthPercentage::Length(style.font_size * 0.3);
+            }
             let id = if child_ids.is_empty() {
                 tree.new_leaf(taffy_style).expect("element leaf")
             } else {
@@ -131,6 +164,20 @@ fn build_node(
     }
 }
 
+/// Array children arrive as `fragment` elements; splice them into the parent so flex rows and wraps
+/// see the real items.
+fn flatten_fragments(children: Vec<VNode>) -> Vec<VNode> {
+    let mut out = Vec::with_capacity(children.len());
+    for child in children {
+        match child {
+            VNode::Element { tag, children, .. } if tag == "fragment" => out.extend(flatten_fragments(children)),
+            VNode::Empty => {}
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 fn element_style(style: &StyleProps, tag: &str) -> Style {
     let mut s = Style::DEFAULT;
     if style.display == PropDisplay::None {
@@ -154,6 +201,9 @@ fn element_style(style: &StyleProps, tag: &str) -> Style {
         PropAlign::FlexEnd => AlignItems::FlexEnd,
         PropAlign::Stretch => AlignItems::Stretch,
     });
+    if style.flex_wrap {
+        s.flex_wrap = FlexWrap::Wrap;
+    }
     if style.flex_grow > 0.0 {
         s.flex_grow = style.flex_grow;
     }
@@ -207,7 +257,7 @@ fn element_style(style: &StyleProps, tag: &str) -> Style {
 
 fn text_style(style: &StyleProps, text: &str) -> Style {
     let mut s = Style::DEFAULT;
-    let est_w = (text.len() as f32 * style.font_size * 0.55).max(8.0);
+    let est_w = crate::paint::measure_text(text, style.font_size).ceil().max(1.0);
     let est_h = style.font_size * 1.25;
     s.size.width = Dimension::Length(est_w);
     s.size.height = Dimension::Length(est_h);

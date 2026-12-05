@@ -56,6 +56,15 @@ impl Host for CompositeHost {
         {
             return Ok(markdown_host::markdown_module());
         }
+        if path == "@clevertree/video" || path == "@clevertree/video.js" {
+            return Ok(relay_runtime::video_host::video_module());
+        }
+        if let Some(m) = relay_runtime::relay_modules::try_load_relay_module(path) {
+            return Ok(m);
+        }
+        if let Some(result) = relay_runtime::style_host::try_load_style_module(path) {
+            return result;
+        }
         self.modules.borrow().load_module(path)
     }
 
