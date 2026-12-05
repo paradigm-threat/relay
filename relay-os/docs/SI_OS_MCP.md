@@ -18,6 +18,10 @@ The local **onboard SI agent** may only act on the OS through **MCP tools**. The
 
 Cache HIT/MISS returns a **plan** that names these MCP tools. Execution always goes through MCP — whether the actor is the agent or the user clicking confirm.
 
+### Console ↔ MCP
+
+The **console** (Chat / SI surface — [`CHAT.md`](CHAT.md)) accepts **both** command-line style input and plain spoken natural language; **SI** classifies (`si_classify`) and routes to cache / backends / these tools. The console is **non-blocking**: users may enqueue more asks while prior MCP calls or jobs still run — concurrent jobs, not a single-threaded wait-for-reply REPL. Product language: **SI**, never “AI.”
+
 ---
 
 ## Endpoint (**finalized** — M1)
@@ -56,7 +60,7 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 
 | Tool | Args | Returns | Side-effects | Confirm |
 |------|------|---------|--------------|---------|
-| `si_classify` | `ask: string` | `{ template_id, slots, confidence }` or `{ kind: "non_os" }` | None | No |
+| `si_classify` | `ask: string` (CLI-style **or** natural language) | `{ template_id, slots, confidence }` or `{ kind: "non_os" }` | None | No |
 | `si_cache_lookup` | `template_id: string`, `slots?: object`, `schema_version?: string` | `{ status: "HIT"\|"MISS", source?: "local"\|"lan"\|"distro", plan?: ToolPlan }` | None | No |
 | `si_cache_put` | `template_id`, `slots_schema`, `plan`, `privacy: "local"\|"fleet"\|"distro"` | `{ stored: true, key }` | Writes local (and later LAN/distro) cache | Yes if `privacy != "local"` |
 | `si_cache_stats` | — | counts, last HIT/MISS, armed flag | None | No |

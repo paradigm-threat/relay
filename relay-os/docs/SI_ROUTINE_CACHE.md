@@ -16,6 +16,13 @@ Uncached questions go to **built-in backends** (no user configuration) — **aft
 
 **Agent rule:** every OS action the onboard SI can take is an **MCP tool** the user can call too — see [`SI_OS_MCP.md`](SI_OS_MCP.md). Cache stores **plans that name MCP tools**, not a private side channel.
 
+### Console input + concurrency (locked)
+
+Canonical product wording: [`CHAT.md`](CHAT.md) **Console model**.
+
+1. **Dual input:** the console accepts **command-line style** and **plain spoken natural language**. **SI** classifies which / how (`si_classify` → routine cache / backends). Users do not pick a mode. Product language: **SI**, not “AI.”
+2. **Non-blocking:** the console is **not** a wait-for-reply REPL. Users keep sending while prior work runs; **SI** queues, schedules, and sorts concurrent jobs. Classify/lookup/execution must not freeze the input surface.
+
 ---
 
 ## Fastly parallel (external citation)
@@ -120,13 +127,13 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 
 ## Edge hit path (console / Chat)
 
-1. Console or Clevertree Chat (Profile C) receives an SI ask.
-2. `si_classify` maps to `template_id` + slots (or “non-OS / general”).
+1. Console or Clevertree Chat (Profile C) receives an SI ask — **CLI-style or natural language** (same surface; SI classifies).
+2. `si_classify` maps to `template_id` + slots (or “non-OS / general”). Input stays open; this step does **not** block further messages.
 3. Lookup order (**proposed**):
    1. **Process / tip-local** hot cache  
    2. **LAN fleet** SI cache (`relay-gateway` mesh service — Phase 10)  
    3. **OS distribution repo** bundled / synced cache (git + optional IPFS)  
-4. On HIT: return immediately (MCP tool plan); surface a truthful status chip when Settings / UX supports it (`SI cache: local` / `LAN` / `distro` — never fake inference).
+4. On HIT: return immediately (MCP tool plan); surface a truthful status chip when Settings / UX supports it (`SI cache: local` / `LAN` / `distro` — never fake inference). Concurrent asks may be in flight as separate jobs.
 5. Profile **C** stays lean: no mandatory mesh daemon; web can still consume **distro-bundled** cache and remote Chat backends.
 
 ## Miss path
@@ -171,7 +178,7 @@ Prior SI doc pass left these open. Until product overrides, **implement against 
 | 1 | Promotion: LAN-only vs public distro | **LAN + local by default**; distro gets **curated seed only** (demo catalog), not auto user traffic | No |
 | 2 | Confirm-on-HIT for destructive | **Always re-confirm** (`confirm: true`) | No — locked |
 | 3 | Built-in backends set / no user API keys | **No user API keys** hard rule; provider set deferred to **M4** (Clevertree-hosted / peers first) | No for M1–M2 |
-| 4 | Classifier owner | **`si_classify` MCP** on local gateway/appliance; Chat calls it (not a private tip-only path) | No |
+| 4 | Classifier owner | **`si_classify` MCP** on local gateway/appliance; Chat/console calls it for **CLI + NL** (not a private tip-only path); console stays **non-blocking** | No |
 | 5 | OS matching | **Strict template ids only** for OS in v0; semantic fallback later for non-OS | No |
 | 6 | Non-OS cache keying | Defer; when needed: **exact hash + optional semantic** | No for OS v0 |
 | 7 | Offline Profile C seed | **Yes** — ship demo seed catalog without mesh | No |

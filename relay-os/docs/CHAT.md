@@ -6,9 +6,24 @@
 
 ## Role
 
-Chat is the primary **SI** surface for clevos. CleverScript does not reimplement the chat stack; the shell **embeds / launches** Clevertree Chat (iframe wrapper + external fallback). Product copy: **SI**, never “AI.”
+Chat / **console** is the primary **SI** surface for clevos. CleverScript does not reimplement the chat stack; the shell **embeds / launches** Clevertree Chat (iframe wrapper + external fallback). Product copy: **SI**, never “AI.”
 
 **Product shape:** Chat lives **inside** the one APK / product named **clevos** (shell or standalone). It is not a second OS or a second store name. Optional store flavor or shortcut may open Chat-first; same tip host; launcher label stays **clevos**. See [`VISION.md`](../VISION.md) · [`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md) · UX prompt [`CLEVOS_UX_CHATGPT_PROMPT.md`](CLEVOS_UX_CHATGPT_PROMPT.md).
+
+## Console model (locked)
+
+The console is **one input surface** that accepts **both**:
+
+| Input style | Examples | Who decides |
+|-------------|----------|-------------|
+| **Command-line style** | `os_pkg_install firefox`, slash/tools, structured args | **SI** classifies and routes |
+| **Plain spoken / natural language** | “Install Firefox”, “shut down”, free-form OS asks | **SI** classifies and routes |
+
+**SI** figures out which form the user typed and how to run it: `si_classify` → routine-cache lookup (`si_cache_lookup`) and/or backends / MCP tool plans ([`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md)). There is no separate “CLI mode” vs “chat mode” the user must pick. Product language stays **SI**, never “AI.”
+
+**Non-blocking (not a REPL):** the console does **not** wait for one reply before accepting the next message. The user may keep sending commands and asks while prior work is still running. **SI** queues, schedules, and sorts jobs in a modern concurrent style (overlapping work, progress per job) — **not** a single-threaded wait-for-reply REPL.
+
+**MCP contract:** every OS action SI can take is an MCP tool the user can call too (agent = user access). No private host APIs.
 
 ## Surfaces
 
@@ -20,7 +35,7 @@ Chat is the primary **SI** surface for clevos. CleverScript does not reimplement
 
 ## SI routine cache expectation
 
-Console / Chat asks should eventually hit the **SI routine cache** before backends when the ask matches a common **routine template** (variable slots like paths may differ). Hits return **MCP tool plans** for manage-my-OS routines ([`SI_OS_MCP.md`](SI_OS_MCP.md)); architecture: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Settings → **SI & Fleet** may show truthful cache / mesh chips only when verified.
+Console / Chat asks (CLI-style **or** natural language — see **Console model** above) should eventually hit the **SI routine cache** before backends when the ask matches a common **routine template** (variable slots like paths may differ). Hits return **MCP tool plans** for manage-my-OS routines ([`SI_OS_MCP.md`](SI_OS_MCP.md)); architecture: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Settings → **SI & Fleet** may show truthful cache / mesh chips only when verified. Cache / tool work must not block the input; concurrent jobs are the default.
 
 **M3 wiring (not yet):** call the same gateway endpoint Chat will use later — `POST /api/mcp/clevos-os` → `si_classify` then `si_cache_lookup` (see gateway `docs/CLEVOS_OS_MCP.md`). Do not build a parallel private path.
 

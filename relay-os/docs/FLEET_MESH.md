@@ -48,7 +48,7 @@ flowchart LR
 | Piece | How it fits |
 |-------|-------------|
 | Fleet `#relay` IRC sync (pub1 / mesh) | Production pattern to **generalize** to LAN/home fleets |
-| Clevertree Chat / SI panels | Consumers of mirrored channels + history — see [`CHAT.md`](CHAT.md) |
+| Clevertree Chat / console / SI panels | Consumers of mirrored channels + history; dual input + non-blocking jobs — see [`CHAT.md`](CHAT.md) |
 | `relay-gateway` | Hosts IRC client/server hooks + future inference-cache endpoints |
 | Profile **C** web | UI front door; mesh runs as **server** services under the hood |
 | Profile **A** / **gateway** | Install paths that enable the full server + IRC mesh by default |

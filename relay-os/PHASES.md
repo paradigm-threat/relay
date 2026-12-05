@@ -19,7 +19,7 @@
 | ClevOS Shell (home) | [`tips/clevos-home`](tips/clevos-home) | Phase **12** — default client hook + chrome/ |
 | Notepad | Native OS + WASM CE ([`native/clevos-notepad`](native/clevos-notepad)) | Phase **11** (kit/static = preview stub) |
 | Movie Player | `fan-edits` / flashbackrepository.org | **wired** ([MOVIES.md](tips/clevos-home/MOVIES.md)) |
-| Chat | `/chat/` (+ `?surface=chat` fullscreen) → [clevertree.chat](https://clevertree.chat/) | **Phase 8** — one clevos app SI surface ([`docs/CHAT.md`](docs/CHAT.md)) |
+| Chat / console | `/chat/` (+ `?surface=chat` fullscreen) → [clevertree.chat](https://clevertree.chat/) | **Phase 8** — SI surface: CLI + natural language; non-blocking jobs ([`docs/CHAT.md`](docs/CHAT.md)) |
 | Finder / Settings / All apps | [`tips/clevos-stubs`](tips/clevos-stubs) | Finder hybrid scaffold + Settings IPFS (Phase 12–13) |
 | UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (+ tip `assets/ux-kit/`) | **updated** (complete kit; park needs tip republish) |
 | Catalog tips | Any tip via `apps.json` | ongoing |
@@ -314,15 +314,16 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ## Phase 10 — SI fleet mesh (IRC default + routine cache)
 
-**Goal:** Relay **server** installs treat **IRC as a default service** alongside other server features. LAN machines **automatically** form a fleet mesh for SI. **SI routine cache** answers common OS (then general) asks immediately on template HIT — Fastly-like edge pattern with **routine template keys + variable slots** ([`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)).
+**Goal:** Relay **server** installs treat **IRC as a default service** alongside other server features. LAN machines **automatically** form a fleet mesh for SI. **SI routine cache** answers common OS (then general) asks immediately on template HIT — Fastly-like edge pattern with **routine template keys + variable slots** ([`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)). Console / Chat accepts **CLI-style and natural language** (SI classifies); work is **non-blocking** concurrent jobs — [`docs/CHAT.md`](docs/CHAT.md).
 
-**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)
+**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/CHAT.md`](docs/CHAT.md)
 
 ### Steps
 
 - [x] Document SI-first fleet mesh vision (VISION + FLEET_MESH)
 - [x] Document SI routine cache architecture (template keys, slots, edge HIT/MISS, distro promotion) — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
 - [x] Document OS MCP tool surface (agent = user access; demo manage-my-OS catalog) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); build milestones M0–M5 in SI_ROUTINE_CACHE
+- [x] Document console model — dual input (CLI + natural language; SI classifies) + non-blocking concurrent jobs — [`docs/CHAT.md`](docs/CHAT.md)
 - [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
 - [x] Wire enable-fleet-mesh → gateway env names (`RELAY_IRC_MESH`, channel aliases, inference stub)
 - [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
@@ -496,3 +497,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | SI routine cache vision — Fastly-like edge HIT/MISS with routine templates + slots; [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md); product language **SI** (not “AI”); Phase 10 + VISION + fleet/Chat cross-links |
 | 2026-12-05 | SI OS MCP + build milestones — manage-my-OS demo catalog; agent=user MCP contract [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); M0–M5 in SI_ROUTINE_CACHE; Phase 10 steps refined |
 | 2026-12-05 | **M1** SI seed cache + `POST /api/mcp/clevos-os` in relay-gateway (14 demo routines; classify → lookup HIT; confirm-gated destructive stubs) |
+| 2026-12-05 | Console model locked — dual input (CLI + natural language; SI classifies → cache/backends) + non-blocking concurrent jobs (not a REPL); [`docs/CHAT.md`](docs/CHAT.md); Profile D HOME unchanged |

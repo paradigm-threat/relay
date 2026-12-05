@@ -10,11 +10,12 @@
 
 clevos is a **lean, high-compat Linux desktop** that installs and feels fast on **old laptops by default**. Under the hood it is mainline Linux (Ubuntu/Debian). CleverScript does **not** rewrite the OS internals.
 
-**Product focus: 100% SI.** The desktop and tip apps exist so **SI** (system intelligence) is always reachable — chat, panels, **routine cache**, and fleet memory — not a generic Linux distro with intelligence bolted on. In product language always say **SI**, never “AI.”
+**Product focus: 100% SI.** The desktop and tip apps exist so **SI** (system intelligence) is always reachable — chat / **console**, panels, **routine cache**, and fleet memory — not a generic Linux distro with intelligence bolted on. In product language always say **SI**, never “AI.”
 
 - **OS session** must be fast and light.
 - **CleverScript tip apps** may be slower (orchestration language by design).
 - **Chrome, Cursor, Flatpaks** run as normal Linux apps (optional cost).
+- **Console (Chat / SI surface):** accepts **both** command-line style input and plain spoken natural language; **SI** classifies and routes (routine cache / backends). The console is **non-blocking** — users keep sending while prior work runs; SI queues/schedules concurrent jobs (not a wait-for-reply REPL). Details: [`docs/CHAT.md`](docs/CHAT.md).
 - **SI routine cache** is a **core OS capability**: common asks (starting with **basic OS routines** — “help me manage my OS”) resolve by **routine template + variable slots** so answers return **immediately** when the scenario matches — even if filenames/paths differ. Cached answers are **MCP tool plans**; the onboard agent and the user share one MCP surface ([`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)). Uncached asks hit **built-in backends** (no user configuration), then cache. Non-OS asks still cache into the **OS distribution repo** when common. Pattern mirrors edge HIT/MISS (see Fastly **AI** Accelerator only as an external citation). Contract: [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md).
 - **Relay server** (on every LAN box that runs it) defaults to **IRC + fleet mesh** so peers share channels, history, and **SI routine / inference cache** automatically.
 
@@ -47,7 +48,7 @@ Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) →
 | ClevOS Shell (home) | [`tips/clevos-home`](tips/clevos-home) | Phase 12 — default client hook |
 | Notepad | Native OS binary + web CE/WASM ([`native/clevos-notepad`](native/clevos-notepad)) | Phase 11 (CS/static = preview stub) |
 | Movie Player | `fan-edits` (Flashback) | **Native** players only (ExternalPlay / TheaterPlayer) |
-| Chat | `/chat/` → clevertree.chat (SI) | Phase 8 — [`docs/CHAT.md`](docs/CHAT.md) |
+| Chat / console | `/chat/` → clevertree.chat (SI; CLI + natural language; non-blocking) | Phase 8 — [`docs/CHAT.md`](docs/CHAT.md) |
 | Catalog tips | Any Relay tip | Home via `apps.json` / catalog |
 | Web park | **clevos.app** → home | Park when DNS/catalog ready |
 | Fleet mesh / IRC / SI cache | Relay server defaults | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) |
@@ -108,7 +109,7 @@ Investigate running **clevos as a shell layer on Windows** — including replaci
 | Base | Ubuntu 24.04+ / Debian; mainline Linux |
 | Session (whole-OS profile A) | COSMIC if packaged; else niri/labwc + waybar |
 | Preferred app UX | **clevos web** (Profile C) + **clevos.app** |
-| SI / chat spine | IRC (default on Relay server) + Clevertree Chat |
+| SI / chat spine | IRC (default on Relay server) + Clevertree Chat / console (dual input, non-blocking) |
 | LAN fleet | Auto mesh: channel mirrors, history, SI routine / inference cache |
 | Styles | themed-styler |
 | Heavy apps | Chrome / Cursor as clients |
