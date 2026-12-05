@@ -354,9 +354,14 @@ export default function ClevosShell() {
   var clockState = useState(clockNow())
   var clock = clockState[0]
   var setClock = clockState[1]
-  var winsState = useState([])
-  var wins = winsState[0]
-  var setWins = winsState[1]
+  var winsJsonState = useState('[]')
+  var winsJson = winsJsonState[0]
+  var setWinsJson = winsJsonState[1]
+  var wins = []
+  try {
+    var parsedWins = JSON.parse(winsJson)
+    if (parsedWins && parsedWins.length >= 0) wins = parsedWins
+  } catch (eWins) {}
   var notifState = useState([])
   var notifs = notifState[0]
   var setNotifs = notifState[1]
@@ -422,13 +427,27 @@ export default function ClevosShell() {
       }
     }
     // CS document.addEventListener is a no-op stub — poll WM wins attribute instead.
-    setWins(readWmWins())
+    // Store as JSON string: CS useState drops host-shaped arrays from JSON.parse.
+    var bootRaw =
+      document && document.documentElement && typeof document.documentElement.getAttribute === 'function'
+        ? document.documentElement.getAttribute('data-clevos-wm-wins')
+        : ''
+    setWinsJson(bootRaw ? bootRaw : '[]')
     var pollId = setInterval(() => {
-      var got = readWmWins()
-      setWins(got)
+      var rawPoll = ''
+      if (
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.getAttribute === 'function'
+      ) {
+        var a = document.documentElement.getAttribute('data-clevos-wm-wins')
+        if (a) rawPoll = a
+      }
+      if (!rawPoll) rawPoll = '[]'
+      setWinsJson(rawPoll)
       try {
         if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-          document.documentElement.setAttribute('data-clevos-debug-wins', str(got.length))
+          document.documentElement.setAttribute('data-clevos-debug-wins', str(rawPoll.length))
         }
       } catch (e2) {}
       if (
