@@ -90,10 +90,12 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **7** | Starter apps + bootstrap | `done` |
 | **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder stub remains |
 | **9** | Branded lean image (optional) | `not started` |
-| **10** | SI fleet mesh (IRC default, cache) | `documented` — **next implement** |
+| **10** | SI fleet mesh (IRC default, cache) | `in progress` — local Ergo + 2-node same-host mesh OK; LAN/fleet blocked on 2nd node / creds |
 | **D** | Android desktop/TV | `documented` |
 | **W** | Windows shell / Explorer replace | `investigate done` — pursue W3→W1 |
 | **11** | Native components / Notepad dual-ship | `done` |
+| **12** | Shell hook + unified FS + live reload | `done` (desktop in-window reload landed; renderer text gap noted) |
+| **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS package needs decision |
 
 ---
 
@@ -229,9 +231,9 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] [`scripts/run-clevos-local.sh`](scripts/run-clevos-local.sh) serves `:8090`
 - [x] ClevOS desktop launcher → home URL
 - [x] VM host tooling: `scripts/vm/` (setup-host, create-smoke-vm, guest-smoke-c); Ubuntu 24.04.5.1 desktop ISO in `~/VMs/iso`
-- [ ] Profile C smoke in KVM guest (`scripts/vm/create-smoke-vm.sh` → `guest-smoke-c.sh`)
+- [x] Profile C smoke in KVM guest — sudo-free QEMU/KVM live session, Firefox kiosk → clevos-five: home, Finder, Settings, dock hide/restore, maximize OK; theme iframe desync found + fixed ([`docs/VM_USER_KVM.md`](docs/VM_USER_KVM.md))
 - [ ] VirtualBox / netinst guest (deferred Phase 9)
-- [ ] Measure idle RSS in VM
+- [ ] Measure idle RSS in VM — live-session number recorded (2.09 GiB used, Firefox ≈ 527 MiB); installed-guest idle still open
 
 ### Exit criteria
 
@@ -249,7 +251,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] [`scripts/install.sh --profile=web`](scripts/install.sh) clevos-branded
 - [x] Draft park catalog [`catalog/clevos-home.json`](catalog/clevos-home.json) + [`docs/CLEVOS_APP_PARK.md`](docs/CLEVOS_APP_PARK.md)
 - [ ] Real apt/HTTP package publish
-- [ ] Live DNS for clevos.app (ops)
+- [ ] Live DNS for clevos.app (ops) — **blocked on owner**: registered 2026-12-05 at Namecheap w/ Vercel NS, not in `clevertrees-projects` ([park notes](docs/CLEVOS_APP_PARK.md))
 
 ### Exit criteria
 
@@ -311,7 +313,9 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
 - [ ] **AI inference cache** store + HTTP (stub armed via `RELAY_INFERENCE_CACHE=1`)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
-- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config
+- [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
+- [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
+- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config (needs 2nd machine/VM with gateway)
 - [ ] Wire Chat / SI tips to prefer local mesh history + cache when present
 - [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
 
@@ -362,7 +366,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Finder hybrid scaffold (CS chrome + virtualized list CE)
 - [x] Host preset remote hook env template + install Profile C/B notes
 - [x] Desktop tip-host: BFS module load + `clevos-desktop-watch.sh` restart loop
-- [ ] In-window module-map invalidate without process restart
+- [x] In-window module-map invalidate without process restart (`relay-client-desktop --live`, `TipBundle`/`TipReloader`, last-good on error)
 
 ### Exit criteria
 
@@ -387,8 +391,8 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Desktop Kubo **default on** (`relay-client-desktop`); Settings toggles
 - [x] Install.sh notes for IPFS + GitFS
 - [x] `install-ipfs.sh` + `enable-ipfs-lan.sh` + GitFS package notes
-- [ ] Production GitFS package in OS image
-- [ ] LAN remote announce wired to fleet mesh peers (Kubo swarm)
+- [ ] Production GitFS package in OS image — no Ubuntu pkg; PyPI gitfs broken on py3.14; options in [GIT_DESKTOP](docs/GIT_DESKTOP.md) (decision needed)
+- [x] LAN remote announce wired to fleet mesh peers (Kubo swarm): mDNS + static peering (`ipfs-mesh-peers.sh`) and automatic multiaddr exchange over `#relay` ([`scripts/ipfs-mesh-irc.py`](scripts/ipfs-mesh-irc.py))
 
 ### Exit criteria
 
@@ -457,3 +461,5 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **10** wiring — gateway IRC aliases + inference_cache stub; enable-fleet-mesh aligned |
 | 2026-12-05 | Prod deploy clevos-five; preset-hook env; desktop-watch; IPFS/GitFS install helpers |
 | 2026-12-05 | VM test default → KVM/libvirt (VirtualBox 7.2.6 secondary for OVA); `scripts/vm/*`; ISO downloaded |
+| 2026-12-05 | Sudo-free QEMU/KVM path + QMP driver; Profile C smoke passed in guest; theme iframe sync fix |
+| 2026-12-05 | Phase 10 local Ergo + 2-node same-host mesh; Phase 12 desktop in-window live reload; Phase 13 IPFS multiaddr exchange over IRC; clevos.app RDAP check |

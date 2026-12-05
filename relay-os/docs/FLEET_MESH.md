@@ -57,6 +57,41 @@ flowchart LR
 - Shipping a custom IRCd in CleverScript
 - Making Profile C browser-only installs run a full mesh daemon without opt-in (web profile stays lean; **server** profiles default-on)
 
+## Local Ergo (no sudo, no fleet secrets)
+
+A single box (or a LAN hub) runs its own Ergo IRCd; the gateway's existing SASL mesh client joins it with a locally-minted account. Fleet/pub1 credentials are **not** needed for this.
+
+```bash
+scripts/ergo-local.sh install     # Ergo 2.19.1 release (sha256-verified) → ~/.local/opt/ergo; config + db in ~/.local/state/clevos/ergo
+scripts/ergo-local.sh start       # loopback 127.0.0.1:6667 (CLEVOS_ERGO_LAN=1 adds self-signed TLS :6697 on all NICs)
+scripts/ergo-local.sh register    # NickServ account = hostname; writes ~/.config/clevos/irc-mesh.env (0600, never commit)
+scripts/ergo-local.sh unit        # optional: systemd --user service clevos-ergo
+scripts/enable-fleet-mesh.sh      # RELAY_IRC_MESH=1, #relay, 127.0.0.1:6667, TLS off, inference-cache stub
+
+set -a; . ~/.config/clevos/relay.env; . ~/.config/clevos/irc-mesh.env; set +a
+relay-gateway serve --repo <bare-repos-dir> --bind 127.0.0.1:8088
+curl -s http://127.0.0.1:8088/internal/irc/status     # loopback-only: connected, nodes, events
+```
+
+Ubuntu's `ergo` apt package is an unrelated quantum-chemistry program — do not install it; the script pulls `ergochat/ergo` releases.
+
+### Smoke — 2026-12-05 (one host, two gateway nodes)
+
+| Check | Result |
+|-------|--------|
+| Ergo 2.19.1 up on loopback, history on (in-memory, 2048 lines/channel) | OK |
+| Gateway (`e10b429`, release build) SASL → local Ergo, joins `#relay` | OK — `irc_mesh: joined account=paradigm channel=#relay` |
+| Node HELLO / RESYNC posted; CHATHISTORY replays them to a late joiner | OK |
+| Second node (`paradigm-b`, own account) joins; node A lists it in `nodes` | OK — `{"paradigm-b": {"role": "replica", ...}}` |
+| Node B learns node A | Not yet — A's HELLO predates B's join and there are no repos to manifest; B only learns A on A's next HELLO/manifest. Fix idea: answer `RESYNC` with `HELLO`. |
+| Kubo multiaddr exchange over `#relay` (`scripts/ipfs-mesh-irc.py`) | OK — node B reads node A's `IPFS peer=… addrs=…` from history and would dial it |
+
+### Still open (needs a second physical/VM node or fleet creds)
+
+- Real two-machine LAN mesh: point node B's `RELAY_IRC_MESH_ADDR` at node A's Ergo (`CLEVOS_ERGO_LAN=1` → TLS :6697) or federate per-node Ergos. Requires a second box/VM with the gateway installed.
+- Joining the **fleet** Ergo on pub1 needs `RELAY_IRC_ACCOUNT` / `RELAY_IRC_PASSWORD` (or CertFP) issued by fleet ops — not minted locally.
+- mDNS auto-discovery of the Ergo hub (today: static `RELAY_IRC_MESH_ADDR`).
+
 ## Phase hook
 
 See **Phase 10** in [`../PHASES.md`](../PHASES.md).

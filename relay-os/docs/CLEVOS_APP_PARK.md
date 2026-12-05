@@ -26,6 +26,8 @@ cd web && vercel --prod --yes --scope clevertrees-projects
 - Until ownership is transferred or a new domain is chosen, use **https://clevos-five.vercel.app** as the public Profile C URL.
 - Launcher default remains `https://clevos.app/` in docs; override with `RELAY_WEB_URL=https://clevos-five.vercel.app/` until DNS lands.
 
+**Registry check 2026-12-05 (RDAP, `.app` registry):** registered **2026-12-05** (expires 2027-12-05) via **Namecheap**, status `add period` + `client transfer prohibited`, nameservers `ns1/ns2.vercel-dns.com`, registrant redacted. DNS currently **SERVFAIL** (delegated to Vercel DNS but no zone answers). Not present in `clevertrees-projects` domains and not attached to project `clevos`. Ownership is **unconfirmed** — if this registration is yours, it is likely sitting in another Vercel account/team, which also explains `domain_already_exists`.
+
 ### Next ops steps
 
 1. Confirm who owns **clevos.app** (registrar / other Vercel team) and transfer or release.

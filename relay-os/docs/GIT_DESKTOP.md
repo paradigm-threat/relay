@@ -44,8 +44,14 @@ Apply with `init-git-desktop.sh` or copy into a tip.
 | Need | Notes |
 |------|-------|
 | FUSE | `fuse3` / `libfuse` on Ubuntu |
-| GitFS | Install `gitfs` (PyPI/`pip install gitfs` historically) or set `GITFS_BIN` to a compatible FUSE git mount; script falls back to worktree symlinks |
+| GitFS | Set `GITFS_BIN` to a compatible FUSE git mount; script falls back to worktree symlinks |
 | Profile C | No mount required — Finder uses working trees |
+
+**Packaging status (2026-12-05):** no `gitfs` in Ubuntu 26.04 archives; PyPI `gitfs` 0.5.1 (presslabs, 2019) fails to build on Python 3.14 (pins an old `pygit2`/`cffi`). FUSE itself is fine (`/dev/fuse` 0666, `fusermount3` present). Options for the OS image — **decision needed before Phase 9**:
+
+1. **Native read-only GitFS** in Rust (`fuser` + `git2`, both already in the dependency tree style of `relay-client-desktop`): mount `HEAD` + branches read-only; writes go to the working tree. Smallest, matches the native-components rule.
+2. Vendor presslabs gitfs in a pinned Python 3.11 venv — heavy, unmaintained upstream.
+3. No FUSE: keep worktree symlinks (current fallback) and surface git state via libgit2 in Finder.
 
 Finder lists GitFS mount paths when present; otherwise the working tree. Dirty/clean and branch metadata surface as Finder badges (scaffold).
 
