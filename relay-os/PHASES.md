@@ -328,18 +328,19 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
 - [x] Wire enable-fleet-mesh → gateway env names (`RELAY_IRC_MESH`, channel aliases, inference stub)
 - [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
-- [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
+- [x] Channel **mirrors + history** stub (same-host): `GET /api/si-cache/channel-history` (+ mesh-history); multi-machine still open
 - [x] **M1:** seed SI routine cache + `/api/mcp/clevos-os` (classify/lookup/put + OS stubs; confirm-gated destructive stubs) — template id + slots, not exact prompt only
 - [x] **M2:** destructive OS tools **execute** only with `confirm: true` (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) — HIT never silent-executes
-- [x] **M4:** SI routine durable store + `/api/si-cache/*` peer HTTP + LAN lookup + IRC `SI_CACHE WARM`/`INVALIDATE` (`RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS`) — backends on miss still deferred
+- [x] **M4:** SI routine durable store + `/api/si-cache/*` peer HTTP + LAN lookup + IRC `SI_CACHE WARM`/`INVALIDATE` (`RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS`)
 - [x] **M5:** Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted; curated demo first) — [`si-cache/`](si-cache/) + tip/payload; gateway `RELAY_SI_SEED_PATH`
+- [x] **M6:** Built-in backends on miss (local OS planner + optional `RELAY_SI_BACKEND_URL`; auto put; HIT `source: backend`) — no end-user API keys; MCP stubs `os_fs_*` / `os_net_port_owner`
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **blocked** (VirtualBox `clevos-appliance` is NAT-only; user-mode NAT lacks easy peer Ergo reach without host-only/bridged NIC or port forwards — see [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node + SI cache peer HTTP remain the green evidence
 - [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup → mesh history, non-blocking; Clevertree Chat iframe + `clevos-chat-prefer.js`). Settings SI & Fleet chips wired when MCP health verifies; Clevertree `!question` prefers local OS MCP before remote backends.
-- [ ] LAN mDNS / auto peer list (today: static `RELAY_SI_CACHE_PEERS` / `RELAY_MASTER_PEER_LIST`)
+- [x] LAN mDNS peer discovery **stub**: [`scripts/si-cache-mdns-discover.sh`](scripts/si-cache-mdns-discover.sh) (`_clevos-si._tcp` / `--self`); auto-wire into gateway env still open (today also static `RELAY_SI_CACHE_PEERS`)
 
 ### Exit criteria
 
@@ -531,4 +532,5 @@ Default stack above stands unless you override:
 | 2026-12-05 | VB appliance SSH `:2223` banner hang documented (no multi-VM / VB GitFS evidence); Ergo loopback re-up; host `clevos-gitfs` remount smoke OK; KVM guest GitFS/mesh remain prior green |
 | 2026-12-05 | **M4** SI durable store + `/api/si-cache/*` LAN peer HTTP + IRC `SI_CACHE WARM`/`INVALIDATE`; Settings SI & Fleet chips; multi-VM still blocked (VB NAT-only); HOME still **no** |
 | 2026-12-05 | **M5** curated SI demo seed in [`si-cache/`](si-cache/) + tip/`web/si-cache` + payload; gateway loads `RELAY_SI_SEED_PATH` (embed fallback); distro put redacts home/PII; backends still deferred; HOME still **no** |
+| 2026-12-05 | **M6** backends on miss (builtin OS planner → put → HIT `source: backend`); MCP `os_fs_*` / `os_net_port_owner`; mDNS discover + channel-history stubs; HOME still **no** |
 | 2026-12-05 | Phase **14** started — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation + rAF; `@relay/jobs` cooperative API in relay-runtime; VISION/CHAT cross-links |

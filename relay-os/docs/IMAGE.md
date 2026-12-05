@@ -4,6 +4,8 @@
 
 **Still open (2026-12-05):** real Ubuntu Server netinst guest smoke; old-laptop `--firmware` bare-metal run; optional PXE. KVM qcow2 + VirtualBox OVA kiosk path already green. `--firmware` path is wired (`linux-generic` resolves in archive); no spare laptop / server ISO attached this session.
 
+**VirtualBox host-only NIC (2026-12-05):** powered-off `clevos-appliance` now has `nic2=hostonly` (`vboxnet0`) in addition to NAT `nic1` / SSH `:2223`. Intended to unblock LAN Ergo/SI peer reach once the guest boots and `CLEVOS_ERGO_LAN=1` — does **not** by itself fix the NAT SSH banner hang; prefer KVM `:2222` for GitFS smoke.
+
 **VirtualBox SSH blocker (2026-12-05):** imported `clevos-appliance` NAT `127.0.0.1:2223→22` never completes SSH banner exchange (TCP connects, then hangs). Do **not** block Phase 9/10/13 closeout on that path — use KVM `run-appliance.sh` (`ssh -p 2222`) + QMP, or same-host Ergo 2-node for mesh. Prior KVM guest already recorded GitFS + mesh OK in the run table below.
 
 One root script, [`scripts/image/clevos-provision.sh`](../scripts/image/clevos-provision.sh), turns a **stock Ubuntu 26.04** system into the lean clevos appliance (Profile A). Every install path runs the same script:

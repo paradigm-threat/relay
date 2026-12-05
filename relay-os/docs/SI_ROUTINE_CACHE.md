@@ -1,6 +1,6 @@
 # SI routine cache (edge pattern)
 
-**Status:** **M0–M5** — seed/MCP + confirm execute (M2) + local console prefer-cache (M3) + durable store / peer HTTP / LAN lookup + IRC warm (M4) + curated distro seed in OS repo / tip / payload (M5). Built-in backends still deferred.  
+**Status:** **M0–M6** — seed/MCP + confirm execute (M2) + local console prefer-cache (M3) + durable store / peer HTTP / LAN lookup + IRC warm (M4) + curated distro seed (M5) + **built-in backends on miss** (M6; no end-user API keys).  
 **Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
 **Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
 
@@ -106,7 +106,7 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 | 13 | “Leave receiver mode” | `os.mesh.receiver_leave` | — | `os_receiver_leave` | No |
 | 14 | “Are we on the mesh?” / “Fleet status” | `os.mesh.status` | — | `os_mesh_status` | No |
 
-**Out of v0 demo (later):** arbitrary fs delete/move, port owner, full semantic non-OS Q&A, auto distro promotion of user asks.
+**Extended via M6 backends (not in distro seed):** fs delete/move, port owner — classify → miss → builtin planner → put → HIT. Still later: full semantic non-OS Q&A, auto distro promotion of user asks.
 
 ---
 
@@ -120,6 +120,7 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 | **M3 — Console / Chat prefer cache** | Profile C Chat local SI console (`clevos-si-console.js`): classify → lookup before backends; HIT chip; confirm before destructive execute | Repeated ask with different slots still HIT — **local console done**; Settings SI chips wired; Clevertree mesh-history prefer via `si_mesh_history` + `clevos-chat-prefer.js` |
 | **M4 — LAN + backends** | Gateway durable store + `/api/si-cache/*` peer HTTP; lookup `local→lan→distro`; fleet put propagates; IRC `SI_CACHE WARM`/`INVALIDATE` | Peer B HITs after A’s put — **done** (backends on miss still deferred) |
 | **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline — **done** (`si-cache/si_routine_seed.json` + tip/payload; gateway `RELAY_SI_SEED_PATH`) |
+| **M6 — Backends on miss** | Built-in local OS planner (+ optional `RELAY_SI_BACKEND_URL`); auto `si_cache_put` (privacy=local); HIT `source: backend` | Miss on extended OS template → HIT + next ask local HIT — **done** |
 
 **v0 efficiency rule:** ship **M1–M2** before backends or mesh cache. Seed file + MCP is enough to demo “manage my OS.”
 
@@ -139,8 +140,8 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 ## Miss path
 
 1. Try **OS-local knowledge** / **seed catalog** (routines the appliance already implements via MCP).
-2. Else call **built-in backends** shipped / configured by Clevertree — **no end-user API-key setup** for the default path (**proposed**; **deferred past M4 store/LAN** — miss returns `backend: deferred`).
-3. On success: `si_cache_put` (template + slots schema + templatized MCP plan).
+2. Else call **built-in backends** — default **local OS planner** (no network / no user API keys); optional Clevertree/fleet `RELAY_SI_BACKEND_URL` (+ ops token). Opt out: `RELAY_SI_BACKEND=0`.
+3. On success: auto `si_cache_put` (privacy=local; templatized MCP plan) and return HIT `source: backend`.
 4. Promote common entries into the **OS distribution repo** and/or LAN peers so the next machine (or reboot) hits cold-start less often (**M5**; curated only at first).
 
 ---
@@ -177,7 +178,7 @@ Prior SI doc pass left these open. Until product overrides, **implement against 
 |---|----------|------------------------------------------|--------------|
 | 1 | Promotion: LAN-only vs public distro | **LAN + local by default**; distro gets **curated seed only** (demo catalog), not auto user traffic | No |
 | 2 | Confirm-on-HIT for destructive | **Always re-confirm** (`confirm: true`) | No — locked |
-| 3 | Built-in backends set / no user API keys | **No user API keys** hard rule; provider set deferred **past M4** store/LAN (Clevertree-hosted / peers first) | No for M1–M4 store |
+| 3 | Built-in backends set / no user API keys | **No user API keys** hard rule; **M6** local planner default-on; optional hosted URL is ops-only | No |
 | 4 | Classifier owner | **`si_classify` MCP** on local gateway/appliance; Chat/console calls it for **CLI + NL** (not a private tip-only path); console stays **non-blocking** | No |
 | 5 | OS matching | **Strict template ids only** for OS in v0; semantic fallback later for non-OS | No |
 | 6 | Non-OS cache keying | Defer; when needed: **exact hash + optional semantic** | No for OS v0 |
@@ -196,7 +197,7 @@ Nothing above blocks starting **M1**. Revisit #3 and #1 only before **M4/M5**.
 |-------|--------------|-----|
 | Product focus “100% SI” | `VISION.md`, Phase 10 | Runtime store + MCP OS surface |
 | IRC + LAN mesh | Local Ergo + gateway HELLO/RESYNC | Multi-machine / mDNS still open |
-| `inference_cache` | **M5:** durable store + LAN HTTP + IRC warm + distro seed file load (`RELAY_SI_SEED_PATH` / tip / embed); MCP classify/lookup/put | Backends on miss |
+| `inference_cache` | **M6:** durable store + LAN HTTP + IRC warm + distro seed + **backends on miss** (builtin planner / optional hosted URL → put) | Hosted provider expansion |
 | Per-repo Relay MCP | `POST /api/mcp/:repo` | Sibling **`/api/mcp/clevos-os`** shipped (M1) |
 | Chat embed | Phase 8 → clevertree.chat | Local SI console prefers cache (**M3**); Clevertree mesh-history prefer (`clevos.si.prefer` + `si_mesh_history`) |
 | Settings SI & Fleet | Verified MCP health chips | Wired when `/api/mcp/clevos-os?health=1` reachable |

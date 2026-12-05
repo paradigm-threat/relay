@@ -76,3 +76,9 @@ SERIAL=10.0.0.144:5555 ./scripts/ensure_a11y.sh   # quizgate repo; verify only
 ```
 
 **Shell flavor:** not recommended; standalone coexistence with One UI remains correct.
+
+---
+
+## Re-check (2026-12-05T ~19:00Z local)
+
+adb `10.0.0.144:5555` SM-X210 still up. QuizGate a11y still bound. Default HOME still **One UI** (`com.sec.android.app.launcher`). clevos **0.2.0**. **HOME remains no** — no role flip this session.

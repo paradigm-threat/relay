@@ -1,6 +1,6 @@
 # SI OS MCP (manage-my-OS tool surface)
 
-**Status:** **M5 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP + curated distro seed (`relay-os/si-cache/` / tip / payload); MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
+**Status:** **M6 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP + curated distro seed + **built-in backends on miss** (local OS planner; optional hosted URL); MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
 **Scope:** Help the user **manage this OS** — not a general chatbot.  
 **Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
@@ -61,7 +61,7 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | Tool | Args | Returns | Side-effects | Confirm |
 |------|------|---------|--------------|---------|
 | `si_classify` | `ask: string` (CLI-style **or** natural language) | `{ template_id, slots, confidence }` or `{ kind: "non_os" }` | None | No |
-| `si_cache_lookup` | `template_id: string`, `slots?: object`, `schema_version?: string` | `{ status: "HIT"\|"MISS", source?: "local"\|"lan"\|"distro", plan?: ToolPlan }` | None | No |
+| `si_cache_lookup` | `template_id: string`, `slots?: object`, `schema_version?: string` | `{ status: "HIT"\|"MISS", source?: "local"\|"lan"\|"distro"\|"backend", plan?: ToolPlan }` — MISS may call built-in backends then put | None (put is side-effect of backend fill) | No |
 | `si_cache_put` | `template_id`, `slots_schema`, `plan`, `privacy: "local"\|"fleet"\|"distro"` | `{ stored: true, key }` | Writes local (and later LAN/distro) cache | Yes if `privacy != "local"` |
 | `si_cache_stats` | — | counts, last HIT/MISS, armed flag | None | No |
 | `si_mesh_history` | `ask?: string`, `limit?: number` | Recent fleet IRC mesh events (`source: mesh`); prefer before remote Chat backends | None | No |
@@ -93,6 +93,14 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | `os_net_status` | — | iface up/down, IP summary | None | No |
 | `os_wifi_list` | — | SSIDs (**stub** list OK in v0) | None | No |
 | `os_wifi_connect` | `ssid: string`, `confirm: true` | `{ connected\|stubbed }` | Connect attempt | **Yes** |
+| `os_net_port_owner` | `port: string\|number` | `{ stub, port, owner? }` | None (stub) | No |
+
+### Filesystem (M6 stubs — backends may synthesize plans)
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `os_fs_delete` | `path: string`, `confirm: true` | `{ deleted }` | Deletes path | **Yes** |
+| `os_fs_move` | `src`, `dst`, `confirm: true` | `{ moved }` | Moves/renames | **Yes** |
 
 ### Fleet / receiver
 
