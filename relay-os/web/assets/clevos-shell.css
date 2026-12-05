@@ -1,3 +1,35 @@
+/* Default opaque chrome tokens (tip embed may omit tokens.css) */
+:root {
+  --cv-background: #0B1220;
+  --cv-surface: #172233;
+  --cv-surface-raised: #233247;
+  --cv-surface-sunken: #0F172A;
+  --cv-border: #334155;
+  --cv-text: #F1F5F9;
+  --cv-muted: #94A3B8;
+  --cv-accent: #7DD3FC;
+  --cv-on-accent: #082F49;
+  --cv-danger: #FCA5A5;
+  --cv-wallpaper-a: #0F172A;
+  --cv-wallpaper-b: #233247;
+  --cv-taskbar-height: 80px;
+}
+:root[data-theme="light"],
+[data-theme="light"] {
+  --cv-background: #F1F5F9;
+  --cv-surface: #FFFFFF;
+  --cv-surface-raised: #E8F0F6;
+  --cv-surface-sunken: #E2E8F0;
+  --cv-border: #CBD5E1;
+  --cv-text: #0F172A;
+  --cv-muted: #475569;
+  --cv-accent: #0369A1;
+  --cv-on-accent: #FFFFFF;
+  --cv-danger: #B91C1C;
+  --cv-wallpaper-a: #E8F0F6;
+  --cv-wallpaper-b: #CBD5E1;
+}
+
 /* clevos shell chrome — builds on ux-kit tokens.css */
 *,
 *::before,
