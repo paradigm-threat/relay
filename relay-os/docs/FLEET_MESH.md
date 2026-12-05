@@ -1,6 +1,6 @@
 # LAN fleet mesh (IRC-default Relay server)
 
-**Status:** IRC mesh + **M4–M6 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup + curated distro seed + **backends on miss**). mDNS discover stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh); channel-history stub `GET /api/si-cache/channel-history`. Multi-VM Ergo still needs host-only/bridged NIC.  
+**Status:** IRC mesh + **M4–M6 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup + curated distro seed + **backends on miss**). mDNS discover stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh); channel-history stub `GET /api/si-cache/channel-history`. VB host-only Ergo reach **smoked** (`192.168.56.102:6697`); SI peer HTTP still needs LAN bind + M4+ OVA rebuild.  
 **Focus:** **100% SI** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.  
 **SI routine cache (architecture):** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) — Fastly-like edge HIT/MISS with **routine template keys + variable slots**; product language is **SI**, not “AI.”  
 **OS MCP (execution):** [`SI_OS_MCP.md`](SI_OS_MCP.md) — onboard agent and user share the same manage-my-OS tools (no private agent wiring).
@@ -91,9 +91,26 @@ Ubuntu's `ergo` apt package is an unrelated quantum-chemistry program — do not
 ### Still open (needs a second physical/VM node or fleet creds)
 
 - Real two-machine LAN mesh: point node B's `RELAY_IRC_MESH_ADDR` at node A's Ergo (`CLEVOS_ERGO_LAN=1` → TLS :6697) or federate per-node Ergos. Requires a second box/VM with the gateway installed.
-- **2026-12-05 — multi-VM blocked:** VirtualBox `clevos-appliance` was NAT-only; SSH forward `:2223→22` banner hang. **Update same day:** powered-off VM now has **`nic2=hostonly` (`vboxnet0`)** alongside NAT `nic1` — after guest boot + `CLEVOS_ERGO_LAN=1`, host should reach guest Ergo on the host-only net. SSH hang on NAT `:2223` unchanged (use KVM `:2222`). Multi-VM smoke still not green until guest is up and second gateway peers. Same-host Ergo 2-node remains green. SI cache peer HTTP (`RELAY_SI_CACHE_PEERS`) works without multi-VM Ergo.
+- **2026-12-05 — multi-VM / SI peer partial:** VirtualBox `clevos-appliance` **booted** with `nic2=hostonly` (`vboxnet0`). Host-only IP **`192.168.56.102`** after DHCP; **Ergo TLS `:6697` OK** from host; **SSH OK on host-only** (NAT `:2223` still hangs). SI cache peer HTTP still blocked: guest `RELAY_BIND=127.0.0.1:8088` + OVA gateway without M4–M6 `/api/si-cache` routes. Same-host Ergo 2-node remains green.
 - Joining the **fleet** Ergo on pub1 needs `RELAY_IRC_ACCOUNT` / `RELAY_IRC_PASSWORD` (or CertFP) issued by fleet ops — not minted locally.
 - mDNS auto-discovery of the Ergo hub (today: static `RELAY_IRC_MESH_ADDR`). SI cache HTTP peers: stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh) (`--self` / Avahi `_clevos-si._tcp`); gateway still reads static `RELAY_SI_CACHE_PEERS`.
+
+### `RELAY_SI_CACHE_PEERS` example (host ↔ VB guest)
+
+Once the guest ships an M4+ gateway **and** binds a LAN-reachable HTTP listener (not loopback-only):
+
+```bash
+# Guest host-only address from vboxnet0 DHCP (example lease):
+export RELAY_SI_CACHE_PEERS=http://192.168.56.102:8088
+# Optional mDNS stub (prints the same env shape):
+# ./scripts/si-cache-mdns-discover.sh --self 8088
+# ./scripts/si-cache-mdns-discover.sh   # browse _clevos-si._tcp when Avahi is up
+
+curl -sS "$RELAY_SI_CACHE_PEERS/api/si-cache"
+curl -sS "$RELAY_SI_CACHE_PEERS/api/mcp/clevos-os?health=1"
+```
+
+Until then: smoke Ergo on `192.168.56.x:6697`; use SSH tunnel `ssh -L 18088:127.0.0.1:8088 clevos@192.168.56.x` only after the guest binary serves `/api/si-cache`.
 
 ## Phase hook
 

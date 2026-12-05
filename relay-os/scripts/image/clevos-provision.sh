@@ -157,6 +157,21 @@ CLEVOS_IPFS=$IPFS
 CLEVOS_ERGO_LAN=1
 CLEVOS_VERSION=$(cat "$OPT/VERSION" 2>/dev/null || echo unknown)
 EOF
+# Cloud-image netplan often matches only the build-time (KVM) MAC as enp0s2 — VirtualBox
+# NIC names (enp0s3 NAT, enp0s8 host-only, …) stay DOWN with no address. DHCP all en*.
+step "netplan DHCP for all ethernet (VB host-only / multi-NIC)"
+install -d -m 0755 /etc/netplan
+cat > /etc/netplan/99-clevos-dhcp.yaml <<'EOF'
+network:
+  version: 2
+  ethernets:
+    clevos-en:
+      match:
+        name: "en*"
+      dhcp4: true
+EOF
+chmod 600 /etc/netplan/99-clevos-dhcp.yaml
+command -v netplan >/dev/null && netplan generate || true
 
 step "systemd units"
 install -m 0644 "$OPT"/image/systemd/*.service /etc/systemd/system/
