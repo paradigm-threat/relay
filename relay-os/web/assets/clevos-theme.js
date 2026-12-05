@@ -11,17 +11,26 @@
     return 'dark'
   }
 
-  function apply(theme) {
+  function render(theme) {
     root.setAttribute('data-theme', theme)
-    try {
-      localStorage.setItem(KEY, theme)
-    } catch (e) {}
     document.querySelectorAll('[data-theme-label]').forEach(function (el) {
       el.textContent = theme === 'dark' ? 'Light' : 'Dark'
     })
   }
 
+  function apply(theme) {
+    render(theme)
+    try {
+      localStorage.setItem(KEY, theme)
+    } catch (e) {}
+  }
+
   apply(preferred())
+
+  // Shell and same-origin app iframes share one theme: `storage` fires in every other document.
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY && (e.newValue === 'light' || e.newValue === 'dark')) render(e.newValue)
+  })
 
   window.clevosTheme = {
     current: function () {
