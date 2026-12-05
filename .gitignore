@@ -1,0 +1,57 @@
+# clevos tip / desktop repo rules — binaries stay out of git (use IPFS pointers)
+target/
+dist/
+build/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.swp
+*~
+
+# Build / package artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.app
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+
+# Large / binary media (track via assets/*.ipfs.json)
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+*.mp3
+*.wav
+*.flac
+*.zip
+*.tar
+*.gz
+*.7z
+*.iso
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.pdf
+*.wasm
+!assets/**/*.ipfs.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+credentials.json
