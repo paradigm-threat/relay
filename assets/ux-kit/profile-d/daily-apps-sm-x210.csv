@@ -1,11 +1,11 @@
 app,action,expected,package/component,build,Android/One UI,orientation,status,observed,tester/evidence
-QuizGate,Launch from clevos drawer; OEM reversal via Settings if needed,Launch QuizGate; authorized Hard quiz and post-unlock drawer,,,,,NOT TESTED,,
-YT Kids,Launch from clevos drawer; OEM reversal via Settings if needed,Normal app launch,,,,,NOT TESTED,,
-Settings,Launch from clevos drawer; OEM reversal via Settings if needed,Actual Android Settings; Home settings reachable,,,,,NOT TESTED,,
-Play Store,Launch from clevos drawer; OEM reversal via Settings if needed,Normal launch and authentication,,,,,NOT TESTED,,
-Gallery,Launch from clevos drawer; OEM reversal via Settings if needed,Normal gallery and media permissions,,,,,NOT TESTED,,
-Chrome,Launch from clevos drawer; OEM reversal via Settings if needed,Normal browsing / Back / Recents,,,,,NOT TESTED,,
-Samsung Home / Settings,Launch from clevos drawer; OEM reversal via Settings if needed,Settings reversal to One UI Home; OEM Home need not be a launcher activity,,,,,NOT TESTED,,
+QuizGate,Launch from clevos drawer; OEM reversal via Settings if needed,Launch QuizGate; authorized Hard quiz and post-unlock drawer,net.clevertree.quizgate/.QuizActivity,clevos 0.2.0 / QuizGate 1.0,Android 16 One UI 80000,landscape,PASS,Drawer search launched QuizActivity; Hard lock smoke + unlock in PROFILE_D_GATE_EVIDENCE.md,2026-12-05 SM-X210 adb evidence
+YT Kids,Launch from clevos drawer; OEM reversal via Settings if needed,Normal app launch,com.google.android.apps.youtube.kids/.main.MainActivity,clevos 0.2.0,Android 16 One UI 80000,landscape,PASS,Drawer label YT Kids → MainActivity,2026-12-05 SM-X210 adb evidence
+Settings,Launch from clevos drawer; OEM reversal via Settings if needed,Actual Android Settings; Home settings reachable,com.android.settings,clevos 0.2.0,Android 16 One UI 80000,landscape,PASS,Drawer → Settings; chrome Open Android Settings + Change default Home app → One UI Home role UI,2026-12-05 SM-X210 adb evidence
+Play Store,Launch from clevos drawer; OEM reversal via Settings if needed,Normal launch and authentication,com.android.vending/.AssetBrowserActivity,clevos 0.2.0,Android 16 One UI 80000,landscape,PASS,Drawer → Play Store AssetBrowserActivity,2026-12-05 SM-X210 adb evidence
+Gallery,Launch from clevos drawer; OEM reversal via Settings if needed,Normal gallery and media permissions,com.sec.android.gallery3d/...GalleryActivity,clevos 0.2.0,Android 16 One UI 80000,landscape,PASS,Drawer → GalleryActivity,2026-12-05 SM-X210 adb evidence
+Chrome,Launch from clevos drawer; OEM reversal via Settings if needed,Normal browsing / Back / Recents,com.android.chrome (user-disabled enabled=3),clevos 0.2.0,Android 16 One UI 80000,landscape,FAIL,Package installed but user-disabled; Main not startable; drawer No matching apps,2026-12-05 SM-X210 adb evidence
+Samsung Home / Settings,Launch from clevos drawer; OEM reversal via Settings if needed,Settings reversal to One UI Home; OEM Home need not be a launcher activity,com.sec.android.app.launcher (HOME role; not LAUNCHER),clevos 0.2.0,Android 16 One UI 80000,landscape,PASS,Not in LAUNCHER drawer (expected); clevos Settings Change default Home app shows One UI Home; HOME left as OEM,2026-12-05 SM-X210 adb evidence
 ,,,,,,,NOT TESTED,,
 ,,,,,,,NOT TESTED,,
 ,,,,,,,NOT TESTED,,
