@@ -437,6 +437,50 @@ a {
   font-weight: 650;
 }
 
+/* Finder search (Pass B) */
+.cv-finder-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--cv-border);
+  font-size: 12px;
+}
+.cv-finder-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cv-muted, #94a3b8);
+}
+.cv-finder-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1.2;
+  min-width: 120px;
+  max-width: 280px;
+}
+.cv-finder-search input {
+  width: 100%;
+  background: var(--cv-surface-sunken, var(--cv-background));
+  border: 1px solid var(--cv-border);
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  padding: 6px 8px;
+}
+.cv-finder-search input:focus {
+  outline: none;
+  border-color: var(--cv-accent);
+}
+.cv-finder-hint {
+  flex: none;
+  color: var(--cv-muted, #94a3b8);
+  white-space: nowrap;
+}
+
 .cv-menu {
   position: fixed;
   z-index: 10000;

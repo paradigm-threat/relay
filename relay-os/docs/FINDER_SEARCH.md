@@ -1,6 +1,6 @@
 # Finder search & filesystem index
 
-**Status:** Plan / architecture (implementation phased) · Phase **15**  
+**Status:** Pass **B** landed (Profile C index + search UI) · Passes C–E planned · Phase **15**  
 **Related:** [`FINDER.md`](FINDER.md) · [`IPFS.md`](IPFS.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`../PHASES.md`](../PHASES.md)
 
 ## Goals
@@ -170,7 +170,7 @@ See [`FINDER.md`](FINDER.md) · `clevos-associations.js` · Settings Finder clic
 | Pass | Deliverable | Exit (lightweight) |
 |------|-------------|--------------------|
 | **A** | Context menus, click mode, MIME / Open with… | **Done** — open text → Notepad; Settings click mode sticks |
-| **B** | Local index + Finder search box | Query returns indexed Desktop/demo hits &lt; budget |
+| **B** | Local index + Finder search box | **Done** — IndexedDB/`clevos-finder-index.js` + search box; demo places; open via Pass A |
 | **C** | Tombstones + “show deleted” | Deleted name still searchable; retention setting |
 | **D** | `/api/ipfs/hosted` + LAN scope stub | Finder IPFS place lists pins; search can include them |
 | **E** | Host FS bridge + deeper native | Profile C/B same open path against real paths |

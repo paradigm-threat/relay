@@ -112,7 +112,8 @@
         '.row.is-selected:hover{background:color-mix(in srgb, var(--cv-accent,#83d1fa) 36%, transparent)}' +
         '.badge{font-size:10px;text-transform:uppercase;opacity:.75;border:1px solid currentColor;border-radius:4px;padding:0 4px}' +
         '.kind{opacity:.55;font-size:9px;letter-spacing:.04em;width:22px;text-align:center;flex:none;font-weight:650}' +
-        '.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}' +
+        '.sub{margin-left:8px;opacity:.45;font-size:11px}' +
         '.empty{display:flex;align-items:center;justify-content:center;height:100%;min-height:160px;padding:24px;text-align:center;color:var(--cv-muted,#94a3b8);font-size:13px;line-height:1.5}' +
         '</style><div class="vp" tabindex="0"><div class="spacer"></div><div class="win"></div><div class="empty" hidden></div></div>'
       this._viewport = this._root.querySelector('.vp')
@@ -278,6 +279,7 @@
         if (r.ipfs) badges += '<span class="badge" title="ipfs">ipfs</span>'
         var kind = r.kind === 'dir' || r.kind === 'folder' ? 'DIR' : ''
         var sel = i === this._selected ? ' is-selected' : ''
+        var sub = r.subtitle ? '<span class="sub">' + escapeHtml(r.subtitle) + '</span>' : ''
         html +=
           '<div class="row' +
           sel +
@@ -289,6 +291,7 @@
           kind +
           '</span><span class="name">' +
           escapeHtml(r.name || '') +
+          sub +
           '</span>' +
           badges +
           '</div>'

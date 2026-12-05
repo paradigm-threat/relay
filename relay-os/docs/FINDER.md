@@ -1,6 +1,6 @@
 # Finder (clevos)
 
-**Status:** Scaffold + Pass A landed · Phase **15**  
+**Status:** Passes **A** + **B** landed · Phase **15**  
 **Related:** [`FINDER_SEARCH.md`](FINDER_SEARCH.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`SHELL_HOOK.md`](SHELL_HOOK.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`../PHASES.md`](../PHASES.md)
 
 ## North star
@@ -73,7 +73,7 @@ Full search/index plan: [`FINDER_SEARCH.md`](FINDER_SEARCH.md). Phase checklist:
 | Pass | Focus | Depends |
 |------|-------|---------|
 | **A** | Context menus, click mode, MIME / Open with… | Landed (do not regress) |
-| **B** | Local search + on-device index | Pass A open path |
+| **B** | Local search + on-device index | **Landed** — `clevos-finder-index.js` + search box; opens via Pass A |
 | **C** | Search history + deleted / tombstones | Pass B index schema |
 | **D** | Network auto-search; IPFS hosted-list API + browse | Phase 13 IPFS; Pass B query UI |
 | **E** | Deeper native FS (host list APIs, FUSE places, OS file dialogs) | Passes B–D; GitFS / native host |

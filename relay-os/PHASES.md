@@ -491,7 +491,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | Pass | Focus | Status |
 |------|-------|--------|
 | **A** | Context menus, click mode, MIME / Open with… | **landed** — do not fork open paths |
-| **B** | Local search + on-device index | planned |
+| **B** | Local search + on-device index | **landed** (Profile C IndexedDB + search UI; host crawl = Pass E) |
 | **C** | Search history + deleted tombstones | planned |
 | **D** | LAN auto-search; `GET /api/ipfs/hosted` + Finder IPFS place | planned |
 | **E** | Deeper native FS / host bridge / picker | planned |
@@ -500,7 +500,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 - [x] Architecture docs: [`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md); VISION / IPFS / GitFS / park cross-links
 - [x] **Pass A:** associations + context menus + Settings click mode (`feat(finder)` open UX)
-- [ ] **Pass B:** index store + crawler + Finder search UI (reuse list CE + Pass A open)
+- [x] **Pass B:** index store + crawler + Finder search UI (reuse list CE + Pass A open)
 - [ ] **Pass C:** tombstones + “show deleted” + retention setting
 - [ ] **Pass D:** OS/gateway hosted-list API; Finder place; optional LAN query scope
 - [ ] **Pass E:** host FS list/watch bridge; Finder as attach/picker for Notepad/Chat
@@ -508,7 +508,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 ### Exit criteria
 
 - [x] Pass A: open text file → Notepad; click mode persists; Open with… works (shipped; park tip republish may lag)
-- [ ] Pass B: local name search returns indexed hits without full-tree walk per keystroke
+- [x] Pass B: local name search returns indexed hits without full-tree walk per keystroke
 - [ ] Pass C: deleted name still findable via tombstone (retention honored)
 - [ ] Pass D: Finder lists currently hosted IPFS pins via API when Kubo up
 - [ ] Docs stay authoritative as passes land (update this phase + FINDER_SEARCH checklist)
