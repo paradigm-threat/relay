@@ -5,18 +5,27 @@
  */
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
+import { schedule as jobsSchedule } from '@relay/jobs'
 import Status from 'hooks/client/chrome/Status.jsx'
 import Dock from 'hooks/client/chrome/Dock.jsx'
 import Wallpaper from 'hooks/client/chrome/Wallpaper.jsx'
 
-// Park wasm (relay-web-assets) predates `@relay/jobs`. Use host setInterval
-// one-shot until the embed runtime is republished with jobs_module.
-function schedule(fn, ms) {
+// Prefer @relay/jobs; fall back to host setInterval if schedule export is absent
+// (old park wasm / incomplete jobs_module). Static import still requires jobs.
+function scheduleFallback(fn, ms) {
   var id = null
   id = setInterval(() => {
     clearInterval(id)
     fn()
   }, ms)
+}
+
+function schedule(fn, ms) {
+  if (typeof jobsSchedule === 'function') {
+    jobsSchedule(fn, ms)
+    return
+  }
+  scheduleFallback(fn, ms)
 }
 
 var DEFAULT_APPS = [
