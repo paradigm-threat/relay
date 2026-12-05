@@ -34,6 +34,16 @@ fi
 if ! grep -q '^RELAY_IRC_TLS=' "$ENV_FILE" 2>/dev/null; then
   echo 'RELAY_IRC_TLS=0' >>"$ENV_FILE"
 fi
+# M5 distro seed path (appliance payload or local checkout)
+if [[ -f /opt/clevos/si-cache/si_routine_seed.json ]]; then
+  upsert RELAY_INSTALL_ROOT /opt/clevos
+  upsert RELAY_SI_SEED_PATH /opt/clevos/si-cache/si_routine_seed.json
+elif [[ -f "$ROOT/si-cache/si_routine_seed.json" ]]; then
+  upsert RELAY_SI_SEED_PATH "$ROOT/si-cache/si_routine_seed.json"
+fi
+if [[ -d /var/lib/clevos ]] && ! grep -q '^RELAY_SI_CACHE_PATH=' "$ENV_FILE" 2>/dev/null; then
+  echo 'RELAY_SI_CACHE_PATH=/var/lib/clevos/si-routine-cache.json' >>"$ENV_FILE"
+fi
 
 cat <<EOF
 Updated mesh defaults → $ENV_FILE
@@ -45,9 +55,10 @@ Gateway reads:
   RELAY_IRC_ACCOUNT + RELAY_IRC_PASSWORD (set separately / irc-mesh.env)
   RELAY_INFERENCE_CACHE / RELAY_SI_CACHE (fleet arm + LAN SI store)
   RELAY_SI_CACHE_PEERS (optional comma HTTP bases for peer HIT)
+  RELAY_SI_SEED_PATH (M5 distro seed; else embed /opt/clevos/si-cache/…)
 
 Source before gateway:
   set -a; source $ENV_FILE; set +a
 
-Docs: $ROOT/docs/FLEET_MESH.md · $ROOT/docs/SI_ROUTINE_CACHE.md
+Docs: $ROOT/docs/FLEET_MESH.md · $ROOT/docs/SI_ROUTINE_CACHE.md · $ROOT/si-cache/README.md
 EOF

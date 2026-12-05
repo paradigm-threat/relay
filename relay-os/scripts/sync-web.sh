@@ -9,6 +9,7 @@ mkdir -p \
   "$WEB/hooks/client" \
   "$WEB/assets" \
   "$WEB/si-chat" \
+  "$WEB/si-cache" \
   "$WEB/finder" \
   "$WEB/settings" \
   "$WEB/apps"
@@ -49,6 +50,16 @@ else
   cp "$ROOT/tips/clevos-notepad/hooks/client/get.jsx" "$WEB/notepad/hooks/client/get.jsx"
 fi
 # Keep WASM + CE in web/assets (build: native/clevos-notepad/build-wasm.sh)
+
+# SI routine seed (M5) — tip copy preferred; fall back to repo-canonical si-cache/
+if [[ -f "$ROOT/tips/clevos-home/si-cache/si_routine_seed.json" ]]; then
+  cp "$ROOT/tips/clevos-home/si-cache/si_routine_seed.json" "$WEB/si-cache/si_routine_seed.json"
+elif [[ -f "$ROOT/si-cache/si_routine_seed.json" ]]; then
+  cp "$ROOT/si-cache/si_routine_seed.json" "$WEB/si-cache/si_routine_seed.json"
+fi
+if [[ -f "$ROOT/si-cache/README.md" ]]; then
+  cp "$ROOT/si-cache/README.md" "$WEB/si-cache/README.md"
+fi
 
 if [[ ! -f "$WEB/assets/clevos-shell.css" ]]; then
   echo "warn: missing web/assets/clevos-shell.css" >&2

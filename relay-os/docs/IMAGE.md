@@ -42,7 +42,7 @@ Needs `/dev/kvm` rw, `qemu-system-x86_64`, `qemu-img`, `xorriso`; VirtualBox onl
 
 ```bash
 cd relay-os
-scripts/image/build-payload.sh [--build]   # dist/clevos-payload.tar.gz (gateway + gitfs + notepad + scripts + web/)
+scripts/image/build-payload.sh [--build]   # dist/clevos-payload.tar.gz (gateway + gitfs + notepad + scripts + web/ + si-cache/)
 scripts/image/build-appliance.sh           # dist/clevos-appliance-<ver>.qcow2 (~5-10 min)
 scripts/image/run-appliance.sh             # smoke boot: overlay disk, ssh -p 2222 clevos@127.0.0.1
 CLEVOS_VM_DIR=~/VMs/clevos-appliance scripts/vm/qmp.py shot /tmp/kiosk.png

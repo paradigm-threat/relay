@@ -1,6 +1,6 @@
 # SI routine cache (edge pattern)
 
-**Status:** **M0–M4** — seed/MCP + confirm execute (M2) + local console prefer-cache (M3) + durable store / peer HTTP / LAN lookup + IRC warm (M4). Built-in backends still deferred; M5 = distro promotion.  
+**Status:** **M0–M5** — seed/MCP + confirm execute (M2) + local console prefer-cache (M3) + durable store / peer HTTP / LAN lookup + IRC warm (M4) + curated distro seed in OS repo / tip / payload (M5). Built-in backends still deferred.  
 **Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
 **Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
 
@@ -119,7 +119,7 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 | **M2 — Destructive execute + confirm** | Shutdown / restart / pkg install **execute** only with `confirm: true` (simulated unless `RELAY_OS_MCP_REAL_EXEC=1`) | HIT never silent-executes destructive tools — **done** in gateway |
 | **M3 — Console / Chat prefer cache** | Profile C Chat local SI console (`clevos-si-console.js`): classify → lookup before backends; HIT chip; confirm before destructive execute | Repeated ask with different slots still HIT — **local console done**; Settings SI chips wired; Clevertree mesh-history prefer still open |
 | **M4 — LAN + backends** | Gateway durable store + `/api/si-cache/*` peer HTTP; lookup `local→lan→distro`; fleet put propagates; IRC `SI_CACHE WARM`/`INVALIDATE` | Peer B HITs after A’s put — **done** (backends on miss still deferred) |
-| **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline |
+| **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline — **done** (`si-cache/si_routine_seed.json` + tip/payload; gateway `RELAY_SI_SEED_PATH`) |
 
 **v0 efficiency rule:** ship **M1–M2** before backends or mesh cache. Seed file + MCP is enough to demo “manage my OS.”
 
@@ -151,7 +151,7 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 |-------|------|
 | **Gateway SI cache** | Durable disk + LAN peer HTTP (`RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS`) |
 | **OS MCP** | Sole execution / classify / lookup API — [`SI_OS_MCP.md`](SI_OS_MCP.md) |
-| **OS distribution repo** | Ships OS files **and** curated / aggregated cached SI requests for common routines |
+| **OS distribution repo** | Ships OS files **and** curated demo SI seed — [`../si-cache/`](../si-cache/) (M5; privacy-redacted) |
 | **Fleet IRC mesh** | Discovery, history continuity, `SI_CACHE WARM` / `INVALIDATE` ([`FLEET_MESH.md`](FLEET_MESH.md)) |
 | **Chat / SI UI** | Consumer; Settings → **SI & Fleet** shows truthful connection / cache capability |
 
@@ -196,13 +196,14 @@ Nothing above blocks starting **M1**. Revisit #3 and #1 only before **M4/M5**.
 |-------|--------------|-----|
 | Product focus “100% SI” | `VISION.md`, Phase 10 | Runtime store + MCP OS surface |
 | IRC + LAN mesh | Local Ergo + gateway HELLO/RESYNC | Multi-machine / mDNS still open |
-| `inference_cache` | **M4:** durable store + LAN HTTP + IRC warm; MCP classify/lookup/put; env `RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS` | Backends on miss; M5 distro promotion |
+| `inference_cache` | **M5:** durable store + LAN HTTP + IRC warm + distro seed file load (`RELAY_SI_SEED_PATH` / tip / embed); MCP classify/lookup/put | Backends on miss |
 | Per-repo Relay MCP | `POST /api/mcp/:repo` | Sibling **`/api/mcp/clevos-os`** shipped (M1) |
 | Chat embed | Phase 8 → clevertree.chat | Local SI console prefers cache (**M3**); Clevertree mesh-history prefer still open |
 | Settings SI & Fleet | Verified MCP health chips | Wired when `/api/mcp/clevos-os?health=1` reachable |
-| Distro / GitFS / IPFS | Phase 13 | No SI cache objects in OS distribution repo yet (**M5**) |
+| Distro / GitFS / IPFS | Phase 13 + **M5** SI seed | Curated [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) in tip/payload |
 
-**M1 done:** seed catalog, `si_*` + stub `os_*` MCP tools, confirm gate, HIT/MISS response shape.
+**M1 done:** seed catalog, `si_*` + stub `os_*` MCP tools, confirm gate, HIT/MISS response shape.  
+**M5 done:** OS-repo seed + tip/`web/si-cache` + payload `/opt/clevos/si-cache`; gateway loads file on start (embed fallback); `privacy: distro` puts redact home paths / PII; empty persist still HITs seed.
 
 ---
 

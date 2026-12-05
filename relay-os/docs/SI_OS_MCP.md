@@ -1,6 +1,6 @@
 # SI OS MCP (manage-my-OS tool surface)
 
-**Status:** **M4 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP; MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
+**Status:** **M5 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP + curated distro seed (`relay-os/si-cache/` / tip / payload); MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
 **Scope:** Help the user **manage this OS** — not a general chatbot.  
 **Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
@@ -34,7 +34,7 @@ Local gateway / appliance hosts a dedicated Streamable HTTP MCP server (same JSO
 | `POST` | `/api/mcp/clevos-os` | JSON-RPC: `initialize`, `tools/list`, `tools/call`, `ping` |
 | `DELETE` | `/api/mcp/clevos-os` | Stateless session teardown (HTTP 204) |
 
-**Implementation:** `relay-gateway` — `src/handlers/mcp_os.rs` + seed `src/si_routine_seed.json`. Smoke: `node scripts/validate-clevos-os-mcp.mjs`.
+**Implementation:** `relay-gateway` — `src/handlers/mcp_os.rs` + seed load (`RELAY_SI_SEED_PATH` → install-root / `/opt/clevos/si-cache/si_routine_seed.json` → embed `src/si_routine_seed.json`). Canonical catalog: `relay-os/si-cache/si_routine_seed.json`. Smoke: `node scripts/validate-clevos-os-mcp.mjs`.
 
 **v0 binding:** prefer loopback (`127.0.0.1`); same host binding as the gateway HTTP listener. Auth: session token / local peer trust (**proposed** for later — M1 is open like other local MCP demos).
 

@@ -45,6 +45,15 @@ cp -a "$ROOT/scripts/image/." "$P/image/"
 mkdir -p "$P/web"
 tar cf - -C "$ROOT/web" --exclude='.env*' --exclude=.vercel --exclude=vercel.json . | tar xf - -C "$P/web"
 
+# SI routine seed (M5) — install-root path for gateway RELAY_SI_SEED_PATH
+mkdir -p "$P/si-cache"
+if [[ -f "$ROOT/si-cache/si_routine_seed.json" ]]; then
+  cp -a "$ROOT/si-cache/si_routine_seed.json" "$P/si-cache/"
+  [[ -f $ROOT/si-cache/README.md ]] && cp -a "$ROOT/si-cache/README.md" "$P/si-cache/"
+elif [[ -f "$P/web/si-cache/si_routine_seed.json" ]]; then
+  cp -a "$P/web/si-cache/si_routine_seed.json" "$P/si-cache/"
+fi
+
 GW_REV="$(git -C "$RELAY/relay-gateway" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 OS_REV="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 git -C "$ROOT" diff --quiet HEAD -- scripts web 2>/dev/null || OS_REV+="-dirty"
