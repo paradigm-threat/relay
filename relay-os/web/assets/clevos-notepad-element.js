@@ -102,6 +102,8 @@
       this._root = this.attachShadow({ mode: 'open' })
       this._core = null
       this._engine = '…'
+      this._fileName = ''
+      this._onMessage = this._onMessage.bind(this)
     }
 
     connectedCallback() {
@@ -109,7 +111,7 @@
         '<style>' +
         css +
         '</style>' +
-        '<div class="bar"><h1>Notepad</h1><div class="actions">' +
+        '<div class="bar"><h1 data-title>Notepad</h1><div class="actions">' +
         '<button type="button" data-act="undo">Undo</button>' +
         '<button type="button" data-act="redo">Redo</button>' +
         '<button type="button" data-act="clear">Clear</button>' +
@@ -122,6 +124,7 @@
       this._ta = this._root.querySelector('textarea')
       this._status = this._root.querySelector('[data-status]')
       this._engineEl = this._root.querySelector('[data-engine]')
+      this._titleEl = this._root.querySelector('[data-title]')
       this._root.querySelector('.actions').addEventListener('click', (e) => {
         var btn = e.target.closest('[data-act]')
         if (!btn || !this._core) return
@@ -142,17 +145,106 @@
         this._core.setText(this._ta.value)
         this._status.textContent = this._core.statusLine()
       })
+      window.addEventListener('message', this._onMessage)
 
       createCore().then((core) => {
         this._core = core
         this._engine = core.constructor && core.constructor.name === 'NotepadWasm' ? 'WASM' : 'JS'
         this._engineEl.textContent = this._engine + ' core'
-        try {
-          var saved = localStorage.getItem('clevos-notepad-draft')
-          if (saved) core.setText(saved)
-        } catch (e) {}
+        var opened = this._loadFromQuery()
+        if (!opened) {
+          try {
+            var saved = localStorage.getItem('clevos-notepad-draft')
+            if (saved) core.setText(saved)
+          } catch (e) {}
+        }
         this._syncFromCore()
       })
+    }
+
+    disconnectedCallback() {
+      window.removeEventListener('message', this._onMessage)
+    }
+
+    /**
+     * Finder / WM open hook:
+     * - ?ticket=… → sessionStorage clevos.notepad.ticket.<id>
+     * - ?path=&name= → placeholder text when no ticket
+     * - postMessage { type:'clevos:open-file', name, path, text, mime }
+     */
+    openFile(payload) {
+      if (!payload) return
+      var text = payload.text
+      if (text == null) {
+        text =
+          '# ' +
+          (payload.name || 'untitled.txt') +
+          '\n\nOpened from Finder.\nPath: ' +
+          (payload.path || '') +
+          '\n'
+      }
+      this._fileName = payload.name || ''
+      if (this._titleEl) {
+        this._titleEl.textContent = this._fileName ? 'Notepad — ' + this._fileName : 'Notepad'
+      }
+      if (!this._core) {
+        this._pendingOpen = { name: this._fileName, path: payload.path, text: text }
+        return
+      }
+      this._core.setText(text)
+      this._core.markSaved()
+      this._syncFromCore()
+    }
+
+    _onMessage(ev) {
+      var data = ev && ev.data
+      if (!data || data.type !== 'clevos:open-file') return
+      this.openFile(data)
+    }
+
+    _loadFromQuery() {
+      try {
+        var q = new URLSearchParams(location.search)
+        var ticket = q.get('ticket')
+        if (ticket && window.clevosAssoc && window.clevosAssoc.consumeOpenTicket) {
+          var payload = window.clevosAssoc.consumeOpenTicket(ticket)
+          if (payload) {
+            this.openFile(payload)
+            return true
+          }
+        }
+        if (ticket) {
+          try {
+            var raw = sessionStorage.getItem('clevos.notepad.ticket.' + ticket)
+            if (raw) {
+              sessionStorage.removeItem('clevos.notepad.ticket.' + ticket)
+              this.openFile(JSON.parse(raw))
+              return true
+            }
+          } catch (e) {}
+        }
+        var name = q.get('name')
+        var path = q.get('path')
+        if (name || path) {
+          this.openFile({
+            name: name || 'untitled.txt',
+            path: path || '',
+            text:
+              '# ' +
+              (name || 'untitled.txt') +
+              '\n\nOpened from Finder (query stub).\nPath: ' +
+              (path || '') +
+              '\n',
+          })
+          return true
+        }
+      } catch (e) {}
+      if (this._pendingOpen) {
+        this.openFile(this._pendingOpen)
+        this._pendingOpen = null
+        return true
+      }
+      return false
     }
 
     _syncFromCore() {

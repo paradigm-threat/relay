@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-associations.js" defer></script>
     <script src="/assets/clevos-settings.js" defer></script>
     <script src="/assets/clevos-fallback.js" defer></script>
   </head>
@@ -58,6 +59,27 @@
       <label style="display: block; margin-bottom: 8px">
         <input type="checkbox" data-ipfs-remote checked /> Remote / LAN share
       </label>
+
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">Finder</h2>
+      <p class="cv-muted">
+        Open files with a single click (touch / tablet) or double-click (desktop / mouse).
+        Unset defaults follow coarse pointer / touch.
+      </p>
+      <fieldset style="border: 0; padding: 0; margin: 0 0 12px">
+        <legend class="cv-muted" style="padding: 0; margin-bottom: 8px">Click to open</legend>
+        <label style="display: block; margin-bottom: 8px">
+          <input type="radio" name="finder-click" value="single" data-finder-click />
+          Single-click open
+        </label>
+        <label style="display: block; margin-bottom: 8px">
+          <input type="radio" name="finder-click" value="double" data-finder-click />
+          Double-click open
+        </label>
+      </fieldset>
+      <p class="cv-muted" style="font-size: 0.9em; margin-bottom: 8px">
+        Default app for plain text (<code>text/plain</code>, <code>.txt</code>):
+      </p>
+      <p id="assoc-text-plain" class="cv-muted" style="margin-top: 0">Notepad</p>
 
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">Live CleverScript</h2>
       <p class="cv-muted">Poll tip modules on localhost for immediate reload after edits.</p>

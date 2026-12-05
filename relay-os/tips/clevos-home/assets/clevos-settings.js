@@ -8,6 +8,7 @@
     local: 'clevos.ipfs.local',
     remote: 'clevos.ipfs.remote',
     live: 'clevos.live',
+    clickMode: 'clevos.finder.clickMode',
   }
 
   function read(key, defaultOn) {
@@ -148,12 +149,41 @@
       })
   }
 
+  function bindFinderPrefs(root) {
+    root = root || document
+    var radios = root.querySelectorAll('[data-finder-click]')
+    if (!radios.length) return
+    var mode =
+      global.clevosAssoc && typeof global.clevosAssoc.getClickMode === 'function'
+        ? global.clevosAssoc.getClickMode()
+        : 'double'
+    radios.forEach(function (r) {
+      r.checked = r.value === mode
+      r.addEventListener('change', function () {
+        if (!r.checked) return
+        if (global.clevosAssoc && global.clevosAssoc.setClickMode) {
+          global.clevosAssoc.setClickMode(r.value)
+        } else {
+          try {
+            localStorage.setItem(KEYS.clickMode, r.value)
+          } catch (e) {}
+        }
+      })
+    })
+    var assocEl = root.querySelector('#assoc-text-plain')
+    if (assocEl && global.clevosAssoc) {
+      var def = global.clevosAssoc.defaultHandlerFor('text/plain', 'note.txt')
+      assocEl.textContent = def ? def.title + ' (' + def.id + ')' : 'None'
+    }
+  }
+
   global.clevosSettings = {
     keys: KEYS,
     getIpfsPrefs: getIpfsPrefs,
     setIpfsPrefs: setIpfsPrefs,
     bindForm: bindForm,
     bindSiFleet: bindSiFleet,
+    bindFinderPrefs: bindFinderPrefs,
     mcpBase: mcpBase,
   }
 
@@ -161,6 +191,7 @@
     document.addEventListener('DOMContentLoaded', function () {
       bindForm(document)
       bindSiFleet(document)
+      bindFinderPrefs(document)
     })
   }
 })(typeof window !== 'undefined' ? window : globalThis)

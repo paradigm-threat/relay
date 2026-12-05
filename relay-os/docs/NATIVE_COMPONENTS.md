@@ -31,7 +31,9 @@ Do **not** implement full text editors or video pipelines in CleverScript.
 | Git status badge | Host/`libgit2` or GitFS metadata → props on list rows |
 | IPFS badge | `.ipfs.json` pointers → CID resolve via local IPFS |
 
-Contract: [`SHELL_HOOK.md`](SHELL_HOOK.md) · stub UI [`../tips/clevos-stubs/finder/`](../tips/clevos-stubs/finder/) · CE [`../web/assets/clevos-finder-list-element.js`](../web/assets/clevos-finder-list-element.js).
+Contract: [`SHELL_HOOK.md`](SHELL_HOOK.md) · stub UI [`../tips/clevos-stubs/finder/`](../tips/clevos-stubs/finder/) · CE [`../tips/clevos-home/assets/clevos-finder-list-element.js`](../tips/clevos-home/assets/clevos-finder-list-element.js) (synced → `web/assets/`).
+
+**Finder open / associations (skeleton):** `clevos-associations.js` — click mode (`clevos.finder.clickMode`), MIME defaults (`text/plain` → Notepad), Open with… chooser. Notepad open hook: WM `/notepad/?ticket=` + `sessionStorage` ticket, or `postMessage` `{ type: 'clevos:open-file', name, path, text }`.
 
 ## Notepad dual-ship
 

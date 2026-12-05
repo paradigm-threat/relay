@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-associations.js" defer></script>
     <script src="/assets/clevos-finder-list-element.js" defer></script>
     <script src="/assets/clevos-fallback.js" defer></script>
   </head>
@@ -35,7 +36,7 @@
         <div>
           <h1 class="cv-window-title">Finder</h1>
           <p class="cv-muted" style="margin: 0">
-            CS chrome · native virtualized list · git / IPFS badges
+            Open · associations · git / IPFS badges
           </p>
         </div>
       </div>
@@ -50,45 +51,333 @@
           overflow: hidden;
         "
       >
-        <aside style="background: var(--cv-surface-sunken); padding: 16px">
+        <aside style="background: var(--cv-surface-sunken); padding: 16px" id="places">
           <p class="cv-muted" style="margin: 0 0 8px; font-size: 12px">PLACES</p>
-          <div data-place="desktop">Desktop (git)</div>
-          <div data-place="shell">Shell tip</div>
-          <div data-place="overlay">Shell overlay</div>
-          <div data-place="gitfs">GitFS mount</div>
+          <button type="button" class="cv-place is-active" data-place="desktop">Desktop (git)</button>
+          <button type="button" class="cv-place" data-place="shell">Shell tip</button>
+          <button type="button" class="cv-place" data-place="overlay">Shell overlay</button>
+          <button type="button" class="cv-place" data-place="gitfs">GitFS mount</button>
+          <button type="button" class="cv-place" data-place="empty">Empty demo</button>
         </aside>
         <div style="padding: 0; display: flex; flex-direction: column; min-height: 280px">
           <div
             class="cv-muted"
-            style="padding: 8px 12px; border-bottom: 1px solid var(--cv-border); font-size: 12px"
-            id="path-bar"
+            style="
+              padding: 8px 12px;
+              border-bottom: 1px solid var(--cv-border);
+              font-size: 12px;
+              display: flex;
+              justify-content: space-between;
+              gap: 8px;
+            "
           >
-            ~/Desktop
+            <span id="path-bar">~/Desktop</span>
+            <span id="click-hint"></span>
           </div>
           <clevos-finder-list id="file-list" style="flex: 1"></clevos-finder-list>
         </div>
       </div>
       <p class="cv-muted" style="margin-top: 12px; font-size: 12px">
-        Demo rows only in the browser. OS host supplies real directory listings + GitFS paths.
-        Binaries appear as <code>*.ipfs.json</code> pointers.
+        Demo rows in the browser. Text files open Notepad via WM (ticket + postMessage hook).
+        Click mode lives in Settings → Finder. Binaries appear as <code>*.ipfs.json</code> pointers.
       </p>
       <p style="margin-top: 16px">
         <a class="cv-btn cv-btn-primary" href="/">Back to home</a>
       </p>
     </div>
+
+    <div id="ctx-menu" class="cv-menu" hidden role="menu"></div>
+
+    <div id="open-with" class="cv-dialog-backdrop" hidden>
+      <div class="cv-dialog" role="dialog" aria-labelledby="ow-title">
+        <h2 id="ow-title" class="cv-dialog-title">Open with…</h2>
+        <p class="cv-muted" id="ow-file" style="margin: 0 0 12px"></p>
+        <div id="ow-list" class="cv-dialog-list"></div>
+        <label class="cv-dialog-check">
+          <input type="checkbox" id="ow-always" /> Always use this app for this type
+        </label>
+        <div class="cv-dialog-actions">
+          <button type="button" class="cv-btn" id="ow-cancel">Cancel</button>
+          <button type="button" class="cv-btn cv-btn-primary" id="ow-ok">Open</button>
+        </div>
+      </div>
+    </div>
+
     <script>
       document.addEventListener('DOMContentLoaded', function () {
         var list = document.getElementById('file-list')
-        var demo = []
-        for (var i = 0; i < 200; i++) {
-          demo.push({
-            name: i === 0 ? 'REPO_RULES.md' : i === 1 ? 'clip.mp4.ipfs.json' : 'note-' + i + '.txt',
-            kind: 'file',
-            git: i % 17 === 0 ? 'M' : i % 41 === 0 ? '?' : '',
-            ipfs: i === 1 || i % 53 === 0,
+        var pathBar = document.getElementById('path-bar')
+        var clickHint = document.getElementById('click-hint')
+        var ctx = document.getElementById('ctx-menu')
+        var ow = document.getElementById('open-with')
+        var owList = document.getElementById('ow-list')
+        var owFile = document.getElementById('ow-file')
+        var owAlways = document.getElementById('ow-always')
+        var owOk = document.getElementById('ow-ok')
+        var owCancel = document.getElementById('ow-cancel')
+        var place = 'desktop'
+        var ctxRow = null
+        var owRow = null
+        var owHandlers = []
+        var owSelected = 0
+
+        var PATHS = {
+          desktop: '~/Desktop',
+          shell: '~/clevos-home',
+          overlay: '~/.clevos/shell',
+          gitfs: '/mnt/gitfs',
+          empty: '~/Empty',
+        }
+
+        function demoRows(placeId) {
+          if (placeId === 'empty') return []
+          var rows = [
+            { name: 'Notes', kind: 'dir' },
+            { name: 'REPO_RULES.md', kind: 'file', git: 'M', mime: 'text/plain' },
+            { name: 'readme.txt', kind: 'file', mime: 'text/plain' },
+            { name: 'clip.mp4.ipfs.json', kind: 'file', ipfs: true },
+          ]
+          for (var i = 0; i < 40; i++) {
+            rows.push({
+              name: 'note-' + i + '.txt',
+              kind: 'file',
+              mime: 'text/plain',
+              git: i % 17 === 0 ? 'M' : i % 41 === 0 ? '?' : '',
+              ipfs: i % 53 === 0,
+            })
+          }
+          return rows
+        }
+
+        function syncClickMode() {
+          var mode =
+            window.clevosAssoc && window.clevosAssoc.getClickMode
+              ? window.clevosAssoc.getClickMode()
+              : 'double'
+          if (list && list.setClickMode) list.setClickMode(mode)
+          if (clickHint) {
+            clickHint.textContent =
+              mode === 'single' ? 'Single-click opens' : 'Double-click opens'
+          }
+        }
+
+        function loadPlace(id) {
+          place = id
+          if (pathBar) pathBar.textContent = PATHS[id] || '~'
+          document.querySelectorAll('#places .cv-place').forEach(function (btn) {
+            btn.classList.toggle('is-active', btn.getAttribute('data-place') === id)
+          })
+          if (list) {
+            list.rows = demoRows(id)
+            list.selectedIndex = -1
+          }
+        }
+
+        function hideCtx() {
+          if (ctx) ctx.hidden = true
+        }
+
+        function showCtx(x, y, row) {
+          if (!ctx || !row) return
+          ctxRow = row
+          var isDir = row.kind === 'dir' || row.kind === 'folder'
+          var items = [
+            { id: 'open', label: isDir ? 'Open' : 'Open' },
+            { id: 'open-with', label: 'Open with…', disabled: isDir },
+            { id: 'sep' },
+            { id: 'copy-path', label: 'Copy path' },
+            { id: 'get-info', label: 'Get Info' },
+          ]
+          ctx.innerHTML = items
+            .map(function (it) {
+              if (it.id === 'sep') return '<div class="cv-menu-sep" role="separator"></div>'
+              return (
+                '<button type="button" class="cv-menu-item" role="menuitem" data-act="' +
+                it.id +
+                '"' +
+                (it.disabled ? ' disabled' : '') +
+                '>' +
+                it.label +
+                '</button>'
+              )
+            })
+            .join('')
+          ctx.hidden = false
+          var pad = 8
+          var w = ctx.offsetWidth || 180
+          var h = ctx.offsetHeight || 160
+          var left = Math.min(x, window.innerWidth - w - pad)
+          var top = Math.min(y, window.innerHeight - h - pad)
+          ctx.style.left = Math.max(pad, left) + 'px'
+          ctx.style.top = Math.max(pad, top) + 'px'
+        }
+
+        function openRow(row) {
+          if (!row || !window.clevosAssoc) return
+          if (row.kind === 'dir' || row.kind === 'folder') {
+            if (pathBar) pathBar.textContent = (PATHS[place] || '~') + '/' + row.name
+            // Demo: drill into empty Notes folder
+            if (list) {
+              list.rows = []
+              list.selectedIndex = -1
+            }
+            return
+          }
+          var mime = window.clevosAssoc.guessMime(row)
+          var handlers = window.clevosAssoc.handlersFor(mime, row.name)
+          if (!handlers.length) {
+            alert('No app registered for ' + mime)
+            return
+          }
+          if (handlers.length === 1) {
+            window.clevosAssoc.openWithHandler(handlers[0], row, {
+              path: (PATHS[place] || '~') + '/' + row.name,
+            })
+            return
+          }
+          var def = window.clevosAssoc.defaultHandlerFor(mime, row.name)
+          if (def && !row._forceChooser) {
+            window.clevosAssoc.openWithHandler(def, row, {
+              path: (PATHS[place] || '~') + '/' + row.name,
+            })
+            return
+          }
+          showOpenWith(row, handlers)
+        }
+
+        function showOpenWith(row, handlers) {
+          owRow = row
+          owHandlers = handlers || []
+          owSelected = 0
+          var def =
+            window.clevosAssoc && window.clevosAssoc.defaultHandlerFor
+              ? window.clevosAssoc.defaultHandlerFor(
+                  window.clevosAssoc.guessMime(row),
+                  row.name
+                )
+              : null
+          if (def) {
+            for (var i = 0; i < owHandlers.length; i++) {
+              if (owHandlers[i].id === def.id) {
+                owSelected = i
+                break
+              }
+            }
+          }
+          owFile.textContent = row.name
+          owAlways.checked = false
+          renderOwList()
+          ow.hidden = false
+        }
+
+        function renderOwList() {
+          owList.innerHTML = owHandlers
+            .map(function (h, i) {
+              return (
+                '<button type="button" class="cv-dialog-choice' +
+                (i === owSelected ? ' is-selected' : '') +
+                '" data-i="' +
+                i +
+                '">' +
+                (h.icon
+                  ? '<img src="' + h.icon + '" alt="" width="28" height="28" />'
+                  : '') +
+                '<span><strong>' +
+                h.title +
+                '</strong>' +
+                (h.stub ? '<small>Stub</small>' : '') +
+                '</span></button>'
+              )
+            })
+            .join('')
+        }
+
+        function hideOpenWith() {
+          ow.hidden = true
+          owRow = null
+        }
+
+        function confirmOpenWith() {
+          if (!owRow || !owHandlers[owSelected] || !window.clevosAssoc) return
+          var handler = owHandlers[owSelected]
+          var mime = window.clevosAssoc.guessMime(owRow)
+          if (owAlways.checked) window.clevosAssoc.setDefaultHandler(mime, handler.id)
+          window.clevosAssoc.openWithHandler(handler, owRow, {
+            path: (PATHS[place] || '~') + '/' + owRow.name,
+          })
+          hideOpenWith()
+        }
+
+        document.getElementById('places').addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-place]')
+          if (!btn) return
+          loadPlace(btn.getAttribute('data-place'))
+        })
+
+        if (list) {
+          list.addEventListener('clevos-activate', function (e) {
+            openRow(e.detail && e.detail.row)
+          })
+          list.addEventListener('clevos-contextmenu', function (e) {
+            var d = e.detail || {}
+            showCtx(d.clientX, d.clientY, d.row)
           })
         }
-        if (list) list.rows = demo
+
+        ctx.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-act]')
+          if (!btn || btn.disabled) return
+          var act = btn.getAttribute('data-act')
+          var row = ctxRow
+          hideCtx()
+          if (!row) return
+          if (act === 'open') openRow(row)
+          if (act === 'open-with') {
+            var mime = window.clevosAssoc.guessMime(row)
+            showOpenWith(row, window.clevosAssoc.handlersFor(mime, row.name))
+          }
+          if (act === 'copy-path') {
+            var p = (PATHS[place] || '~') + '/' + row.name
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(p).catch(function () {})
+            }
+          }
+          if (act === 'get-info') {
+            alert(
+              row.name +
+                '\nKind: ' +
+                (row.kind || 'file') +
+                '\nMIME: ' +
+                (window.clevosAssoc ? window.clevosAssoc.guessMime(row) : '?')
+            )
+          }
+        })
+
+        owList.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-i]')
+          if (!btn) return
+          owSelected = parseInt(btn.getAttribute('data-i'), 10)
+          renderOwList()
+        })
+        owOk.addEventListener('click', confirmOpenWith)
+        owCancel.addEventListener('click', hideOpenWith)
+        ow.addEventListener('click', function (e) {
+          if (e.target === ow) hideOpenWith()
+        })
+
+        document.addEventListener('pointerdown', function (e) {
+          if (ctx && !ctx.hidden && !ctx.contains(e.target)) hideCtx()
+        })
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            hideCtx()
+            hideOpenWith()
+          }
+        })
+        window.addEventListener('clevos:finder-prefs', syncClickMode)
+
+        syncClickMode()
+        loadPlace('desktop')
       })
     </script>
   </body>

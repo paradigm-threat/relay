@@ -415,6 +415,136 @@ a {
   border-color: var(--cv-accent);
 }
 
+/* Finder places + context menu + Open with… */
+.cv-place {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  margin: 0 0 2px;
+}
+.cv-place:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.cv-place.is-active {
+  background: color-mix(in srgb, var(--cv-accent) 22%, transparent);
+  font-weight: 650;
+}
+
+.cv-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 180px;
+  padding: 6px;
+  margin: 0;
+  background: var(--cv-surface-raised, var(--cv-surface));
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius-md, 8px);
+  box-shadow: 0 12px 32px color-mix(in srgb, #000 35%, transparent);
+}
+.cv-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cv-menu-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cv-accent) 22%, transparent);
+}
+.cv-menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cv-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--cv-border);
+}
+
+.cv-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: color-mix(in srgb, #000 45%, transparent);
+}
+.cv-dialog-backdrop[hidden] {
+  display: none !important;
+}
+.cv-dialog {
+  width: min(420px, 100%);
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius-md, 8px);
+  padding: 20px;
+  box-shadow: 0 16px 40px color-mix(in srgb, #000 40%, transparent);
+}
+.cv-dialog-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.cv-dialog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  max-height: 240px;
+  overflow: auto;
+}
+.cv-dialog-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: var(--cv-surface-sunken, var(--cv-background));
+  border: 1px solid var(--cv-border);
+  color: inherit;
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cv-dialog-choice img {
+  border-radius: 22%;
+}
+.cv-dialog-choice small {
+  display: block;
+  color: var(--cv-muted, #94a3b8);
+  font-size: 12px;
+}
+.cv-dialog-choice.is-selected {
+  border-color: var(--cv-accent);
+  background: color-mix(in srgb, var(--cv-accent) 18%, transparent);
+}
+.cv-dialog-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.cv-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
