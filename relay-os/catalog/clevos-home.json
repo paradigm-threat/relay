@@ -1,12 +1,18 @@
 {
   "schema": "relay.catalog-repo.v1",
   "repo": "clevos-home",
-  "description": "clevos — CleverScript OS home (icon launcher)",
+  "description": "clevos \u2014 CleverScript OS home (icon launcher).",
   "tier": "primary",
   "forge_url": "https://gitlab.com/clevertree/clevos-home.git",
+  "relay_root_commit": "da3338b2947fce42cc5fb4beb0d60acc9c968423",
   "publish_branch": "main",
-  "domains": ["clevos.app", "www.clevos.app"],
-  "production_url": "https://clevos-five.vercel.app",
+  "publish_origin": "pub1.relaygateway.net",
+  "signing_keys_source": "repo",
+  "domains": [
+    "clevos.relaygateway.net"
+  ],
   "clientHook": "hooks/client/get.jsx",
-  "notes": "Draft catalog. Vercel project clevos is live at production_url. Attach clevos.app when domain ownership is available. Tip sources: relay-os/tips/clevos-home."
+  "production_url": "https://clevos.relaygateway.net",
+  "vercel_mirror_url": "https://clevos-five.vercel.app",
+  "notes": "Mirror of relay-master catalog/repos/clevos-home.json (merged 1221f02) plus local-only production_url/vercel_mirror_url/notes. Node vhost https://clevos-home.pub1.relaygateway.net/ needs no domains[] entry. Apex clevos.app deferred until DNS ownership. Tip: relay-os/tips/clevos-home (git subtree split -> GitLab)."
 }
