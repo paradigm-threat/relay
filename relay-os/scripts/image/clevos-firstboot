@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# clevos appliance first boot (clevos-firstboot.service, root): give this clone its own identity.
+# Hostname clevos-<id> (= IRC mesh account + Ergo server name), ssh host keys, Ergo db, IPFS peer id.
+set -euo pipefail
+OPT=/opt/clevos
+STATE=/var/lib/clevos
+. /etc/clevos/appliance.env
+
+if [[ "$(hostname -s)" == clevos || "$(hostname -s)" == ubuntu || "$(hostname -s)" == localhost ]]; then
+  NAME="clevos-$(cut -c1-6 /etc/machine-id)"
+  hostnamectl set-hostname "$NAME"
+  sed -i '/^127\.0\.1\.1/d' /etc/hosts
+  echo "127.0.1.1 $NAME" >> /etc/hosts
+fi
+
+ls /etc/ssh/ssh_host_*_key >/dev/null 2>&1 || ssh-keygen -A
+
+mkdir -p "$STATE"
+chown clevos:clevos "$STATE"
+runuser -u clevos -- env ERGO_HOME="$OPT/ergo" CLEVOS_ERGO_STATE="$STATE/ergo" \
+  CLEVOS_ERGO_LAN="${CLEVOS_ERGO_LAN:-1}" "$OPT/scripts/ergo-local.sh" conf
+
+if [[ ${CLEVOS_IPFS:-1} == 1 && ! -f $STATE/ipfs/config ]] && command -v ipfs >/dev/null; then
+  runuser -u clevos -- env IPFS_PATH="$STATE/ipfs" ipfs init --profile lowpower >/dev/null
+fi
+
+touch "$STATE/.firstboot-done"
+echo "clevos first boot done: $(hostname -s)"

@@ -1,0 +1,17 @@
+[Unit]
+Description=clevos mesh account (NickServ account = hostname on the local Ergo)
+ConditionPathExists=!/var/lib/clevos/irc-mesh.env
+Requires=clevos-ergo.service
+After=clevos-ergo.service
+Before=relay-gateway.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=clevos
+Environment=ERGO_HOME=/opt/clevos/ergo CLEVOS_ERGO_STATE=/var/lib/clevos/ergo RELAY_IRC_ENV_FILE=/var/lib/clevos/irc-mesh.env
+ExecStartPre=/bin/bash -c 'for i in $$(seq 40); do (exec 3<>/dev/tcp/127.0.0.1/6667) 2>/dev/null && exit 0; sleep 0.25; done; exit 1'
+ExecStart=/opt/clevos/scripts/ergo-local.sh register
+
+[Install]
+WantedBy=multi-user.target

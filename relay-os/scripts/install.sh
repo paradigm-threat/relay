@@ -113,11 +113,19 @@ EOF
     ;;
   os)
     cat <<EOF
-Profile A — Whole OS
+Profile A — Whole OS (appliance — docs/IMAGE.md)
 
-1. Ubuntu netinst (see docs/VIRTUALBOX.md).
-2. Lean session (COSMIC or niri/labwc+waybar).
-3. Enable Relay server stack (same IRC + fleet mesh defaults as --profile=gateway).
+Prebuilt: KVM qcow2 / VirtualBox OVA from $ROOT/scripts/image/build-appliance.sh + export-ova.sh.
+Netinst / existing Ubuntu 26.04 server (one script, same result as the image):
+  sudo $ROOT/scripts/image/clevos-provision.sh --payload <clevos-payload.tar.gz|URL> [--firmware]
+  (payload: $ROOT/scripts/image/build-payload.sh; serve: scripts/image/publish.sh --serve)
+
+It installs:
+1. Lean session: tty1 autologin → Weston kiosk-shell → Firefox on the local tip host (:8090).
+2. Relay server stack: relay-gateway + Ergo IRC mesh on by default (as --profile=gateway).
+3. Kubo IPFS (lowpower) + clevos-gitfs; per-clone identity minted on first boot.
+
+Manual steps if you are not using the appliance:
 4. Git desktop + GitFS:
      $ROOT/scripts/init-git-desktop.sh
      $ROOT/scripts/ensure-shell-overlay.sh

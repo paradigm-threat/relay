@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Phase 10 — local Ergo IRCd for the fleet mesh (no sudo). Loopback plaintext :6667 by default.
-# Usage: scripts/ergo-local.sh {install|start|stop|status|register|unit}
+# Usage: scripts/ergo-local.sh {install|fetch|conf|start|stop|status|register|unit}
 #   install   download + verify Ergo release into ~/.local/opt/ergo, write config, initdb
+#   fetch     download only; conf = write config + initdb (appliance: fetch at build, conf at first boot)
 #   start     run in background (pidfile); `run` = foreground
 #   register  create this node's SASL account; writes ~/.config/clevos/irc-mesh.env (0600)
 #   unit      install + enable a systemd --user unit (clevos-ergo.service)
@@ -58,6 +59,7 @@ PY
 }
 
 running() { [[ -f $PIDFILE ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+listening() { (exec 3<>/dev/tcp/127.0.0.1/6667) 2>/dev/null; }
 
 start() {
   running && { echo "ergo already running (pid $(cat "$PIDFILE"))"; return; }
@@ -72,7 +74,7 @@ start() {
 }
 
 register() {
-  running || start
+  listening || running || start
   if [[ -f $MESH_ENV ]] && grep -q '^RELAY_IRC_PASSWORD=' "$MESH_ENV"; then
     echo "already registered: $MESH_ENV"
     return
@@ -129,6 +131,8 @@ EOF
 
 case "${1:-}" in
   install) fetch; write_conf; "$OPT/ergo" --version ;;
+  fetch) fetch; "$OPT/ergo" --version ;;
+  conf) write_conf ;;
   run) exec "$OPT/ergo" run --conf "$CONF" ;;
   start) start ;;
   stop) running && kill "$(cat "$PIDFILE")" && rm -f "$PIDFILE" && echo stopped || echo "not running" ;;

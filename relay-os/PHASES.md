@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat wired; Phase **W** investigation complete; Phase **13** GitFS (native Rust) + IPFS landed — OS-image mount smoke left; Phase **10** local mesh green, LAN/fleet blocked on 2nd machine / creds. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat wired; Phase **W** investigation complete; Phase **13** GitFS (native Rust) + IPFS landed — OS-image mount smoke left; Phase **10** local mesh green, LAN/fleet blocked on 2nd machine / creds; Phase **9** appliance image (qcow2 + OVA + netinst provision) boots to the kiosk with IRC mesh on. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -93,7 +93,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **6** | Visible clevos shell (Profile C) | `done` |
 | **7** | Starter apps + bootstrap | `done` |
 | **8** | App roadmap (Chat / SI, catalog icons) | `done` (Chat); Finder stub remains |
-| **9** | Branded lean image (optional) | `not started` |
+| **9** | Branded lean image (optional) | `in progress` — `scripts/image/`: one provision script for qcow2 / OVA / netinst; KVM + VirtualBox OVA boot to the Weston kiosk; gateway + Ergo mesh + IPFS + GitFS on first boot; old-laptop + real server-ISO netinst left |
 | **10** | SI fleet mesh (IRC default, cache) | `in progress` — local Ergo + 2-node same-host mesh OK (both nodes learn each other via RESYNC→HELLO); LAN/fleet blocked on 2nd node / creds |
 | **D** | Android desktop/TV | `standalone live` · HOME blocked on transition gate |
 | **W** | Windows shell / Explorer replace | `investigate done` — pursue W3→W1 |
@@ -238,7 +238,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Profile C smoke in KVM guest — sudo-free QEMU/KVM live session, Firefox kiosk → clevos-five: home, Finder, Settings, dock hide/restore, maximize OK; theme iframe desync found + fixed ([`docs/VM_USER_KVM.md`](docs/VM_USER_KVM.md))
 - [x] Profile C smoke in **installed** libvirt guest — `create-smoke-vm.sh --autoinstall` (unattended 24.04.5 desktop → GDM autologin → Firefox kiosk clevos-five); Finder / Settings / theme / maximize / dock restore pass ([`docs/VIRTUALBOX.md`](docs/VIRTUALBOX.md#runs))
 - [x] VirtualBox guest — `scripts/vm/import-to-virtualbox.sh` copies the installed KVM guest → `clevos-smoke-vb`; boots to the Profile C kiosk (VBoxVGA; VMSVGA freezes on this KVM-backed host)
-- [ ] Netinst guest (deferred Phase 9)
+- [ ] Netinst guest (Phase 9 — `clevos-provision.sh` path exists; server-ISO guest not run yet)
 - [ ] User click-test in virt-manager / VirtualBox ([checklist](docs/USER_TEST_CHECKLIST.md))
 - [x] Measure idle RSS in VM — live session 2.09 GiB used (Firefox ≈ 527 MiB); installed guest (GNOME Wayland + Firefox kiosk) **1.6 GiB used** of 6 GiB (Firefox 475 MiB, gnome-shell 390 MiB)
 
@@ -291,11 +291,18 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ### Steps
 
-- [ ] Immutable or installer image / OVA defaulting to chosen session + Relay services
-- [ ] Keep **netinst + bootstrap** path as first-class (not ISO-only)
-- [ ] Same Linux ABI; Flatpak/Chrome/Cursor installable
-- [ ] Document minimum hardware from measured budgets
-- [ ] Publish artifacts for another PC (HTTP + optional PXE later)
+**Doc:** [`docs/IMAGE.md`](docs/IMAGE.md) · scripts: [`scripts/image/`](scripts/image)
+
+- [x] Installer image / OVA defaulting to chosen session + Relay services — `build-appliance.sh` (Ubuntu 26.04 minimal cloud image + cloud-init, QEMU/KVM, no sudo) → compressed qcow2; `export-ova.sh` → VirtualBox OVA. Session: tty1 autologin → Weston kiosk-shell → Firefox on local tip host `:8090`
+- [x] Keep **netinst + bootstrap** path as first-class — the image build runs the same `clevos-provision.sh` a fresh Ubuntu Server 26.04 / existing box runs (`curl …/clevos-provision.sh | sudo bash -s -- --payload …`)
+- [x] Same Linux ABI; Flatpak/Chrome/Cursor installable (stock Ubuntu 26.04 userland; Firefox from Mozilla deb, no snap)
+- [x] Per-clone identity: `--seal` + `clevos-firstboot.service` (hostname `clevos-<id>`, ssh keys, Ergo db, IPFS peer id)
+- [x] Server defaults on: `relay-gateway` (IRC mesh on), `clevos-ergo` (loopback + LAN TLS :6697), mesh account minted on first boot, `clevos-ipfs`, `clevos-gitfs`
+- [x] Document minimum hardware from measured budgets (2 cores / 2 GiB / 8 GiB; idle 1.0 GiB used with kiosk)
+- [x] Publish artifacts for another PC over HTTP — `publish.sh --serve` (SHA256SUMS + index + netinst one-liner)
+- [x] Image boots to the lean session on KVM **and** the OVA on VirtualBox 7.2.6 (initramfs forced — cloud images boot initrd-less and panicked on VB SATA)
+- [ ] Old-laptop test box (`--firmware`) + real server-ISO / netboot install run
+- [ ] Optional PXE
 
 ### Exit criteria
 
@@ -402,7 +409,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Install.sh notes for IPFS + GitFS
 - [x] `install-ipfs.sh` + `enable-ipfs-lan.sh` + GitFS package notes
 - [x] GitFS decision: native read-only Rust mount [`native/clevos-gitfs`](native/clevos-gitfs) (`fuser` + `git2`, 1.2 MiB, `HEAD/` · `branches/` · `tags/`, subdir scoping); `install-native-gitfs.sh`; `gitfs-mount.sh` prefers it; host mount smoke OK
-- [ ] Ship `clevos-gitfs` in the OS image (Phase 9)
+- [x] Ship `clevos-gitfs` in the OS image (Phase 9 appliance: `/usr/local/bin/clevos-gitfs` + fuse3; mount smoke OK in the KVM guest)
 - [x] LAN remote announce wired to fleet mesh peers (Kubo swarm): mDNS + static peering (`ipfs-mesh-peers.sh`) and automatic multiaddr exchange over `#relay` ([`scripts/ipfs-mesh-irc.py`](scripts/ipfs-mesh-irc.py))
 
 ### Exit criteria
@@ -477,3 +484,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Libvirt `--autoinstall` smoke VM (installed guest, zero clicks) green; installed-guest idle RSS; `ipfs-mesh-peers.sh` static peering + mDNS |
 | 2026-12-05 | Gateway RESYNC→HELLO (late joiner learns peers); native read-only `clevos-gitfs` (GitFS decision); desktop renders clevos-home (CS-subset tip + theme, style module, painter fixes); VirtualBox copy of smoke guest; `USER_TEST_CHECKLIST.md` |
 | 2026-12-05 | Product: one clevos app (Chat = SI surface / optional flavor); Profile D Android scaffold; `?surface=chat` fullscreen |
+| 2026-12-05 | Phase **9** started — `scripts/image/` appliance build (cloud image + cloud-init, no sudo) → qcow2 + OVA; shared `clevos-provision.sh` for netinst/existing boxes; Weston kiosk (cage 0.2.1 aborts on Firefox 161); first-boot identity + Ergo mesh account; KVM smoke + VirtualBox OVA boot green ([`docs/IMAGE.md`](docs/IMAGE.md)) |

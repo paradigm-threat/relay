@@ -1,0 +1,11 @@
+[Unit]
+Description=clevos Ergo IRCd (fleet mesh hub: loopback :6667, LAN TLS :6697)
+After=network.target clevos-firstboot.service
+
+[Service]
+User=clevos
+ExecStart=/opt/clevos/ergo/ergo run --conf /var/lib/clevos/ergo/ircd.yaml
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

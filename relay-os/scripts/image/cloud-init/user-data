@@ -1,0 +1,29 @@
+#cloud-config
+# clevos appliance image build (rendered by build-appliance.sh). Runs clevos-provision.sh --seal
+# from the payload on the CIDATA seed, mirrors the log to the serial console, then powers off.
+hostname: clevos
+manage_etc_hosts: false
+users: []
+package_update: false
+runcmd:
+  - - bash
+    - -c
+    - |
+      # serial-getty hangs up ttyS0 (EIO for writers), so log to a file and mirror it with tail.
+      systemctl stop serial-getty@ttyS0.service || true
+      LOG=/var/log/clevos-provision.log
+      mkdir -p /mnt/cidata /root/clevos
+      mount -o ro LABEL=CIDATA /mnt/cidata
+      tar xzmf /mnt/cidata/clevos-payload.tar.gz -C /root/clevos
+      /root/clevos/clevos-payload/image/clevos-provision.sh --payload /root/clevos/clevos-payload --seal @PROVISION_ARGS@ \
+        > "$LOG" 2>&1 < /dev/null &
+      PID=$!
+      tail --pid=$PID -n +1 -F "$LOG" > /dev/ttyS0 2>/dev/null &
+      wait $PID
+      RC=$?
+      sleep 2
+      for i in 1 2 3; do echo "CLEVOS_PROVISION_EXIT=$RC" > /dev/ttyS0 && break; sleep 1; done
+      umount /mnt/cidata
+      rm -rf /root/clevos
+      sync
+  - [systemctl, poweroff]

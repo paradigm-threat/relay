@@ -1,0 +1,13 @@
+[Unit]
+Description=clevos IPFS (Kubo, lowpower profile; LAN mDNS on)
+After=network-online.target clevos-firstboot.service
+Wants=network-online.target
+
+[Service]
+User=clevos
+Environment=IPFS_PATH=/var/lib/clevos/ipfs
+ExecStart=/usr/local/bin/ipfs daemon --enable-gc
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

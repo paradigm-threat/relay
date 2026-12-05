@@ -1,0 +1,30 @@
+#!/bin/sh
+# clevos kiosk session: Weston kiosk-shell running Firefox fullscreen on the local tip host.
+# Started from tty1 autologin (~/.bash_profile); returns to the shell when disabled or crash-looping.
+# Start page: CLEVOS_URL in /etc/clevos/kiosk.env. Skip once: touch /run/clevos-nokiosk (as root).
+# cage 0.2.1 (wlroots 0.19) aborts on Firefox 161's first xdg_surface, hence Weston.
+CLEVOS_URL=http://127.0.0.1:8090/
+CLEVOS_KIOSK=1
+[ -f /etc/clevos/kiosk.env ] && . /etc/clevos/kiosk.env
+if [ "$CLEVOS_KIOSK" = 0 ] || [ -e /run/clevos-nokiosk ]; then
+  echo "clevos kiosk disabled (CLEVOS_KIOSK=0 or /run/clevos-nokiosk)"
+  exit 0
+fi
+
+case "$CLEVOS_URL" in
+  http://127.0.0.1:*|http://localhost:*)
+    i=0
+    while [ $i -lt 30 ] && ! curl -fsS -o /dev/null "$CLEVOS_URL"; do i=$((i + 1)); sleep 0.5; done ;;
+esac
+
+export MOZ_ENABLE_WAYLAND=1 MOZ_CRASHREPORTER_DISABLE=1
+LOG="${XDG_RUNTIME_DIR:-/tmp}/clevos-kiosk.log"
+fails=0
+while [ $fails -lt 5 ]; do
+  start=$(date +%s)
+  weston --shell=kiosk --idle-time=0 -- firefox --kiosk "$CLEVOS_URL" >"$LOG" 2>&1
+  if [ $(($(date +%s) - start)) -lt 15 ]; then fails=$((fails + 1)); else fails=0; fi
+  sleep $((fails * 2 + 1))
+done
+echo "clevos kiosk exited 5 times in a row; log: $LOG — dropping to a shell (restart: clevos-kiosk)"
+tail -20 "$LOG"

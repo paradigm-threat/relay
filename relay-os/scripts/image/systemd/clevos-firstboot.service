@@ -1,0 +1,13 @@
+[Unit]
+Description=clevos first boot (per-clone hostname, ssh keys, mesh + IPFS identity)
+ConditionPathExists=!/var/lib/clevos/.firstboot-done
+After=local-fs.target systemd-machine-id-commit.service
+Before=ssh.service clevos-ergo.service clevos-ipfs.service relay-gateway.service getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/clevos/image/clevos-firstboot
+
+[Install]
+WantedBy=multi-user.target

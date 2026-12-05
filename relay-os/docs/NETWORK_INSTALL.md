@@ -26,6 +26,20 @@ curl -fsSL https://<HOST>/clevos/install.sh | bash -s -- --profile=web
 ./scripts/run-clevos-local.sh
 ```
 
+## Profile A — appliance image + netinst (Phase 9)
+
+One script provisions every Profile A path — prebuilt qcow2/OVA, Ubuntu Server 26.04 netinst, or an existing box:
+
+```bash
+# build host
+scripts/image/build-payload.sh && scripts/image/publish.sh --serve
+# target (fresh Ubuntu Server 26.04 minimal)
+curl -fsSL http://<build-host>:8099/clevos-provision.sh | sudo bash -s -- \
+  --payload http://<build-host>:8099/clevos-payload.tar.gz --firmware
+```
+
+Details, image build, OVA export, minimum hardware: [`IMAGE.md`](IMAGE.md).
+
 ## Profile D note
 
 Documented intent only: Android desktop/TV launcher mimicking common shell apps (drawer, settings, tip + Android app loading) under the **clevos** brand / clevos.app family. See [`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md).

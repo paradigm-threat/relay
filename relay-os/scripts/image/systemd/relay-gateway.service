@@ -1,0 +1,17 @@
+[Unit]
+Description=Relay gateway (IRC fleet mesh on by default)
+After=network-online.target clevos-ergo.service clevos-mesh-register.service
+Wants=network-online.target clevos-ergo.service
+
+[Service]
+User=clevos
+WorkingDirectory=/var/lib/clevos
+EnvironmentFile=/etc/clevos/relay.env
+EnvironmentFile=-/var/lib/clevos/irc-mesh.env
+Environment=RELAY_REPO_PATH=/var/lib/clevos/repos RELAY_BIND=127.0.0.1:8088
+ExecStart=/usr/local/bin/relay-gateway serve
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

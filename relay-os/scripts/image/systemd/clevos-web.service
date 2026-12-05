@@ -1,0 +1,11 @@
+[Unit]
+Description=clevos local tip host (Profile C shell on :8090)
+After=network.target
+
+[Service]
+User=clevos
+ExecStart=/usr/bin/python3 -m http.server 8090 --bind 127.0.0.1 --directory /opt/clevos/web
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
