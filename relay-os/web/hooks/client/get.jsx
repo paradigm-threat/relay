@@ -83,10 +83,14 @@ function pad2(n) {
   return '' + n
 }
 
-// CleverScript has no `new`; Date.from() getters are UTC on every host.
+// Date.now() traps the browser WASM runtime (std::time is unimplemented on
+// wasm32-unknown-unknown), so the clock only renders when the host supplies one.
 function clockNow() {
-  var d = Date.from(Date.now())
-  return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ' UTC'
+  var host = globalThis.clevosClock
+  if (typeof host === 'function') {
+    return str(host())
+  }
+  return ''
 }
 
 export default function ClevosShell() {
