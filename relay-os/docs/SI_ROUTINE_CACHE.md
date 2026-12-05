@@ -1,10 +1,10 @@
 # SI routine cache (edge pattern)
 
-**Status:** Architecture / product plan — runtime store + HTTP still stub (`RELAY_INFERENCE_CACHE=1` in `relay-gateway`).  
+**Status:** **M0 docs** + **M1** seed cache + `/api/mcp/clevos-os` in `relay-gateway` (in-process store). LAN persist / backends = M4.  
 **Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
 **Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
 
-**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway stub `relay-gateway/src/inference_cache.rs`
+**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway `src/inference_cache.rs` · `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -107,9 +107,9 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 
 | Milestone | Deliverable | Done when |
 |-----------|-------------|-----------|
-| **M0 — Docs** (this pass) | Architecture + MCP catalog + demo list + proposed defaults | Docs merged; Profile D HOME untouched |
-| **M1 — Seed cache + MCP surface** | Local JSON/SQLite seed of demo templates; `/api/mcp/clevos-os` tools for classify/lookup/put + read-only OS stubs | `si_cache_lookup` HIT on seed; user and agent call same tools |
-| **M2 — Destructive stubs + confirm** | Shutdown / restart / pkg install return plans; execute only with `confirm: true` | HIT never silent-executes destructive tools |
+| **M0 — Docs** | Architecture + MCP catalog + demo list + proposed defaults | Docs merged; Profile D HOME untouched |
+| **M1 — Seed cache + MCP surface** | Local JSON seed of demo templates; `/api/mcp/clevos-os` tools for classify/lookup/put + read-only OS stubs + confirm-gated destructive stubs | `si_cache_lookup` HIT on seed; user and agent call same tools |
+| **M2 — Destructive execute + confirm** | Shutdown / restart / pkg install **execute** only with `confirm: true` (M1 already gates / stubs) | HIT never silent-executes destructive tools |
 | **M3 — Console / Chat prefer cache** | Profile C Chat or console path: classify → lookup before any backend | Repeated ask with different slots still HIT; truthful HIT chip when Settings supports it |
 | **M4 — LAN + backends** | Gateway store/HTTP (replace stub); miss → built-in backends; IRC warm/invalidate | Peer B HITs after A’s put; `RELAY_INFERENCE_CACHE` / alias live |
 | **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline |
@@ -189,13 +189,13 @@ Nothing above blocks starting **M1**. Revisit #3 and #1 only before **M4/M5**.
 |-------|--------------|-----|
 | Product focus “100% SI” | `VISION.md`, Phase 10 | Runtime store + MCP OS surface |
 | IRC + LAN mesh | Local Ergo + gateway HELLO/RESYNC | Multi-machine / mDNS still open |
-| `inference_cache` | Gateway stub + env flag | No store, HTTP, template keys, or Chat wiring |
-| Per-repo Relay MCP | `POST /api/mcp/:repo` | Need sibling **`/api/mcp/clevos-os`** for OS tools |
-| Chat embed | Phase 8 → clevertree.chat | Does not yet prefer local/distro cache |
+| `inference_cache` | **M1:** in-process seed + classify/lookup/put; env `RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` | LAN persist + HTTP (M4); Chat wiring (M3) |
+| Per-repo Relay MCP | `POST /api/mcp/:repo` | Sibling **`/api/mcp/clevos-os`** shipped (M1) |
+| Chat embed | Phase 8 → clevertree.chat | Does not yet prefer local/distro cache (**M3**) |
 | Settings SI & Fleet | UX kit / stubs | Cache HIT/MISS chips not wired |
-| Distro / GitFS / IPFS | Phase 13 | No SI cache objects in OS distribution repo yet |
+| Distro / GitFS / IPFS | Phase 13 | No SI cache objects in OS distribution repo yet (**M5**) |
 
-**Greenfield for M1:** seed catalog file, `si_*` + stub `os_*` MCP tools, confirm gate, HIT/MISS response shape.
+**M1 done:** seed catalog, `si_*` + stub `os_*` MCP tools, confirm gate, HIT/MISS response shape.
 
 ---
 

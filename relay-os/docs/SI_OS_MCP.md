@@ -1,9 +1,9 @@
 # SI OS MCP (manage-my-OS tool surface)
 
-**Status:** Architecture / product plan — no runtime yet.  
+**Status:** **M1 runtime** in `relay-gateway` — seed cache + MCP surface live.  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
 **Scope:** Help the user **manage this OS** — not a general chatbot.  
-**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP pattern (sibling) `relay-gateway/docs/RELAY_MCP.md` (Streamable HTTP)
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -20,19 +20,21 @@ Cache HIT/MISS returns a **plan** that names these MCP tools. Execution always g
 
 ---
 
-## Endpoint (**proposed**)
+## Endpoint (**finalized** — M1)
 
 Local gateway / appliance hosts a dedicated Streamable HTTP MCP server (same JSON-RPC shape as per-repo Relay MCP):
 
-| Method | Path (**proposed**) | Purpose |
-|--------|---------------------|---------|
-| `GET` | `/api/mcp/clevos-os?health=1` | Health (`mcpEnabled`, `toolCount`, `cacheArmed`) |
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/api/mcp/clevos-os?health=1` | Health (`mcpEnabled`, `toolCount`, `cacheArmed`, `seedCount`) |
 | `POST` | `/api/mcp/clevos-os` | JSON-RPC: `initialize`, `tools/list`, `tools/call`, `ping` |
 | `DELETE` | `/api/mcp/clevos-os` | Stateless session teardown (HTTP 204) |
 
-**v0 binding:** loopback-only (`127.0.0.1`) unless the operator explicitly opens LAN. Auth: session token / local peer trust (**proposed** — same bar for agent and user).
+**Implementation:** `relay-gateway` — `src/handlers/mcp_os.rs` + seed `src/si_routine_seed.json`. Smoke: `node scripts/validate-clevos-os-mcp.mjs`.
 
-Reuse gateway ideas from `POST /api/mcp/:repo` (`tools/list` schemas, `isError` tool results, `readOnlyHint`). OS tools that mutate state set `readOnlyHint: false` and may require `confirm: true`.
+**v0 binding:** prefer loopback (`127.0.0.1`); same host binding as the gateway HTTP listener. Auth: session token / local peer trust (**proposed** for later — M1 is open like other local MCP demos).
+
+Reuse gateway ideas from `POST /api/mcp/:repo` (`tools/list` schemas, `isError` tool results, `readOnlyHint`). OS tools that mutate state set `readOnlyHint: false` and may require `confirm: true`. Destructive tools in M1 return `confirm_required` / stubbed plans and **do not execute** (M2).
 
 ---
 
