@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>clevos</title>
+    <style>
+      :root {
+        --bg: #020617;
+        --panel: #1e293b;
+        --panel-hover: #334155;
+        --border: #475569;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #0284c7;
+        --sky: #38bdf8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 2.5rem 2rem 1rem;
+      }
+      .eyebrow {
+        color: var(--sky);
+        font-size: 0.75rem;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        margin: 0 0 0.25rem;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2.25rem;
+        letter-spacing: -0.02em;
+      }
+      .lede {
+        color: var(--muted);
+        max-width: 36rem;
+        margin: 0.75rem 0 0;
+      }
+      main {
+        flex: 1;
+        padding: 1.5rem 2rem;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.5rem;
+      }
+      a.tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        width: 7rem;
+        padding: 1rem;
+        border-radius: 0.75rem;
+        background: color-mix(in srgb, var(--panel) 80%, transparent);
+        border: 1px solid var(--border);
+        color: inherit;
+        text-decoration: none;
+      }
+      a.tile:hover {
+        background: var(--panel-hover);
+      }
+      .badge {
+        width: 3.5rem;
+        height: 3.5rem;
+        border-radius: 1rem;
+        background: var(--accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #fff;
+      }
+      .title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-align: center;
+      }
+      .sub {
+        font-size: 0.75rem;
+        color: var(--muted);
+        text-align: center;
+      }
+      footer {
+        padding: 1rem 2rem;
+        font-size: 0.75rem;
+        color: var(--muted);
+        border-top: 1px solid #1e293b;
+      }
+      .hook-note {
+        margin-top: 1rem;
+        font-size: 0.7rem;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="eyebrow">CleverScript OS</p>
+      <h1>clevos</h1>
+      <p class="lede">
+        Tip apps on a lean web desktop. Production park: clevos.app
+      </p>
+    </header>
+    <main>
+      <div class="grid" id="grid"></div>
+      <p class="hook-note">
+        Static preview of the home shell. CleverScript entry:
+        <code>hooks/client/get.jsx</code> (WASM / park). Movies → fan-edits
+        (ExternalPlay on some hosts).
+      </p>
+    </main>
+    <footer>Profile C — web fullscreen</footer>
+    <script>
+      const fallback = [
+        {
+          id: 'notepad',
+          title: 'Notepad',
+          subtitle: 'Simple text pad',
+          href: '/notepad/',
+          badge: 'N',
+        },
+        {
+          id: 'movies',
+          title: 'Movies',
+          subtitle: 'fan-edits / Flashback',
+          href: 'https://flashbackrepository.org/',
+          badge: 'M',
+        },
+      ]
+      function render(apps) {
+        const grid = document.getElementById('grid')
+        grid.innerHTML = ''
+        apps.forEach((app) => {
+          const a = document.createElement('a')
+          a.className = 'tile'
+          a.href = app.href
+          a.innerHTML =
+            '<div class="badge">' +
+            (app.badge || '?') +
+            '</div><span class="title">' +
+            app.title +
+            '</span><span class="sub">' +
+            (app.subtitle || '') +
+            '</span>'
+          grid.appendChild(a)
+        })
+      }
+      fetch('/apps.json')
+        .then((r) => r.json())
+        .then(render)
+        .catch(() => render(fallback))
+    </script>
+  </body>
+</html>
