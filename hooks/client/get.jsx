@@ -76,6 +76,13 @@ function field(o, key) {
   return ''
 }
 
+function has(o, key) {
+  if (!o || typeof o !== 'object') {
+    return false
+  }
+  return !!Object.keys(o).find((k) => k === key)
+}
+
 function pad2(n) {
   if (n < 10) {
     return '0' + n
@@ -86,9 +93,8 @@ function pad2(n) {
 // Date.now() traps the browser WASM runtime (std::time is unimplemented on
 // wasm32-unknown-unknown), so the clock only renders when the host supplies one.
 function clockNow() {
-  var host = globalThis.clevosClock
-  if (typeof host === 'function') {
-    return str(host())
+  if (has(globalThis, 'clevosClock') && typeof globalThis.clevosClock === 'function') {
+    return str(globalThis.clevosClock())
   }
   return ''
 }
@@ -125,8 +131,8 @@ export default function ClevosShell() {
   }, [])
 
   useEffect(() => {
-    var liveHost = globalThis.clevosLive
-    if (liveHost && liveHost.active) {
+    var liveHost = has(globalThis, 'clevosLive') ? globalThis.clevosLive : null
+    if (liveHost && has(liveHost, 'active') && liveHost.active) {
       setLive(true)
     }
     var id = setInterval(() => {
