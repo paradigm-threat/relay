@@ -86,6 +86,32 @@
 
   function emit() {
     document.dispatchEvent(new CustomEvent('clevos:wm', { detail: { windows: list() } }))
+    // CleverScript cannot hear CustomEvent (document.addEventListener is a stub) and
+    // cannot read window.clevosWM (sandbox globalThis ≠ window). Publish list for polling.
+    try {
+      document.documentElement.setAttribute('data-clevos-wm-wins', JSON.stringify(list()))
+    } catch (e) {}
+  }
+
+  /** Tip dir URLs (`/finder/`) return JSON listings; iframe needs real HTML. */
+  function embedFrameSrc(href) {
+    if (!href || href === 'about:blank') return href || 'about:blank'
+    if (href.indexOf('http') === 0 && href.indexOf(location.origin) !== 0) return href
+    var path = href
+    var query = ''
+    var q = href.indexOf('?')
+    if (q >= 0) {
+      path = href.slice(0, q)
+      query = href.slice(q + 1)
+    }
+    if (path.charAt(path.length - 1) === '/') {
+      path = path + 'index.html'
+    } else if (!/\.[a-zA-Z0-9]+$/.test(path)) {
+      path = path + '/index.html'
+    }
+    var params = query ? query.split('&').filter(Boolean) : []
+    if (params.indexOf('embed=1') < 0) params.push('embed=1')
+    return path + '?' + params.join('&')
   }
 
   function list() {
@@ -177,7 +203,7 @@
 
     var href = opts.href || 'about:blank'
     var embed = href.indexOf('http') === 0 && href.indexOf(location.origin) !== 0
-    var frameSrc = embed ? href : href + (href.indexOf('?') >= 0 ? '&' : '?') + 'embed=1'
+    var frameSrc = embed ? href : embedFrameSrc(href)
 
     var bodyHtml
     if (opts.external) {
@@ -420,6 +446,63 @@
     dismissFocused: dismissFocused,
     focusedId: focusedId,
   }
+
+  /**
+   * CleverScript sandbox bridge: tip sets data-clevos-wm-cmd on <html> because
+   * CS cannot call window.clevosWM and document.head / property sets are unreliable.
+   * Payload: {"op":"open"|"dismissFocused"|"restore"|"focus"|"toggleMaximize"|"close", ...}
+   */
+  function runCsCmd(raw) {
+    if (!raw) return
+    var msg
+    try {
+      msg = JSON.parse(raw)
+    } catch (e) {
+      return
+    }
+    if (!msg || !msg.op) return
+    if (msg.op === 'open') {
+      open(msg)
+      return
+    }
+    if (msg.op === 'dismissFocused') {
+      dismissFocused()
+      return
+    }
+    if (msg.op === 'restore' && msg.id) {
+      restore(msg.id)
+      return
+    }
+    if (msg.op === 'focus' && msg.id) {
+      focus(msg.id)
+      return
+    }
+    if (msg.op === 'toggleMaximize' && msg.id) {
+      toggleMaximize(msg.id)
+      return
+    }
+    if (msg.op === 'close' && msg.id) {
+      close(msg.id)
+    }
+  }
+
+  function bindCsBridge() {
+    var root = document.documentElement
+    try {
+      root.setAttribute('data-clevos-wm-ready', '1')
+      root.setAttribute('data-clevos-wm-wins', JSON.stringify(list()))
+    } catch (e) {}
+    if (typeof MutationObserver === 'undefined') return
+    var obs = new MutationObserver(function () {
+      var raw = root.getAttribute('data-clevos-wm-cmd')
+      if (!raw) return
+      root.removeAttribute('data-clevos-wm-cmd')
+      runCsCmd(raw)
+    })
+    obs.observe(root, { attributes: true, attributeFilter: ['data-clevos-wm-cmd'] })
+  }
+
+  bindCsBridge()
 })()
 
 /* embed mode for app pages loaded in iframes */

@@ -26,6 +26,8 @@
     if (path !== '/' && path !== '') return false
     try {
       document.documentElement.classList.add('cv-surface-chat-pending')
+      // Attribute bridge for CleverScript (addEventListener on CS document is a stub).
+      document.documentElement.setAttribute('data-clevos-surface-pending', 'chat')
       document.dispatchEvent(
         new CustomEvent('clevos:surface', { detail: { surface: 'chat' } })
       )
@@ -33,7 +35,7 @@
     return true
   }
 
-  /** On /chat/: enable fullscreen SI chrome (standalone chat document). */
+  /** On /si-chat/ (and legacy /chat/): enable fullscreen SI chrome. */
   function applyChatSurface() {
     if (surface() !== 'chat') return false
     try {

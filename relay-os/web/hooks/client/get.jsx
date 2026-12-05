@@ -29,7 +29,8 @@ var DEFAULT_APPS = [
     id: 'chat',
     title: 'Chat',
     subtitle: 'Clevertree SI',
-    href: '/chat/',
+    // /chat/* is stolen by global Caddy → :8098; tip SI surface lives here.
+    href: '/si-chat/',
     icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
   },
   {
@@ -103,36 +104,115 @@ function isExternalHref(href) {
   return false
 }
 
+/**
+ * Inject WM CSS/JS onto the real browser DOM from CleverScript.
+ *
+ * Root cause of park failure: CS `globalThis` does not carry `document` (only a bare
+ * env binding), so `has(globalThis,'document')` always skipped inject. Also CS
+ * `document.head` is missing from the host and `.src`/`.href` property writes do not
+ * sync to the real element — use querySelector('head') + setAttribute.
+ */
 function ensureWmAssets() {
-  if (!has(globalThis, 'document')) {
+  if (!document || typeof document.querySelector !== 'function') {
     return
   }
-  var doc = globalThis.document
-  if (!doc.querySelector('link[data-clevos-wm-css]')) {
-    var css = doc.createElement('link')
-    css.rel = 'stylesheet'
-    css.href = '/assets/clevos-wm.css'
+  var head = document.querySelector('head')
+  if (!head || typeof head.appendChild !== 'function') {
+    return
+  }
+  if (!document.querySelector('link[data-clevos-wm-css]')) {
+    var css = document.createElement('link')
+    if (!css || typeof css.setAttribute !== 'function') {
+      return
+    }
+    css.setAttribute('rel', 'stylesheet')
+    css.setAttribute('href', '/assets/clevos-wm.css')
     css.setAttribute('data-clevos-wm-css', '1')
-    doc.head.appendChild(css)
+    head.appendChild(css)
   }
-  if (!doc.querySelector('link[data-clevos-shell-css]')) {
-    var shell = doc.createElement('link')
-    shell.rel = 'stylesheet'
-    shell.href = '/assets/clevos-shell.css'
-    shell.setAttribute('data-clevos-shell-css', '1')
-    doc.head.appendChild(shell)
+  if (!document.querySelector('link[data-clevos-shell-css]')) {
+    var shell = document.createElement('link')
+    if (shell && typeof shell.setAttribute === 'function') {
+      shell.setAttribute('rel', 'stylesheet')
+      shell.setAttribute('href', '/assets/clevos-shell.css')
+      shell.setAttribute('data-clevos-shell-css', '1')
+      head.appendChild(shell)
+    }
   }
-  if (!doc.querySelector('script[data-clevos-wm]')) {
-    var s = doc.createElement('script')
-    s.src = '/assets/clevos-wm.js'
-    s.defer = true
+  if (!document.querySelector('script[data-clevos-wm]')) {
+    var s = document.createElement('script')
+    if (!s || typeof s.setAttribute !== 'function') {
+      return
+    }
+    s.setAttribute('src', '/assets/clevos-wm.js')
+    s.setAttribute('defer', 'true')
     s.setAttribute('data-clevos-wm', '1')
-    doc.head.appendChild(s)
+    head.appendChild(s)
   }
 }
 
 function wmReady() {
-  return has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.open === 'function'
+  // Prefer real window API when present (static shell); else CS bridge flag.
+  if (has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.open === 'function') {
+    return true
+  }
+  if (!document || !document.documentElement || typeof document.documentElement.getAttribute !== 'function') {
+    return false
+  }
+  return document.documentElement.getAttribute('data-clevos-wm-ready') === '1'
+}
+
+function wmCmd(msg) {
+  if (!msg) {
+    return
+  }
+  if (has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.open === 'function') {
+    var op = field(msg, 'op')
+    if (op === 'open') {
+      globalThis.clevosWM.open(msg)
+      return
+    }
+    if (op === 'dismissFocused' && typeof globalThis.clevosWM.dismissFocused === 'function') {
+      globalThis.clevosWM.dismissFocused()
+      return
+    }
+    if (op === 'restore' && typeof globalThis.clevosWM.restore === 'function') {
+      globalThis.clevosWM.restore(field(msg, 'id'))
+      return
+    }
+    if (op === 'focus' && typeof globalThis.clevosWM.focus === 'function') {
+      globalThis.clevosWM.focus(field(msg, 'id'))
+      return
+    }
+    if (op === 'toggleMaximize' && typeof globalThis.clevosWM.toggleMaximize === 'function') {
+      globalThis.clevosWM.toggleMaximize(field(msg, 'id'))
+      return
+    }
+  }
+  if (!document || !document.documentElement || typeof document.documentElement.setAttribute !== 'function') {
+    return
+  }
+  document.documentElement.setAttribute('data-clevos-wm-cmd', JSON.stringify(msg))
+}
+
+function readWmWins() {
+  if (has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.list === 'function') {
+    return globalThis.clevosWM.list()
+  }
+  if (!document || !document.documentElement || typeof document.documentElement.getAttribute !== 'function') {
+    return []
+  }
+  var raw = document.documentElement.getAttribute('data-clevos-wm-wins')
+  if (!raw) {
+    return []
+  }
+  try {
+    var data = JSON.parse(raw)
+    if (data && data.length >= 0) {
+      return data
+    }
+  } catch (e) {}
+  return []
 }
 
 function openApp(app) {
@@ -178,7 +258,8 @@ function openApp(app) {
     width = 720
     height = 520
   }
-  globalThis.clevosWM.open({
+  wmCmd({
+    op: 'open',
     id: id,
     title: title,
     icon: icon,
@@ -250,52 +331,45 @@ export default function ClevosShell() {
   }, [])
 
   useEffect(() => {
-    var onWm = (ev) => {
-      if (ev && ev.detail && ev.detail.windows) {
-        setWins(ev.detail.windows)
-      } else if (wmReady()) {
-        setWins(globalThis.clevosWM.list())
+    var openChatSurface = () => {
+      openApp({
+        id: 'chat',
+        title: 'Chat',
+        href: '/si-chat/',
+        icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+      })
+      if (wmReady()) {
+        wmCmd({ op: 'toggleMaximize', id: 'chat' })
       }
     }
-    var onSurface = (ev) => {
-      var s = ''
-      if (ev && ev.detail && has(ev.detail, 'surface')) {
-        s = str(ev.detail.surface)
+    // CS document.addEventListener is a no-op stub — poll WM wins attribute instead.
+    setWins(readWmWins())
+    var pollId = setInterval(() => {
+      setWins(readWmWins())
+      if (
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.getAttribute === 'function' &&
+        document.documentElement.getAttribute('data-clevos-surface') === 'chat'
+      ) {
+        document.documentElement.setAttribute('data-clevos-surface', '')
+        openChatSurface()
       }
-      if (s === 'chat') {
-        openApp({
-          id: 'chat',
-          title: 'Chat',
-          href: '/chat/',
-          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
-        })
-        if (wmReady()) {
-          globalThis.clevosWM.toggleMaximize('chat')
-        }
-      }
-    }
-    if (has(globalThis, 'document')) {
-      globalThis.document.addEventListener('clevos:wm', onWm)
-      globalThis.document.addEventListener('clevos:surface', onSurface)
-    }
-    if (wmReady()) {
-      setWins(globalThis.clevosWM.list())
-    }
+    }, 250)
     // Honor pending ?surface=chat if surface.js already fired before mount.
     try {
       if (
-        has(globalThis, 'document') &&
-        globalThis.document.documentElement.classList.contains('cv-surface-chat-pending')
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.getAttribute === 'function' &&
+        document.documentElement.getAttribute('data-clevos-surface-pending') === 'chat'
       ) {
-        onSurface({ detail: { surface: 'chat' } })
-        globalThis.document.documentElement.classList.remove('cv-surface-chat-pending')
+        document.documentElement.setAttribute('data-clevos-surface-pending', '')
+        openChatSurface()
       }
     } catch (e) {}
     return () => {
-      if (has(globalThis, 'document')) {
-        globalThis.document.removeEventListener('clevos:wm', onWm)
-        globalThis.document.removeEventListener('clevos:surface', onSurface)
-      }
+      clearInterval(pollId)
     }
   }, [])
 
@@ -354,8 +428,8 @@ export default function ClevosShell() {
 
   function onDockOpen(item) {
     if (field(item, 'role') === 'home') {
-      if (wmReady() && typeof globalThis.clevosWM.dismissFocused === 'function') {
-        globalThis.clevosWM.dismissFocused()
+      if (wmReady()) {
+        wmCmd({ op: 'dismissFocused' })
       }
       return
     }
@@ -367,10 +441,10 @@ export default function ClevosShell() {
       return
     }
     var id = field(w, 'id')
-    if (field(w, 'minimized') === 'true') {
-      globalThis.clevosWM.restore(id)
+    if (field(w, 'minimized') === 'true' || field(w, 'minimized') === true) {
+      wmCmd({ op: 'restore', id: id })
     } else {
-      globalThis.clevosWM.focus(id)
+      wmCmd({ op: 'focus', id: id })
     }
   }
 

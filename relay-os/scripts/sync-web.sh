@@ -8,7 +8,7 @@ mkdir -p \
   "$WEB/notepad/hooks/client" \
   "$WEB/hooks/client" \
   "$WEB/assets" \
-  "$WEB/chat" \
+  "$WEB/si-chat" \
   "$WEB/finder" \
   "$WEB/settings" \
   "$WEB/apps"
@@ -32,7 +32,7 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
     -exec cp {} "$WEB/assets/" \;
 fi
 # App hosts: prefer tip copies (SPA iframe targets on park), else stubs / notepad tip
-for app in chat finder settings apps; do
+for app in si-chat finder settings apps; do
   if [[ -f "$ROOT/tips/clevos-home/$app/index.html" ]]; then
     mkdir -p "$WEB/$app"
     cp "$ROOT/tips/clevos-home/$app/index.html" "$WEB/$app/index.html"

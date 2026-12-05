@@ -21,10 +21,10 @@
     "id": "chat",
     "title": "Chat",
     "subtitle": "Clevertree SI",
-    "href": "/chat/",
+    "href": "/si-chat/",
     "icon": "/assets/ux-kit/assets/app-tiles/chat-dark.svg",
     "externalHref": "https://clevertree.chat/",
-    "note": "SI Chat wrapper → clevertree.chat; fleet IRC when mesh on (Phase 10)."
+    "note": "SI Chat wrapper at /si-chat/ (avoids global Caddy /chat/* → :8098); → clevertree.chat; fleet IRC when mesh on (Phase 10)."
   },
   {
     "id": "finder",
