@@ -64,6 +64,7 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | `si_cache_lookup` | `template_id: string`, `slots?: object`, `schema_version?: string` | `{ status: "HIT"\|"MISS", source?: "local"\|"lan"\|"distro", plan?: ToolPlan }` | None | No |
 | `si_cache_put` | `template_id`, `slots_schema`, `plan`, `privacy: "local"\|"fleet"\|"distro"` | `{ stored: true, key }` | Writes local (and later LAN/distro) cache | Yes if `privacy != "local"` |
 | `si_cache_stats` | — | counts, last HIT/MISS, armed flag | None | No |
+| `si_mesh_history` | `ask?: string`, `limit?: number` | Recent fleet IRC mesh events (`source: mesh`); prefer before remote Chat backends | None | No |
 
 **ToolPlan (**proposed**):** ordered steps `{ tool, args, confirm_required }[]` plus a short human `summary` with `{{slot}}` placeholders already filled for display.
 

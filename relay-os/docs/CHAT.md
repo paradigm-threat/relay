@@ -39,6 +39,8 @@ Console / Chat asks (CLI-style **or** natural language — see **Console model**
 
 **M3 local console:** `/chat/` hosts a non-blocking SI console strip (`/assets/clevos-si-console.js`) that calls `POST /api/mcp/clevos-os` → `si_classify` then `si_cache_lookup` (default gateway `http://127.0.0.1:8080`; override with `?mcp=` or `localStorage.clevosMcpBase`). Clevertree Chat iframe remains the cloud SI surface. Do not build a parallel private host API — MCP only. See gateway `docs/CLEVOS_OS_MCP.md`.
 
+**Mesh-history prefer:** console + `/assets/clevos-chat-prefer.js` prefer **SI cache → local mesh history (`si_mesh_history` / `GET /api/si-cache/mesh-history`) → remote backends**. The tip posts `clevos.si.prefer` to the Clevertree iframe so history hydrate keeps local mirrors ahead of pub1; Clevertree `!question` tries local OS MCP before Groq when `CLEVERTREE_SI_MCP` / loopback gateway is reachable.
+
 ## Fleet IRC expectation
 
 When Profile **gateway** / **os** enables the SI fleet mesh (Phase 10):
@@ -46,7 +48,7 @@ When Profile **gateway** / **os** enables the SI fleet mesh (Phase 10):
 - Chat should prefer **local mesh channel history**, **SI routine cache**, and peers over cold cloud-only fetches.
 - IRC remains the default Relay server bus ([`FLEET_MESH.md`](FLEET_MESH.md)).
 - Until mesh is live on a host, Chat still works against production `clevertree.chat` (and may still use distro-bundled cache when present).
-- **Status:** local SI console + Settings SI & Fleet chips prefer verified MCP cache (`local`/`lan`/`distro`). Clevertree iframe **mesh-history prefer** still open (cloud embed unchanged).
+- **Status:** local SI console + Settings chips + Clevertree prefer handshake prefer verified MCP cache / mesh history before remote backends.
 
 ## Native note
 

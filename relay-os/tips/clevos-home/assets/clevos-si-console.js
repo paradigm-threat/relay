@@ -1,6 +1,6 @@
 /**
- * SI console (M3) — dual input (CLI-style + natural language), non-blocking jobs.
- * Prefers local OS MCP: si_classify → si_cache_lookup before any backend.
+ * SI console (M3+) — dual input (CLI-style + natural language), non-blocking jobs.
+ * Prefer order: si_classify → si_cache_lookup → si_mesh_history → (remote backends deferred).
  * Same tools as the onboard agent (agent = user). Product language: SI, never "AI".
  *
  * Endpoint default: http://127.0.0.1:8080/api/mcp/clevos-os
@@ -175,18 +175,20 @@
         updateJob(id, { classify: classified, status: 'looking-up', detail: JSON.stringify(classified, null, 2) }, listEl);
 
         if (classified.kind === 'non_os' || (!classified.template_id && classified.kind)) {
-          updateJob(
-            id,
-            {
-              status: 'done',
-              cacheStatus: 'non_os',
-              detail:
-                JSON.stringify(classified, null, 2) +
-                '\n\nNon-OS ask — backends deferred (M4). Clevertree Chat iframe remains available above.',
-            },
-            listEl
-          );
-          return null;
+          // Prefer local mesh history before saying backends deferred (non-blocking).
+          return rpc('tools/call', {
+            name: 'si_mesh_history',
+            arguments: { ask: ask, limit: 24 },
+          }).then(function (histBody) {
+            return {
+              classified: classified,
+              lookup: null,
+              mesh: toolPayload(histBody),
+              nonOs: true,
+            };
+          }).catch(function () {
+            return { classified: classified, lookup: null, mesh: null, nonOs: true };
+          });
         }
         if (!classified.template_id) {
           updateJob(id, { status: 'error', detail: 'classify returned no template_id' }, listEl);
@@ -199,12 +201,55 @@
             slots: classified.slots || {},
           },
         }).then(function (lookupBody) {
-          return { classified: classified, lookup: toolPayload(lookupBody) };
+          var lookup = toolPayload(lookupBody);
+          if (lookup && lookup.status === 'HIT') {
+            return { classified: classified, lookup: lookup, mesh: null, nonOs: false };
+          }
+          // Cache miss → still prefer local mesh history before remote backends.
+          return rpc('tools/call', {
+            name: 'si_mesh_history',
+            arguments: { ask: ask, limit: 24 },
+          }).then(function (histBody) {
+            return {
+              classified: classified,
+              lookup: lookup,
+              mesh: toolPayload(histBody),
+              nonOs: false,
+            };
+          }).catch(function () {
+            return { classified: classified, lookup: lookup, mesh: null, nonOs: false };
+          });
         });
       })
       .then(function (pair) {
         if (!pair) return;
-        var lookup = pair.lookup;
+        if (pair.nonOs) {
+          var meshHit =
+            pair.mesh &&
+            pair.mesh.available === true &&
+            Array.isArray(pair.mesh.events) &&
+            pair.mesh.events.length > 0;
+          updateJob(
+            id,
+            {
+              status: 'done',
+              cacheStatus: meshHit ? 'HIT' : 'non_os',
+              source: meshHit ? 'mesh' : null,
+              detail:
+                JSON.stringify(
+                  { classify: pair.classified, mesh: pair.mesh },
+                  null,
+                  2
+                ) +
+                (meshHit
+                  ? '\n\nPrefer: local mesh history (before remote backends).'
+                  : '\n\nNon-OS ask — no local mesh hit; remote backends deferred. Clevertree Chat iframe remains above.'),
+            },
+            listEl
+          );
+          return;
+        }
+        var lookup = pair.lookup || {};
         var needsConfirm =
           lookup.status === 'HIT' &&
           lookup.plan &&
@@ -212,15 +257,32 @@
           lookup.plan.steps.some(function (s) {
             return s.confirm_required;
           });
+        var meshPrefer =
+          lookup.status !== 'HIT' &&
+          pair.mesh &&
+          pair.mesh.available === true &&
+          Array.isArray(pair.mesh.events) &&
+          pair.mesh.events.length > 0;
         updateJob(
           id,
           {
-            status: lookup.status === 'HIT' ? (needsConfirm ? 'awaiting-confirm' : 'hit') : 'miss',
-            cacheStatus: lookup.status || 'MISS',
-            source: lookup.source || 'local',
+            status:
+              lookup.status === 'HIT'
+                ? needsConfirm
+                  ? 'awaiting-confirm'
+                  : 'hit'
+                : meshPrefer
+                  ? 'mesh-prefer'
+                  : 'miss',
+            cacheStatus: lookup.status === 'HIT' ? 'HIT' : meshPrefer ? 'HIT' : lookup.status || 'MISS',
+            source: lookup.status === 'HIT' ? lookup.source || 'local' : meshPrefer ? 'mesh' : lookup.source,
             plan: lookup.plan || null,
             pendingConfirm: !!needsConfirm,
-            detail: JSON.stringify({ classify: pair.classified, lookup: lookup }, null, 2),
+            detail: JSON.stringify(
+              { classify: pair.classified, lookup: lookup, mesh: pair.mesh },
+              null,
+              2
+            ),
           },
           listEl
         );
@@ -253,7 +315,7 @@
     root.innerHTML =
       '<div class="si-console-bar">' +
       '<span class="cv-chip">SI console</span>' +
-      '<span class="si-console-hint">CLI or plain speech · non-blocking · classify → cache</span>' +
+      '<span class="si-console-hint">CLI or plain speech · non-blocking · cache → mesh → backends</span>' +
       '<span class="si-console-mcp" title="MCP endpoint">' +
       escapeHtml(mcpUrl()) +
       '</span>' +

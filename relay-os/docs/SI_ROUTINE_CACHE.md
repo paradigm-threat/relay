@@ -117,7 +117,7 @@ Demo-sized list for “manage my OS.” Each row is a seed cache entry: template
 | **M0 — Docs** | Architecture + MCP catalog + demo list + proposed defaults | Docs merged; Profile D HOME untouched |
 | **M1 — Seed cache + MCP surface** | Local JSON seed of demo templates; `/api/mcp/clevos-os` tools for classify/lookup/put + read-only OS stubs + confirm-gated destructive stubs | `si_cache_lookup` HIT on seed; user and agent call same tools |
 | **M2 — Destructive execute + confirm** | Shutdown / restart / pkg install **execute** only with `confirm: true` (simulated unless `RELAY_OS_MCP_REAL_EXEC=1`) | HIT never silent-executes destructive tools — **done** in gateway |
-| **M3 — Console / Chat prefer cache** | Profile C Chat local SI console (`clevos-si-console.js`): classify → lookup before backends; HIT chip; confirm before destructive execute | Repeated ask with different slots still HIT — **local console done**; Settings SI chips wired; Clevertree mesh-history prefer still open |
+| **M3 — Console / Chat prefer cache** | Profile C Chat local SI console (`clevos-si-console.js`): classify → lookup before backends; HIT chip; confirm before destructive execute | Repeated ask with different slots still HIT — **local console done**; Settings SI chips wired; Clevertree mesh-history prefer via `si_mesh_history` + `clevos-chat-prefer.js` |
 | **M4 — LAN + backends** | Gateway durable store + `/api/si-cache/*` peer HTTP; lookup `local→lan→distro`; fleet put propagates; IRC `SI_CACHE WARM`/`INVALIDATE` | Peer B HITs after A’s put — **done** (backends on miss still deferred) |
 | **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline — **done** (`si-cache/si_routine_seed.json` + tip/payload; gateway `RELAY_SI_SEED_PATH`) |
 
@@ -198,7 +198,7 @@ Nothing above blocks starting **M1**. Revisit #3 and #1 only before **M4/M5**.
 | IRC + LAN mesh | Local Ergo + gateway HELLO/RESYNC | Multi-machine / mDNS still open |
 | `inference_cache` | **M5:** durable store + LAN HTTP + IRC warm + distro seed file load (`RELAY_SI_SEED_PATH` / tip / embed); MCP classify/lookup/put | Backends on miss |
 | Per-repo Relay MCP | `POST /api/mcp/:repo` | Sibling **`/api/mcp/clevos-os`** shipped (M1) |
-| Chat embed | Phase 8 → clevertree.chat | Local SI console prefers cache (**M3**); Clevertree mesh-history prefer still open |
+| Chat embed | Phase 8 → clevertree.chat | Local SI console prefers cache (**M3**); Clevertree mesh-history prefer (`clevos.si.prefer` + `si_mesh_history`) |
 | Settings SI & Fleet | Verified MCP health chips | Wired when `/api/mcp/clevos-os?health=1` reachable |
 | Distro / GitFS / IPFS | Phase 13 + **M5** SI seed | Curated [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) in tip/payload |
 

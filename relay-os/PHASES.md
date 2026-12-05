@@ -337,7 +337,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **blocked** (VirtualBox `clevos-appliance` is NAT-only; user-mode NAT lacks easy peer Ergo reach without host-only/bridged NIC or port forwards — see [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node + SI cache peer HTTP remain the green evidence
-- [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup, non-blocking; Clevertree Chat iframe remains). Settings SI & Fleet chips wired when MCP health verifies; Clevertree mesh-history prefer still open.
+- [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup → mesh history, non-blocking; Clevertree Chat iframe + `clevos-chat-prefer.js`). Settings SI & Fleet chips wired when MCP health verifies; Clevertree `!question` prefers local OS MCP before remote backends.
 - [ ] LAN mDNS / auto peer list (today: static `RELAY_SI_CACHE_PEERS` / `RELAY_MASTER_PEER_LIST`)
 
 ### Exit criteria

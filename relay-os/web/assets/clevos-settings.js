@@ -127,6 +127,19 @@
         )
         var fleet = res.j.fleetArmed === true
         setChip(root, 'fleet', fleet ? 'Fleet arm: on' : 'Fleet arm: local-only', fleet)
+        // Mesh-history prefer probe (non-blocking follow-up)
+        fetch(base + '/api/si-cache/mesh-history?limit=1', { credentials: 'omit' })
+          .then(function (r) {
+            return r.json()
+          })
+          .then(function (m) {
+            if (!m || m.ok !== true) return
+            var label = m.available
+              ? 'Mesh hist: prefer-local'
+              : 'Mesh hist: offline'
+            setChip(root, 'fleet', fleet ? label + ' · fleet on' : label + ' · local-only', !!m.available || fleet)
+          })
+          .catch(function () {})
       })
       .catch(function () {
         setChip(root, 'mcp', 'SI MCP: unreachable', false)
