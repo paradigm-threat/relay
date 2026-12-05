@@ -1,11 +1,11 @@
 {
   "kit": "clevos-ux-kit",
-  "version": "1.0-proposed",
+  "version": "2.0-proposed",
   "files": [
     {
       "path": "README.md",
-      "bytes": 2699,
-      "sha256": "bea7bbe2a8bd62f6124e24b37b84917f1852888a38c4e9643ec8936d1ee6e1ee"
+      "bytes": 2905,
+      "sha256": "b38c2ee28b52b6e1789ab48ddf9df058341fb02169a33c9eff9e77d9c4445110"
     },
     {
       "path": "assets/app-tiles/apps-dark.svg",
@@ -233,6 +233,11 @@
       "sha256": "a03a752c5be813e812940e25b450fbbd7dcb1b67634b28acc3e3e24f7b92c49d"
     },
     {
+      "path": "assets/icons/display.svg",
+      "bytes": 207,
+      "sha256": "ad9c63187994100311ecdc69a952611dbd832c281f2dc63e58f95288019e978f"
+    },
+    {
       "path": "assets/icons/download.svg",
       "bytes": 213,
       "sha256": "4c1827b7fa35a517bf978b7f0afef841cfb74b9ce4761d8268e6444c70a1201b"
@@ -308,6 +313,11 @@
       "sha256": "0b67bfaa5bbf2615c71ea44d06fae04204f4eef209aab15a6fc33693616270f6"
     },
     {
+      "path": "assets/icons/list.svg",
+      "bytes": 348,
+      "sha256": "1ee96264b2e70bb983c5ceee381152e3ca6d044e85ab7fb35939a7ca4f660306"
+    },
+    {
       "path": "assets/icons/live.svg",
       "bytes": 248,
       "sha256": "c081624ca5ce887de23b634e1a9149344d29d0df4bbd676c0d1c73b2092ba21d"
@@ -356,6 +366,11 @@
       "path": "assets/icons/notepad.svg",
       "bytes": 268,
       "sha256": "ef12fb1de817e0463ba48b80d9ba1837efa3cb6965ba59930be27524c2ccc016"
+    },
+    {
+      "path": "assets/icons/notifications.svg",
+      "bytes": 234,
+      "sha256": "4c14c1666090e9b42637173ed853f85d8ef4c37d9809c6955b23a15a6f980ab2"
     },
     {
       "path": "assets/icons/offline.svg",
@@ -584,8 +599,8 @@
     },
     {
       "path": "index.html",
-      "bytes": 37706,
-      "sha256": "5ae9af8f8d69c6c01fa202281ba152d2783a1230dad9cb5cdad29716ebbb1e88"
+      "bytes": 37988,
+      "sha256": "4f647b911f3dfe2f3b3d45b3a93fa1409f524958bbd3de2d732307ab12cfc4b7"
     },
     {
       "path": "mockups/contact-sheet.jpg",
@@ -718,9 +733,49 @@
       "sha256": "fbddeedd4dd9823094554df63090b03a73577e41b830fea9a15ce26f894bd2d4"
     },
     {
+      "path": "profile-d/CHANGE-MANIFEST.json",
+      "bytes": 691,
+      "sha256": "4828efac60aed11010b1da0a879bd69cbc21af63f335b63f3b498e0bfc4057aa"
+    },
+    {
+      "path": "profile-d/README.md",
+      "bytes": 425,
+      "sha256": "db7c5a9d7b7a8efce7d0f1424e36697ff032b75225ea7342013718fa0e8e5ffc"
+    },
+    {
+      "path": "profile-d/copy-deck-additions.json",
+      "bytes": 3342,
+      "sha256": "f2b1ed5dfc85b03a4b9e2f03384a54341860e7684df2c08233a04d115d526a21"
+    },
+    {
+      "path": "profile-d/daily-apps-sm-x210.csv",
+      "bytes": 1137,
+      "sha256": "ac7b98ce9c6e8e9412e262b28245c21a538fddef76ed984538c72b561b0c95b0"
+    },
+    {
+      "path": "profile-d/gate-traceability.csv",
+      "bytes": 1179,
+      "sha256": "dce7d6e0db4ef0ad3a0695e0d77191c8b0548d59d9d02685883ed086f836b862"
+    },
+    {
+      "path": "profile-d/index.html",
+      "bytes": 12568,
+      "sha256": "fe3aeaa733e73396823099241ec2133abf87743d0b476a290f71ae2dee96caf8"
+    },
+    {
+      "path": "profile-d/screen-inventory.csv",
+      "bytes": 942,
+      "sha256": "ca836b8b98b47ee7229efd14dfd95e4108e114c6576a0aa0e4da0a408c18a63c"
+    },
+    {
       "path": "prototype/index.html",
       "bytes": 26037,
       "sha256": "6bc5cd08b7d3cea8d480dceb9c798fd17832b4db982693c35f9e87279c270ee3"
+    },
+    {
+      "path": "spec/PROFILE-D-ANDROID.md",
+      "bytes": 11855,
+      "sha256": "77a9ba903134fba0ce44bf0fd03b4232e9f7cc7947c96c8a961e2ce862556f4d"
     },
     {
       "path": "spec/UX-SPEC.md",
