@@ -65,12 +65,28 @@ function str(v) {
   return ''
 }
 
-function clockNow() {
-  try {
-    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  } catch (e) {
+// CleverScript throws on missing keys; apps.json entries carry optional fields.
+function field(o, key) {
+  if (!o || typeof o !== 'object') {
     return ''
   }
+  if (Object.keys(o).find((k) => k === key)) {
+    return str(o[key])
+  }
+  return ''
+}
+
+function pad2(n) {
+  if (n < 10) {
+    return '0' + n
+  }
+  return '' + n
+}
+
+// CleverScript has no `new`; Date.from() getters are UTC on every host.
+function clockNow() {
+  var d = Date.from(Date.now())
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ' UTC'
 }
 
 export default function ClevosShell() {
@@ -87,47 +103,42 @@ export default function ClevosShell() {
   var clock = clockState[0]
   var setClock = clockState[1]
 
-  useEffect(function () {
-    fetch('/apps.json')
-      .then(function (resp) {
-        if (!resp.ok) {
-          throw new Error('apps.json ' + resp.status)
-        }
-        return resp.json()
-      })
-      .then(function (data) {
-        if (data && data.length > 0) {
-          setApps(data)
-        }
-      })
-      .catch(function (e) {
-        setLoadErr(str(e && e.message ? e.message : e))
-      })
+  // CleverScript fetch is synchronous: { ok, status, text } (same contract as StyleContext).
+  useEffect(() => {
+    var resp = fetch('/apps.json')
+    if (!resp || resp.ok !== true) {
+      setLoadErr('apps.json ' + field(resp, 'status'))
+      return
+    }
+    try {
+      var data = JSON.parse(resp.text)
+      if (data && data.length > 0) {
+        setApps(data)
+      }
+    } catch (e) {
+      setLoadErr(field(e, 'message') || str(e))
+    }
   }, [])
 
-  useEffect(function () {
-    try {
-      if (typeof window !== 'undefined' && window.clevosLive && window.clevosLive.active) {
-        setLive(true)
-      }
-    } catch (e) {}
-    var id = setInterval(function () {
+  useEffect(() => {
+    var liveHost = globalThis.clevosLive
+    if (liveHost && liveHost.active) {
+      setLive(true)
+    }
+    var id = setInterval(() => {
       setClock(clockNow())
     }, 30000)
-    return function () {
+    return () => {
       clearInterval(id)
     }
   }, [])
 
-  var tiles = []
-  var i = 0
-  while (i < apps.length) {
-    var app = apps[i]
-    var stub = str(app.status) === 'stub'
-    tiles.push(
+  var tiles = apps.map((app) => {
+    var stub = field(app, 'status') === 'stub'
+    return (
       <a
-        key={str(app.id)}
-        href={str(app.href)}
+        key={field(app, 'id')}
+        href={field(app, 'href')}
         className={
           'relative flex flex-col items-center gap-2 p-3 rounded-xl no-underline text-inherit w-28 border border-transparent hover:border-slate-500 hover:bg-slate-800/60' +
           (stub ? ' opacity-90' : '')
@@ -139,22 +150,21 @@ export default function ClevosShell() {
           </span>
         ) : null}
         <img
-          src={str(app.icon)}
+          src={field(app, 'icon')}
           alt=""
           width={72}
           height={72}
           className="rounded-2xl shadow"
           style={{ borderRadius: '22%' }}
         />
-        <span className="text-xs font-semibold text-center text-slate-100">{str(app.title)}</span>
-        <span className="text-[10px] text-center text-slate-400">
+        <span className="text-xs font-semibold text-center text-slate-100">{field(app, 'title')}</span>
+        <span className="text-xs text-center text-slate-400">
           {stub ? 'Stub — ' : ''}
-          {str(app.subtitle)}
+          {field(app, 'subtitle')}
         </span>
       </a>
     )
-    i = i + 1
-  }
+  })
 
   var dockItems = [
     { id: 'home', title: 'Home', href: '/', icon: '/assets/ux-kit/app-icons/home.svg' },
@@ -163,7 +173,7 @@ export default function ClevosShell() {
   ]
 
   return (
-    <StyleContext>
+    <StyleContext src="hooks/client/theme.yaml">
       <Wallpaper>
         <Status title="clevos" live={live} clock={clock} />
         <div className="px-8 pt-8 pb-2">
