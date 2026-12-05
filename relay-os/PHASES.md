@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat wired; Phase **W** investigation complete; Phase **13** GitFS (native Rust) + IPFS landed — OS-image mount smoke left; Phase **10** local mesh green, LAN/fleet blocked on 2nd machine / creds; Phase **9** appliance image (qcow2 + OVA + netinst provision) boots to the kiosk with IRC mesh on. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -336,7 +336,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
-- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config (needs 2nd machine/VM with gateway)
+- [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config — **blocked** this session: VB appliance SSH banner hang on `:2223` ([`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)); same-host 2-node remains the green evidence
 - [x] **M3:** Wire Chat / SI tips to prefer **routine cache** via local SI console (`clevos-si-console.js`: classify → lookup, non-blocking; Clevertree Chat iframe remains). Mesh history prefer still open.
 - [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
 
@@ -425,7 +425,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] Fresh desktop init → git repo + ignore/pre-commit rules
 - [x] Binary add path writes `.ipfs.json` pointer only
 - [x] IPFS settings UI (master / local / remote) default on
-- [ ] Full OS mount smoke on VB with GitFS
+- [ ] Full OS mount smoke on VB with GitFS — **blocked** on VB `:2223` SSH hang; KVM guest GitFS already OK ([`docs/IMAGE.md`](docs/IMAGE.md)); host `clevos-gitfs` re-smoke OK 2026-12-05
 
 ---
 
@@ -500,3 +500,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Console model locked — dual input (CLI + natural language; SI classifies → cache/backends) + non-blocking concurrent jobs (not a REPL); [`docs/CHAT.md`](docs/CHAT.md); Profile D HOME unchanged |
 | 2026-12-05 | **M2** confirm-gated destructive execute (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) + **M3** local SI console on `/chat/` (`clevos-si-console.js` → classify/lookup); HOME still **no** |
 | 2026-12-05 | Profile D Chrome daily-apps row **PASS** on re-check (enabled=1); goal 8 matrix 7/7; **HOME still no**. Phase 10 multi-VM + Phase 9 bare-metal `--firmware` deferred |
+| 2026-12-05 | VB appliance SSH `:2223` banner hang documented (no multi-VM / VB GitFS evidence); Ergo loopback re-up; host `clevos-gitfs` remount smoke OK; KVM guest GitFS/mesh remain prior green |

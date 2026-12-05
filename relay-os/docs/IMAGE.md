@@ -2,7 +2,9 @@
 
 **Status:** image build + OVA export + netinst/existing-box provisioning share one script. See Phase 9 in [`../PHASES.md`](../PHASES.md).
 
-**Still open (2026-12-05):** real Ubuntu Server netinst guest smoke; old-laptop `--firmware` bare-metal run; optional PXE. KVM qcow2 + VirtualBox OVA kiosk path already green. `--firmware` path is wired (`linux-generic` resolves in archive); no spare laptop attached this session for a full provision.
+**Still open (2026-12-05):** real Ubuntu Server netinst guest smoke; old-laptop `--firmware` bare-metal run; optional PXE. KVM qcow2 + VirtualBox OVA kiosk path already green. `--firmware` path is wired (`linux-generic` resolves in archive); no spare laptop / server ISO attached this session.
+
+**VirtualBox SSH blocker (2026-12-05):** imported `clevos-appliance` NAT `127.0.0.1:2223→22` never completes SSH banner exchange (TCP connects, then hangs). Do **not** block Phase 9/10/13 closeout on that path — use KVM `run-appliance.sh` (`ssh -p 2222`) + QMP, or same-host Ergo 2-node for mesh. Prior KVM guest already recorded GitFS + mesh OK in the run table below.
 
 One root script, [`scripts/image/clevos-provision.sh`](../scripts/image/clevos-provision.sh), turns a **stock Ubuntu 26.04** system into the lean clevos appliance (Profile A). Every install path runs the same script:
 
