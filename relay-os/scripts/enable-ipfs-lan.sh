@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stub: announce/serve pinned CIDs on LAN (Phase 13). Kubo swarm dials peers when online.
+# Announce/serve pinned CIDs on LAN (Phase 13): flag env, then mDNS + fleet peering via ipfs-mesh-peers.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="${RELAY_ENV_FILE:-$HOME/.config/clevos/relay.env}"
@@ -17,9 +17,12 @@ upsert() {
 
 upsert CLEVOS_IPFS_REMOTE 1
 upsert RELAY_DESKTOP_IPFS 1
-# Optional: multiaddr peers later
-# CLEVOS_IPFS_SWARM_PEERS=
+grep -q '^CLEVOS_IPFS_SWARM_PEERS=' "$ENV_FILE" || echo 'CLEVOS_IPFS_SWARM_PEERS=' >>"$ENV_FILE"
 
 echo "LAN/remote IPFS share flagged on → $ENV_FILE"
-echo "Ensure Kubo is running (desktop default-on or: ipfs daemon)."
+if command -v ipfs >/dev/null && ipfs config Identity.PeerID >/dev/null 2>&1; then
+  RELAY_ENV_FILE="$ENV_FILE" "$ROOT/scripts/ipfs-mesh-peers.sh" apply
+else
+  echo "Kubo not initialised — run scripts/install-ipfs.sh, then scripts/ipfs-mesh-peers.sh apply."
+fi
 echo "Docs: $ROOT/docs/IPFS.md"

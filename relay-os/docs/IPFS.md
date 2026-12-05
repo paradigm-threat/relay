@@ -17,7 +17,8 @@ Env overrides:
 |----------|---------|
 | `RELAY_DESKTOP_IPFS=0` | Force disable auto-start |
 | `RELAY_DESKTOP_IPFS=1` | Force enable (legacy) |
-| `CLEVOS_IPFS_REMOTE=0` | Disable LAN/remote announce |
+| `CLEVOS_IPFS_REMOTE=0` | Disable LAN/remote announce (mDNS off) |
+| `CLEVOS_IPFS_SWARM_PEERS` | Fleet peer multiaddrs (`…/p2p/<PeerID>`, space/comma separated) kept connected via Kubo `Peering.Peers` |
 | `IPFS_BIN` | Path to `ipfs` CLI |
 | `RELAY_IPFS_GATEWAY` | Gateway URL (default `http://127.0.0.1:8080`) |
 
@@ -45,7 +46,20 @@ Helper: [`scripts/ipfs-add-asset.sh`](../scripts/ipfs-add-asset.sh) → writes p
 
 ```bash
 ./scripts/install-ipfs.sh          # checks PATH / IPFS_BIN
-./scripts/enable-ipfs-lan.sh       # flags remote/LAN share in ~/.config/clevos/relay.env
+./scripts/enable-ipfs-lan.sh       # flags remote/LAN share in ~/.config/clevos/relay.env, then runs ipfs-mesh-peers.sh apply
 ```
+
+## LAN announce to fleet peers
+
+[`scripts/ipfs-mesh-peers.sh`](../scripts/ipfs-mesh-peers.sh) wires Kubo to the fleet mesh without a registry:
+
+```bash
+scripts/ipfs-mesh-peers.sh self     # this node's LAN multiaddrs (skips docker/libvirt bridges)
+# on each other node, add those lines to CLEVOS_IPFS_SWARM_PEERS in ~/.config/clevos/relay.env, then:
+scripts/ipfs-mesh-peers.sh apply    # mDNS on + Peering.Peers := CLEVOS_IPFS_SWARM_PEERS; dials now if daemon is up
+scripts/ipfs-mesh-peers.sh status
+```
+
+Same-subnet nodes also find each other via Kubo mDNS with no list. `Peering.Peers` keeps listed peers connected (Kubo re-dials) across subnets/VLANs. Exchanging multiaddrs automatically over the IRC mesh (`#relay` presence) is Phase 10 work; until then the list is static.
 
 Profile A/B/C install notes ensure `ipfs` on PATH or document Kubo install. Gateway profile may pin shared fleet assets later.

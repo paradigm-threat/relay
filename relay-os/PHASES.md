@@ -232,8 +232,9 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] ClevOS desktop launcher → home URL
 - [x] VM host tooling: `scripts/vm/` (setup-host, create-smoke-vm, guest-smoke-c); Ubuntu 24.04.5.1 desktop ISO in `~/VMs/iso`
 - [x] Profile C smoke in KVM guest — sudo-free QEMU/KVM live session, Firefox kiosk → clevos-five: home, Finder, Settings, dock hide/restore, maximize OK; theme iframe desync found + fixed ([`docs/VM_USER_KVM.md`](docs/VM_USER_KVM.md))
+- [x] Profile C smoke in **installed** libvirt guest — `create-smoke-vm.sh --autoinstall` (unattended 24.04.5 desktop → GDM autologin → Firefox kiosk clevos-five); Finder / Settings / theme / maximize / dock restore pass ([`docs/VIRTUALBOX.md`](docs/VIRTUALBOX.md#runs))
 - [ ] VirtualBox / netinst guest (deferred Phase 9)
-- [ ] Measure idle RSS in VM — live-session number recorded (2.09 GiB used, Firefox ≈ 527 MiB); installed-guest idle still open
+- [x] Measure idle RSS in VM — live session 2.09 GiB used (Firefox ≈ 527 MiB); installed guest (GNOME Wayland + Firefox kiosk) **1.6 GiB used** of 6 GiB (Firefox 475 MiB, gnome-shell 390 MiB)
 
 ### Exit criteria
 
@@ -463,3 +464,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | VM test default → KVM/libvirt (VirtualBox 7.2.6 secondary for OVA); `scripts/vm/*`; ISO downloaded |
 | 2026-12-05 | Sudo-free QEMU/KVM path + QMP driver; Profile C smoke passed in guest; theme iframe sync fix |
 | 2026-12-05 | Phase 10 local Ergo + 2-node same-host mesh; Phase 12 desktop in-window live reload; Phase 13 IPFS multiaddr exchange over IRC; clevos.app RDAP check |
+| 2026-12-05 | Libvirt `--autoinstall` smoke VM (installed guest, zero clicks) green; installed-guest idle RSS; `ipfs-mesh-peers.sh` static peering + mDNS |
