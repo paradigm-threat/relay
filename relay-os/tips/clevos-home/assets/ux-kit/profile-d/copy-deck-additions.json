@@ -1,0 +1,79 @@
+{
+  "drawer": {
+    "title": "All apps",
+    "device": "Device apps",
+    "workspace": "Workspace apps",
+    "search": "Search installed apps",
+    "recent": "Recent",
+    "alphabetical": "A–Z",
+    "loading": "Loading installed apps…",
+    "empty": "No launchable apps found.",
+    "noResults": "No matching apps.",
+    "noResultsDetail": "Try another app name.",
+    "incomplete": "Some apps may not be shown.",
+    "scope": "Apps available to the current Android user.",
+    "unsupportedProfiles": "Work profiles, managed profiles and dual-app clones aren't supported.",
+    "visibilityHelp": "Android may limit which installed apps clevos can discover.",
+    "queryFailed": "Installed apps couldn't be loaded.",
+    "refresh": "Refresh installed apps"
+  },
+  "app": {
+    "opening": "Opening {appName}…",
+    "launchFailed": "This app can't be opened.",
+    "disabled": "This app is disabled.",
+    "removed": "This app is no longer installed.",
+    "info": "App info"
+  },
+  "home": {
+    "offerTitle": "Make clevos your Home",
+    "offerBody": "Open your SI workspace whenever you press Home on your device.",
+    "offerAction": "Set as Home",
+    "defer": "Not now",
+    "blocked": "Home replacement has not passed device validation.",
+    "active": "clevos is your Home app.",
+    "notDefault": "clevos is not your default Android Home app.",
+    "denied": "Your current Home app hasn't changed.",
+    "unknown": "Home status unavailable.",
+    "externalChange": "Your default Home app changed outside clevos.",
+    "unavailable": "Home replacement isn't supported on this device.",
+    "manage": "Change default Home app",
+    "reverseSamsung": "Settings → Apps → Default apps → Home app",
+    "reverseGeneric": "Settings → Apps → Default apps → Home app",
+    "reverseDetail": "Select your previous Home app.",
+    "standalone": "clevos opens as a regular Android app."
+  },
+  "recovery": {
+    "nativeTitle": "Recovery Home",
+    "nativeBody": "The workspace couldn't start. Your device apps and Settings are still available.",
+    "apps": "All apps",
+    "settings": "Android Settings",
+    "retry": "Retry workspace",
+    "retrying": "Reconnecting to your workspace…",
+    "retryFailed": "The workspace is still unavailable.",
+    "diagnostics": "View diagnostics"
+  },
+  "quizgate": {
+    "active": "QuizGate protection active",
+    "hardActive": "QuizGate hard quiz in progress",
+    "checking": "Checking QuizGate protection…",
+    "accessibilityOff": "QuizGate Accessibility is off.",
+    "bindFailed": "QuizGate protection could not start.",
+    "interrupted": "QuizGate protection interrupted.",
+    "interruptedDetail": "QuizGate's Accessibility service is no longer confirmed as active. Protection may not be working as expected.",
+    "unknown": "QuizGate protection status unavailable.",
+    "reviewSetup": "Review QuizGate setup",
+    "smokeChecklist": "install → ensure_a11y → open Hard quiz → open drawer"
+  },
+  "settings": {
+    "appearance": "Appearance",
+    "startupHome": "Startup & Home",
+    "siFleet": "SI & Fleet",
+    "filesIpfs": "Files & IPFS",
+    "appsDrawer": "Apps & drawer",
+    "notifications": "Notifications",
+    "displayMultitasking": "Display & multitasking",
+    "developer": "Developer",
+    "about": "About clevos",
+    "android": "Open Android Settings"
+  }
+}
