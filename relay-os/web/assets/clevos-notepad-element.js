@@ -404,6 +404,32 @@
         var name = q.get('name')
         var path = q.get('path')
         var mime = q.get('mime') || undefined
+        var src = q.get('src')
+        if (src && /^\/[A-Za-z0-9_./-]+$/.test(src)) {
+          var self = this
+          fetch(src)
+            .then(function (r) {
+              return r.ok ? r.text() : Promise.reject(r.status)
+            })
+            .then(function (text) {
+              var base = src.split('/').pop() || 'document.md'
+              self.openFile({
+                name: name || base,
+                path: path || src,
+                mime: mime || (/\.md$/i.test(base) ? 'text/markdown' : 'text/plain'),
+                text: text,
+              })
+            })
+            .catch(function () {
+              self.openFile({
+                name: name || 'document.md',
+                path: src,
+                mime: mime || 'text/markdown',
+                text: '# Could not load\n\nFailed to fetch `' + src + '`.\n',
+              })
+            })
+          return true
+        }
         if (name || path) {
           this.openFile({
             name: name || 'untitled.txt',
