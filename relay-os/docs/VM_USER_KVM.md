@@ -52,7 +52,7 @@ Host Ubuntu 26.04.1 / kernel 7.0 / KVM; guest Ubuntu 24.04.5.1 desktop **live** 
 | Finder opens as window (title bar, list, git/IPFS badges) | OK |
 | Hide to dock (–) and restore from dock | OK |
 | Settings opens; maximize (□) | OK |
-| Theme toggle | **Bug found + fixed**: shell toggle re-themed chrome but not app iframes (and vice versa). Fixed in `web/assets/clevos-theme.js` via `storage` event sync; verified against host `http://10.0.2.2:8090/` both directions. Prod picks it up on next Vercel deploy. |
+| Theme toggle | **Bug found + fixed**: shell toggle re-themed chrome but not app iframes (and vice versa). Fixed in `web/assets/clevos-theme.js` via `storage` event sync; verified against host `http://10.0.2.2:8090/` both directions, then deployed and re-verified in the guest on clevos-five. |
 | Guest → host loopback service | OK (`10.0.2.2:8090` served `web/`) |
 | Memory (live session, Firefox + clevos) | guest `used` 2.09 GiB of 3.9 GiB; Firefox main procs RSS ≈ 527 MiB (live ISO keeps squashfs cache in RAM — installed guest will be lower) |
 
