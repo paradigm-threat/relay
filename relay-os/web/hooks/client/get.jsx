@@ -231,12 +231,25 @@ function wmCmd(msg) {
 }
 
 function readWmWins() {
-  // Prefer the attribute bridge: tip sandbox globalThis !== window, so
-  // clevosWM.list() is often a stub that returns [] while WM still publishes wins.
-  if (!document || !document.documentElement || typeof document.documentElement.getAttribute !== 'function') {
-    return []
+  // Host JS arrays from clevosWM.list() are not CleverScript arrays — JSON
+  // round-trip into CS-native values. Attribute bridge is the same shape.
+  var raw = ''
+  if (has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.list === 'function') {
+    try {
+      raw = JSON.stringify(globalThis.clevosWM.list())
+    } catch (e) {
+      raw = ''
+    }
   }
-  var raw = document.documentElement.getAttribute('data-clevos-wm-wins')
+  if (
+    !raw &&
+    document &&
+    document.documentElement &&
+    typeof document.documentElement.getAttribute === 'function'
+  ) {
+    var attr = document.documentElement.getAttribute('data-clevos-wm-wins')
+    if (attr) raw = attr
+  }
   if (!raw) {
     return []
   }
@@ -413,7 +426,18 @@ export default function ClevosShell() {
     // CS document.addEventListener is a no-op stub — poll WM wins attribute instead.
     setWins(readWmWins())
     var pollId = setInterval(() => {
-      setWins(readWmWins())
+      var next = readWmWins()
+      setWins(next)
+      try {
+        if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+          document.documentElement.setAttribute('data-clevos-tip-wins-len', str(next.length))
+          var rawSeen = document.documentElement.getAttribute('data-clevos-wm-wins')
+          document.documentElement.setAttribute(
+            'data-clevos-tip-wins-raw',
+            rawSeen ? str(rawSeen.length) : 'null'
+          )
+        }
+      } catch (e) {}
       if (
         document &&
         document.documentElement &&
