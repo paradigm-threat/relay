@@ -4,7 +4,7 @@
 
 | Path | Role |
 |------|------|
-| [`si_routine_seed.json`](si_routine_seed.json) | **Canonical** privacy-redacted 14-row demo seed (OS distribution repo) |
+| [`si_routine_seed.json`](si_routine_seed.json) | **Canonical** privacy-redacted **21**-row seed (14 demo + 7 `os.git.*`) |
 | `tips/clevos-home/si-cache/` | Tip / park copy (synced into `web/si-cache/` by `scripts/sync-web.sh`) |
 | Appliance payload | `/opt/clevos/si-cache/si_routine_seed.json` (from `scripts/image/build-payload.sh`) |
 
@@ -21,8 +21,8 @@ All seed entries load as `source: distro`, `privacy: distro`. Durable local/LAN 
 
 Keep gateway embed in sync when editing this file (copy → `relay-gateway/src/si_routine_seed.json`).
 
-## Git routine seed (Phase 16 / C1 — planned)
+## Git routine seed (Phase 16 / C1 — **done**)
 
-Documented catalog (`os.git.status|add|commit|log|diff|stash|branch`): [`../docs/SI_ROUTINE_CACHE.md`](../docs/SI_ROUTINE_CACHE.md) · policy [`../docs/SI_OS_CURATION.md`](../docs/SI_OS_CURATION.md).
+Catalog (`os.git.status|add|commit|log|diff|stash|branch`): [`../docs/SI_ROUTINE_CACHE.md`](../docs/SI_ROUTINE_CACHE.md) · policy [`../docs/SI_OS_CURATION.md`](../docs/SI_OS_CURATION.md).
 
-**Stub:** extend `si_routine_seed.json` (or add `si_git_routine_seed.json`) when C1 lands; until then do not claim runtime HIT for `os.git.*`. Goal: basic git asks + SI auto-curation work **offline** without an external server by default.
+G1–G7 live in `si_routine_seed.json` (and gateway embed). Classify/lookup HITs `source: distro` offline. MCP stubs `os_git_*` in gateway; `si_curation_*` deferred to C2.

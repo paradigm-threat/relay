@@ -1,6 +1,6 @@
 # SI OS curation (git history + offline-first cache)
 
-**Status:** **Docs / plan** — policy model + phased build; runtime stubs deferred.  
+**Status:** **C1 landed** — git routine seed + `os_git_*` MCP stubs (offline HIT); C2–C5 open.  
 **Product language:** Always **SI** (system intelligence), never “AI” in clevos / Relay product copy. External **LLM backends** may be cited as optional fallbacks only.  
 **Scope:** Among other jobs, **SI curates the OS** — especially **when / how / how often** to save into the local filesystem as **git commits**, driven by **user rules**, frequency, topics, and allowlists.  
 **Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · Phase **16** in [`../PHASES.md`](../PHASES.md) · gateway `relay-gateway/docs/CLEVOS_OS_MCP.md`
@@ -128,7 +128,7 @@ Confirm policy: commit of allowlisted text = mild (Settings “trusted curation�
 | Phase | Deliverable | Done when |
 |-------|-------------|-----------|
 | **C0 — Docs** | This doc + VISION/PHASES/cross-links + git seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP | Docs merged |
-| **C1 — Seed git routines** | Distro/seed JSON entries for `os.git.status|add|commit|log|diff|stash|branch`; MCP stubs; console HIT offline | Cold start HIT without network |
+| **C1 — Seed git routines** | Distro/seed JSON entries for `os.git.status|add|commit|log|diff|stash|branch`; MCP stubs; console HIT offline | Cold start HIT without network — **done** |
 | **C2 — Curation rules UI** | Settings: cadence, allow/deny globs, text vs binary, quiet hours; `si_curation_*` MCP | Rules persist; MCP get/put round-trip |
 | **C3 — Auto-commit worker** | Non-blocking worker: debounce → classify dirty tree → IPFS for binaries → MCP commit plan | Hands-off curation works with Settings on; console stays responsive |
 | **C4 — IPFS blob policy** | Enforce pointer-only commits; Finder badge; deny raw binary stage in worker | Hook + worker agree; no binary blobs in curated history |
@@ -136,7 +136,7 @@ Confirm policy: commit of allowlisted text = mild (Settings “trusted curation�
 
 **Non-goals this pass:** full implementation, force-push automation, rewriting Phase 13 GitFS, flipping Profile D `HOME=yes`.
 
-**Stub note:** Until C1 lands code, treat git templates as **documented seed catalog only** — do not claim runtime HIT for `os.git.*` yet.
+**C1 note:** `os.git.*` seed entries ship in [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) (21 total); gateway embed + classify/lookup HIT `source: distro` offline. `si_curation_*` deferred to C2.
 
 ---
 

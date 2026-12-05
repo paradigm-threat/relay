@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A+B landed; C–E planned); Phase **16** SI OS curation **docs (C0)** — git routine seed + auto-commit + IPFS blob policy planned. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A+B landed; C–E planned); Phase **16** SI OS curation **C1** — git routine seed + `os_git_*` stubs; C2–C5 open. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -103,7 +103,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
 | **14** | Performance & concurrency | `started` — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation; `@relay/jobs` cooperative API |
 | **15** | Finder — menus, search, FS/IPFS | `started` — Pass A landed; docs for B–E ([`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)) |
-| **16** | SI OS curation (git history + offline cache) | `docs (C0)` — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md); C1–C5 open |
+| **16** | SI OS curation (git history + offline cache) | `C1` — git seed + `os_git_*` stubs ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)); C2–C5 open |
 
 ---
 
@@ -527,7 +527,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 ### Steps (C0–C5)
 
 - [x] **C0 — Docs:** policy model, commit cadence, allowlists, IPFS blob pointers, offline cache growth; VISION / PHASES / cross-links
-- [ ] **C1 — Seed git routines:** distro/seed JSON for `os.git.status|add|commit|log|diff|stash|branch`; MCP `os_git_*` stubs; console HIT offline
+- [x] **C1 — Seed git routines:** distro/seed JSON for `os.git.status|add|commit|log|diff|stash|branch`; MCP `os_git_*` stubs; console HIT offline
 - [ ] **C2 — Curation rules UI:** Settings cadence / allow-deny / text-vs-binary / quiet hours; `si_curation_get_rules` / `put_rules`
 - [ ] **C3 — Auto-commit worker:** non-blocking debounce → classify dirty tree → IPFS for binaries → MCP commit plan
 - [ ] **C4 — IPFS blob policy:** enforce pointer-only commits; Finder badge; worker + pre-commit agree
@@ -603,3 +603,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **15** started — Finder search/FS docs ([`docs/FINDER.md`](docs/FINDER.md) · [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)); Pass A landed; Passes B–E planned (index, tombstones, IPFS hosted list, native FS) |
 | 2026-12-05 | WM keyboard templates — `clevos` / `windows` / `ubuntu` chords; Settings picker; [`docs/KEYBOARD.md`](docs/KEYBOARD.md) |
 | 2026-12-05 | Phase **16** SI OS curation docs (C0) — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md); git routine seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP; VISION + Git/IPFS/Finder cross-links; C1–C5 planned |
+| 2026-12-05 | Phase **16 C1** — seed `os.git.*` (G1–G7) in `si-cache/` + gateway embed; MCP `os_git_*` stubs (confirm-gated mutators); offline HIT `source: distro`; HOME still **no** |

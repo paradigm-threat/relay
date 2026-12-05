@@ -102,9 +102,9 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | `os_fs_delete` | `path: string`, `confirm: true` | `{ deleted }` | Deletes path | **Yes** |
 | `os_fs_move` | `src`, `dst`, `confirm: true` | `{ moved }` | Moves/renames | **Yes** |
 
-### Git (Phase 16 / C1 — **proposed stubs**; seed catalog in [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md))
+### Git (Phase 16 / C1 — **stubs landed**; seed catalog in [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md))
 
-Cached templates for basic git ops + SI auto-curation. Default path is **offline / local** once seeded — external LLM backends optional ([`SI_OS_CURATION.md`](SI_OS_CURATION.md)).
+Cached templates for basic git ops + SI auto-curation. Default path is **offline / local** (distro seed HIT) — external LLM backends optional ([`SI_OS_CURATION.md`](SI_OS_CURATION.md)).
 
 | Tool | Args | Returns | Side-effects | Confirm |
 |------|------|---------|--------------|---------|
@@ -118,7 +118,7 @@ Cached templates for basic git ops + SI auto-curation. Default path is **offline
 | `os_git_branch_create` | `name: string`, `confirm?: true` | `{ created }` | Creates branch | Mild |
 | `os_git_branch_checkout` | `name: string`, `confirm?: true` | `{ checked_out }` | Switches branch | Mild |
 
-**Curation policy tools (**proposed**):** `si_curation_get_rules`, `si_curation_put_rules`, `si_curation_run_once` — see [`SI_OS_CURATION.md`](SI_OS_CURATION.md). Binary content uses IPFS pointers, not git blobs ([`IPFS.md`](IPFS.md)).
+**Curation policy tools (C2):** `si_curation_get_rules`, `si_curation_put_rules`, `si_curation_run_once` — deferred; see [`SI_OS_CURATION.md`](SI_OS_CURATION.md). Binary content uses IPFS pointers, not git blobs ([`IPFS.md`](IPFS.md)).
 
 ### Fleet / receiver
 
