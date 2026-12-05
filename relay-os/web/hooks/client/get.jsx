@@ -156,6 +156,15 @@ function ensureWmAssets() {
     css.setAttribute('data-clevos-wm-css', '1')
     head.appendChild(css)
   }
+  if (!document.querySelector('link[data-clevos-tokens]')) {
+    var tokens = document.createElement('link')
+    if (tokens && typeof tokens.setAttribute === 'function') {
+      tokens.setAttribute('rel', 'stylesheet')
+      tokens.setAttribute('href', '/assets/ux-kit/tokens/tokens.css')
+      tokens.setAttribute('data-clevos-tokens', '1')
+      head.appendChild(tokens)
+    }
+  }
   if (!document.querySelector('link[data-clevos-shell-css]')) {
     var shell = document.createElement('link')
     if (shell && typeof shell.setAttribute === 'function') {
