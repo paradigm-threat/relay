@@ -33,7 +33,7 @@ Do **not** implement full text editors or video pipelines in CleverScript.
 
 Contract: [`SHELL_HOOK.md`](SHELL_HOOK.md) · stub UI [`../tips/clevos-stubs/finder/`](../tips/clevos-stubs/finder/) · CE [`../tips/clevos-home/assets/clevos-finder-list-element.js`](../tips/clevos-home/assets/clevos-finder-list-element.js) (synced → `web/assets/`).
 
-**Finder open / associations (skeleton):** `clevos-associations.js` — click mode (`clevos.finder.clickMode`), MIME defaults (`text/plain` → Notepad), Open with… chooser. Notepad open hook: WM `/notepad/?ticket=` + `sessionStorage` ticket, or `postMessage` `{ type: 'clevos:open-file', name, path, text }`. Full Finder + search plan: [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) (Pass A owns open; Passes B–E add index/history/network — do not fork open paths).
+**Finder open / associations (skeleton):** `clevos-associations.js` — click mode (`clevos.finder.clickMode`), MIME defaults (`text/plain` + `text/markdown` → Notepad), Open with… chooser. Notepad open hook: WM `/notepad/?ticket=` + `sessionStorage` ticket, or `postMessage` `{ type: 'clevos:open-file', name, path, text, mime }`. Markdown: shared singleton `clevos-markdown.js` + dual-mode Notepad — [`MARKDOWN.md`](MARKDOWN.md). Full Finder + search plan: [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) (Pass A owns open; Passes B–E add index/history/network — do not fork open paths).
 
 ## Notepad dual-ship
 

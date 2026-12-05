@@ -50,8 +50,9 @@ Skeleton contract (already documented in [`NATIVE_COMPONENTS.md`](NATIVE_COMPONE
 |------------|------|
 | `clevos.finder.clickMode` | `single` \| `double` (coarse pointer → single default) |
 | `clevos.assoc.defaults` / `handlers` | MIME → app id; Open with… + “always” |
-| Builtin handlers | Notepad (`text/plain`, `.txt`/`.md`/…); SI Preview stub |
+| Builtin handlers | Notepad (`text/plain` + `text/markdown`, `.txt`/`.md`/`.markdown`/…); SI Preview stub |
 | Open hook | WM `/notepad/?ticket=` + `sessionStorage`, or `postMessage` `{ type: 'clevos:open-file', … }` |
+| Markdown | Shared `clevos-markdown.js` + Notepad dual-mode — [`MARKDOWN.md`](MARKDOWN.md) |
 | Context menu | Open, Open with…, Get info (stub), … |
 
 Settings → **Finder** radios sync via `clevos:finder-prefs`. List CE exposes `setClickMode`.

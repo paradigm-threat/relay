@@ -19,8 +19,8 @@
     {
       id: 'notepad',
       title: 'Notepad',
-      mime: ['text/plain'],
-      extensions: ['.txt', '.md', '.log', '.text'],
+      mime: ['text/plain', 'text/markdown'],
+      extensions: ['.txt', '.md', '.markdown', '.log', '.text'],
       href: '/notepad/',
       icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
       width: 720,
@@ -29,8 +29,8 @@
     {
       id: 'si-preview',
       title: 'SI Preview (stub)',
-      mime: ['text/plain'],
-      extensions: ['.txt', '.md'],
+      mime: ['text/plain', 'text/markdown'],
+      extensions: ['.txt', '.md', '.markdown'],
       href: '/si-chat/',
       icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
       stub: true,
@@ -38,6 +38,21 @@
       height: 580,
     },
   ]
+
+  function isTextOpenable(mime) {
+    var m = String(mime || '').toLowerCase()
+    return m === 'text/plain' || m === 'text/markdown' || m === 'text/x-markdown'
+  }
+
+  function handlerOpensText(handler) {
+    if (!handler) return false
+    if (handler.id === 'notepad') return true
+    if (!handler.mime) return false
+    for (var i = 0; i < handler.mime.length; i++) {
+      if (isTextOpenable(handler.mime[i])) return true
+    }
+    return false
+  }
 
   function readJson(key, fallback) {
     try {
@@ -98,6 +113,7 @@
   function getDefaults() {
     var d = readJson(KEYS.defaults, {})
     if (!d['text/plain']) d['text/plain'] = 'notepad'
+    if (!d['text/markdown']) d['text/markdown'] = 'notepad'
     return d
   }
 
@@ -117,7 +133,7 @@
     if (row.kind === 'dir' || row.kind === 'folder') return 'inode/directory'
     var name = String(row.name || '').toLowerCase()
     if (/\.(txt|text|log)$/.test(name)) return 'text/plain'
-    if (/\.md$/.test(name)) return 'text/plain'
+    if (/\.(md|markdown)$/.test(name)) return 'text/markdown'
     if (/\.ipfs\.json$/.test(name)) return 'application/vnd.clevos.ipfs-pointer+json'
     return 'application/octet-stream'
   }
@@ -211,7 +227,7 @@
       return true
     }
 
-    if (handler.id === 'notepad' || (handler.mime && handler.mime.indexOf('text/plain') >= 0)) {
+    if (handlerOpensText(handler)) {
       var text = opts.text != null ? opts.text : demoTextFor(row, path)
       var ticket = storeOpenTicket({
         name: name,
@@ -225,7 +241,9 @@
         '&name=' +
         encodeURIComponent(name) +
         '&path=' +
-        encodeURIComponent(path)
+        encodeURIComponent(path) +
+        '&mime=' +
+        encodeURIComponent(mime)
       var message = {
         type: 'clevos:open-file',
         name: name,
@@ -296,5 +314,7 @@
     consumeOpenTicket: consumeOpenTicket,
     demoTextFor: demoTextFor,
     wmApi: wmApi,
+    isTextOpenable: isTextOpenable,
+    handlerOpensText: handlerOpensText,
   }
 })(typeof window !== 'undefined' ? window : globalThis)
