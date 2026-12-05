@@ -56,3 +56,13 @@ gtk-launch clevos-web-fullscreen
 | [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) | themed-styler source of truth |
 | [`web/`](web/) | Static deploy root (home + notepad) |
 | [`web/assets/ux-kit/`](web/assets/ux-kit/) | Drop zone for UX kit zip |
+
+## Chrome a11y regressions
+
+Opaque headers / WCAG token contrast (catches glass status bars that hide title text):
+
+```bash
+./scripts/test-chrome-a11y.sh
+# or: python3 ./scripts/check_chrome_a11y.py
+# playwright: (from relay-client-web) npm run test:e2e:clevos-chrome
+```
