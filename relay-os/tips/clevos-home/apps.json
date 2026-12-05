@@ -4,7 +4,7 @@
     "title": "Notepad",
     "subtitle": "Native / WASM editor",
     "href": "/notepad/",
-    "icon": "/assets/ux-kit/app-icons/notepad.svg",
+    "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
     "native": "clevos-notepad",
     "nativeHref": "native:clevos-notepad"
   },
@@ -13,7 +13,7 @@
     "title": "Movies",
     "subtitle": "fan-edits / Flashback",
     "href": "https://flashbackrepository.org/",
-    "icon": "/assets/ux-kit/app-icons/movies.svg",
+    "icon": "/assets/ux-kit/assets/app-tiles/movies-dark.svg",
     "external": true,
     "note": "Native platform players only. Opens fan-edits tip."
   },
@@ -22,7 +22,7 @@
     "title": "Chat",
     "subtitle": "Clevertree SI",
     "href": "/chat/",
-    "icon": "/assets/ux-kit/app-icons/chat.svg",
+    "icon": "/assets/ux-kit/assets/app-tiles/chat-dark.svg",
     "externalHref": "https://clevertree.chat/",
     "note": "SI Chat wrapper → clevertree.chat; fleet IRC when mesh on (Phase 10)."
   },
@@ -31,7 +31,7 @@
     "title": "Finder",
     "subtitle": "Git + IPFS files",
     "href": "/finder/",
-    "icon": "/assets/ux-kit/app-icons/finder.svg",
+    "icon": "/assets/ux-kit/assets/app-tiles/finder-dark.svg",
     "note": "CS chrome + native virtualized list; git/IPFS badges."
   },
   {
@@ -39,7 +39,7 @@
     "title": "Settings",
     "subtitle": "IPFS + prefs",
     "href": "/settings/",
-    "icon": "/assets/ux-kit/app-icons/settings.svg",
+    "icon": "/assets/ux-kit/assets/app-tiles/settings-dark.svg",
     "note": "IPFS local/remote toggles default on."
   }
 ]

@@ -1,6 +1,6 @@
 /* clevos window manager — open / focus / drag / resize / max / min / close */
 ;(function () {
-  var ICON = '/assets/ux-kit/icons/svg/24/'
+  var ICON = '/assets/ux-kit/assets/icons/'
   var zBase = 100
   var zTop = zBase
   var windows = {}
@@ -163,9 +163,9 @@
         : '') +
       '<div class="cv-win-title"></div>' +
       '<div class="cv-win-controls">' +
-      btn('minimize', 'minimize-line.svg', 'Hide') +
-      btn('maximize', 'maximize-line.svg', 'Maximize') +
-      btn('close', 'close-line.svg', 'Close') +
+      btn('minimize', 'minimize.svg', 'Hide') +
+      btn('maximize', 'maximize.svg', 'Maximize') +
+      btn('close', 'close.svg', 'Close') +
       '</div></div>' +
       '<div class="cv-win-body">' +
       bodyHtml +
@@ -249,7 +249,7 @@
       w.el.classList.remove('is-maximized')
       if (w.restore) setGeometry(w.el, w.restore)
       w.restore = null
-      if (maxBtn) maxBtn.src = ICON + 'maximize-line.svg'
+      if (maxBtn) maxBtn.src = ICON + 'maximize.svg'
       $('[data-wm="maximize"]', w.el).setAttribute('title', 'Maximize')
       $('[data-wm="maximize"]', w.el).setAttribute('aria-label', 'Maximize')
     } else {
@@ -262,7 +262,7 @@
         height: Math.max(180, b.height),
       })
       w.el.classList.add('is-maximized')
-      if (maxBtn) maxBtn.src = ICON + 'restore-line.svg'
+      if (maxBtn) maxBtn.src = ICON + 'restore.svg'
       $('[data-wm="maximize"]', w.el).setAttribute('title', 'Restore')
       $('[data-wm="maximize"]', w.el).setAttribute('aria-label', 'Restore')
     }

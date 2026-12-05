@@ -1,0 +1,746 @@
+{
+  "kit": "clevos-ux-kit",
+  "version": "1.0-proposed",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 2699,
+      "sha256": "bea7bbe2a8bd62f6124e24b37b84917f1852888a38c4e9643ec8936d1ee6e1ee"
+    },
+    {
+      "path": "assets/app-tiles/apps-dark.svg",
+      "bytes": 492,
+      "sha256": "a563e16682c5303f8ffcb69e7aec95c2f162206d70cba7997988b1544a72ab3b"
+    },
+    {
+      "path": "assets/app-tiles/apps-light.svg",
+      "bytes": 492,
+      "sha256": "d24379344c0c82fd85979defaff7c3f211722c8229e06781779d46fac01eaea4"
+    },
+    {
+      "path": "assets/app-tiles/chat-dark.svg",
+      "bytes": 348,
+      "sha256": "8f3563e9263eb1459272f18f847d76c40823285262ba1d789c04cdbbd8b1749d"
+    },
+    {
+      "path": "assets/app-tiles/chat-light.svg",
+      "bytes": 348,
+      "sha256": "7fe8bfafe65829abb763d27d2a520b6f492262b4dbd2b8bb08c6f425d2651c6c"
+    },
+    {
+      "path": "assets/app-tiles/desktop-dark.svg",
+      "bytes": 367,
+      "sha256": "ebbb8ae233536960903fb61e5a0b1eea92e287e20ee3ed7c5a499a2100c5ce14"
+    },
+    {
+      "path": "assets/app-tiles/desktop-light.svg",
+      "bytes": 367,
+      "sha256": "a336d3c93711175811fe5fff0746704dd5d567853f7fa739d87899d6175f5fd6"
+    },
+    {
+      "path": "assets/app-tiles/finder-dark.svg",
+      "bytes": 369,
+      "sha256": "d4fd29162f4b5a17858ae1599326a6485681837084bdc95e80eb31837a59a1e6"
+    },
+    {
+      "path": "assets/app-tiles/finder-light.svg",
+      "bytes": 369,
+      "sha256": "3257b407575d0c8a9a6623190c0bca49896f5e2fe0dcd5040617e5ad68f2fabb"
+    },
+    {
+      "path": "assets/app-tiles/movies-dark.svg",
+      "bytes": 421,
+      "sha256": "d6ee013b98f57bd117ba5139669299735d3ce17993861cec5760e7a7c3777486"
+    },
+    {
+      "path": "assets/app-tiles/movies-light.svg",
+      "bytes": 421,
+      "sha256": "03e32683bd2525da9d3546d12674f172ec93e4fea4e133efbe053945beaf71c8"
+    },
+    {
+      "path": "assets/app-tiles/notepad-dark.svg",
+      "bytes": 393,
+      "sha256": "f7ce9c4e0ea417cda8ebcd10b3e8a6c2745591dcb843b54c3f031d32287ee782"
+    },
+    {
+      "path": "assets/app-tiles/notepad-light.svg",
+      "bytes": 393,
+      "sha256": "d90af08d6b9a7df5f8744614b981f4655f830ec7016c1555af1dcf35e80850dd"
+    },
+    {
+      "path": "assets/app-tiles/settings-dark.svg",
+      "bytes": 472,
+      "sha256": "01099c3c401085d812ef1379832e01848cc97aa375032b99c4bdbc3d7d651b8d"
+    },
+    {
+      "path": "assets/app-tiles/settings-light.svg",
+      "bytes": 472,
+      "sha256": "1c2be3c8df2e7e1856abcbf3d88f442f0684b7df3e8913fb4ffeb53490a12fa2"
+    },
+    {
+      "path": "assets/brand/android-adaptive-background.svg",
+      "bytes": 115,
+      "sha256": "b7e9dd32c671f7cde2ada6453ac8b23bc1a176dff1e0882e4a059a3e517c9c82"
+    },
+    {
+      "path": "assets/brand/android-adaptive-foreground.svg",
+      "bytes": 249,
+      "sha256": "bd88aea9daaeaaf4828c0ed92c0a0212b19a19f75b0d5f628fe548dd6274d865"
+    },
+    {
+      "path": "assets/brand/lockup-dark.svg",
+      "bytes": 435,
+      "sha256": "3f1466eaf2efccb6670331c5be8bff258b5c2a29e63ad9caf2dde7ec56478cf5"
+    },
+    {
+      "path": "assets/brand/lockup-light.svg",
+      "bytes": 435,
+      "sha256": "331281960f8a65d7f6dc2d342396ce6e65cb7377df3e80c0c91d1e11c1c91036"
+    },
+    {
+      "path": "assets/brand/mark-dark-1024.png",
+      "bytes": 29242,
+      "sha256": "be34058412b0279a44b73b6e6f905b7a54c7cc5e61839f260a29cb91b2225533"
+    },
+    {
+      "path": "assets/brand/mark-dark-192.png",
+      "bytes": 4649,
+      "sha256": "08d549f0fc3525f3cee2eee4daf71a792d6f6e7bd888a0dc9b1c3ca7d0a235bc"
+    },
+    {
+      "path": "assets/brand/mark-dark-48.png",
+      "bytes": 1422,
+      "sha256": "1062cc4f94d9b45edc30c6f01e69f4940fcec868bee0b4a15056c3b516bb6144"
+    },
+    {
+      "path": "assets/brand/mark-dark-512.png",
+      "bytes": 13004,
+      "sha256": "2cda6fdbb0add25aa397105cf1ffb019427b9c70a939ab6674e52a92d80f197e"
+    },
+    {
+      "path": "assets/brand/mark-dark-96.png",
+      "bytes": 2562,
+      "sha256": "7b61d3a094e8083c84da2242dffa3f65cee687bf566f8ad42895f085bc4051c8"
+    },
+    {
+      "path": "assets/brand/mark-dark.svg",
+      "bytes": 276,
+      "sha256": "4f12d85dd0930e6b4e4d04844b6cf61be28718ab6c556e5662c133176a4d45a3"
+    },
+    {
+      "path": "assets/brand/mark-light-1024.png",
+      "bytes": 28335,
+      "sha256": "b5ec4a216758d5912cc38e3732f5f9b5772a5dcbb615a060aae4bb77dc47a28f"
+    },
+    {
+      "path": "assets/brand/mark-light-192.png",
+      "bytes": 4503,
+      "sha256": "4320446a89f36d6aafd28146d2d5f4276613cc631fb7d0a91181f15859890518"
+    },
+    {
+      "path": "assets/brand/mark-light-48.png",
+      "bytes": 1351,
+      "sha256": "38b00bd5b6337081358098183d9667784e0b1c19e99fe905e6fbaa3f756f766a"
+    },
+    {
+      "path": "assets/brand/mark-light-512.png",
+      "bytes": 12576,
+      "sha256": "bcfa82d27321d154b9a1b5610ab1409bd7ecc09ff2d33a1381084e5a018ca2c8"
+    },
+    {
+      "path": "assets/brand/mark-light-96.png",
+      "bytes": 2486,
+      "sha256": "97881c90882c11b381451e979dc8ab0f4a8cab9db3564a9d45168e1ab93276a6"
+    },
+    {
+      "path": "assets/brand/mark-light.svg",
+      "bytes": 276,
+      "sha256": "ef934e4d9ecbe237796e57369e44ff348682e121ed073144de3bfcbb27e6c431"
+    },
+    {
+      "path": "assets/icons/apps.svg",
+      "bytes": 367,
+      "sha256": "175a423247369e030ce185739c74d7dd8de449b9c7ad76084fd60dc64e37c8a9"
+    },
+    {
+      "path": "assets/icons/back.svg",
+      "bytes": 200,
+      "sha256": "fceb35fbd1d52e27aa81fcfacac4a0fa8e279007c5374925d81418265369f330"
+    },
+    {
+      "path": "assets/icons/chat.svg",
+      "bytes": 223,
+      "sha256": "3f817a53d24d84c703ab166fcb6de398ff88f4e4e89df704ebadd49e1cfa5215"
+    },
+    {
+      "path": "assets/icons/check.svg",
+      "bytes": 194,
+      "sha256": "30a7b795a089ca14475e246eade90b8c7eb7d4a9721cb9138baec8d1cda36ad0"
+    },
+    {
+      "path": "assets/icons/chevron-down.svg",
+      "bytes": 191,
+      "sha256": "54baf9b82f9c94bfcd87c366226a801c79368a18d36a370e35f22503fbd2e4ca"
+    },
+    {
+      "path": "assets/icons/chevron-right.svg",
+      "bytes": 191,
+      "sha256": "953ac2f9aaa24dadc939134beb0824feba7deafda9166474b3ca58be3e2b7756"
+    },
+    {
+      "path": "assets/icons/clock.svg",
+      "bytes": 221,
+      "sha256": "8aa792f3e51f855080404cff8758fb741dcb6603a373c3d8c76c4def7357a6b2"
+    },
+    {
+      "path": "assets/icons/close.svg",
+      "bytes": 199,
+      "sha256": "16fd13bb6a6a41dacd3740d3ad9c7e5b340fdef185ac67fbfbeb6855baeae093"
+    },
+    {
+      "path": "assets/icons/cloud.svg",
+      "bytes": 230,
+      "sha256": "6dc0cceddb602d150d57a005c55089012f40eddde3834a5985017aa4ff1ea4ee"
+    },
+    {
+      "path": "assets/icons/code.svg",
+      "bytes": 215,
+      "sha256": "ec9c2aba36b8e1b1aebcf84c69c0a0d78884fe69e8148e1160d91623fd3ab00e"
+    },
+    {
+      "path": "assets/icons/collapse.svg",
+      "bytes": 217,
+      "sha256": "611b95022802024041134f8882290e65ba3a628012842b0fd9b9b1884531a385"
+    },
+    {
+      "path": "assets/icons/copy.svg",
+      "bytes": 242,
+      "sha256": "ca2d1bb135dd7da6fae2246732d0c02f1cab1bd80a2845b82c4e4e4fb3ebe9a3"
+    },
+    {
+      "path": "assets/icons/database.svg",
+      "bytes": 260,
+      "sha256": "efa211f579c01ba7f3b3ad157dc726c0b04ae9c0e1988a11404c34d38b45a8cf"
+    },
+    {
+      "path": "assets/icons/desktop.svg",
+      "bytes": 242,
+      "sha256": "f37a21b06de58bd2c6413a7e5802fabea25aace61856f9f743b64cd7f75eb05f"
+    },
+    {
+      "path": "assets/icons/device.svg",
+      "bytes": 236,
+      "sha256": "a03a752c5be813e812940e25b450fbbd7dcb1b67634b28acc3e3e24f7b92c49d"
+    },
+    {
+      "path": "assets/icons/download.svg",
+      "bytes": 213,
+      "sha256": "4c1827b7fa35a517bf978b7f0afef841cfb74b9ce4761d8268e6444c70a1201b"
+    },
+    {
+      "path": "assets/icons/error.svg",
+      "bytes": 226,
+      "sha256": "804de69efd73bd856933b6363eb78dcfb54497da078dea3cf5b8c8355285f59f"
+    },
+    {
+      "path": "assets/icons/expand.svg",
+      "bytes": 215,
+      "sha256": "ddb73a7cca876b9803129c15422ed3a2b4ef0e08e7964a63de6bb22631454f4f"
+    },
+    {
+      "path": "assets/icons/external.svg",
+      "bytes": 214,
+      "sha256": "8eaed32bb010128aae1c3c7b0d2a958aab03ad7572c445c19733ae53e58ddb3d"
+    },
+    {
+      "path": "assets/icons/eye.svg",
+      "bytes": 254,
+      "sha256": "10d6c9d5988a86aa5cb87b3803358c49e493b34968606105dcdb3bbdc9b93128"
+    },
+    {
+      "path": "assets/icons/file-code.svg",
+      "bytes": 229,
+      "sha256": "8046bf0154b1a046fc929dd7f0ece45bb4d03a863d1e956e2900f6a4a077e310"
+    },
+    {
+      "path": "assets/icons/file.svg",
+      "bytes": 204,
+      "sha256": "c75aa88f15ec92c2d449fa2cbe218bd72929955bc31be9a32902cabd9b85243a"
+    },
+    {
+      "path": "assets/icons/finder.svg",
+      "bytes": 244,
+      "sha256": "2beff8f036efade5a9c7a1d52e15a38f7a35aefd60f6a62aa0348671d3996ca0"
+    },
+    {
+      "path": "assets/icons/folder-open.svg",
+      "bytes": 214,
+      "sha256": "fe253e30ed94e94ffde0a6f10306800ba9520134bc59fa3d22228c5c013174f2"
+    },
+    {
+      "path": "assets/icons/git.svg",
+      "bytes": 294,
+      "sha256": "2963feda01b3028608d8041ce89265ad93e375d5ab492d2446f4979d7ab1b67e"
+    },
+    {
+      "path": "assets/icons/grip.svg",
+      "bytes": 201,
+      "sha256": "7c68da7cbd42d91ea6482a3966c2f1644a46736b20aaea097e6a7dc5c4a48d5e"
+    },
+    {
+      "path": "assets/icons/home.svg",
+      "bytes": 208,
+      "sha256": "7c39f9b40738751a81afaf72aa6859afa646a9cfcb13736d3828f8a6fd784a59"
+    },
+    {
+      "path": "assets/icons/info.svg",
+      "bytes": 226,
+      "sha256": "bdd3edf39e527552a8039de0e704cc2bfd6302ec392cf69b6792be46966880f6"
+    },
+    {
+      "path": "assets/icons/ipfs.svg",
+      "bytes": 224,
+      "sha256": "482be3273250f9420a5e6b596f35a40da486178584a018d726d4d55dc468e88c"
+    },
+    {
+      "path": "assets/icons/keyboard.svg",
+      "bytes": 284,
+      "sha256": "0b67bfaa5bbf2615c71ea44d06fae04204f4eef209aab15a6fc33693616270f6"
+    },
+    {
+      "path": "assets/icons/live.svg",
+      "bytes": 248,
+      "sha256": "c081624ca5ce887de23b634e1a9149344d29d0df4bbd676c0d1c73b2092ba21d"
+    },
+    {
+      "path": "assets/icons/lock.svg",
+      "bytes": 259,
+      "sha256": "00b74f38bd3e3876c9de0096bab9787eb4b3fe8e817214bb783ee538c624fd31"
+    },
+    {
+      "path": "assets/icons/log.svg",
+      "bytes": 248,
+      "sha256": "2559d8983388612b88f7df03bb28dadaa8147b25dc0de0a1a1f075a56c112cb9"
+    },
+    {
+      "path": "assets/icons/maximize.svg",
+      "bytes": 216,
+      "sha256": "279ddba45d151b54f14756a06c01feb59d30fe9014dcfef776642e9f4bf497f5"
+    },
+    {
+      "path": "assets/icons/mesh.svg",
+      "bytes": 298,
+      "sha256": "e0b5d822c8fefbe32941f4308b27aaadb7d91daf8d14449a0c616d812c22f948"
+    },
+    {
+      "path": "assets/icons/minimize.svg",
+      "bytes": 187,
+      "sha256": "94e87c81f3a058cd1db5657032e2e1ea81ea3c4ee7696c63b7e3d975de1bf5a5"
+    },
+    {
+      "path": "assets/icons/moon.svg",
+      "bytes": 218,
+      "sha256": "5308cee44f6f534c3a6a61664bde0ec1d6be7205fed462f6ef2382299bd64666"
+    },
+    {
+      "path": "assets/icons/more.svg",
+      "bytes": 259,
+      "sha256": "c5660642fb2cc7d4ba7c23e0dc6acf11f00c0ec02e10e2da6b54e67696ee4152"
+    },
+    {
+      "path": "assets/icons/movies.svg",
+      "bytes": 296,
+      "sha256": "cd05718827dd8cd5596d7b148293ce4b6dd222b8488a9f84f34c57915dd83a4b"
+    },
+    {
+      "path": "assets/icons/notepad.svg",
+      "bytes": 268,
+      "sha256": "ef12fb1de817e0463ba48b80d9ba1837efa3cb6965ba59930be27524c2ccc016"
+    },
+    {
+      "path": "assets/icons/offline.svg",
+      "bytes": 253,
+      "sha256": "f9c116032960edfae6e76d54bb523cbdc9d930ac523d2f3e76211399b07ee7cd"
+    },
+    {
+      "path": "assets/icons/palette.svg",
+      "bytes": 349,
+      "sha256": "8ca4a56e03ef281bf75932b46ae6a3eabd5ac092ea6e43d159d711563ba2feea"
+    },
+    {
+      "path": "assets/icons/panel.svg",
+      "bytes": 236,
+      "sha256": "4fefdb66ff7e2d634a493cf3049a6d484709869efa32d6f197b5358dee6bd819"
+    },
+    {
+      "path": "assets/icons/pin.svg",
+      "bytes": 215,
+      "sha256": "6c172f78cdf6eba2a21ce46416062417d17c10a76b92404911fb3f28a88fd2d1"
+    },
+    {
+      "path": "assets/icons/plus.svg",
+      "bytes": 195,
+      "sha256": "9787d0efb05f13dd8d21953f2533e0df3630fa8a2e8f05fbc0ba32422146cff3"
+    },
+    {
+      "path": "assets/icons/recovery.svg",
+      "bytes": 242,
+      "sha256": "653ca3a505dfd047d1ef4309963ff29544835864659f9f349a144fd4139eec1a"
+    },
+    {
+      "path": "assets/icons/refresh.svg",
+      "bytes": 255,
+      "sha256": "f2d66c5da5f80911a3cdd02b0638339fa3b99e56a2d0d1940f9fc37f96d1a480"
+    },
+    {
+      "path": "assets/icons/restore.svg",
+      "bytes": 241,
+      "sha256": "9d710e9189d39773879cd0b6cab7c91b5fd2109ad963d44ff73ef9ddc5cbf9e6"
+    },
+    {
+      "path": "assets/icons/search.svg",
+      "bytes": 220,
+      "sha256": "3d168acd8ecd264a4dafff125c720ea6619beda0ec671b2792a5eb49d8682710"
+    },
+    {
+      "path": "assets/icons/send.svg",
+      "bytes": 206,
+      "sha256": "ec8c8569a9e4f45784d734042d89e4fd0e2f67a4ec23efca42aa650450251e0d"
+    },
+    {
+      "path": "assets/icons/settings.svg",
+      "bytes": 347,
+      "sha256": "7aa60a0d6e4cc03c35238b4161bb3a449a90d411f6cb116ddd540b6d45eb74af"
+    },
+    {
+      "path": "assets/icons/share.svg",
+      "bytes": 290,
+      "sha256": "4e60f83eebc2f6d43d1811ce88d8de94e843607fae9b493fafb51efb75b7b1b1"
+    },
+    {
+      "path": "assets/icons/sprite.svg",
+      "bytes": 12907,
+      "sha256": "415e1186a5fa154a255889eec71eb14f783c92f0cfd4735fe27a99e2b51eebc4"
+    },
+    {
+      "path": "assets/icons/status.svg",
+      "bytes": 201,
+      "sha256": "7438be0ce4bf5225257b8cfd00c304f9269c7968a716dd14d2ae332efb06a254"
+    },
+    {
+      "path": "assets/icons/sun.svg",
+      "bytes": 286,
+      "sha256": "9455605cacf50fbb755eea97f97b9f2c8bc825d5abc31d21ad9da6cd1c481bcf"
+    },
+    {
+      "path": "assets/icons/trash.svg",
+      "bytes": 226,
+      "sha256": "321cd74476139c969d4d03d17e675b45ca3d10f7e30eb4ef45fc9a24292e885b"
+    },
+    {
+      "path": "assets/icons/tv.svg",
+      "bytes": 245,
+      "sha256": "0699bcabc8bafe73aaddd495b9e9fd907ad923bad2af8ecf9ff808ee1fe7776d"
+    },
+    {
+      "path": "assets/icons/warning.svg",
+      "bytes": 207,
+      "sha256": "bb8282824ec0404075e6f705c5cd1d5de51e3b31e9215be8219256f69f54d667"
+    },
+    {
+      "path": "assets/icons/wifi.svg",
+      "bytes": 275,
+      "sha256": "91ec8157fde021a15f9d7149480ca6421c19c26a19611bca25db6182199e9f58"
+    },
+    {
+      "path": "assets/wallpapers/horizon-dark-desktop.png",
+      "bytes": 210923,
+      "sha256": "57e3630feec504586ac41a90d48020c529810f092c572e9cdd7d4b392114f84b"
+    },
+    {
+      "path": "assets/wallpapers/horizon-dark-desktop.svg",
+      "bytes": 2374,
+      "sha256": "51e282a3c6aa980b427da9e0c21779ca80dfff757ca05237034557f383af1288"
+    },
+    {
+      "path": "assets/wallpapers/horizon-dark-mobile.png",
+      "bytes": 244711,
+      "sha256": "35b9fb3cee08f7244b1222c50811380ab92d3f5d21b35e30c55d829cedd51202"
+    },
+    {
+      "path": "assets/wallpapers/horizon-dark-mobile.svg",
+      "bytes": 1988,
+      "sha256": "05e22bb05486e2c8123db70a4754acd1a6bd832ef9517ac795766df03beaa2c9"
+    },
+    {
+      "path": "assets/wallpapers/horizon-dark-tv.png",
+      "bytes": 555526,
+      "sha256": "67242cc15d10a1a38d6d5c69852cfb307e4bd518051b901f68840ddd2d2de229"
+    },
+    {
+      "path": "assets/wallpapers/horizon-dark-tv.svg",
+      "bytes": 2437,
+      "sha256": "80c1af58c31d04adcb69fe49542664ca0c217992c5886c72146ba2a300920a8d"
+    },
+    {
+      "path": "assets/wallpapers/horizon-light-desktop.png",
+      "bytes": 277367,
+      "sha256": "c0991ee7b7fd771d36af0ec97ae719d43c38878d571be626842daa1e21765408"
+    },
+    {
+      "path": "assets/wallpapers/horizon-light-desktop.svg",
+      "bytes": 2374,
+      "sha256": "5f71435337dff7aa9d3de20e7d1234a995ee0fbd01ec73050b3ac340640b455e"
+    },
+    {
+      "path": "assets/wallpapers/horizon-light-mobile.png",
+      "bytes": 324251,
+      "sha256": "aeff1566c0b34dbfaf07433a3a2c25cf1da5190d47cc67860c208c901bddd79b"
+    },
+    {
+      "path": "assets/wallpapers/horizon-light-mobile.svg",
+      "bytes": 1988,
+      "sha256": "e2e423670da392ed9ce0149d5205d3ca22c0560667f2066218677674010b86d6"
+    },
+    {
+      "path": "assets/wallpapers/horizon-light-tv.png",
+      "bytes": 705593,
+      "sha256": "499945194eff8a89ddd4409ae0f7d001f2adf379b9d771d2dad007d14f5be1c8"
+    },
+    {
+      "path": "assets/wallpapers/horizon-light-tv.svg",
+      "bytes": 2437,
+      "sha256": "ec801c053caa09f55d9614f65a8e8432be9ad6e7487436f839620e6d6c061626"
+    },
+    {
+      "path": "assets/wallpapers/mesh-dark-desktop.png",
+      "bytes": 268381,
+      "sha256": "f1d929a5bef0f1ac023f81249fec810afe6dac60a4a7b5fbcf5007e391f87943"
+    },
+    {
+      "path": "assets/wallpapers/mesh-dark-desktop.svg",
+      "bytes": 2590,
+      "sha256": "50620ae2d99768886401c8fc16111e7b458dee0a36979cd4603690ec46c49256"
+    },
+    {
+      "path": "assets/wallpapers/mesh-dark-mobile.png",
+      "bytes": 253421,
+      "sha256": "d193a151e054d561f4ace9cdc16bbe4260fdc1a745ff1d8a2311584ddcc660e0"
+    },
+    {
+      "path": "assets/wallpapers/mesh-dark-mobile.svg",
+      "bytes": 2299,
+      "sha256": "90ba1f2a71d5a1111e82f5824d1a5a7a56f80ef16eb85233b022eced124718db"
+    },
+    {
+      "path": "assets/wallpapers/mesh-dark-tv.png",
+      "bytes": 679284,
+      "sha256": "5a0ea44ca9be9ff8c58bcd4376b7dab1c025f30e345d659d953df637086dd7c8"
+    },
+    {
+      "path": "assets/wallpapers/mesh-dark-tv.svg",
+      "bytes": 2639,
+      "sha256": "163e7a2680b9c5bbc18fb204b6159ebe78f6897fde1eb3da3962655085a0569c"
+    },
+    {
+      "path": "assets/wallpapers/mesh-light-desktop.png",
+      "bytes": 339373,
+      "sha256": "5e9bb7360084e78f800255375c6a985e7a1ca245ee0610669f6dca94e554650b"
+    },
+    {
+      "path": "assets/wallpapers/mesh-light-desktop.svg",
+      "bytes": 2590,
+      "sha256": "85c04d9ceb01e230f851cc59cd6afe53c7759b74a3c5375a0fed43f81a56abf7"
+    },
+    {
+      "path": "assets/wallpapers/mesh-light-mobile.png",
+      "bytes": 341397,
+      "sha256": "f76d1af851512625bb0e1bc046891c01ddcb341db75bd567ccc585b34c72ef0b"
+    },
+    {
+      "path": "assets/wallpapers/mesh-light-mobile.svg",
+      "bytes": 2299,
+      "sha256": "e61e8f7b997efa33135100c247ade3f12f5aa1c0d0c954722642b71687174f26"
+    },
+    {
+      "path": "assets/wallpapers/mesh-light-tv.png",
+      "bytes": 854852,
+      "sha256": "714b2448960cde74774470f545b23713c223dc56f9a2775d6eeedfb650eb1f35"
+    },
+    {
+      "path": "assets/wallpapers/mesh-light-tv.svg",
+      "bytes": 2639,
+      "sha256": "5110ad5c14de4b0813b9379f793a62c4730d2571a034d9f5ebb79e8b749a1ba3"
+    },
+    {
+      "path": "implementation/icon-map.json",
+      "bytes": 1064,
+      "sha256": "ca7e4d19fda2e8b8bf3d57082065fc1fa1d14dc652ac79aa7d4bf15fcf434751"
+    },
+    {
+      "path": "implementation/workspace.ts",
+      "bytes": 896,
+      "sha256": "0133fcc1a1313562b4c3819a3bf274585e7c4fb2539d38e79a413d7b6055658c"
+    },
+    {
+      "path": "index.html",
+      "bytes": 37706,
+      "sha256": "5ae9af8f8d69c6c01fa202281ba152d2783a1230dad9cb5cdad29716ebbb1e88"
+    },
+    {
+      "path": "mockups/contact-sheet.jpg",
+      "bytes": 298516,
+      "sha256": "09ccc6f3f4abc14289c6b2e6c549f0193de372cde26216fd8d84ce9485fc6f24"
+    },
+    {
+      "path": "mockups/desktop-blocked-dark.png",
+      "bytes": 384473,
+      "sha256": "de43e7ceadd70924d81eca02a2e9e8196037dde6363fa01eadd270b2572f4a89"
+    },
+    {
+      "path": "mockups/desktop-chat-dark.png",
+      "bytes": 42104,
+      "sha256": "7220519211d56ce4ac5788147b649b5081dbd3c6fe99a764cd964658ee54aa58"
+    },
+    {
+      "path": "mockups/desktop-chat-light.png",
+      "bytes": 41695,
+      "sha256": "4f29e38ebbffb8dd533b1e77fa314211ae207997675b932576d9cdde388fc63d"
+    },
+    {
+      "path": "mockups/desktop-desktop-dark.png",
+      "bytes": 444863,
+      "sha256": "cc848bbeea852bb43aa37b5cb8c88bdefd624ffa0b84f6ecd09090ed18df9801"
+    },
+    {
+      "path": "mockups/desktop-desktop-light.png",
+      "bytes": 389801,
+      "sha256": "92aa14072ac97bd2013c4cddc5310570d08e19f89369ef375d66157868c337ee"
+    },
+    {
+      "path": "mockups/desktop-finder-dark.png",
+      "bytes": 344219,
+      "sha256": "657fd620d52b982b3f8761005b451aa6d2006a8b3c458a6d2585c360eb7091bc"
+    },
+    {
+      "path": "mockups/desktop-finder-light.png",
+      "bytes": 306634,
+      "sha256": "3c251faf0769e97915e5d7eb7c881d1f1bf2e15f5f40b07b44db9da918f48b55"
+    },
+    {
+      "path": "mockups/desktop-offline-dark.png",
+      "bytes": 391116,
+      "sha256": "db1f157bb09b6c526babb2d87ef1353312be914b90ed134d81c923e13938a3dc"
+    },
+    {
+      "path": "mockups/desktop-pointer-dark.png",
+      "bytes": 255517,
+      "sha256": "975d705c47718b09922ee225f0dcce6b544247abce28b86420a33a6575a15db8"
+    },
+    {
+      "path": "mockups/desktop-recovered-dark.png",
+      "bytes": 384160,
+      "sha256": "e9ac47146063d071dbeae6caa6218f8c03a81a36d96ec68f21d32daa928e987f"
+    },
+    {
+      "path": "mockups/desktop-settings-dark.png",
+      "bytes": 344432,
+      "sha256": "948b582486eaf83cd3a9a1f873a138b4996425b584f57d56a2902a751d169ce8"
+    },
+    {
+      "path": "mockups/desktop-settings-light.png",
+      "bytes": 307744,
+      "sha256": "d0cae464704cef7bf7d85876f42d648e813526d1248a0ef131f546405732e965"
+    },
+    {
+      "path": "mockups/desktop-welcome-dark.png",
+      "bytes": 376517,
+      "sha256": "f1c6d58b96547173ad78f1ab37eb0b9c3d1dec7a7a2f16308ff29f118176b15e"
+    },
+    {
+      "path": "mockups/desktop-window-chat-dark.png",
+      "bytes": 328366,
+      "sha256": "15643dcb3e709133b38ca261b8a9fc37cc6bfaf31862103fc34639c2677e6260"
+    },
+    {
+      "path": "mockups/mobile-blocked-dark.png",
+      "bytes": 129393,
+      "sha256": "c8cefbb465d20e7278770676f8ce89ec4c99aa7769ebb21e5f3995bb6d50f2d9"
+    },
+    {
+      "path": "mockups/mobile-chat-dark.png",
+      "bytes": 30370,
+      "sha256": "a562c1fbabeb5b8609508418f5b7a90acae136cfdcb3f540be9c080f4c7d0030"
+    },
+    {
+      "path": "mockups/mobile-chat-light.png",
+      "bytes": 30027,
+      "sha256": "b2dd511f91c08ff9d9e408fb406a9164ad001134d82850d7176259bef041ce01"
+    },
+    {
+      "path": "mockups/mobile-desktop-dark.png",
+      "bytes": 168892,
+      "sha256": "fe1ce7c4e2e34f8f1b26814af2de1694040e966cec7a0bfac41f80b682c69cd0"
+    },
+    {
+      "path": "mockups/mobile-desktop-light.png",
+      "bytes": 154281,
+      "sha256": "0b6634da9572d8e110067ea93e8d686b5305caf29b42813f26ca8752fbc68d76"
+    },
+    {
+      "path": "mockups/mobile-finder-dark.png",
+      "bytes": 49113,
+      "sha256": "02e7b8d4386487f336eefc5f3591d0c14cfa83e342b7da6cf97000b15f5b709d"
+    },
+    {
+      "path": "mockups/mobile-home-dark.png",
+      "bytes": 133150,
+      "sha256": "3f815e98971fa8e837b1bf14a44a8c135c383d452ef98edcc9da09d97ddf35d3"
+    },
+    {
+      "path": "mockups/mobile-recovered-dark.png",
+      "bytes": 129590,
+      "sha256": "9716aae7f8004b9aee7b12c9a6884a68c34e0ffc953e612d15be508c0a284355"
+    },
+    {
+      "path": "mockups/mobile-settings-dark.png",
+      "bytes": 63696,
+      "sha256": "a734ffd65ca99cdeec18453481ce10ccb3bc5ff059da5b0351e2f139b856d18e"
+    },
+    {
+      "path": "mockups/mobile-welcome-dark.png",
+      "bytes": 126256,
+      "sha256": "8c6dfdd8119d056b1cf0006c2151464f9678fd5cdc4b71d7660152692c50e7f8"
+    },
+    {
+      "path": "mockups/tv-desktop-dark.png",
+      "bytes": 649792,
+      "sha256": "fbddeedd4dd9823094554df63090b03a73577e41b830fea9a15ce26f894bd2d4"
+    },
+    {
+      "path": "prototype/index.html",
+      "bytes": 26037,
+      "sha256": "6bc5cd08b7d3cea8d480dceb9c798fd17832b4db982693c35f9e87279c270ee3"
+    },
+    {
+      "path": "spec/UX-SPEC.md",
+      "bytes": 14740,
+      "sha256": "aa3aeda697d696b52b8679d3145d31cf203a80bbb2ceeaaf54263e4d31134cbe"
+    },
+    {
+      "path": "spec/copy-deck.json",
+      "bytes": 3442,
+      "sha256": "5ba176b06ebe85c517945aebba49616bfabb269298d8a374b99fec3a1a3137a8"
+    },
+    {
+      "path": "tokens/tokens.css",
+      "bytes": 954,
+      "sha256": "fe49228748d634c1df99706da22f142d12c320292e40dfe64b479f7fbf78bb1d"
+    },
+    {
+      "path": "tokens/tokens.json",
+      "bytes": 1810,
+      "sha256": "2c6be4e06363b24765a0ae10bcce9afa6c38ce5671ee9d8be93ce52d62e6db23"
+    }
+  ]
+}

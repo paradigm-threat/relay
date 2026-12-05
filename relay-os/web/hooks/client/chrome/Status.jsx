@@ -16,7 +16,7 @@ export default function Status(props) {
   return (
     <header className="flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900/80">
       <div className="flex items-center gap-2">
-        <img src="/assets/ux-kit/app-icons/home.svg" alt="" width={28} height={28} />
+        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width={28} height={28} />
         <span className="font-semibold">{title}</span>
         {live ? (
           <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-900 text-emerald-300">

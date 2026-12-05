@@ -1,18 +1,19 @@
 # Parking clevos (Relay park on pub1 + Vercel mirror)
 
-**Goal:** Full Profile C shell at a stable public URL. The fleet-native path is a **Relay park** under `relaygateway.net`. Brand apex **https://clevos.app/** is deferred until DNS ownership is fixed — do not fight it.
+**Goal:** Full Profile C shell at a stable public URL. Brand apex **https://clevos.app/** on Linode DNS → pub1; canary park **https://clevos.relaygateway.net/**.
 
 ## Live now
 
 | Surface | URL | Host |
 |---------|-----|------|
+| **Apex (Linode DNS → pub1)** | **https://clevos.app/** | Linode Domains `3798914` A `@` → `172.234.148.70`; park TLS `CN=clevos.app` (catalog `c61f710`) |
 | **Relay park (canary)** | **https://clevos.relaygateway.net/** | `CNAME clevos` → `fleet.relaygateway.net` → pub1 `172.234.148.70` |
 | Node tip vhost | https://clevos-home.pub1.relaygateway.net/ | Wildcard `*.pub1` → pub1 (no DNS or `domains[]` change needed) |
 | Vercel static mirror | https://clevos-five.vercel.app | Project **clevos** / team `clevertrees-projects` (static `web/`, does not run the client hook) |
 
 Verified 2026-12-05: launcher renders on the park (header, five app tiles, dock). TLS is Let's Encrypt `CN=clevos.relaygateway.net` (expires 2027-03-05). Unknown Hosts are still refused at TLS.
 
-Known gaps on the park: `/assets/ux-kit/*` icons 404 (the kit lives in [`../web/assets/ux-kit/`](../web/assets/ux-kit/), not in the tip), and tile targets `/notepad/`, `/chat/`, `/finder/`, `/settings/` are not in the tip yet.
+UX kit SVGs/tokens are mirrored under [`../tips/clevos-home/assets/ux-kit/`](../tips/clevos-home/assets/ux-kit/) (full kit including PNG mockups/wallpapers also in [`../web/assets/ux-kit/`](../web/assets/ux-kit/)). **Tip republish is still required** before park `/assets/ux-kit/*` stops 404ing. Remaining gap: tile targets `/notepad/`, `/chat/`, `/finder/`, `/settings/` are not in the tip yet.
 
 ## Architecture
 
@@ -90,15 +91,11 @@ To enable the standard "push pub1 first" flow from [`CATALOG_AGENTS.md`](../../r
 
 4. Smoke: `curl -sS -o /dev/null -w '%{http_code}\n' https://NAME.relaygateway.net/` and open it in a browser (a 200 shell does not prove the hook runs — check the console for `[embed] boot failed`).
 
-### 3. Apex `clevos.app` (blocked today)
+### 3. Apex `clevos.app` (live)
 
-RDAP 2026-12-05: registered via Namecheap, NS `ns1/ns2.vercel-dns.com`, owned by a different Vercel account/team (`domain_already_exists` / `alias_conflict`), DNS SERVFAIL. When ownership is resolved:
+**Done:** Linode Domains `3798914` (A `@` → pub1, `www` CNAME); catalog `domains[]` includes `clevos.app` / `www.clevos.app` (`c61f710`); park ACME issued `CN=clevos.app`. Verified `https://clevos.app/` → **200**.
 
-1. Point apex **ALIAS** and `www` **CNAME** at `fleet.relaygateway.net` (not at the Vercel project).
-2. Add `clevos.app` and `www.clevos.app` to catalog `domains[]` and apply as in step 2.
-3. Add both to `relay-gateway/ops/fleet.json` `health.sslDomains`.
-
-Do **not** add `clevos.app` to `domains[]` before DNS points at the fleet — the park TLS worker would retry failing HTTP-01 orders.
+**Optional:** Namecheap NS `ns3`–`ns5.linode.com`; wait for `www.clevos.app` public resolve (Linode CNAME present; recursive may lag). `fleet.json` `health.sslDomains` lists apex + www + canary.
 
 ## CleverScript runtime gotchas (hit during the canary)
 

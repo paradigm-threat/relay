@@ -1,27 +1,30 @@
-# clevos — experience kit / v1.0
+# clevos — complete UX kit
 
-**Start:** extract the ZIP, then open `preview/index.html` in a browser. Open `preview/icons.html` for searchable line/filled icons, theme switching and 24/48 previews. Both work offline. All artwork is original to clevos; no external logos, movie artwork, fonts or network dependencies are bundled.
+Design proposal for the single clevos product, based on the supplied chassis specification. No external fonts, stock images or proprietary icon libraries are included. All SVG art and wallpapers were generated for this kit. The proposed logo is not an approved existing brand mark.
 
-### Files
-- `tokens/tokens.json` — semantic light/dark colors, type, spacing, radii, shadows, motion and target sizes; `tokens/tokens.css` — equivalent CSS variables (`--cv-*`).
-- `icons/svg/{24,48}/` and `icons/png/{24,48}/` — 66 canonical functions × 2 styles × 2 sizes, in each format. Names are `<function>-<line|filled>`. See `icons/manifest.json` for categories and semantic aliases. SVG uses currentColor when inlined; PNG is transparent with fixed #142334 ink. Use SVG for automatic theming. Filled directional glyphs use a bolder mark where a silhouette is inappropriate.
-- `app-icons/` — six 512 px transparent PNGs and scalable SVGs; rounded 22% corners, consistent sky/slate palette, shared icon geometry.
-- `screens/` — six layouts in light and dark, each as vector SVG and PNG (desktop 1440 × 900; TV 1920 × 1080). Static concepts, not working controls.
+## Start here
+- Open `index.html` for the asset and screen gallery.
+- Open `prototype/index.html` in a browser to explore the interactive chassis. If your browser restricts local files, run `python3 -m http.server 8000` from this folder, then visit `http://localhost:8000/`.
+- Read `spec/UX-SPEC.md` for the full IA, flows, screen inventory, behavior, accessibility, recovery and phases.
+- Use `spec/copy-deck.json` for UI text, `tokens/tokens.json` and `tokens/tokens.css` for theming, and `implementation/` for proposed integration metadata and workspace state.
 
-### Visual rules
-Use slate backgrounds and clear surface boundaries; reserve sky for focus, selected items and primary actions. Muted text is still readable; danger/success use text or icons as well as color. Use system-ui (body 14/21, title 20/28, heading 28/36); Notepad uses the mono stack at 15/24. Build on a 4 px rhythm, using 8/12/16/24 px for most gaps. Controls radius 8, panels 12, windows 16, app badges 24 at ~112 px display. Use borders first, shadows only for raised windows/overlays. Line icons use a 1.85 px stroke on the 24-unit grid; 48-unit SVG doubles geometry for the same proportions.
+## Asset inventory
+- 58 individual editable SVG line icons plus a symbol sprite; 24×24 grid, 1.65 stroke, currentColor. Inline or recolor for use in image elements.
+- 14 themed app-tile SVGs (7 icons × 2 themes).
+- Light/dark brand mark and lockup SVGs; 48, 96, 192, 512 and 1024 px PNG mark exports per theme; Android adaptive foreground/background layers (proposed, not APK resources).
+- 12 wallpaper variants, each SVG + PNG: Horizon (default) and Mesh (alternate), light/dark, desktop 1920×1080, mobile 1080×1920, TV 3840×2160.
+- 25 PNG screen mockups and a contact sheet. Gallery links to all screens.
 
-### Behavior and accessibility
-Keep launch, search, status and window controls in predictable locations. Use line icons for neutral actions, filled for selection; accompany unfamiliar icons with accessible labels. Focus ring: 2 px with 3 px offset. Minimum touch target 44 × 44 px (compact pointer-only desktop controls 32 px); on TV use at least 88 px targets, a visible D-pad focus ring, no hover dependency and 5% safe margins. At narrow widths, collapse sidebar into a drawer, maximize app windows, reduce the grid to 2–4 columns and hide nonessential status details. Avoid hover-only actions. Animate opacity/translation in 100–220 ms; honor reduced motion with instant transitions. Check keyboard navigation, contrast and screen reader behavior in implementation.
+## Prototype scope
+A locally runnable, dependency-free HTML/CSS/JS demonstration of the chassis. The desktop screen selector can open different examples; on mobile use the gallery's direct screen links. Try SI → sample message → Desktop → Finder → SI. The prototype simulates messages, file rows, service statuses, IPFS settings and Home consent. No real SI, file, Git, IPFS, fleet, native player, Android role or authentication integration is wired. Window drag/resize is illustrative; this is not a full production window manager. No actual app is installed or published. The spec describes the production contracts, including behaviors not fully prototyped. TV focus is illustrative, not a tested D-pad implementation.
 
-### Scope and assumptions
-The live URL could not be inspected, so this kit is based on the provided brief, not an audit of existing clevos. Installed/planned states, sample content, shortcuts, status, date/time and local-file behavior are illustrative; validate against implementation. Movie posters are abstract original placeholders. Profile D is a concept, not a claimed existing feature. No implementation or runtime integration is included.
+## QA / handoff
+25 browser-rendered PNGs were generated and the desktop and mobile Chat previews were visually inspected. Full automated interaction testing did not finish in this environment; validate production state preservation, embedding, accessibility, Android lifecycle and provider permissions before shipping. All assets are local and editable; no network access is required except for the explicit external Chat link. `manifest.json` lists files with SHA-256 hashes.
 
 ---
 
-## Wired into Profile C
+## Wired into Profile C (relay-os)
 
-- Tokens + app icons drive **clevos-home** and **notepad** at deploy root `web/`.
-- Stub routes: `/chat/`, `/finder/`, `/settings/`, `/apps/` (clearly labeled).
-- Shared chrome: `/assets/clevos-shell.css`, `/assets/clevos-theme.js`.
-- TV leanback screens are reference-only (Profile D later).
+- Served from `web/assets/ux-kit/` (local + Vercel) and mirrored to `tips/clevos-home/assets/ux-kit/` (park tip).
+- Shell uses `tokens/tokens.css` (`--cv-*` bridge + kit natives), app tiles at `assets/app-tiles/*-dark.svg`, brand mark at `assets/brand/mark-dark.svg`, line icons at `assets/icons/`.
+- Shared chrome: `/assets/clevos-shell.css`, `/assets/clevos-theme.js`, `/assets/clevos-wm.js`.
