@@ -20,7 +20,7 @@ Chat is the primary **SI** surface for clevos. CleverScript does not reimplement
 
 ## SI routine cache expectation
 
-Console / Chat asks should eventually hit the **SI routine cache** before backends when the ask matches a common **routine template** (variable slots like paths may differ). Architecture: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Settings → **SI & Fleet** may show truthful cache / mesh chips only when verified.
+Console / Chat asks should eventually hit the **SI routine cache** before backends when the ask matches a common **routine template** (variable slots like paths may differ). Hits return **MCP tool plans** for manage-my-OS routines ([`SI_OS_MCP.md`](SI_OS_MCP.md)); architecture: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Settings → **SI & Fleet** may show truthful cache / mesh chips only when verified.
 
 ## Fleet IRC expectation
 

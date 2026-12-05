@@ -50,7 +50,7 @@ Investigate only: clevos as a **Windows shell layer** (possible `explorer.exe` r
 
 ## Fleet mesh / IRC (server profiles)
 
-**100% SI focus.** Profiles **gateway** and **os** treat **IRC as a default Relay server feature** so LAN boxes auto-join a fleet mesh (channel mirrors + history, SI routine / inference cache, extensible services). Profile **web** stays lean (UI only). See [`FLEET_MESH.md`](FLEET_MESH.md), [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md), and Phase 10 in [`../PHASES.md`](../PHASES.md).
+**100% SI focus.** Profiles **gateway** and **os** treat **IRC as a default Relay server feature** so LAN boxes auto-join a fleet mesh (channel mirrors + history, SI routine / inference cache, extensible services). Profile **web** stays lean (UI only). See [`FLEET_MESH.md`](FLEET_MESH.md), [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md), [`SI_OS_MCP.md`](SI_OS_MCP.md), and Phase 10 in [`../PHASES.md`](../PHASES.md).
 
 ## Domain
 

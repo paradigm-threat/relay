@@ -1,0 +1,136 @@
+# SI OS MCP (manage-my-OS tool surface)
+
+**Status:** Architecture / product plan — no runtime yet.  
+**Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
+**Scope:** Help the user **manage this OS** — not a general chatbot.  
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway MCP pattern (sibling) `relay-gateway/docs/RELAY_MCP.md` (Streamable HTTP)
+
+---
+
+## Contract: one tool surface for agent and user
+
+The local **onboard SI agent** may only act on the OS through **MCP tools**. There is **no parallel private wiring** (no hidden host APIs the agent can call that a human cannot).
+
+| Actor | Access |
+|-------|--------|
+| Onboard SI agent | `tools/list` + `tools/call` on the OS MCP endpoint |
+| User (console / Cursor / ops client) | **Same** endpoint, **same** tool names, args, confirms, and audit trail |
+
+Cache HIT/MISS returns a **plan** that names these MCP tools. Execution always goes through MCP — whether the actor is the agent or the user clicking confirm.
+
+---
+
+## Endpoint (**proposed**)
+
+Local gateway / appliance hosts a dedicated Streamable HTTP MCP server (same JSON-RPC shape as per-repo Relay MCP):
+
+| Method | Path (**proposed**) | Purpose |
+|--------|---------------------|---------|
+| `GET` | `/api/mcp/clevos-os?health=1` | Health (`mcpEnabled`, `toolCount`, `cacheArmed`) |
+| `POST` | `/api/mcp/clevos-os` | JSON-RPC: `initialize`, `tools/list`, `tools/call`, `ping` |
+| `DELETE` | `/api/mcp/clevos-os` | Stateless session teardown (HTTP 204) |
+
+**v0 binding:** loopback-only (`127.0.0.1`) unless the operator explicitly opens LAN. Auth: session token / local peer trust (**proposed** — same bar for agent and user).
+
+Reuse gateway ideas from `POST /api/mcp/:repo` (`tools/list` schemas, `isError` tool results, `readOnlyHint`). OS tools that mutate state set `readOnlyHint: false` and may require `confirm: true`.
+
+---
+
+## Confirm policy
+
+| Class | Examples | Rule (**proposed**) |
+|-------|----------|---------------------|
+| Read-only | status, list apps, cache lookup | No confirm |
+| Mild mutate | open Settings, enter receiver mode | Confirm once per call unless Settings “trusted routines” later |
+| Destructive | shutdown, restart, pkg install/remove, disk wipe | **Always** require `confirm: true` — **even on cache HIT** |
+
+On HIT, the cache returns a **templatized plan**; it does **not** auto-execute destructive tools.
+
+---
+
+## Tool catalog (v0 demo)
+
+### Cache / classify (SI spine)
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `si_classify` | `ask: string` | `{ template_id, slots, confidence }` or `{ kind: "non_os" }` | None | No |
+| `si_cache_lookup` | `template_id: string`, `slots?: object`, `schema_version?: string` | `{ status: "HIT"\|"MISS", source?: "local"\|"lan"\|"distro", plan?: ToolPlan }` | None | No |
+| `si_cache_put` | `template_id`, `slots_schema`, `plan`, `privacy: "local"\|"fleet"\|"distro"` | `{ stored: true, key }` | Writes local (and later LAN/distro) cache | Yes if `privacy != "local"` |
+| `si_cache_stats` | — | counts, last HIT/MISS, armed flag | None | No |
+
+**ToolPlan (**proposed**):** ordered steps `{ tool, args, confirm_required }[]` plus a short human `summary` with `{{slot}}` placeholders already filled for display.
+
+### System power & session
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `os_sys_status` | — | uptime, load, mem, disk summary | None | No |
+| `os_sys_shutdown` | `confirm: true`, `delay_sec?: number` | `{ scheduled: true }` | Powers off | **Yes** |
+| `os_sys_restart` | `confirm: true`, `delay_sec?: number` | `{ scheduled: true }` | Reboots | **Yes** |
+| `os_settings_open` | `panel?: string` | `{ opened: true, panel }` | Opens Settings (or stub URL) | No (mild) |
+
+### Packages / apps
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `os_apps_list` | `query?: string` | installed / catalog apps (demo stub OK) | None | No |
+| `os_pkg_install` | `package: string`, `confirm: true` | `{ queued\|installed, package }` | Installs package | **Yes** |
+| `os_pkg_update` | `package?: string`, `confirm: true` | `{ queued\|updated }` | Updates one or all | **Yes** |
+| `os_pkg_remove` | `package: string`, `confirm: true` | `{ removed }` | Removes package | **Yes** |
+
+### Network stubs (demo)
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `os_net_status` | — | iface up/down, IP summary | None | No |
+| `os_wifi_list` | — | SSIDs (**stub** list OK in v0) | None | No |
+| `os_wifi_connect` | `ssid: string`, `confirm: true` | `{ connected\|stubbed }` | Connect attempt | **Yes** |
+
+### Fleet / receiver
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `os_mesh_status` | — | IRC/mesh connected?, peers, cache armed | None | No |
+| `os_receiver_enter` | `confirm?: true` | `{ mode: "receiver" }` | Enters **receiver mode** (accept fleet share / cast / sync — **proposed** product meaning) | Mild yes |
+| `os_receiver_leave` | — | `{ mode: "normal" }` | Leaves receiver mode | No |
+
+**Receiver mode (**proposed**):** appliance listens as a fleet **receiver** (inbound share/cast/sync) without becoming a full chat host. Distinct from Profile D Android HOME (untouched).
+
+---
+
+## Demo ask → template → MCP plan
+
+| Example user ask | `template_id` | Slots | Plan tools |
+|------------------|---------------|-------|------------|
+| “Install Firefox” | `os.pkg.install` | `package=firefox` | `os_pkg_install` |
+| “Shut down” | `os.sys.shutdown` | — | `os_sys_shutdown` |
+| “Go into receiver mode” | `os.mesh.receiver_enter` | — | `os_receiver_enter` |
+| “Restart the computer” | `os.sys.restart` | — | `os_sys_restart` |
+| “Update the system” | `os.pkg.update` | `package=*` | `os_pkg_update` |
+| “Open Settings” | `os.settings.open` | `panel?` | `os_settings_open` |
+| “What apps do I have?” | `os.apps.list` | `query?` | `os_apps_list` |
+| “Connect to Wi‑Fi HomeNet” | `os.net.wifi_connect` | `ssid=HomeNet` | `os_wifi_list` → `os_wifi_connect` |
+| “Disk / status?” | `os.sys.status` | — | `os_sys_status` |
+| “Are we on the mesh?” | `os.mesh.status` | — | `os_mesh_status` |
+
+Full demo list + milestones: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md).
+
+---
+
+## Non-goals (this surface)
+
+- General knowledge / coding / web-search tools (stay on Chat backends later)
+- Private agent-only host sockets
+- Flipping Profile **D** `HOME=yes` / shell transition gate
+- Replacing per-repo Relay MCP (`/api/mcp/:repo`) — OS MCP is a **sibling** endpoint for appliance control
+
+---
+
+## Cross-links
+
+- Cache architecture + build milestones: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)
+- Fleet mesh: [`FLEET_MESH.md`](FLEET_MESH.md)
+- Chat consumer: [`CHAT.md`](CHAT.md)
+- Gateway Streamable HTTP MCP: `relay-gateway/docs/RELAY_MCP.md`
+- Enable stub: `RELAY_INFERENCE_CACHE=1` (alias **`RELAY_SI_CACHE`** proposed)

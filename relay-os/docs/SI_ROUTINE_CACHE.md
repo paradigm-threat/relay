@@ -1,9 +1,10 @@
 # SI routine cache (edge pattern)
 
 **Status:** Architecture / product plan — runtime store + HTTP still stub (`RELAY_INFERENCE_CACHE=1` in `relay-gateway`).  
-**Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.
+**Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
+**Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
 
-**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway stub `relay-gateway/src/inference_cache.rs`
+**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · Phase **10** in [`../PHASES.md`](../PHASES.md) · gateway stub `relay-gateway/src/inference_cache.rs`
 
 ---
 
@@ -11,7 +12,9 @@
 
 Narrow context-based asks to the most commonly requested **routines** — starting with **basic OS routines** (everything an OS could reasonably be asked to do). **Cache all requests.** When someone asks in the console / Chat and the ask matches a **common cached OS routine**, answer **immediately**, even when variables differ (filenames, paths, device names, …) as long as the **scenario / routine template** matches.
 
-Uncached questions go to **built-in backends** (no user configuration). If the OS layer does not know, high-quality backends answer, then the result is **cached**. Asks that are not OS-level routines are still cached by the best available means in the **OS-level distribution repo** (distributes OS files + cached SI requests). Across Relay generally: when backends are used and a question is common, the cache appears in-repo / DB so later hits are immediate.
+Uncached questions go to **built-in backends** (no user configuration) — **after** v0. If the OS layer does not know, high-quality backends answer, then the result is **cached**. Asks that are not OS-level routines are still cached by the best available means in the **OS-level distribution repo** (distributes OS files + cached SI requests). Across Relay generally: when backends are used and a question is common, the cache appears in-repo / DB so later hits are immediate.
+
+**Agent rule:** every OS action the onboard SI can take is an **MCP tool** the user can call too — see [`SI_OS_MCP.md`](SI_OS_MCP.md). Cache stores **plans that name MCP tools**, not a private side channel.
 
 ---
 
@@ -27,26 +30,26 @@ Uncached questions go to **built-in backends** (no user configuration). If the O
 | TTL | `Cache-Control: max-age` (capped, e.g. 30 days) |
 | Observability | Response header `x-semantic-cache: HIT` \| `MISS` |
 
-Same product shape we want: **edge hit → immediate answer; miss → backend → store → next ask is a hit.** Difference: Fastly keys primarily on **prompt meaning**. clevos / Relay keys primarily on **routine template + variable slots** (deterministic OS scenarios), with optional semantic assist for free-form phrasing (**proposed**).
+Same product shape we want: **edge hit → immediate answer; miss → backend → store → next ask is a hit.** Difference: Fastly keys primarily on **prompt meaning**. clevos / Relay keys primarily on **routine template + variable slots** (deterministic OS scenarios), with optional semantic assist for free-form phrasing (**proposed** — deferred past v0 for OS path).
 
 ---
 
 ## Design: routine template key + variable slots
 
 ```
-User ask  →  Normalize / classify  →  Routine template id + slots
+User ask  →  si_classify (MCP)  →  Routine template id + slots
                                       │
                          ┌────────────┴────────────┐
-                         │ local / LAN / distro     │
-                         │ SI routine cache lookup  │
+                         │ si_cache_lookup (MCP)    │
+                         │ local → LAN → distro     │
                          └────────────┬────────────┘
                               HIT │         │ MISS
                                   ▼         ▼
-                           Instant reply   Built-in backends
-                                           (no user config)
+                           Instant plan    Seed / OS-local knowledge
+                           (MCP tool steps)   (v0) → later backends
                                                 │
                                                 ▼
-                                         Write cache (+ distribute)
+                                         si_cache_put (+ distribute)
 ```
 
 ### Template key (**proposed**)
@@ -59,37 +62,79 @@ Canonical id for a scenario, independent of wording and of slot values:
 | “Move that file to Desktop” | `os.fs.move` | `src`, `dst` |
 | “What’s using port 8080?” | `os.net.port_owner` | `port` |
 | “Install Firefox” | `os.pkg.install` | `package` |
+| “Shut down” | `os.sys.shutdown` | — |
+| “Go into receiver mode” | `os.mesh.receiver_enter` | — |
 | “Explain this error log” (not an OS routine) | *(non-OS)* → general SI cache in distro repo | free-form / semantic |
 
-**Hit rule:** same `template_id` (and compatible schema version) → **HIT**, then **rebind** slot values into a cached response / action plan. Do **not** require exact prompt text.
+**Hit rule:** same `template_id` (and compatible schema version) → **HIT**, then **rebind** slot values into a cached response / MCP tool plan. Do **not** require exact prompt text.
 
-**Proposed vs Fastly:** Fastly ≈ soft semantic match on full prompt. Relay OS path ≈ **exact template id** + slot fill-in (safer for destructive OS actions). Free-form / non-OS may still use semantic similarity (**proposed** secondary path).
+**Proposed vs Fastly:** Fastly ≈ soft semantic match on full prompt. Relay OS path ≈ **exact template id** + slot fill-in (safer for destructive OS actions). Free-form / non-OS may still use semantic similarity (**proposed** secondary path; not required for v0 OS demo).
 
 ### Variable slots
 
-- Typed slots: `path`, `glob`, `port`, `package`, `service`, `device`, …
-- Responses and tool plans stored as **templates** with placeholders (`{{path}}`), rendered on hit.
-- Safety: high-risk templates (`os.fs.delete`, `os.sys.reboot`, …) may require confirm even on cache HIT (**proposed**).
+- Typed slots: `path`, `glob`, `port`, `package`, `service`, `device`, `ssid`, …
+- Responses and tool plans stored as **templates** with placeholders (`{{package}}`), rendered on hit.
+- Safety: high-risk templates (`os.fs.delete`, `os.sys.reboot`, `os.sys.shutdown`, `os.pkg.*`) **always** require confirm even on cache HIT (**proposed** default — locked for plan).
+
+---
+
+## Demo catalog (v0 — keep small)
+
+Demo-sized list for “manage my OS.” Each row is a seed cache entry: template → MCP plan ([`SI_OS_MCP.md`](SI_OS_MCP.md)).
+
+| # | Example asks | `template_id` | Slots | MCP tools | Confirm |
+|---|--------------|---------------|-------|-----------|---------|
+| 1 | “Install Firefox” / “Install VLC” | `os.pkg.install` | `package` | `os_pkg_install` | Yes |
+| 2 | “Update the system” / “Update Firefox” | `os.pkg.update` | `package?` | `os_pkg_update` | Yes |
+| 3 | “Remove VLC” | `os.pkg.remove` | `package` | `os_pkg_remove` | Yes |
+| 4 | “What apps do I have?” | `os.apps.list` | `query?` | `os_apps_list` | No |
+| 5 | “Shut down” / “Power off” | `os.sys.shutdown` | — | `os_sys_shutdown` | Yes |
+| 6 | “Restart” / “Reboot” | `os.sys.restart` | — | `os_sys_restart` | Yes |
+| 7 | “Open Settings” / “Open Wi‑Fi settings” | `os.settings.open` | `panel?` | `os_settings_open` | Mild |
+| 8 | “Disk space?” / “System status” | `os.sys.status` | — | `os_sys_status` | No |
+| 9 | “List Wi‑Fi networks” | `os.net.wifi_list` | — | `os_wifi_list` | No |
+| 10 | “Connect to Wi‑Fi HomeNet” | `os.net.wifi_connect` | `ssid` | `os_wifi_connect` | Yes |
+| 11 | “Network status” | `os.net.status` | — | `os_net_status` | No |
+| 12 | “Go into receiver mode” | `os.mesh.receiver_enter` | — | `os_receiver_enter` | Mild |
+| 13 | “Leave receiver mode” | `os.mesh.receiver_leave` | — | `os_receiver_leave` | No |
+| 14 | “Are we on the mesh?” / “Fleet status” | `os.mesh.status` | — | `os_mesh_status` | No |
+
+**Out of v0 demo (later):** arbitrary fs delete/move, port owner, full semantic non-OS Q&A, auto distro promotion of user asks.
+
+---
+
+## Build plan (simple milestones)
+
+| Milestone | Deliverable | Done when |
+|-----------|-------------|-----------|
+| **M0 — Docs** (this pass) | Architecture + MCP catalog + demo list + proposed defaults | Docs merged; Profile D HOME untouched |
+| **M1 — Seed cache + MCP surface** | Local JSON/SQLite seed of demo templates; `/api/mcp/clevos-os` tools for classify/lookup/put + read-only OS stubs | `si_cache_lookup` HIT on seed; user and agent call same tools |
+| **M2 — Destructive stubs + confirm** | Shutdown / restart / pkg install return plans; execute only with `confirm: true` | HIT never silent-executes destructive tools |
+| **M3 — Console / Chat prefer cache** | Profile C Chat or console path: classify → lookup before any backend | Repeated ask with different slots still HIT; truthful HIT chip when Settings supports it |
+| **M4 — LAN + backends** | Gateway store/HTTP (replace stub); miss → built-in backends; IRC warm/invalidate | Peer B HITs after A’s put; `RELAY_INFERENCE_CACHE` / alias live |
+| **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline |
+
+**v0 efficiency rule:** ship **M1–M2** before backends or mesh cache. Seed file + MCP is enough to demo “manage my OS.”
 
 ---
 
 ## Edge hit path (console / Chat)
 
 1. Console or Clevertree Chat (Profile C) receives an SI ask.
-2. Classifier maps to `template_id` + slots (or “non-OS / general”).
+2. `si_classify` maps to `template_id` + slots (or “non-OS / general”).
 3. Lookup order (**proposed**):
    1. **Process / tip-local** hot cache  
    2. **LAN fleet** SI cache (`relay-gateway` mesh service — Phase 10)  
    3. **OS distribution repo** bundled / synced cache (git + optional IPFS)  
-4. On HIT: return immediately; surface a truthful status chip when Settings / UX supports it (`SI cache: local` / `LAN` / `distro` — never fake inference).
+4. On HIT: return immediately (MCP tool plan); surface a truthful status chip when Settings / UX supports it (`SI cache: local` / `LAN` / `distro` — never fake inference).
 5. Profile **C** stays lean: no mandatory mesh daemon; web can still consume **distro-bundled** cache and remote Chat backends.
 
 ## Miss path
 
-1. Try **OS-local knowledge** (routines the appliance already implements).
-2. Else call **built-in backends** shipped / configured by Clevertree — **no end-user API-key setup** for the default path (**proposed**).
-3. On success: write entry (template + slots schema + rendered or templatized answer / tool plan).
-4. Promote common entries into the **OS-level distribution repo** and/or LAN peers so the next machine (or reboot) hits cold-start less often.
+1. Try **OS-local knowledge** / **seed catalog** (routines the appliance already implements via MCP).
+2. Else call **built-in backends** shipped / configured by Clevertree — **no end-user API-key setup** for the default path (**proposed**; **deferred to M4**).
+3. On success: `si_cache_put` (template + slots schema + templatized MCP plan).
+4. Promote common entries into the **OS distribution repo** and/or LAN peers so the next machine (or reboot) hits cold-start less often (**M5**; curated only at first).
 
 ---
 
@@ -98,6 +143,7 @@ Canonical id for a scenario, independent of wording and of slot values:
 | Layer | Role |
 |-------|------|
 | **Gateway SI cache** | LAN / node store + HTTP (today: stub behind `RELAY_INFERENCE_CACHE`) |
+| **OS MCP** | Sole execution / classify / lookup API — [`SI_OS_MCP.md`](SI_OS_MCP.md) |
 | **OS distribution repo** | Ships OS files **and** curated / aggregated cached SI requests for common routines |
 | **Fleet IRC mesh** | Discovery, history continuity, future cache invalidation / warm signals ([`FLEET_MESH.md`](FLEET_MESH.md)) |
 | **Chat / SI UI** | Consumer; Settings → **SI & Fleet** shows truthful connection / cache capability |
@@ -116,29 +162,46 @@ Broader Relay principle: **common backend answers become durable cache** (repo a
 
 ---
 
+## Open product choices → proposed defaults (actionable)
+
+Prior SI doc pass left these open. Until product overrides, **implement against the defaults**:
+
+| # | Question | **Proposed default** (plan assumes this) | Blocks code? |
+|---|----------|------------------------------------------|--------------|
+| 1 | Promotion: LAN-only vs public distro | **LAN + local by default**; distro gets **curated seed only** (demo catalog), not auto user traffic | No |
+| 2 | Confirm-on-HIT for destructive | **Always re-confirm** (`confirm: true`) | No — locked |
+| 3 | Built-in backends set / no user API keys | **No user API keys** hard rule; provider set deferred to **M4** (Clevertree-hosted / peers first) | No for M1–M2 |
+| 4 | Classifier owner | **`si_classify` MCP** on local gateway/appliance; Chat calls it (not a private tip-only path) | No |
+| 5 | OS matching | **Strict template ids only** for OS in v0; semantic fallback later for non-OS | No |
+| 6 | Non-OS cache keying | Defer; when needed: **exact hash + optional semantic** | No for OS v0 |
+| 7 | Offline Profile C seed | **Yes** — ship demo seed catalog without mesh | No |
+| 8 | Observability chips | MCP responses include `source`; Settings chips when verified (**M3**) | No |
+| 9 | TTL / invalidation | **Versioned `schema_version`** on templates first; IRC warm/invalidate in M4; no short TTL on OS seed | No |
+| 10 | Env name | Keep **`RELAY_INFERENCE_CACHE`**; add alias **`RELAY_SI_CACHE`** | No |
+
+Nothing above blocks starting **M1**. Revisit #3 and #1 only before **M4/M5**.
+
+---
+
 ## Mapping to current architecture
 
 | Piece | Exists today | Gap |
 |-------|--------------|-----|
-| Product focus “100% SI” | `VISION.md`, Phase 10 | Routine-template model was underspecified |
+| Product focus “100% SI” | `VISION.md`, Phase 10 | Runtime store + MCP OS surface |
 | IRC + LAN mesh | Local Ergo + gateway HELLO/RESYNC | Multi-machine / mDNS still open |
 | `inference_cache` | Gateway stub + env flag | No store, HTTP, template keys, or Chat wiring |
+| Per-repo Relay MCP | `POST /api/mcp/:repo` | Need sibling **`/api/mcp/clevos-os`** for OS tools |
 | Chat embed | Phase 8 → clevertree.chat | Does not yet prefer local/distro cache |
 | Settings SI & Fleet | UX kit / stubs | Cache HIT/MISS chips not wired |
 | Distro / GitFS / IPFS | Phase 13 | No SI cache objects in OS distribution repo yet |
 
-**Greenfield:** classifier, template catalog, templatized responses, distro promotion pipeline, backend-miss orchestration, privacy redaction.
-
----
-
-## Open product choices
-
-See clarifying questions returned with this plan (promotion policy, confirm-on-HIT, semantic vs template-only for OS, which backends are “built-in,” public vs LAN-only default). Defaults assumed in docs are marked **proposed**.
+**Greenfield for M1:** seed catalog file, `si_*` + stub `os_*` MCP tools, confirm gate, HIT/MISS response shape.
 
 ---
 
 ## Cross-links (implementers)
 
+- OS MCP tool catalog: [`SI_OS_MCP.md`](SI_OS_MCP.md)
 - Profile C console / Chat: [`CHAT.md`](CHAT.md), home `/chat/` · Settings IA: UX kit **SI & Fleet**
 - Fleet: [`FLEET_MESH.md`](FLEET_MESH.md)
 - Gateway enablement: `scripts/enable-fleet-mesh.sh` → `RELAY_INFERENCE_CACHE=1`

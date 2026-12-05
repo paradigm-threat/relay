@@ -8,7 +8,7 @@
 **UX preference:** Profile **C — web fullscreen** (clevos-shell / `tips/clevos-home`).  
 **Product focus:** **100% SI** — IRC + LAN fleet mesh + **SI routine cache** are **default Relay server** features. Product language: **SI**, never “AI.”
 
-**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · sibling crates under `/home/ari/dev/relay/`
+**Related:** plan `ClevOS Web Apps` · [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · sibling crates under `/home/ari/dev/relay/`
 
 ---
 
@@ -24,7 +24,7 @@
 | UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (+ tip `assets/ux-kit/`) | **updated** (complete kit; park needs tip republish) |
 | Catalog tips | Any tip via `apps.json` | ongoing |
 | Web park | **clevos.app** → home | Vercel live: [clevos-five.vercel.app](https://clevos-five.vercel.app); custom domain pending ([park notes](docs/CLEVOS_APP_PARK.md)) |
-| Fleet mesh | IRC default + channel mirrors/history + SI routine cache | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) |
+| Fleet mesh | IRC default + channel mirrors/history + SI routine cache + OS MCP | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) |
 | Android desktop / TV | Profile **D** | standalone APK `net.clevertree.clevos` ([`android/clevos`](android/clevos)) |
 | Windows shell layer | Profile **W** — replace/sideline Explorer | investigate — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
@@ -316,32 +316,36 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 **Goal:** Relay **server** installs treat **IRC as a default service** alongside other server features. LAN machines **automatically** form a fleet mesh for SI. **SI routine cache** answers common OS (then general) asks immediately on template HIT — Fastly-like edge pattern with **routine template keys + variable slots** ([`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)).
 
-**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
+**Contract:** [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)
 
 ### Steps
 
 - [x] Document SI-first fleet mesh vision (VISION + FLEET_MESH)
 - [x] Document SI routine cache architecture (template keys, slots, edge HIT/MISS, distro promotion) — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)
+- [x] Document OS MCP tool surface (agent = user access; demo manage-my-OS catalog) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); build milestones M0–M5 in SI_ROUTINE_CACHE
 - [x] `install.sh --profile=gateway` documents IRC defaults + [`scripts/enable-fleet-mesh.sh`](scripts/enable-fleet-mesh.sh) env stub
 - [x] Wire enable-fleet-mesh → gateway env names (`RELAY_IRC_MESH`, channel aliases, inference stub)
 - [x] Gateway: `RELAY_IRC_ENABLED` / `RELAY_FLEET_CHANNEL` aliases + `inference_cache` stub module
 - [ ] Channel **mirrors + history** across LAN peers (reuse Ergo / `#relay` patterns)
-- [ ] **SI routine / inference cache** store + HTTP (stub armed via `RELAY_INFERENCE_CACHE=1`) — template id + slots, not exact prompt only
-- [ ] Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted)
+- [ ] **M1–M2:** seed SI routine cache + `/api/mcp/clevos-os` (classify/lookup/put + OS stubs; confirm-on-destructive) — template id + slots, not exact prompt only
+- [ ] **M4:** SI routine / inference cache store + HTTP (stub armed via `RELAY_INFERENCE_CACHE=1` / alias `RELAY_SI_CACHE`)
+- [ ] **M5:** Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted; curated demo first)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
 - [x] Late joiner learns earlier nodes: gateway answers a live `RESYNC` with `HELLO` (5s rate limit); re-smoke shows A↔B in both `nodes` maps
 - [ ] Multi-VM / two-laptop smoke: peer joins mesh without manual IRC config (needs 2nd machine/VM with gateway)
-- [ ] Wire Chat / SI tips to prefer local mesh history + **routine cache** when present
+- [ ] **M3:** Wire Chat / SI tips to prefer local mesh history + **routine cache** (MCP plans) when present
 - [ ] LAN mDNS / auto peer list (today: static `RELAY_MASTER_PEER_LIST`)
 
 ### Exit criteria
 
 - Fresh **gateway** / **os** bootstrap → IRC mesh **on** without a separate “enable IRC” step
 - Two LAN nodes mirror at least one channel + retain history for SI
-- SI routine cache HIT visible for a repeated ask with **different slot values** (e.g. two paths, same `os.fs.*` template) and/or across peers
+- SI routine cache HIT visible for a repeated ask with **different slot values** (e.g. two packages, same `os.pkg.install` template) and/or across peers
+- OS actions available only via MCP tools the user can also call ([`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md))
 - Profile **C** web-only path stays lean (no mandatory mesh daemon; may still use distro-bundled cache)
+- Profile **D** `HOME=yes` remains **no** (shell transition gate unchanged)
 
 ---
 
@@ -489,3 +493,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **9** started — `scripts/image/` appliance build (cloud image + cloud-init, no sudo) → qcow2 + OVA; shared `clevos-provision.sh` for netinst/existing boxes; Weston kiosk (cage 0.2.1 aborts on Firefox 161); first-boot identity + Ergo mesh account; KVM smoke + VirtualBox OVA boot green ([`docs/IMAGE.md`](docs/IMAGE.md)) |
 | 2026-12-05 | Profile D native shell chrome (device drawer / Settings / Recovery + QuizGate Q1–Q9 status/no-bypass) in `android/clevos` standalone **0.2.0**; UX kit v2 tip-published; **HOME still no** until twelve-goal + Q1–Q9 evidence |
 | 2026-12-05 | SI routine cache vision — Fastly-like edge HIT/MISS with routine templates + slots; [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md); product language **SI** (not “AI”); Phase 10 + VISION + fleet/Chat cross-links |
+| 2026-12-05 | SI OS MCP + build milestones — manage-my-OS demo catalog; agent=user MCP contract [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); M0–M5 in SI_ROUTINE_CACHE; Phase 10 steps refined |

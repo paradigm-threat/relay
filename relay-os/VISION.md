@@ -15,7 +15,7 @@ clevos is a **lean, high-compat Linux desktop** that installs and feels fast on 
 - **OS session** must be fast and light.
 - **CleverScript tip apps** may be slower (orchestration language by design).
 - **Chrome, Cursor, Flatpaks** run as normal Linux apps (optional cost).
-- **SI routine cache** is a **core OS capability**: common asks (starting with **basic OS routines**) resolve by **routine template + variable slots** so answers return **immediately** when the scenario matches — even if filenames/paths differ. Uncached asks hit **built-in backends** (no user configuration), then cache. Non-OS asks still cache into the **OS distribution repo** when common. Pattern mirrors edge HIT/MISS (see Fastly **AI** Accelerator only as an external citation). Contract: [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md).
+- **SI routine cache** is a **core OS capability**: common asks (starting with **basic OS routines** — “help me manage my OS”) resolve by **routine template + variable slots** so answers return **immediately** when the scenario matches — even if filenames/paths differ. Cached answers are **MCP tool plans**; the onboard agent and the user share one MCP surface ([`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)). Uncached asks hit **built-in backends** (no user configuration), then cache. Non-OS asks still cache into the **OS distribution repo** when common. Pattern mirrors edge HIT/MISS (see Fastly **AI** Accelerator only as an external citation). Contract: [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md).
 - **Relay server** (on every LAN box that runs it) defaults to **IRC + fleet mesh** so peers share channels, history, and **SI routine / inference cache** automatically.
 
 ## Fleet mesh (Relay server default)
@@ -128,6 +128,7 @@ See [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md). Chromium is fine as an **app
 - `relay-gateway` — Git-native server / local peer; **IRC mesh** + SI routine cache (stub → store)  
 - Fleet mesh doc — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md)  
 - SI routine cache — [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md)  
+- SI OS MCP (manage-my-OS tools; agent = user access) — [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md)  
 - Shell hook / FS — [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md)  
 - Git desktop / GitFS — [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)  
 - IPFS — [`docs/IPFS.md`](docs/IPFS.md)  
