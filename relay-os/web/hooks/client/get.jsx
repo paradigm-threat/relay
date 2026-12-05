@@ -231,8 +231,7 @@ function wmCmd(msg) {
 }
 
 function readWmWins() {
-  // Prefer data-clevos-wm-wins: tip can read the attribute (CS string), while
-  // clevosWM.list() returns a host array that JSON.stringify often turns into [].
+  // Prefer data-clevos-wm-wins (CS string). Do not .push — CleverScript forbids it.
   var raw = ''
   if (
     document &&
@@ -242,46 +241,15 @@ function readWmWins() {
     var attr = document.documentElement.getAttribute('data-clevos-wm-wins')
     if (attr) raw = attr
   }
-  if (
-    (!raw || raw === '[]') &&
-    has(globalThis, 'clevosWM') &&
-    typeof globalThis.clevosWM.list === 'function'
-  ) {
-    try {
-      var listed = JSON.stringify(globalThis.clevosWM.list())
-      if (listed && listed !== '[]') raw = listed
-    } catch (e) {}
-  }
   if (!raw || raw === '[]') {
     return []
   }
   try {
     var data = JSON.parse(raw)
-    if (!data) {
+    if (!data || !(data.length >= 0)) {
       return []
     }
-    var out = []
-    var n = data.length
-    if (!(n >= 0)) {
-      n = 0
-      for (var probe = 0; probe < 32; probe++) {
-        if (!data[probe]) break
-        n = probe + 1
-      }
-    }
-    for (var i = 0; i < n; i++) {
-      var w = data[i]
-      if (!w) continue
-      out.push({
-        id: field(w, 'id'),
-        title: field(w, 'title'),
-        icon: field(w, 'icon'),
-        minimized: field(w, 'minimized'),
-        maximized: field(w, 'maximized'),
-        focused: field(w, 'focused'),
-      })
-    }
-    return out
+    return data
   } catch (e) {}
   return []
 }
@@ -437,18 +405,7 @@ export default function ClevosShell() {
     // CS document.addEventListener is a no-op stub — poll WM wins attribute instead.
     setWins(readWmWins())
     var pollId = setInterval(() => {
-      var next = readWmWins()
-      setWins(next)
-      try {
-        if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
-          document.documentElement.setAttribute('data-clevos-tip-wins-len', str(next.length))
-          var rawSeen = document.documentElement.getAttribute('data-clevos-wm-wins')
-          document.documentElement.setAttribute(
-            'data-clevos-tip-wins-raw',
-            rawSeen ? str(rawSeen.length) : 'null'
-          )
-        }
-      } catch (e) {}
+      setWins(readWmWins())
       if (
         document &&
         document.documentElement &&

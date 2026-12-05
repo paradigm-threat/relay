@@ -86,42 +86,39 @@ export default function Taskbar(props) {
     )
   })
 
-  var winButtons = []
-  for (var wi = 0; wi < windows.length; wi++) {
-    var w = windows[wi]
-    var pinned = false
-    for (var k = 0; k < pins.length; k++) {
-      if (field(pins[k], 'id') === field(w, 'id')) {
-        pinned = true
-        break
+  var winButtons = windows
+    .filter((w) => {
+      for (var k = 0; k < pins.length; k++) {
+        if (field(pins[k], 'id') === field(w, 'id')) return false
       }
-    }
-    if (pinned) continue
-    var min = isMin(w)
-    var focused = isFocused(w) && !min
-    var stateLabel = min ? 'Minimized' : focused ? 'Active' : 'Open'
-    var cls =
-      'cv-taskbar-btn cv-taskbar-task inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-100 bg-transparent border-0 cursor-pointer'
-    if (focused) cls += ' is-focused'
-    else if (min) cls += ' is-min'
-    else cls += ' is-open'
-    winButtons.push(
-      <button
-        key={'win-' + field(w, 'id')}
-        type="button"
-        className={cls}
-        title={stateLabel + ' — ' + field(w, 'title')}
-        aria-label={field(w, 'title') + ', ' + stateLabel}
-        onClick={() => {
-          if (onWin) onWin(w)
-        }}
-      >
-        {field(w, 'icon') ? <img src={field(w, 'icon')} alt="" width={28} height={28} /> : null}
-        <span>{field(w, 'title')}</span>
-        <span className="cv-taskbar-state text-xs text-slate-400">{stateLabel}</span>
-      </button>
-    )
-  }
+      return true
+    })
+    .map((w) => {
+      var min = isMin(w)
+      var focused = isFocused(w) && !min
+      var stateLabel = min ? 'Minimized' : focused ? 'Active' : 'Open'
+      var cls =
+        'cv-taskbar-btn cv-taskbar-task inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-100 bg-transparent border-0 cursor-pointer'
+      if (focused) cls += ' is-focused'
+      else if (min) cls += ' is-min'
+      else cls += ' is-open'
+      return (
+        <button
+          key={'win-' + field(w, 'id')}
+          type="button"
+          className={cls}
+          title={stateLabel + ' — ' + field(w, 'title')}
+          aria-label={field(w, 'title') + ', ' + stateLabel}
+          onClick={() => {
+            if (onWin) onWin(w)
+          }}
+        >
+          {field(w, 'icon') ? <img src={field(w, 'icon')} alt="" width={28} height={28} /> : null}
+          <span>{field(w, 'title')}</span>
+          <span className="cv-taskbar-state text-xs text-slate-400">{stateLabel}</span>
+        </button>
+      )
+    })
 
   return (
     <footer className="cv-taskbar cv-dock" role="toolbar" aria-label="Taskbar">
