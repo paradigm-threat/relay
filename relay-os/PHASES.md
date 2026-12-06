@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console + **twofold** Cache A/B; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A+B landed; C–E planned); Phase **16** SI OS curation **C1–C5** shell-overlay path (Settings UI + scheduler + IPFS pointer policy + hit-rate stats). User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console + **twofold** Cache A/B; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A+B landed; C–E planned); Phase **16** SI OS curation **C1–C5 + Desktop** (dual-root shell+Desktop, Settings UI + scheduler + IPFS pointer policy + hit-rate stats). User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -55,15 +55,15 @@
 | **C — Web fullscreen** (`web`) | **No** | **Preferred** — clevos.app / `:8090`; Ubuntu host bridge for Device apps |
 | **B — IDE only** (`ide`) | **No** | Native tip-host |
 | **A — Whole OS** (`os`) | Netinst | Lean session appliance |
-| **D — Android desktop/TV** (`android-desktop`) | Device | Standalone tip-host APK live; **HOME / shell blocked** until [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) is green |
+| **D — Android desktop/TV** (`android-desktop`) | Device | **Native-first** Compose shell; WebView only as SI/video Settings alternates; **HOME blocked** until [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) is green |
 | **W — Windows shell** (`windows-shell`) | No (Win host) | **W3.1** Steam-style fullscreen + tray; Explorer underneath |
 | **gateway** | **No** | Relay **server** — light mesh default / publisher optional — [`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) |
 
 ### Profile D — Android desktop / TV (intent)
 
-Mimic common Android shell (launcher/drawer, app loading, typical Settings, TV leanback) under **clevos**; same tip apps. **Standalone APK is live** (`net.clevertree.clevos`); tip-park “All apps” is a stub and does **not** count as a device drawer.
+**Native-first** Android/TV under **ClevOS** (Compose Nova / leanback, native weather/drawer/Settings). Tip-host WebView as OS desktop is **forbidden**. SI and video default **native**; Clevertree room WebView SI and WebView theater remain **Settings alternates**. Design SoT: [`tips/clevos-home/assets/ux-kit/surfaces/`](tips/clevos-home/assets/ux-kit/surfaces/). One-to-one: [`docs/ANDROID_ONE_TO_ONE.md`](docs/ANDROID_ONE_TO_ONE.md).
 
-**Tablet Home yes-verdict:** **No** until every item in the [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) passes (native installed-apps drawer, All apps affordance, Settings escape, opt-in/reversible Home, daily-apps QA matrix on SM-X210, etc.) **and** the explicit [QuizGate minima](docs/PROFILE_D_ANDROID.md#quizgate-minima-for-tablet-home-yes) (a11y bind, Hard lock no-bypass, `ensure_a11y` smoke, widget/return-to-app). Do not recommend enabling `shell` / HOME as daily driver before that gate is green.
+**Tablet Home yes-verdict:** **No** until every item in the [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) passes **and** QuizGate minima are green. Do not recommend `shell` / HOME as daily driver before that gate is green.
 
 See [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md), shell UX prompt [`docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md`](docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md), and [`VISION.md`](VISION.md).
 
@@ -108,7 +108,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
 | **14** | Performance & concurrency | `started` — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation; `@relay/jobs` cooperative API |
 | **15** | Finder — menus, search, FS/IPFS | `started` — Pass A landed; docs for B–E ([`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)) |
-| **16** | SI OS curation (git history + offline cache) | **C1–C5** shell-overlay — seed **24**, Settings History curation, daily/idle scheduler, pointer-only binaries, `si_cache_stats` hit-rate ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · smoke [`scripts/si-curation-local-smoke.sh`](scripts/si-curation-local-smoke.sh)); Desktop tree expansion later |
+| **16** | SI OS curation (git history + offline cache) | **C1–C5 + Desktop** — seed **24**, Settings History curation, dual-root shell+Desktop commits, daily/idle scheduler, pointer-only binaries, `si_cache_stats` hit-rate ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · smoke [`scripts/si-curation-local-smoke.sh`](scripts/si-curation-local-smoke.sh)); home-wide still deferred |
 
 ---
 
@@ -550,7 +550,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] **C1 — Seed git routines:** distro/seed JSON for `os.git.*`; MCP `os_git_*` stubs; console HIT offline
 - [x] **C2 — Curation rules MCP:** `si_curation_get_rules` / `put_rules` / `run_once`; default **`cadence: daily`**; Console topics Finder + File history; seed **24**
 - [x] **C2b — Curation rules UI:** Settings → History curation (cadence / allow-deny / quiet hours / run once) via MCP
-- [x] **C3 — Shell-overlay auto-commit:** `si_curation_run_once` commits dirty `~/.clevos/shell` (allowlist locked); host `os_git_*` for that repo; local smoke [`scripts/si-curation-local-smoke.sh`](scripts/si-curation-local-smoke.sh)
+- [x] **C3 — Shell-overlay + Desktop auto-commit:** `si_curation_run_once` commits dirty allowlisted git roots (`~/.clevos/shell` + `~/Desktop` / `$CLEVOS_DESKTOP`; skip non-git Desktop); host `os_git_*` for shell primary; local smoke [`scripts/si-curation-local-smoke.sh`](scripts/si-curation-local-smoke.sh)
 - [x] **C3b — Schedule daemon:** background daily (+ optional idle) tick (`RELAY_SI_CURATION_SCHEDULER`, default on)
 - [x] **C4 — IPFS blob policy:** worker skips raw binaries (`.ipfs.json` OK); tip pre-commit agrees; Finder `ipfs` badge
 - [x] **C5 — Offline hit-rate:** `si_cache_stats` hit_rate / offline_ready / source breakdown + Settings chip
@@ -563,7 +563,8 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] No raw binary blobs in curated shell-overlay history (IPFS pointers only)
 - [x] Hit-rate / offline-ready exposed; backends remain available but metrics flag local/LAN readiness
 - [x] Profile **D** `HOME=yes` remains **no**
-- [ ] Desktop / home-tree curation expansion (beyond shell overlay) — deferred
+- [x] Desktop curation widen (alongside shell overlay; skip until Desktop is a rules-init git repo)
+- [ ] Home-wide / Documents curation — deferred
 
 ---
 
@@ -635,3 +636,6 @@ Default stack above stands unless you override:
 | 2026-12-06 | **C3 shell-overlay:** `si_curation_run_once` commits `~/.clevos/shell`; path_allow locked; local smoke `scripts/si-curation-local-smoke.sh` PASS; `enable-fleet-mesh.sh` wires `CLEVOS_SHELL_OVERLAY` / `RELAY_SI_CURATION_REPO` |
 | 2026-12-06 | **C2b–C5:** Settings History curation UI; scheduler daemon; pointer-only binary skip; `si_cache_stats` hit_rate/offline_ready + curation counters |
 | 2026-12-06 | Phase **U1** Ubuntu Profile C — fullscreen launcher + host bridge Device apps (Cursor/Chrome) + Exit to Ubuntu; optional GDM ClevOS (GNOME); [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) |
+| 2026-12-06 | **Three-surface UX** — validated kit v1.1.1 → `ux-kit/surfaces/`; templates `android-tv` / `android-device` / `web-default`; TipHost `?profile=`; theme.yaml + STYLER; display **ClevOS**; Philips TV hygiene uninstall; HOME still **no** |
+| 2026-12-06 | **Icon kit v1** — selected **A-M01 Relay C**; web favicons/PWA + Android adaptive/monochrome + TV banner; [`docs/CLEVOS_ICON_KIT.md`](docs/CLEVOS_ICON_KIT.md) |
+| 2026-12-06 | **Profile D native-first** — Compose Nova/TV home; tip-host WebView desktop forbidden; SI + video WebView as Settings alternates only; [`docs/ANDROID_ONE_TO_ONE.md`](docs/ANDROID_ONE_TO_ONE.md) · [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md) |

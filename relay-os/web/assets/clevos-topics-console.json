@@ -3,7 +3,7 @@
   "irc_channel": "#console",
   "bus": "local",
   "badge": "This computer",
-  "notes": "One IRC channel (#console); topics are context-tag slices [[t:N]] — filter, don't splinter. Index 0 is always general.",
+  "notes": "One IRC channel (#console); topics are context-tag slices [[t:N]] — filter, don't splinter. Index 0 is always general. Static catalog ids 0–13; dynamic ids ≥100.",
   "topics": [
     {
       "id": 0,
@@ -16,14 +16,14 @@
       "id": 1,
       "slug": "system-health",
       "title": "System health",
-      "subtitle": "CPU, memory, disk, network",
+      "subtitle": "Status, mesh, Settings",
       "href": "/console/?topic=system-health"
     },
     {
       "id": 2,
       "slug": "files",
       "title": "Files",
-      "subtitle": "Open, move, and organize files",
+      "subtitle": "Move and delete files",
       "href": "/console/?topic=files"
     },
     {
@@ -60,6 +60,41 @@
       "title": "Power",
       "subtitle": "Shut down, reboot, sleep",
       "href": "/console/?topic=power"
+    },
+    {
+      "id": 9,
+      "slug": "network",
+      "title": "Network",
+      "subtitle": "Wi‑Fi, net status, ports",
+      "href": "/console/?topic=network"
+    },
+    {
+      "id": 10,
+      "slug": "apps",
+      "title": "Apps",
+      "subtitle": "Installed apps and receiver mode",
+      "href": "/console/?topic=apps"
+    },
+    {
+      "id": 11,
+      "slug": "devices",
+      "title": "Devices",
+      "subtitle": "Host bridge and Device apps",
+      "href": "/console/?topic=devices"
+    },
+    {
+      "id": 12,
+      "slug": "storage",
+      "title": "Storage",
+      "subtitle": "Disk space, mounts, USB",
+      "href": "/console/?topic=storage"
+    },
+    {
+      "id": 13,
+      "slug": "security",
+      "title": "Security",
+      "subtitle": "Firewall and access asks",
+      "href": "/console/?topic=security"
     },
     {
       "id": 6,

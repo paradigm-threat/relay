@@ -1,0 +1,2 @@
+# Web flows
+Wide home embedded room → Expand or Console pin → shared room → type → review → approve/cancel → job → Desktop/minimize → same embedded session. Compact home icon → fullscreen → Back → persistent task pin → restore. Offline draft only, Retry or home. Notepad opens in-document, minimize/restore/maximize/close. Recovered shell/last-good hook independent of failed tip. Chat iframe blocked → explicit Open in browser. Device apps and Exit-to-host only with verified bridge, no Android role concepts.

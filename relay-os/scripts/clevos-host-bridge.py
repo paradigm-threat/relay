@@ -13,9 +13,10 @@ import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 DEFAULT_PORT = 8765
+PENDING_FIRE = {"id": ""}
 ALLOWED_ORIGINS = {
     "https://clevos.app",
     "https://clevos.relaygateway.net",
@@ -255,6 +256,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             self._json(200, {"ok": True, "service": "clevos-host-bridge"})
             return
+        if path == "/schedule/pending":
+            self._json(200, {"ok": True, "id": PENDING_FIRE.get("id") or ""})
+            return
         if path == "/apps":
             from urllib.parse import parse_qs
 
@@ -311,7 +315,96 @@ class Handler(BaseHTTPRequestHandler):
             ok, msg = exit_to_ubuntu()
             self._json(200, {"ok": ok, "message": msg})
             return
+        if path == "/schedule":
+            entries = body.get("entries") if isinstance(body.get("entries"), list) else []
+            ok, msg = write_user_timers(entries)
+            self._json(200, {"ok": ok, "message": msg, "count": len(entries)})
+            return
+        if path == "/schedule/fire":
+            qs = parse_qs(parsed.query)
+            sid = str(body.get("id") or (qs.get("id") or [""])[0]).strip()
+            if not sid:
+                self._json(400, {"ok": False, "error": "missing id"})
+                return
+            PENDING_FIRE["id"] = sid
+            self._json(200, {"ok": True, "id": sid})
+            return
+        if path == "/schedule/ack":
+            sid = str(body.get("id") or "").strip()
+            if PENDING_FIRE.get("id") == sid:
+                PENDING_FIRE["id"] = ""
+            self._json(200, {"ok": True})
+            return
         self._json(404, {"ok": False, "error": "not found"})
+
+
+def write_user_timers(entries: list) -> tuple[bool, str]:
+    """One systemd --user timer per wall-clock entry. The timer only records a fire."""
+    import re
+
+    unit_dir = Path.home() / ".config" / "systemd" / "user"
+    unit_dir.mkdir(parents=True, exist_ok=True)
+    for old in unit_dir.glob("clevos-schedule-*.timer"):
+        old.unlink()
+    for old in unit_dir.glob("clevos-schedule-*.service"):
+        old.unlink()
+    wrote = 0
+    timers: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        sid = str(entry.get("id") or "").strip()
+        at = str(entry.get("at") or "").strip()
+        if not sid or not re.fullmatch(r"\d{2}:\d{2}", at):
+            continue
+        safe = re.sub(r"[^A-Za-z0-9_-]", "-", sid)[:80]
+        service = unit_dir / f"clevos-schedule-{safe}.service"
+        timer = unit_dir / f"clevos-schedule-{safe}.timer"
+        service.write_text(
+            "\n".join(
+                [
+                    "[Unit]",
+                    "Description=ClevOS schedule fire",
+                    "",
+                    "[Service]",
+                    "Type=oneshot",
+                    "ExecStart=/usr/bin/curl -sS -X POST "
+                    f"http://127.0.0.1:8765/schedule/fire?id={quote(sid, safe='')}",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        timer.write_text(
+            "\n".join(
+                [
+                    "[Unit]",
+                    "Description=ClevOS schedule",
+                    "",
+                    "[Timer]",
+                    f"OnCalendar=*-*-* {at}:00",
+                    "Persistent=true",
+                    "",
+                    "[Install]",
+                    "WantedBy=timers.target",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        wrote += 1
+        timers.append(timer.name)
+    try:
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=False, timeout=10)
+        for name in timers:
+            subprocess.run(
+                ["systemctl", "--user", "enable", "--now", name],
+                check=False,
+                timeout=10,
+            )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"wrote {wrote} timers; systemctl: {exc}"
+    return True, f"wrote {wrote} timers"
 
 
 def main() -> int:

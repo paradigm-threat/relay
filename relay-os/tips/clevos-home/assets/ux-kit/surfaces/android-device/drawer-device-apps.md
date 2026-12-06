@@ -1,0 +1,2 @@
+# Drawer · Workspace / Device apps
+Persistent All apps hotseat affordance; optional swipe-up is not required. Separate Workspace tips and Device installed launchable activities, native package/activity IDs and platform icons; compact 3–4, medium 5–6, expanded 6–8 columns. Search, clear, empty, missing/disabled launch feedback, Refresh. Never substitute tip All apps for native inventory. Preserve last tab/query/focus on return where possible; QuizGate lock overrides access. Illustrative preview inventory only.

@@ -151,9 +151,46 @@
     })
   }
 
+  function scheduleReplace(entries) {
+    return fetchJson('/schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entries: entries || [] }),
+    }).catch(function () {
+      return { ok: false }
+    })
+  }
+
+  function consumeNativeFire() {
+    var native = global.ClevosNative
+    if (!native || typeof native.consumeScheduleFire !== 'function') return
+    var id = native.consumeScheduleFire()
+    if (id && typeof global.clevosScheduleFire === 'function') global.clevosScheduleFire(id)
+  }
+
+  function pollScheduleFire() {
+    consumeNativeFire()
+    return fetchJson('/schedule/pending')
+      .then(function (res) {
+        var id = res && res.j && res.j.id
+        if (!id || typeof global.clevosScheduleFire !== 'function') return
+        return global.clevosScheduleFire(id).then(function () {
+          return fetchJson('/schedule/ack', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id }),
+          })
+        })
+      })
+      .catch(function () {})
+  }
+
+  setInterval(pollScheduleFire, 15000)
+
   // Install clevosHost surface expected by shell openApp()
   var prev = global.clevosHost || {}
   global.clevosHost = Object.assign({}, prev, {
+    scheduleReplace: scheduleReplace,
     listDeviceApps: listDeviceApps,
     launchNative: function (nativeId, nativeHref) {
       return launchNative(nativeId, nativeHref)

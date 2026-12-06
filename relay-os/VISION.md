@@ -1,8 +1,8 @@
-# clevos — CleverTree OS
+# ClevOS — CleverTree OS
 
 **Living phases:** [`PHASES.md`](PHASES.md) (update as work proceeds).
 
-**Brand:** **clevos** = CleverTree OS (formerly “Relay OS”). Checkout path may still be `relay-os`.
+**Brand:** **ClevOS** = CleverTree OS (display name). Technical ids stay lowercase (`clevos`, `net.clevertree.clevos`, `clevos.app`). Formerly “Relay OS”; checkout path may still be `relay-os`.
 
 **Production web:** **[clevos.app](https://clevos.app)** — Profile C fullscreen (home tip + apps). Local: `http://127.0.0.1:8090/` (`web/`). Deploy: Vercel project **clevos**; DNS attach when domain is ready.
 
@@ -87,7 +87,7 @@ Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Ic
 | Improve host painters over time toward recognition | Block ship on pixel diffs |
 | Keep heavy surfaces as natives with a shared CS API | Reimplement editors/video in CleverScript for “parity” |
 
-**Hosts stay pluggable** (browser / WebView shell chrome / Skia tip-host / Android views). Contract above; painters below. Full briefing (Ubuntu vs Linux, Firefox kiosk, Rust reuse, gaps, sizes): [`docs/CROSS_PLATFORM_STACK.md`](docs/CROSS_PLATFORM_STACK.md). Detail: [`relay-runtime/docs/STYLE_RESOLUTION.md`](../relay-runtime/docs/STYLE_RESOLUTION.md) · crate path [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) · Android recognition gate [`relay-runtime/docs/ANDROID_WEB_TEST.md`](../relay-runtime/docs/ANDROID_WEB_TEST.md).
+**Hosts stay pluggable** (browser / Skia tip-host / Android Compose+Views). Profile **D** is **native-first** — not park-in-WebView; WebView only as Settings **alternates** for video and SI ([`docs/ANDROID_ONE_TO_ONE.md`](docs/ANDROID_ONE_TO_ONE.md)). Full briefing: [`docs/CROSS_PLATFORM_STACK.md`](docs/CROSS_PLATFORM_STACK.md). Detail: [`relay-runtime/docs/STYLE_RESOLUTION.md`](../relay-runtime/docs/STYLE_RESOLUTION.md) · [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) · [`relay-runtime/docs/ANDROID_WEB_TEST.md`](../relay-runtime/docs/ANDROID_WEB_TEST.md).
 
 ## Install profiles
 
@@ -96,7 +96,7 @@ Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Ic
 | **C — Web fullscreen** (`web`) | No | **Preferred** — clevos.app / local kiosk; Ubuntu host bridge Device apps |
 | **B — IDE only** (`ide`) | No | Native tip-host window |
 | **A — Whole OS** (`os`) | Netinst default | Appliance / VB image |
-| **D — Android desktop/TV** (`android-desktop`) | Device-dependent | Later — Android shell mimic under clevos |
+| **D — Android desktop/TV** (`android-desktop`) | Device-dependent | **Native-first** Compose shell (Nova / TV); WebView only as SI/video alternates |
 | **W — Windows shell** (`windows-shell`) | No (existing Windows) | W3.1 Big Picture fullscreen — dual-forge `clevos` + tray ([`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md)) |
 | **gateway** | No | Relay **server** — **light mesh** by default, **publisher full** optional ([`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) · [`docs/SERVER_PORTS.md`](docs/SERVER_PORTS.md)) |
 
@@ -114,9 +114,11 @@ Two store listings are a **distribution** choice only (`BUILD_FLAVOR=chat`), sam
 
 ### Profile D — Android desktop / TV (intent)
 
-Try an **Android desktop (and TV)** experience under the **clevos** brand: launcher / app drawer, app viewing & loading (tip apps + host Android apps where allowed), typical Settings (prefer host settings; thin tip wrappers only if needed), and a TV/leanback layout variant. Same tip apps (Notepad, Movies, Chat, catalog) appear as first-class apps. **Does not replace Profile C**; exploration after C is solid. Prefer association with the **clevos.app** family (device-class shell or Android client loading the same tips).
+**Native-first** Android desktop/TV under **ClevOS**: Compose Nova (device) / leanback (TV) home from UX kits, native weather, native drawer/Settings/Recovery. Same tip apps as first-class launches. **Does not replace Profile C.**
 
-**One APK named clevos** (`net.clevertree.clevos`): product flavors `shell` | `standalone` | optional `chat`; `HOME` / `LEANBACK_LAUNCHER` + normal `LAUNCHER` activities share one tip host. Scaffold: [`android/clevos/`](android/clevos/). **HOME blocked** until [PROFILE_D_ANDROID gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) + QuizGate Q1–Q9 are green.
+**WebView policy:** forbidden as OS tip-host/desktop. **Allowed only** as Settings alternates — **SI panel** (native default / WebView alternate) and **video** (native default / WebView alternate). See [`docs/ANDROID_ONE_TO_ONE.md`](docs/ANDROID_ONE_TO_ONE.md) · [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md).
+
+**One APK** (`net.clevertree.clevos`, display **ClevOS**): flavors `shell` | `standalone` | optional `chat`. **HOME blocked** until gate + QuizGate Q1–Q9 are green. Scaffold: [`android/clevos/`](android/clevos/).
 
 ### Profile W — Windows shell layer
 

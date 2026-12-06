@@ -1,6 +1,6 @@
 # SI OS curation (git history + offline-first cache)
 
-**Status:** **C0–C5 shell-overlay path landed** — MCP + Settings History curation UI + real overlay commits + daily/idle scheduler + pointer-only binary policy + `si_cache_stats` hit-rate / offline-ready. Desktop tree expansion still deferred.  
+**Status:** **C0–C5 + Desktop widen** — MCP + Settings History curation UI + dual-root commits (`~/.clevos/shell` + `~/Desktop` / `$CLEVOS_DESKTOP`) + daily/idle scheduler + pointer-only binary policy + `si_cache_stats` hit-rate / offline-ready. Home-wide / Documents still deferred.  
 **Product language:** Always **SI** (system intelligence), never “AI” in clevos / Relay product copy. External **LLM backends** may be cited as optional fallbacks only.  
 **Scope:** Among other jobs, **SI curates the OS** — especially **when / how / how often** to save into the local filesystem as **git commits**, driven by **user rules**, frequency, topics, and allowlists. Goal: **meaningful topic/branch history** with reasoned commit messages — not a per-file archive.  
 **Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`CHAT.md`](CHAT.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · Phase **16** in [`../PHASES.md`](../PHASES.md) · gateway `relay-gateway/docs/CLEVOS_OS_MCP.md` · runtime `si_console_state.rs`
@@ -38,7 +38,7 @@ User rules + topics + cadence
 
 ## Policy model (**proposed**)
 
-User-editable rules live under Settings → **SI & Fleet** / **History curation** (Settings UI = **C2b**, still open). Defaults below are already served by MCP `si_curation_*` until the UI lands.
+User-editable rules live under Settings → **SI & Fleet** / **History curation** (**C2b** landed). Defaults below match MCP `si_curation_*` + Settings.
 
 ### Commit cadence
 
@@ -59,7 +59,7 @@ SI chooses **message style** from rules (short summary vs topic + file list). De
 
 | Rule | Meaning |
 |------|---------|
-| **Path allow** | Only these globs may be staged by auto-curation — **default locked to `~/.clevos/shell/**`** (expand later via Settings / `put_rules`) |
+| **Path allow** | Only these globs may become curation **git roots** — **default `~/.clevos/shell/**` + `~/Desktop/**`** (Desktop skipped until it is a git repo; Settings / `put_rules` can edit) |
 | **Path deny** | Never stage (secrets, `target/`, `node_modules/`, `.env*`, credentials) — merge with [`templates/repo-rules/`](../templates/repo-rules/) |
 | **Topic tags** | Optional labels that gate cadence (“docs”, “tips”, “media”) |
 | **Max blob size (git)** | Above threshold → must use IPFS pointer path, not git blob |
@@ -136,8 +136,8 @@ Confirm policy: commit of allowlisted text = mild (Settings “trusted curation�
 | **C0 — Docs** | This doc + VISION/PHASES/cross-links + git seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP | Docs merged |
 | **C1 — Seed git routines** | Distro/seed JSON entries for `os.git.status|add|commit|log|diff|stash|branch`; MCP stubs; console HIT offline | Cold start HIT without network — **done** |
 | **C2 — Curation rules** | `si_curation_*` MCP + Console **File history** + Settings **History curation** UI | **Done** (daily default; Settings persists via `put_rules`) |
-| **C3 — Auto-commit worker** | Real overlay commits + host `os_git_*`; C3b scheduler (daily / idle) | **Done** for `~/.clevos/shell`; Desktop expansion later |
-| **C4 — IPFS blob policy** | Worker skips raw binaries (`.ipfs.json` OK); tip pre-commit agrees; Finder `ipfs` badge | **Done** for shell-overlay curation |
+| **C3 — Auto-commit worker** | Real commits + host `os_git_*`; C3b scheduler (daily / idle) | **Done** for shell overlay + Desktop (skip non-git Desktop) |
+| **C4 — IPFS blob policy** | Worker skips raw binaries (`.ipfs.json` OK); tip pre-commit agrees; Finder `ipfs` badge | **Done** for allowlisted curation roots |
 | **C5 — Offline hit-rate** | `si_cache_stats`: `hit_rate`, `distro_hits` / `local_hits` / `lan_hits` / `backend_hits`, `offline_ready`, curation counters | **Done** (target 0.95; Settings HIT-rate chip) |
 
 **Non-goals this pass:** force-push automation, rewriting Phase 13 GitFS, flipping Profile D `HOME=yes`.

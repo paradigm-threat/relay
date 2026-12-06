@@ -19,6 +19,8 @@
 
 **Product shape:** both live inside the one APK / product **clevos**. See [`VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · UX [`CLEVOS_UX_CHATGPT_PROMPT_V2.md`](CLEVOS_UX_CHATGPT_PROMPT_V2.md) · kit [`../web/assets/ux-kit/spec/UX-SPEC.md`](../web/assets/ux-kit/spec/UX-SPEC.md).
 
+**Profile D (Android):** SI panel is **native by default** (`clevos.si.renderer=native`). Clevertree room **WebView SI** remains a **Settings alternate** only — do not treat room WebView as the unmarked default inside clevos. Standalone Clevertree Chat (`chat.clevertree`) is a separate product. One-to-one harness: [`ANDROID_ONE_TO_ONE.md`](ANDROID_ONE_TO_ONE.md).
+
 ## Topics (locked — same as online Clevertree)
 
 **One IRC channel, many topic chats.** Topics are **not** separate WebSockets or channels. They are context-tag slices `[[t:N]]` on the same bus/channel (Clevertree `docs/context-tags.md`; vendored [`context-tags.js`](../tips/clevos-home/assets/clevertree-room/context-tags.js)).

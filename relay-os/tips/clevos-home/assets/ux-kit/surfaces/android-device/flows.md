@@ -1,0 +1,2 @@
+# Device flows
+Home weather + free wallpaper grid + persistent hotseat (Console, Desktop, Chat, Finder, All apps, Alerts) → app icon → fullscreen task → minimize/Back → hotseat/running task → restore → close. All apps → Workspace/Device tabs → search/launch → return. Console typing → review → Cancel/Approve → working → notification → restore. Offline retains unsent draft; Retry or home. Startup & Home remains blocked; reversal is native Settings. Recovery is independent of tip.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- APK / launcher display name — always clevos -->
-  <string name="app_name">clevos</string>
+  <!-- Display name ClevOS; package id remains net.clevertree.clevos -->
+  <string name="app_name">ClevOS</string>
 </resources>

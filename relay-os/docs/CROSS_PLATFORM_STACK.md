@@ -41,7 +41,7 @@ That is **not** Skia and **not** a fake CSS clone. It is a **real browser** pain
 | Path | Painter | Parity mechanism |
 |------|---------|------------------|
 | C, A kiosk, W3 | Real browser CSS | Same tip + same web stack (strongest desktop match) |
-| D Android native | Android Views | Same tip + styler flat maps → **recognition** vs web (not WebView-as-product) |
+| D Android native | Compose + Views | Native shell + park natives; WebView **only** as SI/video Settings alternates ([`ANDROID_ONE_TO_ONE.md`](ANDROID_ONE_TO_ONE.md)) |
 | B tip-host | Skia | Same tip + styler → recognition over time; **not** CSS |
 
 Kiosk Firefox is how the **appliance** stays in lockstep with the website. Native painters are the Flutter/RN-class long game under the same tips—**experience recognition**, not a second CSS engine. Product bar: [`../VISION.md`](../VISION.md) § Cross-platform UI.

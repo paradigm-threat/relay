@@ -22,8 +22,10 @@ You are a senior product designer + Android shell UX architect for **clevos** (C
 
 ### Shipped Android scaffold (`android/clevos/`)
 - One APK, flavors: **standalone** (safe daily path), **shell** (HOME/LEANBACK — do not recommend until gate green), **chat** (chat-first entry).
-- Current implementation: **AppCompat + WebView tip host** (`TipHostActivity` / `StandaloneActivity` / `ShellHomeActivity` / `ChatFirstActivity`) loading https://clevos.app (+ entry path). Deep links `clevos://surface/…` and `clevos://chat`.
-- No native app drawer, no native recovery Home, no Compose shell chrome yet. Tip-park **All apps** is a stub and **does not count**.
+- **Native-first:** Compose Nova / TV home — **not** park WebView as OS desktop. Tip-host WebView forbidden for home/drawer/Settings/Recovery.
+- WebView allowed **only** as Settings **alternates**: SI panel (native default / WebView alternate) and video (native default / WebView alternate). Prefs `clevos.si.renderer`, `clevos.video.player`.
+- Native device drawer, Settings, Recovery, QuizGate coexistence already in scaffold. Deep links `clevos://surface/…` and `clevos://chat`.
+- Design SoT remains UX kits under `assets/ux-kit/surfaces/` — implement recognition in Compose, do not redesign kits.
 
 ### Profile C / UX kit already covered (reuse, don’t redesign)
 Chassis IA, Desktop, SI Chat fullscreen/windowed, dock/tasks, Finder/Notepad/Movies tiles, window chrome, status chips, welcome, Chat iframe recovery, live-reload containment, IPFS Settings toggles, light/dark tokens, wallpapers, app tiles, and brand marks live under:

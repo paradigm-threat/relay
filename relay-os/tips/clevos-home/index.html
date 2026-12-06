@@ -3,10 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>clevos</title>
+    <title>ClevOS</title>
+    <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/ux-kit/assets/brand/web/favicon-dark.svg"
+      data-clevos-favicon-svg="1"
+    />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
+    <link rel="manifest" href="/assets/ux-kit/assets/brand/web/site.webmanifest" />
+    <meta name="theme-color" content="#0B1220" />
     <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <link rel="stylesheet" href="/assets/clevos-surfaces.css" />
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-notifications.js" defer></script>
     <script src="/assets/clevos-app-mounts.js" defer></script>
@@ -15,16 +26,25 @@
     <script src="/assets/clevos-fallback.js" defer></script>
     <script src="/assets/clevos-live-reload.js" defer></script>
     <script src="/assets/clevos-settings.js" defer></script>
+    <script src="/assets/clevos-profile.js" defer></script>
     <script src="/assets/clevos-wallpaper.js" defer></script>
     <script src="/assets/clevos-receiver.js" defer></script>
     <script src="/assets/clevos-host-bridge.js" defer></script>
     <script src="/assets/clevos-surface.js" defer></script>
+    <script src="/assets/clevertree-room/ct-builtins.js" defer></script>
+    <script src="/assets/clevertree-room/ct-builtins.js" defer></script>
   </head>
   <body class="clevos-shell wallpaper clevos-desktop">
     <header class="cv-status">
       <button type="button" class="cv-brand" id="btn-home" title="Show desktop">
-        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
-        <span>clevos</span>
+        <img
+          data-clevos-mark="1"
+          src="/assets/ux-kit/assets/brand/mark-dark.svg"
+          alt=""
+          width="28"
+          height="28"
+        />
+        <span>ClevOS</span>
       </button>
       <div class="cv-status-actions">
         <button type="button" class="cv-btn cv-btn-ghost" id="btn-si-chat" title="Fullscreen SI Chat">
@@ -48,10 +68,11 @@
       <div class="cv-desktop-scroll">
         <section class="cv-hero">
           <p class="cv-eyebrow">CleverTree OS</p>
-          <h1>clevos</h1>
+          <h1>ClevOS</h1>
           <p class="cv-lede">
             Default client-hook shell (static fallback). Apps open as windows — drag, resize,
-            maximize, or hide to the dock. Git desktop · IPFS for binaries.
+            maximize, or hide to the dock. Profiles: web-default, android-device, android-tv
+            (<code>?profile=</code>).
           </p>
           <p id="live-chip" class="cv-muted" style="display: none; margin-top: 8px; font-size: 12px">
             Live reload active

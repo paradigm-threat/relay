@@ -16,11 +16,14 @@
     <script src="/assets/clevos-receiver.js" defer></script>
     <script src="/assets/clevos-host-bridge.js" defer></script>
     <script src="/assets/clevos-fallback.js" defer></script>
+      <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/assets/ux-kit/assets/brand/web/favicon-dark.svg" data-clevos-favicon-svg="1" />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
   </head>
   <body class="clevos-shell">
     <header class="cv-status">
       <a class="cv-brand" href="/">
-        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
+        <img data-clevos-mark="1" src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
         <span>clevos</span>
       </a>
       <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
@@ -148,8 +151,10 @@
 
       <h3 style="font-size: 1.05rem; margin-top: 20px">History curation</h3>
       <p class="cv-muted">
-        SI saves the shell overlay (<code>~/.clevos/shell</code>) as reasoned git commits.
-        Default cadence is <strong>daily</strong>. Binaries stay on IPFS (pointers only).
+        SI saves the shell overlay (<code>~/.clevos/shell</code>) and Desktop
+        (<code>~/Desktop</code> / <code>$CLEVOS_DESKTOP</code>) as reasoned git commits when those
+        trees are git repos (run <code>init-git-desktop.sh</code> for Desktop). Default cadence is
+        <strong>daily</strong>. Binaries stay on IPFS (pointers only). Non-git Desktop is skipped.
       </p>
       <label style="display: block; margin-bottom: 8px">
         <input type="checkbox" data-curation-enabled /> Enable file-history curation

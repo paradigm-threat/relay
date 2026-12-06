@@ -6,6 +6,27 @@
   var KEY = 'clevos.wallpaper'
   var THEME_KEY = 'clevos.theme' // light | dark | system — optional
 
+  function formFactor() {
+    try {
+      var form = document.documentElement.getAttribute('data-clevos-form')
+      if (form === 'tv' || form === 'mobile' || form === 'desktop') return form
+      var profile = document.documentElement.getAttribute('data-clevos-profile')
+      if (profile === 'android-tv') return 'tv'
+      if (profile === 'android-device') return 'mobile'
+    } catch (e) {}
+    return 'desktop'
+  }
+
+  function packFor(id, ff) {
+    if (id === 'slate') return null
+    var base = '/assets/ux-kit/assets/wallpapers/' + id + '-'
+    var suffix = ff === 'tv' ? 'tv.svg' : ff === 'mobile' ? 'mobile.svg' : 'desktop.svg'
+    return {
+      dark: base + 'dark-' + suffix,
+      light: base + 'light-' + suffix,
+    }
+  }
+
   var WALLPAPERS = {
     slate: null,
     horizon: {
@@ -55,8 +76,10 @@
       document.querySelector('.clevos-wallpaper') ||
       document.body
     if (!el) return
-    var pack = WALLPAPERS[id]
+    var ff = formFactor()
+    var pack = packFor(id, ff) || WALLPAPERS[id]
     el.setAttribute('data-wallpaper', id)
+    el.setAttribute('data-wallpaper-form', ff)
     if (!pack) {
       el.style.backgroundImage = ''
       el.style.backgroundColor = ''

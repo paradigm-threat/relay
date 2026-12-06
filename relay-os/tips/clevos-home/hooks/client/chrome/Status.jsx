@@ -15,14 +15,20 @@ function str(v) {
 }
 
 export default function Status(props) {
-  var title = str(props && props.title ? props.title : 'clevos')
+  var title = str(props && props.title ? props.title : 'ClevOS')
   var live = props && props.live ? true : false
   var clock = str(props && props.clock ? props.clock : '')
 
   return (
     <header className="cv-status flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-900 relative">
       <div className="flex items-center gap-2">
-        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width={28} height={28} />
+        <img
+          data-clevos-mark="1"
+          src="/assets/ux-kit/assets/brand/mark-dark.svg"
+          alt=""
+          width={28}
+          height={28}
+        />
         <span className="font-semibold">{title}</span>
         {live ? (
           <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-emerald-900 text-emerald-300">

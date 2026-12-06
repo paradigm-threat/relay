@@ -212,5 +212,5 @@ Profile **C** must remain the lean front door: seed + classify/lookup against a 
 - Twofold Console (outbox / overlay / jobs): [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md)  
 - Curation + IPFS pointers (daily default): [`SI_OS_CURATION.md`](SI_OS_CURATION.md)  
 - MCP catalog: [`SI_OS_MCP.md`](SI_OS_MCP.md) · gateway [`../../relay-gateway/docs/CLEVOS_OS_MCP.md`](../../relay-gateway/docs/CLEVOS_OS_MCP.md)  
-- Fleet mesh: [`FLEET_MESH.md`](FLEET_MESH.md)  
+- Fleet mesh + thin-repo free ride: [`FLEET_MESH.md`](FLEET_MESH.md) § Rules-compliant “free ride”  
 - Phase checklist: [`../PHASES.md`](../PHASES.md) Phase **10** / **16**

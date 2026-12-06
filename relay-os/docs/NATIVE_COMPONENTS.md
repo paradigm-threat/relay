@@ -1,7 +1,7 @@
 # Native components (clevos / Relay)
 
 **Status:** Principle locked · Notepad dual-ship in Phase 11 · Finder Pass A landed  
-**Related:** [`../PHASES.md`](../PHASES.md) Phase 11 · Phase **15** Finder · [`../VISION.md`](../VISION.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md)
+**Related:** [`../PHASES.md`](../PHASES.md) Phase 11 · Phase **15** Finder · [`../VISION.md`](../VISION.md) · [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) · [`MUSIC_LIBRARY.md`](MUSIC_LIBRARY.md) · [`MUSIC_PLAYBACK.md`](MUSIC_PLAYBACK.md) · [`SCHEDULER.md`](SCHEDULER.md)
 
 ## Principle
 
@@ -14,13 +14,21 @@ Do **not** implement full text editors or video pipelines in CleverScript. Tip c
 
 ## Surface map
 
-| Surface | Native form | CleverScript role |
-|---------|-------------|-------------------|
-| Video / media (web + mobile) | Platform player (TheaterPlayer / ExternalPlay / host AV) | Tip chrome, playlists, SI panels |
+| Surface | Native form | CleverScript / host role |
+|---------|-------------|-------------------------|
+| Video / media (web + mobile) | Platform native player; **WebView theater = Settings alternate only** on Android | Tip chrome, playlists |
+| **Weather (Android/TV)** | Compose `WeatherView` (Open-Meteo) — **required** | Home widget/card; never WebView weather. Location: optional one-shot **Approximate/COARSE** + **0.1° snap** (~11 km) before prefs/API; denial → manual city. Never FINE / continuous / IP-geo default. |
+| **Map (Android)** | Compose `MapView` when available; else **disabled** | Forecast/detail; never fake map |
+| **SI panel (Android)** | **Native default**; Clevertree room **WebView SI = Settings alternate** | Console/Chat SI; tabs + Markdown recognition |
 | Notepad (OS) | Local OS binary `clevos-notepad` | Launcher / catalog / WM entry |
 | Notepad (web) | Custom element `<clevos-notepad>` + **WASM** (same core) | Home tile, WM in-document mount |
 | **Finder** | Native **virtualized file list** (OS/WASM CE scaffold) | Chrome, sidebar, path bar, git/IPFS badges |
+| **Music catalog** | Gateway SQLite index rebuilt from the thin `clevos-music` repo | Search chrome. Rows are links, not audio bytes |
+| **Playlist engine** | Platform player and external YouTube Music / YouTube app | Tip chrome, queue, `play` / `stop` via `invokeAction` |
+| **Scheduler** | OS clock (Android `setAlarmClock`, Linux systemd user timer, Windows Task Scheduler) | `<ct-schedule>` in Markdown. One registrar |
 | Future heavy apps | Native binary and/or WASM CE | Same split |
+
+**Profile D:** tip-host WebView as OS desktop is **forbidden**. See [`ANDROID_ONE_TO_ONE.md`](ANDROID_ONE_TO_ONE.md) · [`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md).
 
 ## Finder hybrid
 

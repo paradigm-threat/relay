@@ -1,0 +1,106 @@
+/* ClevOS surface profiles — android-tv / android-device / web-default */
+
+.cv-weather-widget {
+  margin: 12px 24px 8px;
+  padding: 16px;
+  border-radius: var(--radius, 12px);
+  border: 1px solid var(--border, #334155);
+  background: color-mix(in srgb, var(--surface, #172233) 88%, transparent);
+}
+.cv-weather-inner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cv-weather-temp {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 4px 0;
+}
+
+/* --- android-device (Nova-like) --- */
+html.cv-profile-device .cv-hero .cv-lede,
+html.cv-profile-device .cv-hero .cv-eyebrow {
+  max-width: 36rem;
+}
+html.cv-profile-device .cv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 8px;
+  padding: 8px 16px 96px;
+}
+html.cv-profile-device .cv-grid .cv-tile,
+html.cv-profile-device #grid > button,
+html.cv-profile-device #grid > a {
+  width: auto;
+  min-width: 0;
+}
+html.cv-profile-device .cv-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--canvas, #0b1220) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+html.cv-profile-device .cv-dock-inner {
+  justify-content: space-around;
+  width: 100%;
+}
+html.cv-profile-device .cv-desktop-scroll {
+  padding-bottom: 88px;
+}
+
+/* --- android-tv (leanback scroll) --- */
+html.cv-profile-tv .cv-desktop {
+  overflow: hidden;
+}
+html.cv-profile-tv .cv-desktop-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  height: calc(100vh - var(--status-height, 56px) - var(--taskbar-height, 80px));
+  scroll-behavior: smooth;
+  padding: 24px 48px 64px;
+  box-sizing: border-box;
+}
+html.cv-profile-tv .cv-hero h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+html.cv-profile-tv .cv-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 12px 4px 24px;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+html.cv-profile-tv .cv-grid > * {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  min-width: 120px;
+}
+html.cv-profile-tv .cv-grid img {
+  width: 88px;
+  height: 88px;
+}
+html.cv-profile-tv .cv-dock {
+  /* TV uses rows on home; keep a slim task strip for running tasks */
+  min-height: 72px;
+}
+html.cv-profile-tv .cv-tile:focus,
+html.cv-profile-tv button:focus-visible {
+  outline: 3px solid var(--focus, #7dd3fc);
+  outline-offset: 4px;
+}
+
+/* Mobile density shared note for web-default compact */
+@media (max-width: 640px) {
+  html.cv-profile-web .cv-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

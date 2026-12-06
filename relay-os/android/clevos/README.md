@@ -1,37 +1,46 @@
-# clevos Android (Profile D)
+# ClevOS Android (Profile D)
 
-**APK / store name:** **clevos** (always). Clevertree Chat is a *surface* and optional Play listing flavor, not a different product name for the main binary.
+**Native-first** Android/TV shell. Tip-host WebView as the OS desktop is **forbidden**.
 
 | | Value |
 |--|--------|
-| Display / launcher label | **clevos** |
+| Display / launcher label | **ClevOS** |
 | `applicationId` | **`net.clevertree.clevos`** |
-| Optional chat listing | `net.clevertree.clevos.chat` — still branded **clevos** |
-| Tip host URL | `https://clevos.app` (BuildConfig `CLEVOS_BASE_URL`) |
+| Optional chat listing | `net.clevertree.clevos.chat` — still branded **ClevOS** |
+| Home UI | Compose **Nova** (`android-device`) / **leanback** (`android-tv`) — not park WebView |
+| Production tip park | `https://clevos.app` — used for tip apps / WebView **alternates**, not cold-start home |
 | **HOME / shell** | **Blocked** until [twelve-goal gate](../../docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) + [QuizGate Q1–Q9](../../docs/PROFILE_D_ANDROID.md#quizgate-minima-for-tablet-home-yes) are green |
+
+Policy: [`docs/ANDROID_ONE_TO_ONE.md`](../../docs/ANDROID_ONE_TO_ONE.md) · [`docs/PROFILE_D_ANDROID.md`](../../docs/PROFILE_D_ANDROID.md).
 
 ## Ownership
 
-**CleverTree LLC** owns the Android package namespace (`net.clevertree.*`), matching existing CleverTree apps on device (e.g. `net.clevertree.quizgate`, `chat.clevertree`). Relay remains the runtime/platform; CleverTree is the product org for store identity.
+**CleverTree LLC** owns `net.clevertree.*`. Relay remains the runtime/platform.
 
-## Native shell (standalone)
+## Architecture
 
-Compose chrome above the tip WebView:
+```
+TipHostActivity
+  ├─ Compose home (NovaHomeScreen | TvHomeScreen)
+  ├─ Native WeatherView (required)
+  ├─ MapView (port or feature-flag off)
+  ├─ Native Settings / drawer / Recovery (never WebView)
+  └─ Settings alternates only:
+       ├─ SI panel: native (default) | WebView room SI
+       └─ Video: native (default) | WebView theater
+```
 
-- **All apps** — native MAIN/LAUNCHER device drawer (not the tip stub)
-- **Settings** — Android Settings / default apps / Home reverse copy + role truthfulness
-- **Recovery Home** — All apps + Settings + retry when WebView/tip fails
-- **QuizGate coexistence** — honest a11y bind states; Hard lock defers drawer/Settings/Recovery (no second lock system); copy never recommends Force-stop
-
-`CLEVOS_OFFER_HOME` remains false for standalone. Shell flavor exists but is **not recommended**.
+Prefs: `clevos.si.renderer` = `native` | `webview`; `clevos.video.player` = `native` | `webview`.
 
 ## Product flavors
 
 | Flavor | Role |
 |--------|------|
-| `shell` | HOME + optional LEANBACK; tip host fullscreen — **do not daily-drive** |
-| `standalone` | LAUNCHER + LEANBACK_LAUNCHER; same tip host (default deploy) |
-| `chat` | LAUNCHER; starts Chat-first (`/chat/?surface=chat`) |
+| `shell` | HOME + optional LEANBACK — **do not daily-drive** until gate green |
+| `standalone` | LAUNCHER + LEANBACK_LAUNCHER; native home (default deploy) |
+| `chat` | LAUNCHER; Chat-first surface |
+
+`CLEVOS_OFFER_HOME` remains false for standalone. Shell flavor exists but is **not recommended**.
 
 ## Build
 
@@ -39,7 +48,7 @@ Compose chrome above the tip WebView:
 ./gradlew :app:assembleStandaloneDebug :app:assembleStandaloneRelease
 ```
 
-APKs land under `app/build/outputs/apk/standalone/{debug,release}/clevos-standalone-*.apk`.
+APKs: `app/build/outputs/apk/standalone/{debug,release}/clevos-standalone-*.apk`.
 
 ## Deploy
 

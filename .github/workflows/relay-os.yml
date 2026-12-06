@@ -156,8 +156,42 @@ jobs:
           print(f"loaded {seen} fixture JSON files")
           PY
 
+      - name: Computer topic taxonomy JSON
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          paths = [
+              Path("si-cache/topics/computer_topics.json"),
+              Path("tips/clevos-home/si-cache/topics/computer_topics.json"),
+              Path("web/si-cache/topics/computer_topics.json"),
+          ]
+          hashes = {}
+          for p in paths:
+              if not p.is_file():
+                  raise SystemExit(f"missing {p}")
+              data = p.read_bytes()
+              hashes[str(p)] = hashlib.sha256(data).hexdigest()
+              doc = json.loads(data.decode("utf-8"))
+              topics = doc.get("topics")
+              if not isinstance(topics, list) or len(topics) != 14:
+                  raise SystemExit(f"{p}: expected 14 topics, got {None if topics is None else len(topics)}")
+              ids = sorted(int(t["id"]) for t in topics)
+              if ids != list(range(14)):
+                  raise SystemExit(f"{p}: expected ids 0..13, got {ids}")
+              print(f"ok {p}: topics={len(topics)}")
+          if len(set(hashes.values())) != 1:
+              raise SystemExit("computer_topics.json hash drift across canonical/tip/web")
+          print("computer_topics hash parity ok")
+          PY
+
       - name: Tag / autotag fixture runner
         run: node si-cache/fixtures/run-tag-autotag.mjs
+
+      - name: Topic taxonomy fixture runner
+        run: node si-cache/fixtures/run-topic-taxonomy.mjs
 
   native:
     name: native crates

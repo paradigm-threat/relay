@@ -1,0 +1,2 @@
+# TV flows
+Home → Workspace/Device row → Left/Right scroll → Select → running task → Back to same focused icon/offset. Down/Up changes region; last row scrolls vertically into view. Console entry/icon → shared room → suggestion or deliberate Type → review → Cancel/Approve → running job → home → Console pin restore. Offline → Retry (no queued send) or Return home. Recovery shell → All apps / Settings / Retry independent of tip. Standalone only; daily LEANBACK_HOME blocked.

@@ -20,19 +20,26 @@ Batch rule: every `msg_ref` in a shipped delta gets an assignment in the **same*
 
 ### Console topic index (static families)
 
+Canonical JSON: [`../si-cache/topics/computer_topics.json`](../si-cache/topics/computer_topics.json). Topics organize **Cache A + jobs** (and Console `[[t:N]]` slices) — they are **not** a second Cache B keyspace.
+
 | id | slug | Role |
 |----|------|------|
-| 0 | `general` | Default |
-| 1 | `system-health` | Status / net / mesh |
-| 2 | `files` | Open / move / organize |
-| 3 | `packages` | Install / remove / update pkgs |
-| 4 | `updates` | System / app updates |
+| 0 | `general` | OS fallback that doesn’t fit a sharper family |
+| 1 | `system-health` | Status, mesh status, open Settings |
+| 2 | `files` | Move / delete (mutate; not search) |
+| 3 | `packages` | Install / remove pkgs |
+| 4 | `updates` | Package / system updates |
 | 5 | `power` | Shutdown / reboot |
-| **6** | **`unorganized`** | Uncognized / non-OS backlog (tracked, not Cache-B’d) |
+| **6** | **`unorganized`** | Non-OS / unrecognized backlog (tracked, not Cache-B’d) |
 | **7** | **`finder`** | Search / find files (`os.fs.find`) |
 | **8** | **`file-history`** | Git + daily curation (`os.git.*`, `os.curation.*`) |
+| **9** | **`network`** | Wi‑Fi, net status, port owner |
+| **10** | **`apps`** | App list / receiver mode |
+| **11** | **`devices`** | Host-bridge / Device apps / peripherals |
+| **12** | **`storage`** | Disk space / mount / USB |
+| **13** | **`security`** | Firewall / access / credentials asks |
 
-Bot-created dynamic topics may allocate ids ≥ 100. Topic **reassign** is a plan requiring UI Authorize (`si_topic_reassign` + `confirm: true`).
+Keep this list **small**. Everyday computer asks must HIT a static family. Bot-created dynamic topics may allocate ids ≥ 100 for rare/custom creates only. Topic **reassign** requires UI Authorize (`si_topic_reassign` + `confirm: true`).
 
 ## Cache B — OS routine plans
 
@@ -62,7 +69,7 @@ States: `pending` | `planning` | `awaiting_approval` | `ready` | `running` | `do
 
 ## File-history curation (ties to Cache A/B)
 
-Default rules: **`cadence: daily`** (local hour 02:00), reasoned commit messages, topic/branch batching, path allow **`~/.clevos/shell/**` only**. MCP + Settings UI: `si_curation_*`. **C3** host commits; **C3b** scheduler; **C4** skips raw binaries; **C5** hit-rate in `si_cache_stats`. Policy: [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · smoke [`../scripts/si-curation-local-smoke.sh`](../scripts/si-curation-local-smoke.sh).
+Default rules: **`cadence: daily`** (local hour 02:00), reasoned commit messages, topic/branch batching, path allow **shell + Desktop**. MCP + Settings UI: `si_curation_*`. **C3** dual-root host commits; **C3b** scheduler; **C4** skips raw binaries; **C5** hit-rate in `si_cache_stats`. Policy: [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · smoke [`../scripts/si-curation-local-smoke.sh`](../scripts/si-curation-local-smoke.sh).
 
 ## Licensing (Hugging Face) — apps vs Hub
 
@@ -82,9 +89,12 @@ Fastly AI Accelerator = semantic prompt → prior **answer text**. clevos keys O
 
 | Fixture / test | Covers |
 |----------------|--------|
+| `si-cache/topics/computer_topics.json` | Static taxonomy ids 0–13 |
+| `si-cache/fixtures/topic_taxonomy.json` | Ask → topic slug matrix + batch same/different families |
 | `si-cache/fixtures/*` | Curation batch, non-OS Unorganized, OS HIT, topic switch, locale HE, Finder/file-history |
-| `cargo test --lib si_console_state` | Outbox, Cache A HIT, overlay, jobs, curation daily, Finder/history topics |
+| `cargo test --lib si_console_state` | Outbox, Cache A HIT, taxonomy assign/create/reassign, curation |
 | `node si-cache/fixtures/run-tag-autotag.mjs` | Compose + SI reply `[[t:N]]` |
+| `node si-cache/fixtures/run-topic-taxonomy.mjs` | Offline taxonomy JSON contract (ids/slugs/examples) |
 | `relay-gateway/scripts/validate-clevos-os-mcp.mjs` | Live MCP smoke (seedCount **24** + twofold tools) |
 
 ## Data-creep rules (locked)

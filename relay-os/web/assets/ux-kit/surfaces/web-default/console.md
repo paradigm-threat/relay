@@ -1,0 +1,2 @@
+# Web Console
+Wide: embedded shared room on home; expand into fullscreen task, return to embedded same session, app-only mode available. Compact/medium: app + taskbar, fullscreen room with stacked SI panel. Local IRC #console only with verified local adapter; no fabricated local readings. Composer retains draft; approval explicit and cancel-first. Offline “Cannot connect to this computer”; no Send, no local metrics; Retry or Return home. Fleet Chat never local widgets. Browser iframe blocked fallback scoped to Chat, explicit Open in browser. See MATRIX C01–C06.

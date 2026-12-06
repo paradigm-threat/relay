@@ -21,10 +21,17 @@ cp "$ROOT/tips/clevos-home/hooks/client/theme.yaml" "$WEB/hooks/client/theme.yam
 cp "$ROOT/tips/clevos-home/.relay.yaml" "$WEB/.relay.yaml"
 cp "$ROOT/tips/clevos-home/MOVIES.md" "$WEB/MOVIES.md"
 # Do not overwrite web/.gitignore with tip repo-rules (those block *.wasm needed for notepad CE)
-mkdir -p "$WEB/hooks/client/chrome" "$WEB/apps" "$WEB/assets/tip-assets" "$WEB/fallback"
+mkdir -p "$WEB/hooks/client/chrome" "$WEB/hooks/client/templates" "$WEB/apps" "$WEB/assets/tip-assets" "$WEB/fallback"
 cp "$ROOT/tips/clevos-home/hooks/client/chrome/"*.jsx "$WEB/hooks/client/chrome/" 2>/dev/null || true
+# Surface templates: android-tv / android-device / web-default + profile resolver
+if [[ -d "$ROOT/tips/clevos-home/hooks/client/templates" ]]; then
+  cp -a "$ROOT/tips/clevos-home/hooks/client/templates/." "$WEB/hooks/client/templates/"
+fi
 cp "$ROOT/tips/clevos-home/apps/README.md" "$WEB/apps/README.shell.md" 2>/dev/null || true
 cp "$ROOT/tips/clevos-home/fallback/README.md" "$WEB/fallback/README.md" 2>/dev/null || true
+if [[ -f "$ROOT/tips/clevos-home/favicon.ico" ]]; then
+  cp "$ROOT/tips/clevos-home/favicon.ico" "$WEB/favicon.ico"
+fi
 if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
   find "$ROOT/tips/clevos-home/assets" -maxdepth 1 -type f \( -name '*.ipfs.json' -o -name 'README.md' -o -name '.gitkeep' \) \
     -exec cp {} "$WEB/assets/tip-assets/" \;
@@ -72,6 +79,20 @@ elif [[ -f "$ROOT/si-cache/si_routine_seed.json" ]]; then
 fi
 if [[ -f "$ROOT/si-cache/README.md" ]]; then
   cp "$ROOT/si-cache/README.md" "$WEB/si-cache/README.md"
+fi
+if [[ -d "$ROOT/tips/clevos-home/si-cache/fixtures" ]]; then
+  mkdir -p "$WEB/si-cache/fixtures"
+  cp -a "$ROOT/tips/clevos-home/si-cache/fixtures/." "$WEB/si-cache/fixtures/"
+elif [[ -d "$ROOT/si-cache/fixtures" ]]; then
+  mkdir -p "$WEB/si-cache/fixtures"
+  cp -a "$ROOT/si-cache/fixtures/." "$WEB/si-cache/fixtures/"
+fi
+if [[ -d "$ROOT/tips/clevos-home/si-cache/topics" ]]; then
+  mkdir -p "$WEB/si-cache/topics"
+  cp -a "$ROOT/tips/clevos-home/si-cache/topics/." "$WEB/si-cache/topics/"
+elif [[ -d "$ROOT/si-cache/topics" ]]; then
+  mkdir -p "$WEB/si-cache/topics"
+  cp -a "$ROOT/si-cache/topics/." "$WEB/si-cache/topics/"
 fi
 
 # Desktop notepad files (Install-OS.md etc.)

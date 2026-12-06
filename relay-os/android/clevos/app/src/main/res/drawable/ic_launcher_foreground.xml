@@ -1,17 +1,1 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Open C + forward chevron mark (proposal; not an approved brand lockup). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-  <path
-      android:fillColor="#00000000"
-      android:strokeColor="#38BDF8"
-      android:strokeWidth="6"
-      android:strokeLineCap="round"
-      android:pathData="M62,28 C44,28 32,42 32,54 C32,66 44,80 62,80" />
-  <path
-      android:fillColor="#38BDF8"
-      android:pathData="M58,40 L78,54 L58,68 Z" />
-</vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><group android:scaleX="0.84" android:scaleY="0.84" android:translateX="12.0" android:translateY="12.0"><path android:pathData="M73 24H47L25 50l22 26h26" android:fillColor="#00000000" android:strokeColor="#7DD3FC" android:strokeWidth="11" android:strokeLineCap="round" android:strokeLineJoin="round" /><path android:pathData="M60 38l12 12-12 12" android:fillColor="#00000000" android:strokeColor="#7DD3FC" android:strokeWidth="10" android:strokeLineCap="round" android:strokeLineJoin="round" /></group></vector>

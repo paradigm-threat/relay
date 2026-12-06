@@ -34,3 +34,7 @@ A locally runnable, dependency-free HTML/CSS/JS demonstration of the chassis. Th
 - Shell uses `tokens/tokens.css` (`--cv-*` bridge + kit natives), app tiles at `assets/app-tiles/*-dark.svg`, brand mark at `assets/brand/mark-dark.svg`, line icons at `assets/icons/`.
 - Shared chrome: `/assets/clevos-shell.css`, `/assets/clevos-theme.js`, `/assets/clevos-wm.js`.
 - Local overlays retained on kit upgrades: `--cv-*` bridge in `tokens/tokens.css`, SPA shell notes in `spec/UX-SPEC.md` (clevosWM / get.jsx).
+
+## Brand mark
+
+Production mark: **A-M01 Relay C** (see [`icon-kit/`](icon-kit/) · [`assets/brand/SELECTED.md`](assets/brand/SELECTED.md)).

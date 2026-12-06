@@ -32,6 +32,11 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank()
     && !releaseKeyAlias.isNullOrBlank()
     && !releaseKeyPassword.isNullOrBlank()
 
+// Lab override: ./gradlew … -PclevosBaseUrl=http://10.0.0.187:8090
+val clevosBaseUrl = (project.findProperty("clevosBaseUrl") as String?)
+    ?: System.getenv("CLEVOS_BASE_URL")
+    ?: "https://clevos.app"
+
 android {
     namespace = "net.clevertree.clevos"
     compileSdk = 35
@@ -40,26 +45,27 @@ android {
         applicationId = "net.clevertree.clevos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
-        resValue("string", "app_name", "clevos")
-        buildConfigField("String", "CLEVOS_BASE_URL", "\"https://clevos.app\"")
+        versionCode = 4
+        versionName = "0.3.1"
+        resValue("string", "app_name", "ClevOS")
+        buildConfigField("String", "CLEVOS_BASE_URL", "\"$clevosBaseUrl\"")
         buildConfigField("String", "CLEVOS_ENTRY_PATH", "\"/\"")
         buildConfigField("boolean", "CLEVOS_OFFER_HOME", "false")
+        manifestPlaceholders["usesCleartext"] = if (clevosBaseUrl.startsWith("http://")) "true" else "false"
     }
 
     flavorDimensions += "entry"
     productFlavors {
         create("shell") {
             dimension = "entry"
-            resValue("string", "app_name", "clevos")
+            resValue("string", "app_name", "ClevOS")
             buildConfigField("String", "CLEVOS_ENTRY_PATH", "\"/\"")
             // Offer flag is eligibility only; production Home remains gate-blocked in UI.
             buildConfigField("boolean", "CLEVOS_OFFER_HOME", "true")
         }
         create("standalone") {
             dimension = "entry"
-            resValue("string", "app_name", "clevos")
+            resValue("string", "app_name", "ClevOS")
             buildConfigField("String", "CLEVOS_ENTRY_PATH", "\"/\"")
             buildConfigField("boolean", "CLEVOS_OFFER_HOME", "false")
         }
@@ -67,8 +73,8 @@ android {
             dimension = "entry"
             applicationIdSuffix = ".chat"
             versionNameSuffix = "-chat"
-            // Still clevos-branded; Chat is the entry surface, not a second product.
-            resValue("string", "app_name", "clevos")
+            // Still ClevOS-branded; Chat is the entry surface, not a second product.
+            resValue("string", "app_name", "ClevOS")
             buildConfigField("String", "CLEVOS_ENTRY_PATH", "\"/chat/?surface=chat\"")
             buildConfigField("boolean", "CLEVOS_OFFER_HOME", "false")
         }
@@ -89,7 +95,11 @@ android {
         debug {
             // Same applicationId as release so sideload -r fully replaces prior installs.
             versionNameSuffix = "-debug"
-            resValue("string", "app_name", "clevos")
+            resValue("string", "app_name", "ClevOS")
+            // Allow LAN park http:// when -PclevosBaseUrl is set for lab testing.
+            if (clevosBaseUrl.startsWith("http://")) {
+                manifestPlaceholders["usesCleartext"] = "true"
+            }
         }
         release {
             isMinifyEnabled = false
@@ -100,6 +110,7 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            manifestPlaceholders["usesCleartext"] = "false"
         }
     }
 
@@ -139,6 +150,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

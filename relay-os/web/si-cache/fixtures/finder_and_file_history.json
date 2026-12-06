@@ -23,6 +23,7 @@
   "curation_defaults": {
     "cadence": "daily",
     "reasoned_messages": true,
-    "use_branches_for_topics": true
+    "use_branches_for_topics": true,
+    "path_allow": ["~/.clevos/shell/**", "~/Desktop/**"]
   }
 }

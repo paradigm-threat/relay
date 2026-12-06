@@ -251,7 +251,9 @@
         cadence: cadence ? cadence.value : 'daily',
         daily_hour_local: hour ? Number(hour.value) || 2 : 2,
         idle_debounce_sec: idle ? Number(idle.value) || 120 : 120,
-        path_allow: allow ? linesToList(allow.value) : ['~/.clevos/shell/**'],
+        path_allow: allow
+          ? linesToList(allow.value)
+          : ['~/.clevos/shell/**', '~/Desktop/**'],
         path_deny: deny ? linesToList(deny.value) : [],
         quiet_hours: q || null,
         reasoned_messages: reasoned ? reasoned.checked : true,

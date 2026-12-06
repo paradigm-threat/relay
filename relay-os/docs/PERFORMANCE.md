@@ -6,7 +6,7 @@
 **SI console (non-blocking):** [`CHAT.md`](CHAT.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)  
 **Vision posture:** [`../VISION.md`](../VISION.md) § Performance posture
 
-This doc covers **Profile C** (web SPA + iframe WM), CleverScript tip hooks, **Profile D** Android WebView shell, appliance **Weston/Firefox kiosk**, and when **virt / containers / microVMs** beat classic full VMs — without treating VMs as the only path to “VM-like” isolation or speed.
+This doc covers **Profile C** (web SPA + iframe WM), CleverScript tip hooks, **Profile D** native Android/TV shell (Compose; WebView only as SI/video alternates), appliance **Weston/Firefox kiosk**, and when **virt / containers / microVMs** beat classic full VMs — without treating VMs as the only path to “VM-like” isolation or speed.
 
 ---
 
@@ -19,7 +19,7 @@ This doc covers **Profile C** (web SPA + iframe WM), CleverScript tip hooks, **P
 | **P1** | **JS shell chrome** | Theme / WM / SI console run as page JS beside WASM tips | Keep chrome thin; avoid reflow storms; theme via `storage` sync not CSS injection into Chat | Native tip-host (Profile B) or appliance compositor chrome outside Firefox |
 | **P1** | **Gateway SSR / MCP** | SSR workers can starve accept queue; SI backends on miss add latency | Coalesce + timeout + `ssr_cancel`; `RELAY_SSR_MAX_CONCURRENT`; routine-cache HIT first | Durable SI cache + mesh warm; backends never block console input |
 | **P2** | **GitFS / IPFS** | FUSE + Kubo cold paths on appliance boot; large CID fetch stalls Finder | Badge/metadata first; virtualized Finder list; IPFS default-on but non-blocking startup | Local blob cache; microVM sidecar for Kubo; CID prefetch on LAN mesh |
-| **P2** | **Android WebView** | One WebView process budget; Chat iframe + tips compete | Profile D gate keeps HOME off until shell proven; prefer CE natives | Split WebView / Chromium tabs carefully; native SI surface option |
+| **P2** | **Android native shell** | Compose home + optional alternate WebView SI/video | Native SI default; WebView SI/video only when user selects alternate; no tip-host WebView desktop | Keep alternates off hot path; measure both SI renderers ([`ANDROID_ONE_TO_ONE.md`](ANDROID_ONE_TO_ONE.md)) |
 | **P3** | **Appliance kiosk (Weston + Firefox)** | Full browser as session chrome; llvmpipe on old GPUs | Lean budgets; no Chromium-as-compositor for Profile A DE | Cage/Weston + lighter engine **or** virtio-GPU passthrough in guest |
 
 ---
@@ -37,7 +37,9 @@ Profile C (clevos.app / :8090)
     └─ native CE / WASM for heavy surfaces (never full editors in CS)
 
 Profile D (Android)
-  WebView shell → same tips where possible; native drawer/settings until gate green
+  Compose Nova / TV home + native weather/drawer/Settings
+    ├─ SI: native renderer (default) or WebView SI (Settings alternate)
+    └─ Video: native player (default) or WebView theater (Settings alternate)
 
 Profile A appliance
   Weston (or DE) → Firefox --kiosk → Profile C stack

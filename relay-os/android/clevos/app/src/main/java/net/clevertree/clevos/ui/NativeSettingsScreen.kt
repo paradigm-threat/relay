@@ -2,6 +2,7 @@ package net.clevertree.clevos.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import net.clevertree.clevos.HomeRoleHelper
 import net.clevertree.clevos.HomeRoleSnapshot
 import net.clevertree.clevos.HomeRoleState
 import net.clevertree.clevos.QuizGateStatus
+import net.clevertree.clevos.RendererPrefs
 
 @Composable
 fun NativeSettingsScreen(
@@ -42,6 +44,9 @@ fun NativeSettingsScreen(
     val context = LocalContext.current
     var role by remember { mutableStateOf(HomeRoleHelper.snapshot(context)) }
     var quiz by remember { mutableStateOf(QuizGateStatus.snapshot(context)) }
+    var siRenderer by remember { mutableStateOf(RendererPrefs.siRenderer(context)) }
+    var videoPlayer by remember { mutableStateOf(RendererPrefs.videoPlayer(context)) }
+    var mapEnabled by remember { mutableStateOf(RendererPrefs.mapEnabled(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
@@ -49,6 +54,9 @@ fun NativeSettingsScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 role = HomeRoleHelper.snapshot(context)
                 quiz = QuizGateStatus.snapshot(context)
+                siRenderer = RendererPrefs.siRenderer(context)
+                videoPlayer = RendererPrefs.videoPlayer(context)
+                mapEnabled = RendererPrefs.mapEnabled(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -65,11 +73,55 @@ fun NativeSettingsScreen(
             TextButton(onClick = onClose) { Text("Back") }
             Text("Settings", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Native bridges into Android Settings. Tip chassis preferences stay in the park shell.",
+                "Native Settings. WebView is only an alternate for SI panel and video — never the OS desktop.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
+
+            Section("Renderers (alternates)") {
+                Text(
+                    "SI panel renderer",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    "Default: Native. WebView keeps Clevertree room SI for A/B without reinstall.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                RendererChoiceRow(
+                    selected = siRenderer,
+                    onSelect = {
+                        RendererPrefs.setSiRenderer(context, it)
+                        siRenderer = it
+                    }
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Video player",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Text(
+                    "Default: Native player. WebView theater is the alternate only.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                RendererChoiceRow(
+                    selected = videoPlayer,
+                    onSelect = {
+                        RendererPrefs.setVideoPlayer(context, it)
+                        videoPlayer = it
+                    }
+                )
+                Spacer(Modifier.height(12.dp))
+                SettingsRow(
+                    if (mapEnabled) "Map: enabled (experimental)" else "Map: disabled (feature flag)"
+                ) {
+                    val next = !mapEnabled
+                    RendererPrefs.setMapEnabled(context, next)
+                    mapEnabled = next
+                }
+            }
 
             QuizGateBanner(
                 snapshot = quiz,
@@ -202,4 +254,32 @@ private fun SettingsRow(label: String, onClick: () -> Unit) {
             .padding(vertical = 14.dp),
         style = MaterialTheme.typography.bodyLarge
     )
+}
+
+@Composable
+private fun RendererChoiceRow(
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth()) {
+        listOf(
+            RendererPrefs.NATIVE to "Native (default)",
+            RendererPrefs.WEBVIEW to "WebView alternate"
+        ).forEach { (value, label) ->
+            val active = selected == value
+            Text(
+                label,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onSelect(value) }
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (active) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    }
 }

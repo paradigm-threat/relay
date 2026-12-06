@@ -1,0 +1,473 @@
+#!/usr/bin/env python3
+"""Build clevos-music plaintext records from the Dec 3 takeout and ~/Music.
+
+Reads tags and hashes. Does not move, rename, or retag audio.
+Writes data/<id>/meta.yaml into the thin repo and a local stats report.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+
+try:
+    from mutagen import File as mutagen_file
+except ImportError:
+    mutagen_file = None
+
+HD = "/media/ari/HD"
+TAKEOUT = os.path.join(
+    HD,
+    "Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music",
+)
+MUSIC_DIR = os.path.join(HD, "Music")
+UPLOADS = os.path.join(TAKEOUT, "music (library and uploads)")
+PLAYLISTS = os.path.join(TAKEOUT, "playlists")
+VIDEOS = os.path.join(TAKEOUT, "videos")
+REPO = "/home/ari/dev/relay/clevos-music"
+DATA = os.path.join(REPO, "data")
+STATS = os.path.expanduser("~/.local/share/clevos/music/stats.md")
+AUDIO = {".mp3", ".flac", ".ogg", ".m4a", ".wav", ".opus"}
+VIDEO = {".mp4", ".mkv", ".webm", ".mov"}
+SKIP_DIR_NAMES = {"ytm-metadata-export", ".git"}
+
+
+def norm(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").lower()).strip()
+
+
+def parse_duration_ms(raw: str) -> int | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    if re.fullmatch(r"\d+", text):
+        return int(text)
+    total = 0.0
+    found = False
+    for amount, unit in re.findall(r"(\d+(?:\.\d+)?)(h|m|s)", text):
+        found = True
+        n = float(amount)
+        if unit == "h":
+            total += n * 3600
+        elif unit == "m":
+            total += n * 60
+        else:
+            total += n
+    if not found:
+        return None
+    return int(total * 1000)
+
+
+def yaml_quote(value: str) -> str:
+    text = "".join(ch for ch in (value or "") if ch >= " " and ch != "\x7f" and not ("\x80" <= ch <= "\x9f"))
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def write_meta(track_id: str, fields: dict) -> None:
+    folder = os.path.join(DATA, track_id)
+    os.makedirs(folder, exist_ok=True)
+    order = [
+        "title",
+        "artist",
+        "album",
+        "duration_ms",
+        "content_kind",
+        "availability",
+        "shelf",
+        "source",
+        "path",
+        "content_sha256",
+        "ipfs",
+        "youtube_id",
+        "playlists",
+    ]
+    lines = []
+    for key in order:
+        val = fields.get(key, "")
+        if key == "duration_ms":
+            lines.append(f"{key}: {int(val or 0)}")
+        else:
+            lines.append(f"{key}: {yaml_quote(str(val or ''))}")
+    with open(os.path.join(folder, "meta.yaml"), "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
+def sha256_file(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def read_tags(path: str) -> tuple[str, str, str, int | None]:
+    if mutagen_file is None:
+        return "", "", "", None
+    try:
+        audio = mutagen_file(path, easy=True)
+    except Exception:
+        return "", "", "", None
+    if audio is None:
+        return "", "", "", None
+    def first(key: str) -> str:
+        vals = audio.get(key) or []
+        return str(vals[0]).strip() if vals else ""
+    title = first("title")
+    artist = first("artist")
+    album = first("album")
+    length = None
+    try:
+        if audio.info and audio.info.length:
+            length = int(float(audio.info.length) * 1000)
+    except Exception:
+        length = None
+    return title, artist, album, length
+
+
+def load_uploads() -> list[dict]:
+    path = os.path.join(UPLOADS, "music uploads metadata.csv")
+    rows = []
+    with open(path, newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            artists = [row.get("Artist Name 1") or "", row.get("Artist Name 2") or ""]
+            rows.append(
+                {
+                    "title": (row.get("Song Title") or "").strip(),
+                    "album": (row.get("Album Title") or "").strip(),
+                    "artist": ", ".join(a for a in artists if a.strip()),
+                    "duration_ms": parse_duration_ms(row.get("Duration") or ""),
+                    "key": norm(row.get("Song Title") or ""),
+                }
+            )
+    return rows
+
+
+def load_library_songs() -> dict[str, list[dict]]:
+    path = os.path.join(UPLOADS, "music library songs.csv")
+    by_title: dict[str, list[dict]] = defaultdict(list)
+    with open(path, newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            artists = []
+            for i in range(1, 30):
+                name = (row.get(f"Artist Name {i}") or "").strip()
+                if name:
+                    artists.append(name)
+            item = {
+                "video_id": (row.get("Video ID") or "").strip(),
+                "title": (row.get("Song Title") or "").strip(),
+                "album": (row.get("Album Title") or "").strip(),
+                "artist": ", ".join(artists),
+                "key": norm(row.get("Song Title") or ""),
+            }
+            if item["key"] and item["video_id"]:
+                by_title[item["key"]].append(item)
+    return by_title
+
+
+def load_playlists() -> tuple[dict[str, str], dict[str, list[str]], list[tuple[str, str, int]]]:
+    """video_id -> playlist titles, title -> id, and (title, id, count) rows."""
+    meta_path = os.path.join(PLAYLISTS, "playlists.csv")
+    playlists = []
+    with open(meta_path, newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            title = (row.get("Playlist Title (Original)") or "").strip()
+            pid = (row.get("Playlist ID") or "").strip()
+            if title and pid:
+                playlists.append((title, pid))
+    files = [name for name in os.listdir(PLAYLISTS) if name.endswith("-videos.csv")]
+    video_playlists: dict[str, list[str]] = defaultdict(list)
+    counts = []
+    used_files = set()
+    for title, pid in playlists:
+        stem = title
+        match = None
+        exact = f"{stem}-videos.csv"
+        if exact in files:
+            match = exact
+        else:
+            for name in files:
+                file_stem = name[: -len("-videos.csv")]
+                if stem.startswith(file_stem) or file_stem.startswith(stem[:40]):
+                    match = name
+                    break
+        if not match or match in used_files:
+            counts.append((title, pid, 0))
+            continue
+        used_files.add(match)
+        n = 0
+        with open(os.path.join(PLAYLISTS, match), newline="", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                vid = (row.get("Video ID") or "").strip()
+                if not vid:
+                    continue
+                n += 1
+                if title not in video_playlists[vid]:
+                    video_playlists[vid].append(title)
+        counts.append((title, pid, n))
+    return video_playlists, {title: pid for title, pid in playlists}, counts
+
+
+def walk_files() -> list[tuple[str, str, str]]:
+    """(abs path, rel path from HD, source)."""
+    found = []
+
+    def add_tree(root: str, source: str, allowed: set[str] | None) -> None:
+        if not os.path.isdir(root):
+            return
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIR_NAMES and not d.startswith(".")]
+            for name in filenames:
+                ext = os.path.splitext(name)[1].lower()
+                if allowed is not None and ext not in allowed and ext != "":
+                    continue
+                if allowed is not None and ext == "" and source != "takeout":
+                    continue
+                if name.endswith(".csv"):
+                    continue
+                full = os.path.join(dirpath, name)
+                if not os.path.isfile(full):
+                    continue
+                rel = os.path.relpath(full, HD)
+                found.append((full, rel, source))
+
+    add_tree(UPLOADS, "takeout", AUDIO | {""})
+    add_tree(VIDEOS, "takeout-video", VIDEO)
+    add_tree(MUSIC_DIR, "music", AUDIO)
+    return found
+
+
+def main() -> int:
+    print("loading takeout tables", flush=True)
+    uploads = load_uploads()
+    uploads_by_title: dict[str, list[dict]] = defaultdict(list)
+    for row in uploads:
+        if row["key"]:
+            uploads_by_title[row["key"]].append(row)
+    library = load_library_songs()
+    video_playlists, _playlist_ids, playlist_counts = load_playlists()
+    files = walk_files()
+    print(f"files {len(files)} uploads {len(uploads)} playlist ids {len(video_playlists)}", flush=True)
+
+    os.makedirs(os.path.dirname(STATS), exist_ok=True)
+    if os.path.isdir(DATA):
+        for root, dirs, names in os.walk(DATA, topdown=False):
+            for name in names:
+                os.remove(os.path.join(root, name))
+            for name in dirs:
+                os.rmdir(os.path.join(root, name))
+
+    seen_sha: dict[str, str] = {}
+    used_video_ids: set[str] = set()
+    shelf_counts: Counter[str] = Counter()
+    source_counts: Counter[str] = Counter()
+    ext_counts: Counter[str] = Counter()
+    ext_bytes: Counter[str] = Counter()
+    source_bytes: Counter[str] = Counter()
+    tag_missing = Counter()
+    extensionless = 0
+    matched_takeout_music = 0
+    records = 0
+
+    for index, (full, rel, source) in enumerate(files, start=1):
+        if index % 500 == 0:
+            print(f"hashed {index}", flush=True)
+        ext = os.path.splitext(full)[1].lower() or "(none)"
+        try:
+            size = os.path.getsize(full)
+            digest = sha256_file(full)
+        except OSError as exc:
+            print(f"skip {rel}: {exc}", file=sys.stderr)
+            continue
+        title, artist, album, duration_ms = ("", "", "", None)
+        if ext in AUDIO:
+            title, artist, album, duration_ms = read_tags(full)
+        if not title:
+            title = os.path.splitext(os.path.basename(full))[0]
+            filename_only = True
+        else:
+            filename_only = False
+        key = norm(title)
+        upload = None
+        if key and key in uploads_by_title:
+            cands = uploads_by_title[key]
+            upload = cands[0]
+            if duration_ms and len(cands) > 1:
+                for cand in cands:
+                    if cand["duration_ms"] and abs(cand["duration_ms"] - duration_ms) < 2000:
+                        upload = cand
+                        break
+        lib = None
+        if key and key in library:
+            cands = [c for c in library[key] if c["video_id"] not in used_video_ids]
+            if cands:
+                lib = cands[0]
+        if upload:
+            if not artist:
+                artist = upload["artist"]
+            if not album:
+                album = upload["album"]
+            if not duration_ms:
+                duration_ms = upload["duration_ms"]
+        if lib:
+            if not artist:
+                artist = lib["artist"]
+            if not album:
+                album = lib["album"]
+        kind = "video" if source == "takeout-video" else "track"
+        if digest in seen_sha:
+            shelf = "duplicate"
+            track_id = f"{digest}-{shelf_counts['duplicate'] + 1}"
+        elif lib:
+            shelf = "matched"
+            track_id = lib["video_id"]
+            used_video_ids.add(lib["video_id"])
+        elif upload and source == "takeout":
+            shelf = "matched" if not filename_only else "weak-tags"
+            track_id = digest
+        elif source == "music":
+            shelf = "local-album" if artist or not filename_only else "weak-tags"
+            track_id = digest
+        elif ext == "(none)":
+            shelf = "unidentified"
+            track_id = digest
+        else:
+            shelf = "weak-tags" if filename_only or not artist else "matched"
+            track_id = digest
+        if ext == "(none)":
+            extensionless += 1
+            if shelf == "matched":
+                shelf = "unidentified"
+        if not artist:
+            tag_missing["artist"] += 1
+        if filename_only:
+            tag_missing["title"] += 1
+        if not album:
+            tag_missing["album"] += 1
+        if not duration_ms:
+            tag_missing["duration"] += 1
+        playlists = ""
+        youtube_id = ""
+        if lib:
+            youtube_id = lib["video_id"]
+            playlists = " | ".join(video_playlists.get(youtube_id, []))
+        if source == "music" and upload:
+            matched_takeout_music += 1
+        seen_sha.setdefault(digest, track_id)
+        rel_posix = rel.replace(os.sep, "/")
+        write_meta(
+            track_id,
+            {
+                "title": title,
+                "artist": artist,
+                "album": album,
+                "duration_ms": duration_ms or 0,
+                "content_kind": kind,
+                "availability": "local",
+                "shelf": shelf,
+                "source": "music" if source == "music" else "takeout",
+                "path": rel_posix,
+                "content_sha256": digest,
+                "ipfs": "",
+                "youtube_id": youtube_id,
+                "playlists": playlists,
+            },
+        )
+        records += 1
+        shelf_counts[shelf] += 1
+        src_key = "music" if source == "music" else "takeout"
+        source_counts[src_key] += 1
+        source_bytes[src_key] += size
+        ext_counts[ext] += 1
+        ext_bytes[ext] += size
+
+    youtube_only = 0
+    for vid, titles in video_playlists.items():
+        if vid in used_video_ids:
+            continue
+        write_meta(
+            vid,
+            {
+                "title": "",
+                "artist": "",
+                "album": "",
+                "duration_ms": 0,
+                "content_kind": "track",
+                "availability": "youtube",
+                "shelf": "youtube-only",
+                "source": "playlist",
+                "path": "",
+                "content_sha256": "",
+                "ipfs": "",
+                "youtube_id": vid,
+                "playlists": " | ".join(titles),
+            },
+        )
+        youtube_only += 1
+        shelf_counts["youtube-only"] += 1
+        source_counts["playlist"] += 1
+        records += 1
+
+    playlist_with_file = sum(1 for vid in video_playlists if vid in used_video_ids)
+    lines = [
+        "# Music library stats",
+        "",
+        "Local report. Not committed. Bytes were not moved or retagged.",
+        "",
+        f"- Records written: {records}",
+        f"- Files hashed: {sum(ext_counts.values())}",
+        f"- YouTube-only playlist rows: {youtube_only}",
+        f"- Playlist video ids that matched a file: {playlist_with_file}",
+        f"- `~/Music` files that also matched a takeout upload title: {matched_takeout_music}",
+        f"- Extensionless files: {extensionless}",
+        f"- Duplicate files (same sha256): {shelf_counts['duplicate']}",
+        "",
+        "## By format",
+        "",
+    ]
+    for ext, count in ext_counts.most_common():
+        lines.append(f"- `{ext}`: {count} files, {ext_bytes[ext]} bytes")
+    lines += ["", "## By source", ""]
+    for src, count in source_counts.most_common():
+        lines.append(f"- {src}: {count} records, {source_bytes[src]} bytes")
+    lines += ["", "## By shelf", ""]
+    for shelf, count in shelf_counts.most_common():
+        lines.append(f"- {shelf}: {count}")
+    lines += [
+        "",
+        "## Tag gaps (files)",
+        "",
+        f"- Title taken from the filename: {tag_missing['title']}",
+        f"- Artist empty: {tag_missing['artist']}",
+        f"- Album empty: {tag_missing['album']}",
+        f"- Duration unknown: {tag_missing['duration']}",
+        "",
+        "## Playlists",
+        "",
+    ]
+    for title, pid, count in sorted(playlist_counts, key=lambda row: -row[2]):
+        lines.append(f"- {title} (`{pid}`): {count} rows")
+    lines += [
+        "",
+        "## Layout",
+        "",
+        "Files stayed where they were. `path` is relative to `/media/ari/HD`.",
+        "A later dry-run may propose `Music/library/<Artist>/<Album>/<nn> - <Title>.<ext>`.",
+        "That rename is not applied.",
+        "",
+    ]
+    os.makedirs(os.path.dirname(STATS), exist_ok=True)
+    with open(STATS, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines))
+    print(f"wrote {records} records -> {DATA}", flush=True)
+    print(f"stats -> {STATS}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

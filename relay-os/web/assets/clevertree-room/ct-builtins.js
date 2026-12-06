@@ -96,6 +96,7 @@
     "ct-carousel",
     "ct-video",
     "ct-playlist",
+    "ct-schedule",
     "ct-affirm",
     "ct-channel",
     "ct-health",
@@ -133,13 +134,16 @@
     units: 1,
     view: 1,
     refresh: 1,
+    at: 1,
+    action: 1,
+    stop: 1,
   };
   // One regex for open, self-closing and close tags (group 1 = "/" for close).
   var CT_TAG_RE =
-    /<(\/?)(ct-carousel|ct-video|ct-playlist|ct-affirm|ct-channel|ct-health|ct-mail|ct-mcp-auth|ct-map|ct-weather)\b((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/gi;
-  // ct-affirm is the only container tag: its children are normal (escaped)
-  // markdown plus other allowlisted ct-* tags. Depth is capped.
-  var AFFIRM_MAX_DEPTH = 3;
+    /<(\/?)(ct-carousel|ct-video|ct-playlist|ct-schedule|ct-affirm|ct-channel|ct-health|ct-mail|ct-mcp-auth|ct-map|ct-weather)\b((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/gi;
+  // Container tags keep children (markdown plus other allowlisted ct-* tags).
+  var CT_CONTAINERS = { "ct-affirm": 1, "ct-schedule": 1 };
+  var CONTAINER_MAX_DEPTH = 3;
 
   function cleanCtAttrs(raw) {
     var out = "";
@@ -221,31 +225,28 @@
       return "\n\n\u0000" + (ctStash.length - 1) + "\u0000\n\n";
     }
     // Allowlisted custom elements → placeholders (before escaping everything else).
-    // ct-affirm open/close tags are both emitted (balanced) so its inner markdown
-    // renders as normal sanitized content; other ct-* tags carry no inner text.
-    var affirmDepth = 0;
+    // Container open/close tags are both emitted (balanced) so inner markdown
+    // renders as normal sanitized content. Other ct-* tags carry no inner text.
+    var containerStack = [];
     src = src.replace(CT_TAG_RE, function (_, slash, tag, attrs, selfClose) {
       tag = tag.toLowerCase();
-      if (tag === "ct-affirm") {
+      if (CT_CONTAINERS[tag]) {
         if (slash) {
-          if (affirmDepth <= 0) return "";
-          affirmDepth--;
-          return ctPlace("</ct-affirm>");
+          if (!containerStack.length || containerStack[containerStack.length - 1] !== tag) return "";
+          containerStack.pop();
+          return ctPlace("</" + tag + ">");
         }
-        var open = "<ct-affirm" + cleanCtAttrs(attrs) + ">";
-        if (selfClose) return ctPlace(open + "</ct-affirm>");
-        if (affirmDepth >= AFFIRM_MAX_DEPTH) return "";
-        affirmDepth++;
+        var open = "<" + tag + cleanCtAttrs(attrs) + ">";
+        if (selfClose) return ctPlace(open + "</" + tag + ">");
+        if (containerStack.length >= CONTAINER_MAX_DEPTH) return "";
+        containerStack.push(tag);
         return ctPlace(open);
       }
-      // Explicit close tags after a non-self-closing open: open already emitted a
-      // complete element, so drop the stray closer. (Inner text is not supported.)
       if (slash) return "";
       return ctPlace("<" + tag + cleanCtAttrs(attrs) + ">" + "</" + tag + ">");
     });
-    while (affirmDepth > 0) {
-      affirmDepth--;
-      src += ctPlace("</ct-affirm>");
+    while (containerStack.length) {
+      src += ctPlace("</" + containerStack.pop() + ">");
     }
 
     var lines = src.split("\n");
@@ -1917,6 +1918,23 @@
       customElements.define("ct-video", CtVideo);
     }
 
+    function invokeAction(el, name) {
+      if (!el) {
+        return Promise.reject(new Error("missing schedule child"));
+      }
+      var actions = el.clevosActions;
+      var fn = actions && actions[name];
+      if (typeof fn !== "function") {
+        return Promise.reject(new Error("no action " + name));
+      }
+      try {
+        return Promise.resolve(fn.call(el));
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    }
+    root.clevosInvokeAction = invokeAction;
+
     /* ---------- ct-playlist (M3U + nested stack) ---------- */
     if (!customElements.get("ct-playlist")) {
       class CtPlaylist extends HTMLElement {
@@ -1981,6 +1999,15 @@
           this._unsub = mc ? mc.subscribe(function () { self._sync(); }) : null;
           this._sync();
           this._prefetchRoot();
+          var selfActions = this;
+          this.clevosActions = {
+            play: function () {
+              return selfActions._playExclusive();
+            },
+            stop: function () {
+              return selfActions._stopSelf();
+            },
+          };
           var ap = this.getAttribute("autoplay");
           if (ap && ap !== "0" && ap !== "false") {
             this._prefetchRoot().then(function () {
@@ -2255,6 +2282,47 @@
         _nudgeVolume(delta) {
           this._setVolume((this._volume || 0.25) + Number(delta || 0));
         }
+        _externalWatchUrl() {
+          var src = String(this.getAttribute("src") || "");
+          if (/music\.youtube\.com\/playlist/i.test(src) || /youtube\.com\/playlist/i.test(src) || /youtu\.be\//i.test(src) || /youtube\.com\/watch/i.test(src)) {
+            return src;
+          }
+          return "";
+        }
+        _stopOthers() {
+          var nodes = document.querySelectorAll("ct-playlist");
+          for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i] === this) continue;
+            invokeAction(nodes[i], "stop");
+          }
+          var mc = MC();
+          if (mc && typeof mc.stop === "function") {
+            try { mc.stop(); } catch (eStop) {}
+          }
+        }
+        _playExclusive() {
+          this._stopOthers();
+          var external = this._externalWatchUrl();
+          if (external) {
+            var mc = MC();
+            if (mc && typeof mc.play === "function") {
+              return mc.play(external, { kind: "video", owner: this, youtubePlayer: "external" });
+            }
+            window.location.href = external;
+            return Promise.resolve({ ok: true, external: true });
+          }
+          return this._startPlayback();
+        }
+        _stopSelf() {
+          var mc = MC();
+          if (mc && this._mine && this._mine() && typeof mc.stop === "function") {
+            try { mc.stop(); } catch (eStop) {}
+          }
+          this._localError = "";
+          this._busy = false;
+          if (typeof this._sync === "function") this._sync();
+          return Promise.resolve({ ok: true });
+        }
         _advance() {
           var frame = this._frame();
           if (!frame) return Promise.resolve();
@@ -2467,6 +2535,70 @@
         }
       }
       customElements.define("ct-playlist", CtPlaylist);
+    }
+
+    /* ---------- ct-schedule (one OS-backed clock; action via invokeAction) ---------- */
+    if (!customElements.get("ct-schedule")) {
+      var scheduleSeq = 0;
+      class CtSchedule extends HTMLElement {
+        connectedCallback() {
+          if (this._wired) return;
+          this._wired = true;
+          if (!this.id) {
+            scheduleSeq += 1;
+            this.id = "clevos-schedule-" + scheduleSeq;
+          }
+          this.setAttribute("data-schedule-id", this.id);
+          var at = String(this.getAttribute("at") || "").trim();
+          var action = String(this.getAttribute("action") || "play").trim() || "play";
+          var stop = String(this.getAttribute("stop") || "").trim();
+          root.clevosSchedules = root.clevosSchedules || [];
+          root.clevosSchedules.push({ id: this.id, at: at, stop: stop, action: action });
+          this._postHost();
+        }
+        _children() {
+          return this.querySelectorAll(":scope > *");
+        }
+        fire() {
+          var action = String(this.getAttribute("action") || "play").trim() || "play";
+          var kids = this._children();
+          var jobs = [];
+          for (var i = 0; i < kids.length; i++) {
+            jobs.push(invokeAction(kids[i], action));
+          }
+          return Promise.all(jobs);
+        }
+        fireStop() {
+          var kids = this._children();
+          var jobs = [];
+          for (var i = 0; i < kids.length; i++) {
+            jobs.push(invokeAction(kids[i], "stop"));
+          }
+          return Promise.all(jobs);
+        }
+        _postHost() {
+          var host = root.clevosHost;
+          if (host && typeof host.scheduleReplace === "function") {
+            try {
+              host.scheduleReplace(root.clevosSchedules.slice());
+            } catch (eHost) {}
+          }
+          var native = root.ClevosNative;
+          if (native && typeof native.registerSchedules === "function") {
+            try {
+              native.registerSchedules(JSON.stringify(root.clevosSchedules || []));
+            } catch (eNative) {}
+          }
+        }
+      }
+      customElements.define("ct-schedule", CtSchedule);
+      root.clevosScheduleFire = function (id) {
+        var el = document.getElementById(id) || document.querySelector('[data-schedule-id="' + id + '"]');
+        if (!el || typeof el.fire !== "function") {
+          return Promise.reject(new Error("unknown schedule " + id));
+        }
+        return el.fire();
+      };
     }
 
     /* ---------- ct-channel (switch the room to another IRC channel) ---------- */
@@ -3010,7 +3142,43 @@
     cfg.siteOrigin = String(origin || "").replace(/\/+$/, "");
   }
 
+  function mountDaySchedules(rootEl) {
+    var scope = rootEl && rootEl.querySelectorAll ? rootEl : document;
+    var nodes = scope.querySelectorAll("[data-clevos-day-schedule]");
+    for (var i = 0; i < nodes.length; i++) {
+      var host = nodes[i];
+      if (host.getAttribute("data-clevos-day-mounted") === "1") continue;
+      host.setAttribute("data-clevos-day-mounted", "1");
+      var src = host.getAttribute("data-src") || "/hooks/client/schedules/day.md";
+      fetch(src)
+        .then(function (r) {
+          if (!r.ok) throw new Error("schedule " + r.status);
+          return r.text();
+        })
+        .then(function (md) {
+          host.innerHTML = renderMarkdown(md);
+          upgrade(host);
+        })
+        .catch(function () {
+          host.setAttribute("data-clevos-day-mounted", "");
+        });
+    }
+  }
+
   defineElements();
+  function bootDay() {
+    mountDaySchedules(document);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootDay);
+  } else {
+    bootDay();
+  }
+  if (typeof MutationObserver === "function" && document.documentElement) {
+    new MutationObserver(function () {
+      mountDaySchedules(document);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
 
   return {
     SiMarkdown: SiMarkdown,

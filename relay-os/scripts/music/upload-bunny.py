@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Upload local music bytes to the private clevos-music Bunny zone.
+
+Remote name is the content sha256 plus the file extension. The thin repo
+keeps links only. Credentials stay in ~/.config/clevos/bunny-music.env.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote
+
+HD = Path("/media/ari/HD")
+REPO = Path("/home/ari/dev/relay/clevos-music")
+DATA = REPO / "data"
+ENV = Path.home() / ".config/clevos/bunny-music.env"
+LEDGER = Path.home() / ".local/share/clevos/music/bunny-uploaded.txt"
+
+
+def load_env(path: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line or line.lstrip().startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        out[key.strip()] = value.strip()
+    return out
+
+
+def parse_meta(path: Path) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        fields[key.strip()] = value.strip().strip('"')
+    return fields
+
+
+def put_file(host: str, zone: str, password: str, remote: str, src: Path) -> None:
+    url = f"https://{host}/{zone}/{remote}"
+    header = Path.home() / ".config/clevos/bunny-upload.headers"
+    header.write_text(f"AccessKey: {password}\nContent-Type: application/octet-stream\n", encoding="utf-8")
+    header.chmod(0o600)
+    proc = subprocess.run(
+        [
+            "curl",
+            "-sS",
+            "-f",
+            "--retry",
+            "3",
+            "--retry-delay",
+            "2",
+            "-X",
+            "PUT",
+            "-H",
+            f"@{header}",
+            "--data-binary",
+            f"@{src}",
+            url,
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        raise RuntimeError(detail[-1] if detail else f"curl {proc.returncode}")
+
+
+def main() -> int:
+    env = load_env(ENV)
+    host = env["BUNNY_STORAGE_REGION_HOST"]
+    zone = env["BUNNY_STORAGE_ZONE"]
+    password = env["BUNNY_STORAGE_PASSWORD"]
+    done: set[str] = set()
+    if LEDGER.exists():
+        done = {line.strip() for line in LEDGER.read_text(encoding="utf-8").splitlines() if line.strip()}
+    LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    uploaded = 0
+    skipped = 0
+    failed = 0
+    for meta_path in sorted(DATA.glob("*/meta.yaml")):
+        fields = parse_meta(meta_path)
+        digest = fields.get("content_sha256") or ""
+        rel = fields.get("path") or ""
+        if not digest or not rel:
+            continue
+        # Ledger is the catalog path. The pull zone URL is origin + "/" + path.
+        if rel in done:
+            skipped += 1
+            continue
+        src = HD / rel
+        if not src.is_file():
+            print(f"missing {rel}", flush=True)
+            continue
+        remote = quote(rel, safe="/")
+        try:
+            put_file(host, zone, password, remote, src)
+        except (RuntimeError, OSError) as exc:
+            failed += 1
+            print(f"fail {remote} {exc}", flush=True)
+            continue
+        with LEDGER.open("a", encoding="utf-8") as handle:
+            handle.write(rel + "\n")
+        done.add(rel)
+        uploaded += 1
+        if uploaded % 50 == 0:
+            print(f"uploaded {uploaded}", flush=True)
+    print(f"uploaded {uploaded} skipped {skipped} failed {failed}", flush=True)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

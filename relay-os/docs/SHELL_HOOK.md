@@ -1,11 +1,13 @@
-# Shell hook (clevos default client route)
+# Shell hook (ClevOS default client route)
 
 **Status:** Phase 12  
-**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`FINDER.md`](FINDER.md) · [`KEYBOARD.md`](KEYBOARD.md)
+**Related:** [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`FINDER.md`](FINDER.md) · [`KEYBOARD.md`](KEYBOARD.md) · [`CLEVOS_UX_CHATGPT_PROMPT_SURFACES.md`](CLEVOS_UX_CHATGPT_PROMPT_SURFACES.md)
+
+**Display name:** **ClevOS**. Package/URLs stay lowercase (`net.clevertree.clevos`, `clevos.app`).
 
 ## Default route
 
-clevos is the **default Relay client hook** for the fullscreen OS surface:
+ClevOS is the **default Relay client hook** for the fullscreen OS surface:
 
 `RELAY_PUBLIC_PRESET_REMOTE_HOOK` → `{base}/hooks/client/get.jsx`
 
@@ -15,19 +17,34 @@ Same mechanism as [relay-client-web](../../relay-client-web/README.md). The tip 
 |------|----------|
 | Profile C / static `web/` | [`web/index.html`](../web/index.html) is the **static fallback shell**; hook tip is the preferred live route when a tip host is present |
 | Desktop / tip-host | Loads `hooks/client/get.jsx` fullscreen |
+| **Profile D Android/TV** | **Native Compose** home (Nova / leanback) — **not** park WebView tip-host ([`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md) · [`ANDROID_ONE_TO_ONE.md`](ANDROID_ONE_TO_ONE.md)) |
 | Hook fail | Host shows static shell + optional “Recovered shell” banner ([fallback contract](#fallback-contract)) |
+
+## Presentation profiles (three-surface UX)
+
+**Web / desktop tip-host:** `get.jsx` routes via `?profile=` / UA:
+
+| Profile | Template | Metaphor |
+|---------|----------|----------|
+| `web-default` | [`hooks/client/templates/web-default/`](../tips/clevos-home/hooks/client/templates/web-default/) | Desktop WM + taskbar Console pin |
+| `android-device` | Kit + CS templates (design SoT) | Nova-like — **shipped on device as Compose**, not WebView |
+| `android-tv` | Kit + CS templates (design SoT) | Leanback — **shipped on TV as Compose**, not WebView |
+
+Static park may still use [`clevos-profile.js`](../tips/clevos-home/assets/clevos-profile.js) for Profile C demos. Brand mark: **A-M01 Relay C** ([`CLEVOS_ICON_KIT.md`](CLEVOS_ICON_KIT.md)). Android APK does **not** load the park as the OS desktop.
 
 ## Tip layout
 
 ```
 tips/clevos-home/           # aka clevos-shell
-  hooks/client/get.jsx      # default OS route (SPA: tiles → clevosWM, no href nav)
+  hooks/client/get.jsx      # default OS route → profile templates
+  hooks/client/templates/   # android-tv | android-device | web-default
+  hooks/client/theme.yaml   # StyleContext / themed-styler
   apps.json
   hooks/client/chrome/      # status, dock, wallpaper — CS modules
-  apps/ console/ si-chat/ finder/ …  # tip app hosts (+ apps.json); WM mounts components in-document (no iframes); Console/Chat topic rails via clevos-topics*.json
-  assets/                   # clevos-wm.js/css + keyboard templates + ux-kit + IPFS pointer stubs
-  fallback/                 # notes / mirrors for static recovery
-  .gitignore                # repo rules — no binaries
+  apps/ console/ si-chat/ finder/ …
+  assets/                   # clevos-wm + clevos-profile + surfaces CSS + ux-kit
+  assets/ux-kit/surfaces/   # validated ChatGPT surface kits (v1.1.1+)
+  fallback/
   index.html                # static fallback SPA shell (source for web/)
 ```
 

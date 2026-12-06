@@ -2,6 +2,8 @@ package net.clevertree.clevos
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -18,27 +20,19 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -46,105 +40,55 @@ import net.clevertree.clevos.ui.ClevosColors
 import net.clevertree.clevos.ui.ClevosTheme
 import net.clevertree.clevos.ui.DeviceDrawerScreen
 import net.clevertree.clevos.ui.NativeSettingsScreen
+import net.clevertree.clevos.ui.NovaHomeScreen
 import net.clevertree.clevos.ui.QuizGateBanner
 import net.clevertree.clevos.ui.RecoveryScreen
+import net.clevertree.clevos.ui.SiPanelScreen
+import net.clevertree.clevos.ui.TipApp
+import net.clevertree.clevos.ui.TvHomeScreen
 
 /**
- * Shared tip-host WebView with native Profile D safety chrome:
- * always-reachable device drawer + Settings, Recovery Home if WebView/tip fails.
- * QuizGate Hard lock (Q3): clevos must not use drawer/Settings/Recovery as a bypass.
+ * Profile D host — **native Compose home** by default.
+ * WebView is used only for tip app surfaces and SI/video Settings alternates —
+ * never as the OS desktop / tip-host cold start.
  */
 open class TipHostActivity : AppCompatActivity() {
 
     protected open val entryPath: String
         get() = BuildConfig.CLEVOS_ENTRY_PATH
 
-    private lateinit var webView: WebView
+    /** Chat-first flavor opens SI on cold start instead of Nova/TV home. */
+    protected open val startOnSi: Boolean
+        get() = false
+
+    private var tipWebView: WebView? = null
     private lateinit var appsRepository: DeviceAppsRepository
 
+    private enum class Surface { Home, Tip, Si }
+
+    private val surface = mutableStateOf(Surface.Home)
+    private val tipUrl = mutableStateOf<String?>(null)
     private val showDrawer = mutableStateOf(false)
     private val showSettings = mutableStateOf(false)
     private val showRecovery = mutableStateOf(false)
     private val recoveryDetail = mutableStateOf<String?>(null)
-    private val pageLoading = mutableStateOf(true)
-    private val quizGate = mutableStateOf(QuizGateSnapshot(
-        a11y = QuizGateA11yState.UNKNOWN,
-        hardLockLikely = false,
-        parentLabel = "Checking QuizGate protection…",
-        parentDetail = null
-    ))
+    private val quizGate = mutableStateOf(
+        QuizGateSnapshot(
+            a11y = QuizGateA11yState.UNKNOWN,
+            hardLockLikely = false,
+            parentLabel = "Checking QuizGate protection…",
+            parentDetail = null
+        )
+    )
     private val chromeBlockedMessage = mutableStateOf<String?>(null)
+    private val siWebViewPref = mutableStateOf(false)
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         appsRepository = DeviceAppsRepository(this)
-
-        webView = WebView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            settings.userAgentString = settings.userAgentString + " clevos/" + BuildConfig.VERSION_NAME
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): Boolean {
-                    val uri = request.url ?: return false
-                    return handleExternal(uri)
-                }
-
-                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                    pageLoading.value = true
-                }
-
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    pageLoading.value = false
-                    // Successful document load clears recovery unless user forced it open.
-                    if (showRecovery.value && recoveryDetail.value?.startsWith("manual") != true) {
-                        showRecovery.value = false
-                        recoveryDetail.value = null
-                    }
-                }
-
-                override fun onReceivedError(
-                    view: WebView?,
-                    request: WebResourceRequest?,
-                    error: WebResourceError?
-                ) {
-                    if (request?.isForMainFrame == true) {
-                        enterRecovery(error?.description?.toString() ?: "Main frame load error")
-                    }
-                }
-            }
-            addJavascriptInterface(
-                ClevosJsBridge(
-                    onOpenDeviceApps = {
-                        runOnUiThread { openShellSurface { showDrawer.value = true } }
-                    },
-                    onOpenNativeSettings = {
-                        runOnUiThread { openShellSurface { showSettings.value = true } }
-                    },
-                    onOpenRecovery = {
-                        runOnUiThread {
-                            openShellSurface {
-                                recoveryDetail.value = "manual · developer route"
-                                showRecovery.value = true
-                            }
-                        }
-                    }
-                ),
-                "ClevosNative"
-            )
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        }
+        ClevosJsBridge.appContext = applicationContext
+        siWebViewPref.value = RendererPrefs.isSiWebView(this)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -157,7 +101,15 @@ open class TipHostActivity : AppCompatActivity() {
                             showRecovery.value = false
                             recoveryDetail.value = null
                         }
-                        webView.canGoBack() -> webView.goBack()
+                        surface.value == Surface.Tip -> {
+                            val wv = tipWebView
+                            if (wv != null && wv.canGoBack()) {
+                                wv.goBack()
+                            } else {
+                                goHome()
+                            }
+                        }
+                        surface.value == Surface.Si -> goHome()
                         else -> {
                             isEnabled = false
                             onBackPressedDispatcher.onBackPressed()
@@ -172,12 +124,15 @@ open class TipHostActivity : AppCompatActivity() {
 
         setContent {
             ClevosTheme {
+                var current by surface
                 var drawer by showDrawer
                 var settings by showSettings
                 var recovery by showRecovery
                 val detail by recoveryDetail
                 val quiz by quizGate
                 val blocked by chromeBlockedMessage
+                val tip by tipUrl
+                val siWv by siWebViewPref
 
                 Box(
                     Modifier
@@ -194,15 +149,54 @@ open class TipHostActivity : AppCompatActivity() {
                                 onReviewSetup = { QuizGateStatus.openQuizGateSetup(this@TipHostActivity) }
                             )
                         }
-                        AndroidView(
-                            factory = {
-                                webView.parent?.let { (it as ViewGroup).removeView(webView) }
-                                webView
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                        )
+
+                        when (current) {
+                            Surface.Home -> {
+                                if (isTelevision()) {
+                                    TvHomeScreen(
+                                        repository = appsRepository,
+                                        onOpenTip = { openTip(it) },
+                                        onAllApps = { openShellSurface { drawer = true } },
+                                        onSettings = { openShellSurface { settings = true } },
+                                        onOpenSi = { openSi() },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    )
+                                } else {
+                                    NovaHomeScreen(
+                                        onOpenTip = { openTip(it) },
+                                        onAllApps = { openShellSurface { drawer = true } },
+                                        onSettings = { openShellSurface { settings = true } },
+                                        onOpenSi = { openSi() },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                    )
+                                }
+                            }
+                            Surface.Tip -> {
+                                TipWebSurface(
+                                    url = tip ?: joinUrl(BuildConfig.CLEVOS_BASE_URL, entryPath),
+                                    onWebViewReady = { tipWebView = it },
+                                    onMainFrameError = { enterRecovery(it) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                )
+                            }
+                            Surface.Si -> {
+                                SiPanelScreen(
+                                    useWebView = siWv,
+                                    onClose = { goHome() },
+                                    onOpenSettings = { openShellSurface { settings = true } },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                )
+                            }
+                        }
+
                         blocked?.let {
                             Text(
                                 it,
@@ -214,11 +208,6 @@ open class TipHostActivity : AppCompatActivity() {
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
-                        NativeChromeBar(
-                            onAllApps = { openShellSurface { drawer = true } },
-                            onSettings = { openShellSurface { settings = true } },
-                            onReload = { retryWorkspace() }
-                        )
                     }
 
                     if (recovery) {
@@ -231,14 +220,25 @@ open class TipHostActivity : AppCompatActivity() {
                                     HomeRoleHelper.openAndroidSettings(this@TipHostActivity)
                                 }
                             },
-                            onRetry = { retryWorkspace() },
+                            onRetry = {
+                                showRecovery.value = false
+                                recoveryDetail.value = null
+                                when (surface.value) {
+                                    Surface.Tip -> tipUrl.value?.let { tipWebView?.loadUrl(it) }
+                                    Surface.Si -> openSi()
+                                    Surface.Home -> goHome()
+                                }
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
 
                     if (settings) {
                         NativeSettingsScreen(
-                            onClose = { settings = false },
+                            onClose = {
+                                settings = false
+                                siWebViewPref.value = RendererPrefs.isSiWebView(this@TipHostActivity)
+                            },
                             onOpenDeviceApps = {
                                 openShellSurface {
                                     settings = false
@@ -273,10 +273,29 @@ open class TipHostActivity : AppCompatActivity() {
             }
         }
 
-        loadStartUrl(intent)
+        applyLaunchIntent(intent)
     }
 
-    /** Q3: refuse to open drawer/Settings/Recovery as a Hard-lock bypass. */
+    private fun goHome() {
+        surface.value = Surface.Home
+        tipUrl.value = null
+        showRecovery.value = false
+    }
+
+    private fun openTip(app: TipApp) {
+        if (app.path == "__drawer__") {
+            openShellSurface { showDrawer.value = true }
+            return
+        }
+        tipUrl.value = joinUrl(BuildConfig.CLEVOS_BASE_URL, app.path)
+        surface.value = Surface.Tip
+    }
+
+    private fun openSi() {
+        siWebViewPref.value = RendererPrefs.isSiWebView(this)
+        surface.value = Surface.Si
+    }
+
     private fun openShellSurface(action: () -> Unit) {
         refreshQuizGate()
         val snap = quizGate.value
@@ -285,7 +304,6 @@ open class TipHostActivity : AppCompatActivity() {
                 "QuizGate Hard lock is active. Unlock in QuizGate first — clevos will not bypass confine."
             showDrawer.value = false
             showSettings.value = false
-            // Keep recovery visible only for workspace failure messaging, not as escape.
             return
         }
         chromeBlockedMessage.value = null
@@ -299,32 +317,31 @@ open class TipHostActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadStartUrl(intent: Intent?) {
-        val deep = intent?.data
-        val startUrl = when {
-            deep != null && deep.scheme == "clevos" && deep.host == "surface" ->
-                BuildConfig.CLEVOS_BASE_URL + "/chat/?surface=chat"
-            deep != null && deep.scheme == "clevos" && deep.host == "chat" ->
-                BuildConfig.CLEVOS_BASE_URL + "/chat/?surface=chat"
-            deep != null && (deep.scheme == "https" || deep.scheme == "http") ->
-                deep.toString()
-            else -> joinUrl(BuildConfig.CLEVOS_BASE_URL, entryPath)
-        }
-        webView.loadUrl(startUrl)
+    private fun isTelevision(): Boolean {
+        val uiTelevision =
+            (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+                Configuration.UI_MODE_TYPE_TELEVISION
+        val leanback = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        return uiTelevision || leanback
     }
 
-    private fun retryWorkspace() {
-        showRecovery.value = false
-        recoveryDetail.value = null
-        pageLoading.value = true
-        webView.stopLoading()
-        loadStartUrl(intent)
+    private fun applyLaunchIntent(intent: Intent?) {
+        val deep = intent?.data
+        when {
+            startOnSi -> openSi()
+            deep != null && deep.scheme == "clevos" &&
+                (deep.host == "surface" || deep.host == "chat") -> openSi()
+            deep != null && (deep.scheme == "https" || deep.scheme == "http") -> {
+                tipUrl.value = deep.toString()
+                surface.value = Surface.Tip
+            }
+            else -> goHome()
+        }
     }
 
     private fun enterRecovery(detail: String) {
         refreshQuizGate()
         recoveryDetail.value = detail
-        // Goal 9: recovery must not bypass Hard lock; still show the surface with deferred actions.
         showRecovery.value = true
         if (!QuizGateStatus.allowsShellChrome(quizGate.value)) {
             chromeBlockedMessage.value =
@@ -335,32 +352,26 @@ open class TipHostActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.data?.let { uri ->
-            if (uri.scheme == "clevos") {
-                webView.loadUrl(BuildConfig.CLEVOS_BASE_URL + "/chat/?surface=chat")
-            } else if (uri.scheme == "https" || uri.scheme == "http") {
-                webView.loadUrl(uri.toString())
-            }
-        }
+        applyLaunchIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
-        webView.onResume()
+        tipWebView?.onResume()
         refreshQuizGate()
-        // Q6: after authorized unlock, All apps + Settings are reachable again via chrome bar.
+        siWebViewPref.value = RendererPrefs.isSiWebView(this)
         if (QuizGateStatus.allowsShellChrome(quizGate.value)) {
             chromeBlockedMessage.value = null
         }
     }
 
     override fun onPause() {
-        webView.onPause()
+        tipWebView?.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
-        webView.apply {
+        tipWebView?.apply {
             removeJavascriptInterface("ClevosNative")
             loadUrl("about:blank")
             stopLoading()
@@ -368,26 +379,8 @@ open class TipHostActivity : AppCompatActivity() {
             removeAllViews()
             destroy()
         }
+        tipWebView = null
         super.onDestroy()
-    }
-
-    private fun handleExternal(uri: Uri): Boolean {
-        val host = uri.host ?: return false
-        val baseHost = Uri.parse(BuildConfig.CLEVOS_BASE_URL).host
-        if (uri.scheme == "https" || uri.scheme == "http") {
-            if (host == baseHost
-                || host.endsWith(".clevos.app")
-                || host.endsWith(".vercel.app")
-                || host.endsWith(".relaygateway.net")
-                || host == "clevertree.chat"
-                || host.endsWith(".clevertree.chat")
-            ) {
-                return false
-            }
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-            return true
-        }
-        return false
     }
 
     companion object {
@@ -402,42 +395,99 @@ open class TipHostActivity : AppCompatActivity() {
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 @androidx.compose.runtime.Composable
-private fun NativeChromeBar(
-    onAllApps: () -> Unit,
-    onSettings: () -> Unit,
-    onReload: () -> Unit
+private fun TipWebSurface(
+    url: String,
+    onWebViewReady: (WebView) -> Unit,
+    onMainFrameError: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(ClevosColors.panel)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .height(64.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Button(onClick = onAllApps) { Text("All apps") }
-        OutlinedButton(onClick = onSettings) { Text("Settings") }
-        TextButton(onClick = onReload) { Text("Reload") }
-        Text(
-            "clevos",
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-            color = ClevosColors.sky
-        )
-    }
+    AndroidView(
+        factory = { ctx ->
+            WebView(ctx).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                settings.cacheMode = WebSettings.LOAD_DEFAULT
+                settings.userAgentString =
+                    settings.userAgentString + " clevos/" + BuildConfig.VERSION_NAME
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): Boolean {
+                        val uri = request.url ?: return false
+                        return handleExternalNavigation(ctx, uri)
+                    }
+
+                    override fun onPageStarted(view: WebView?, u: String?, favicon: Bitmap?) = Unit
+
+                    override fun onReceivedError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: WebResourceError?
+                    ) {
+                        if (request?.isForMainFrame == true) {
+                            onMainFrameError(error?.description?.toString() ?: "Main frame load error")
+                        }
+                    }
+                }
+                addJavascriptInterface(
+                    ClevosJsBridge(
+                        onOpenDeviceApps = {},
+                        onOpenNativeSettings = {},
+                        onOpenRecovery = {}
+                    ),
+                    "ClevosNative"
+                )
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                onWebViewReady(this)
+                loadUrl(url)
+            }
+        },
+        update = { view ->
+            if (view.url != url) view.loadUrl(url)
+        },
+        modifier = modifier
+    )
 }
 
-/** Normal launcher / TV leanback entry → park home. */
+private fun handleExternalNavigation(context: android.content.Context, uri: Uri): Boolean {
+    val host = uri.host ?: return false
+    val baseHost = Uri.parse(BuildConfig.CLEVOS_BASE_URL).host
+    if (uri.scheme == "https" || uri.scheme == "http") {
+        if (host == baseHost
+            || host.endsWith(".clevos.app")
+            || host.endsWith(".vercel.app")
+            || host.endsWith(".relaygateway.net")
+            || host == "clevertree.chat"
+            || host.endsWith(".clevertree.chat")
+        ) {
+            return false
+        }
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        return true
+    }
+    return false
+}
+
+/** Normal launcher / TV leanback entry → native home. */
 class StandaloneActivity : TipHostActivity()
 
 /** Optional HOME role (shell flavor enables via manifest merge). */
 class ShellHomeActivity : TipHostActivity()
 
-/** Chat-first entry surface. */
+/** Chat-first entry surface → SI panel (native default / WebView alternate). */
 class ChatFirstActivity : TipHostActivity() {
     override val entryPath: String
         get() = "/chat/?surface=chat"
+    override val startOnSi: Boolean
+        get() = true
 }

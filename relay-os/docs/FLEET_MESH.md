@@ -127,6 +127,51 @@ curl -sS "$RELAY_SI_CACHE_PEERS/api/mcp/clevos-os?health=1"
 
 Current appliance OVA ships M4–M6 + `RELAY_BIND=0.0.0.0:8088` — host can `curl http://192.168.56.x:8088/api/si-cache` directly on host-only. Ergo-only: `openssl s_client -connect 192.168.56.x:6697`.
 
+## Rules-compliant “free ride” (thin repos on LAN + WAN)
+
+**Idea:** repos that follow Relay tip/catalog rules get automatic multi-peer sync without filling light mesh nodes. Fat or non-compliant trees stay local / opt-in.
+
+### Eligibility checklist
+
+A repo earns **mesh free ride** (IRC MANIFEST inclusion + replica `git://` / authenticated pull) when **all** hold:
+
+| Gate | Why |
+|------|-----|
+| Catalog entry with single `publish_origin` | One writer; replicas ff-only — no split-brain object growth |
+| Thin content / `allow_binary_files: false` | Git = text + `.ipfs.json` pointers ([`MIGRATION_THIN_REPOS.md`](../../relay-gateway/docs/MIGRATION_THIN_REPOS.md) · tip [`templates/repo-rules/`](../templates/repo-rules/)) |
+| Plans-not-prompts for SI | Cache B stores compact MCP plans ([`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md)), warmed via `SI_CACHE WARM` — not chat dumps |
+| Size/policy budget | Light mesh roles keep Ergo hub / SSR bake / fat seed on publishers ([`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md)) |
+
+Non-compliant or unpublished repos: **no auto mesh**. Desktop / shell-overlay curation histories stay **node-local** by default (privacy) — see [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md).
+
+### Control plane vs data plane
+
+```mermaid
+flowchart TD
+  push[Publisher_push]
+  irc[IRC_SYNC_or_MANIFEST]
+  gate{Rules_compliant}
+  fetch[Replica_ff_only_fetch]
+  ipfs[IPFS_CID_on_demand]
+  reject[No_auto_mesh]
+  push --> irc --> gate
+  gate -->|yes_thin| fetch
+  fetch --> ipfs
+  gate -->|fat_or_no_origin| reject
+```
+
+- **Control:** IRC `#relay` HELLO / MANIFEST / SYNC / ACK / RESYNC — tip signals only (no packs on IRC).
+- **Data:** LAN-trusted `git://` ff-only peer-fetch; WAN prefers authenticated smart-HTTP/SSH to `publish_origin` (do not flood WAN with fat packs).
+- **SI Cache B:** separate LAN HTTP peer list (`RELAY_SI_CACHE_PEERS` + mDNS stub) for compact plan HITs.
+
+### Sequenced hardening (follow-ons — not all shipped)
+
+1. HELLO / known_nodes → merge peer FQDNs into fetch candidates; mDNS `_clevos-git._tcp` beside `_clevos-si._tcp`.
+2. Publish-once replica path ([`RELAY_PUBLISH_ONCE.md`](../../relay-gateway/docs/RELAY_PUBLISH_ONCE.md)): after FF + tip verify, skip re-walking CS policy on peer-fetch.
+3. Catalog size/compliance gate before auto-replica; refuse non-compliant packs.
+4. WAN: authenticated data path; keep open `git://` LAN-trusted; SI `:8088` IP allowlist (same posture as bind exposure above).
+5. `post_push_sync`: distinguish replica-ahead vs dead peer; skip known-dead hosts so laptop push does not hang.
+
 ## Phase hook
 
 See **Phase 10** in [`../PHASES.md`](../PHASES.md).

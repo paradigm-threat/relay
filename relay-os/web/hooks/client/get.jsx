@@ -1,14 +1,16 @@
 /**
- * clevos-shell — default client-hook OS route (tip path: clevos-home).
+ * ClevOS shell — default client-hook OS route (tip path: clevos-home).
  * Park: clevos.app · chrome modules + apps.json tiles
+ * Profiles: android-tv | android-device | web-default (?profile=)
  * SPA: tiles open via window.clevosWM (no document navigation).
  */
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
 import { schedule as jobsSchedule } from '@relay/jobs'
-import Status from 'hooks/client/chrome/Status.jsx'
-import Taskbar from 'hooks/client/chrome/Taskbar.jsx'
-import Wallpaper from 'hooks/client/chrome/Wallpaper.jsx'
+import resolveProfile from 'hooks/client/templates/resolveProfile.jsx'
+import WebDefaultShell from 'hooks/client/templates/web-default/Shell.jsx'
+import AndroidDeviceShell from 'hooks/client/templates/android-device/Shell.jsx'
+import AndroidTvShell from 'hooks/client/templates/android-tv/Shell.jsx'
 
 // Prefer @relay/jobs; fall back to host setInterval if schedule export is absent
 // (old park wasm / incomplete jobs_module). Static import still requires jobs.
@@ -220,6 +222,24 @@ function ensureWmAssets() {
       head.appendChild(hb)
     }
   }
+  if (!document.querySelector('script[data-clevos-profile]')) {
+    var pr = document.createElement('script')
+    if (pr && typeof pr.setAttribute === 'function') {
+      pr.setAttribute('src', '/assets/clevos-profile.js')
+      pr.setAttribute('defer', 'true')
+      pr.setAttribute('data-clevos-profile', '1')
+      head.appendChild(pr)
+    }
+  }
+  if (!document.querySelector('link[data-clevos-surfaces-css]')) {
+    var surf = document.createElement('link')
+    if (surf && typeof surf.setAttribute === 'function') {
+      surf.setAttribute('rel', 'stylesheet')
+      surf.setAttribute('href', '/assets/clevos-surfaces.css')
+      surf.setAttribute('data-clevos-surfaces-css', '1')
+      head.appendChild(surf)
+    }
+  }
 }
 
 function wmReady() {
@@ -384,9 +404,29 @@ export default function ClevosShell() {
   var notifState = useState([])
   var notifs = notifState[0]
   var setNotifs = notifState[1]
+  var profileState = useState('web-default')
+  var profile = profileState[0]
+  var setProfile = profileState[1]
 
   useEffect(() => {
     ensureWmAssets()
+    var p = 'web-default'
+    try {
+      p = resolveProfile()
+    } catch (eProf) {}
+    setProfile(p)
+    try {
+      if (
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.setAttribute === 'function'
+      ) {
+        document.documentElement.setAttribute('data-clevos-profile', p)
+      }
+      if (has(globalThis, 'clevosProfile') && typeof globalThis.clevosProfile.apply === 'function') {
+        globalThis.clevosProfile.apply(p)
+      }
+    } catch (eApply) {}
   }, [])
 
   // CleverScript fetch is synchronous: { ok, status, text } (same contract as StyleContext).
@@ -511,64 +551,6 @@ export default function ClevosShell() {
     }
   }, [])
 
-  var tiles = apps.map((app) => {
-    var stub = field(app, 'status') === 'stub'
-    var aid = field(app, 'id')
-    return (
-      <button
-        key={aid}
-        type="button"
-        onClick={() => {
-          openApp(app)
-        }}
-        className={
-          'relative flex flex-col items-center gap-2 p-3 rounded-xl text-inherit w-28 border border-transparent hover:border-slate-500 hover:bg-slate-800/60 bg-transparent cursor-pointer' +
-          (stub ? ' opacity-90' : '')
-        }
-      >
-        {stub ? (
-          <span className="absolute top-1 right-1 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-sky-900 text-sky-300">
-            Soon
-          </span>
-        ) : null}
-        <img
-          src={field(app, 'icon')}
-          alt=""
-          width={72}
-          height={72}
-          className="rounded-2xl shadow"
-          style={{ borderRadius: '22%' }}
-        />
-        <span className="text-xs font-semibold text-center text-slate-100">{field(app, 'title')}</span>
-        <span className="text-xs text-center text-slate-400">
-          {stub ? 'Stub — ' : ''}
-          {field(app, 'subtitle')}
-        </span>
-      </button>
-    )
-  })
-
-  var taskbarPins = [
-    {
-      id: 'console',
-      title: 'Console',
-      href: '/console/',
-      icon: '/assets/ux-kit/assets/icons/console.svg',
-    },
-    {
-      id: 'home',
-      title: 'Desktop',
-      icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
-      role: 'home',
-    },
-    {
-      id: 'apps',
-      title: 'All apps',
-      href: '/apps/',
-      icon: '/assets/ux-kit/assets/icons/apps.svg',
-    },
-  ]
-
   function onTaskbarOpen(item) {
     if (field(item, 'role') === 'home') {
       if (wmReady()) {
@@ -623,35 +605,61 @@ export default function ClevosShell() {
     }
   }
 
-  return (
-    <StyleContext src="hooks/client/theme.yaml">
-      <Wallpaper>
-        <Status title="clevos" live={live} clock={clock} />
-        <div className="px-8 pt-8 pb-2">
-          <p className="text-sky-400 text-xs tracking-widest uppercase mb-1">CleverTree OS</p>
-          <h1 className="text-3xl font-bold tracking-tight m-0">clevos</h1>
-          <p className="mt-2 text-slate-400 max-w-xl text-sm">
-            Talk to this computer with Console. Open apps stay on the taskbar — including when
-            minimized.
-          </p>
-          {loadErr ? (
-            <p className="mt-2 text-amber-400 text-xs">Using built-in apps list ({loadErr})</p>
-          ) : null}
-        </div>
-        <main className="flex-1 px-8 py-6">
-          <div className="flex flex-wrap gap-6">{tiles}</div>
-        </main>
-        <Taskbar
-          pins={taskbarPins}
-          windows={wins}
-          notifications={notifs}
-          onOpen={onTaskbarOpen}
-          onWin={onTaskbarWin}
-          onDismissNotif={dismissNotif}
-          onRefreshNotifs={refreshNotifs}
-          onOpenNotif={openNotif}
-        />
-      </Wallpaper>
-    </StyleContext>
-  )
+  function openFullscreen(app) {
+    openApp(app)
+    var id = field(app, 'id')
+    if (!id) return
+    var tries = 0
+    var bump = null
+    bump = () => {
+      tries = tries + 1
+      if (wmReady()) {
+        wmCmd({ op: 'toggleMaximize', id: id })
+      } else if (tries <= 40) {
+        schedule(bump, 50)
+      }
+    }
+    schedule(bump, 80)
+  }
+
+  var shell = null
+  if (profile === 'android-tv') {
+    shell = (
+      <AndroidTvShell
+        apps={apps}
+        live={live}
+        clock={clock}
+        openFullscreen={openFullscreen}
+      />
+    )
+  } else if (profile === 'android-device') {
+    shell = (
+      <AndroidDeviceShell
+        apps={apps}
+        live={live}
+        clock={clock}
+        openApp={openApp}
+        openFullscreen={openFullscreen}
+      />
+    )
+  } else {
+    shell = (
+      <WebDefaultShell
+        apps={apps}
+        windows={wins}
+        notifications={notifs}
+        live={live}
+        clock={clock}
+        loadErr={loadErr}
+        openApp={openApp}
+        onTaskbarOpen={onTaskbarOpen}
+        onTaskbarWin={onTaskbarWin}
+        dismissNotif={dismissNotif}
+        refreshNotifs={refreshNotifs}
+        openNotif={openNotif}
+      />
+    )
+  }
+
+  return <StyleContext src="hooks/client/theme.yaml">{shell}</StyleContext>
 }
