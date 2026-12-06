@@ -1,7 +1,7 @@
-# Profile W — Windows shell layer (investigation)
+# Profile W — Windows shell layer
 
-**Status:** Investigation complete · **W3 package shipped** (2026-12-05) — test on Windows PC via SMB / forge.  
-**Goal:** Run **clevos** as a shell layer on Windows. Track **W3** first (Edge/Chrome `--app=` + **clevos-tray** system tray companion).
+**Status:** **W3.1 Big Picture fullscreen** (2026-12-06) — Steam-style exclusive fullscreen; Explorer stays underneath.  
+**Goal:** Run **clevos** as an immersive desktop surface on Windows without replacing Explorer (not Android-style HOME).
 
 **Install now**
 
@@ -9,37 +9,36 @@
 |------|----------|
 | Dual-forge repos | https://github.com/paradigm-threat/clevos · https://gitlab.com/clevertree/clevos |
 | LAN SMB | `\\nobiserv.local\Public\Relay\clevos-windows\` (`latest\Install-Clevos.ps1`) |
-| One-liner | `irm https://github.com/paradigm-threat/clevos/releases/latest/download/install.ps1 \| iex` (after first Release tag) |
+| One-liner | `irm https://github.com/paradigm-threat/clevos/releases/latest/download/install.ps1 \| iex` (after Release tag) |
 | In-shell docs | Desktop tile **Install desktop** → `/apps/install-desktop/` |
 
-Tray + notifications: OS companion + in-shell Bell panel; updates from forge Releases only — [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md).
+Package **v0.2.0+**: Edge/Chrome `--app=` **+** `--start-fullscreen` (default); tray Open fullscreen / windowed; receiver MCP menu. Exit: **F11** / **Alt+F4** / tray Quit. Set `CLEVOS_FULLSCREEN=0` or `Install-Clevos.ps1 -Windowed` for windowed.
 
 ## Why
 
-Many target machines are already on Windows. A Linux-only netinst path (Profile A) does not cover them. A Windows shell layer would let SI-focused clevos ride existing hardware without a dual-boot or VM-only story.
+Many machines are already on Windows. W3.1 gives a Steam Big Picture–like takeover of the display for Profile C SPA (`https://clevos.app/`) without Winlogon Shell risk.
 
-## Comparison matrix (Win10 / Win11)
+## Tracks
 
-| Track | Win10 | Win11 | Effort | Risk | SI fit | Notes |
-|-------|-------|-------|--------|------|--------|-------|
-| **W3 — Fullscreen browser** (Edge/Chrome `--app=clevos.app`) | Good | Good | Low | Low | High | Closest to Profile C today; Explorer still runs underneath |
-| **W2 — Assigned Access / kiosk** | Good | Good (multi-app kiosk) | Med | Low–Med | High for locked desks | Best for SI kiosk PCs; weak as general desktop |
-| **W1 — Winlogon `Shell` replace** | Works (HKCU) | Works but more friction (Smart App Control, stricter defaults) | Med | **High** if no break-glass | High when stable | Classic Explorer replace; must ship restore path first |
-| **W4 — Native tip-host as Shell** | Feasible | Feasible | High | Med | High | `relay-client-desktop`-class Win host as `Shell=` |
-| **W5 — Explorer companion** | Easy | Easy | Low | Low | Med | Overlay only — not a true shell layer |
-| **W6 — Soft shells** (Cairo, etc.) | Mixed | Fragile | Med | Med | Med | License + Win11 theme breaks; study only |
+| Track | Role |
+|-------|------|
+| **W3.1 — Big Picture fullscreen** | **Current** — immersive browser + tray; tip apps + wallpaper + receiver |
+| **W3 — App window** | Superseded by W3.1 defaults |
+| **W2 — Assigned Access** | Optional locked desks later |
+| **W1 — Winlogon `Shell` replace** | Lab-only + break-glass; **not** daily driver |
+| **W4 — Native tip-host** | Deferred |
 
-**Decision:** **Pursue** staged path **W3 → W2 (optional kiosk) → W1 spike** with mandatory break-glass. Defer W4 until notepad/native host story is solid on Linux. Drop W6 as primary.
+**Decision:** Ship **W3.1**; keep **W1 lab-only**; do **not** pursue Android-like Explorer replacement for v1 Windows.
 
-## Recommended first experiment
+## W3.1 smoke checklist (Windows PC)
 
-1. **W3 smoke (same week):** Windows startup shortcut → Edge/Chrome  
-   `msedge --app=https://clevos-five.vercel.app/` (or `clevos.app` when DNS lands)  
-   Autostart via Startup folder; leave Explorer intact.
-2. **W1 lab spike (VM only):** HKCU `Shell` = path to a launcher `.cmd` that starts Edge `--app=` **and** registers a desktop “Restore Explorer” break-glass script before changing Shell.
-3. Record results; only then consider machine-wide / MDT imaging.
+1. Install from forge/SMB → Start Menu **clevos** → Edge/Chrome opens **fullscreen** to `https://clevos.app/`.
+2. Desktop tiles open SPA windows (`#win=…`); Escape hides to dock (Finder, Chat/`si-chat`, Settings, Apps, Notepad; Movies may be external).
+3. Settings → Appearance → wallpaper Horizon / Mesh / Slate; desktop background updates.
+4. Settings → Receiver mode toggle; status chip shows Receiver on/off. Tray Enter/Leave receiver when gateway MCP is up (`CLEVOS_MCP_BASE`, default `http://127.0.0.1:8080`).
+5. Alt+Tab / tray Quit returns to Explorer; `Restore-ClevosExplorer.cmd` unused for W3.1 (Shell never changed).
 
-## Break-glass — restore Explorer
+## Break-glass — restore Explorer (W1 lab only)
 
 **Before** changing Shell, create `Restore-ClevosExplorer.cmd` on the Desktop (and USB):
 
@@ -49,43 +48,17 @@ reg add "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" /v Shell /t
 start explorer.exe
 ```
 
-If already stuck without taskbar:
-
-1. Ctrl+Shift+Esc → Task Manager → File → Run new task → `explorer.exe`
-2. Or Win+R → `regedit` → set `Shell` back to `explorer.exe` under  
-   `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon`
-3. Sign out / sign in
-
 **Lab rule:** Never set machine `HKLM` Shell until HKCU restore is proven twice on a VM snapshot.
 
-## Investigation tracks (detail)
+## Non-goals (this phase)
 
-| Track | Idea |
-|-------|------|
-| **W1 — Shell replacement** | `HKCU\...\Winlogon` `Shell` |
-| **W2 — Assigned Access / kiosk** | Multi-app or single-app kiosk → Edge → clevos |
-| **W3 — Fullscreen browser shell** | Autostart Chromium/Edge `--app=` |
-| **W4 — Native tip-host as shell** | Win32/WinUI tip-host as Shell process |
-| **W5 — Explorer companion** | Overlay without replacing Explorer |
-| **W6 — Soft replacements** | Cairo / ExplorerPatcher-style — prior art only |
-
-## Non-goals
-
-- Rewriting the Windows kernel or Win32 subsystem
-- Claiming a production Explorer replacement before break-glass is proven
-- Blocking Linux Profiles A/C progress on this track
-
-## Exit criteria
-
-- [x] Short comparison matrix (effort, risk, Win10 vs Win11, SI fitness)
-- [x] Recommended **first experiment** (W3 then W1 user-shell on VM)
-- [x] Break-glass procedure documented (restore `explorer.exe` as Shell)
-- [x] Decision recorded: **pursue staged W3→W1**; defer W4; drop W6 as primary ([`PHASES.md`](../PHASES.md) changelog)
+- Replacing Explorer / Winlogon Shell as production default
+- Native Start Menu app enumeration (use tip SPA apps)
+- Full gamepad Big Picture redesign
 
 ## Related
 
-- Cross-platform stack (why W3 matches Ubuntu C/A): [`CROSS_PLATFORM_STACK.md`](CROSS_PLATFORM_STACK.md)
-- Profile **C** web desktop + WM: [`../web/`](../web/)
-- Profile **D** Android: [`PROFILE_D_ANDROID.md`](PROFILE_D_ANDROID.md)
-- Fleet mesh (SI): [`FLEET_MESH.md`](FLEET_MESH.md)
-- Chat / SI: [`CHAT.md`](CHAT.md)
+- Distribution: [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md)
+- Cross-platform: [`CROSS_PLATFORM_STACK.md`](CROSS_PLATFORM_STACK.md)
+- SI receiver MCP: [`SI_OS_MCP.md`](SI_OS_MCP.md)
+- Profile C SPA: `https://clevos.app/`

@@ -31,6 +31,12 @@ export default function Status(props) {
         ) : null}
       </div>
       <div className="flex items-center gap-3">
+        <span
+          className="cv-chip text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full"
+          data-receiver-chip
+        >
+          Receiver: …
+        </span>
         {clock ? <span className="text-sm text-slate-400">{clock}</span> : null}
       </div>
     </header>

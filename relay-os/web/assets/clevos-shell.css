@@ -61,6 +61,29 @@ body.clevos-shell.wallpaper {
   );
 }
 
+/* W3.1 / Profile C — client-hook wallpaper root */
+.clevos-wallpaper {
+  min-height: 100vh;
+  position: relative;
+}
+.clevos-wallpaper-slate {
+  background: linear-gradient(
+    160deg,
+    var(--cv-wallpaper-a) 0%,
+    var(--cv-wallpaper-b) 55%,
+    var(--cv-background) 100%
+  );
+}
+.clevos-wallpaper-image {
+  background-color: var(--cv-background);
+}
+.si-chip-hit {
+  background: color-mix(in srgb, var(--cv-accent, #7dd3fc) 22%, transparent);
+}
+.si-chip-miss {
+  opacity: 0.85;
+}
+
 a {
   color: var(--cv-accent);
 }

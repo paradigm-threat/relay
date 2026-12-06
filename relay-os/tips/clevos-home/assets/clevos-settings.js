@@ -280,6 +280,12 @@
       bindSiFleet(document)
       bindFinderPrefs(document)
       bindKeyboardPrefs(document)
+      if (global.clevosWallpaper && global.clevosWallpaper.bindForm) {
+        global.clevosWallpaper.bindForm(document)
+      }
+      if (global.clevosReceiver && global.clevosReceiver.bindForm) {
+        global.clevosReceiver.bindForm(document)
+      }
     })
   }
 })(typeof window !== 'undefined' ? window : globalThis)

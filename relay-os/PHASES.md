@@ -27,7 +27,7 @@
 | Fleet mesh | IRC default + channel mirrors/history + SI routine cache + OS MCP | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) |
 | SI OS curation | Git history policy + git routine cache + IPFS blob pointers | Phase **16** — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) |
 | Android desktop / TV | Profile **D** | standalone APK `net.clevertree.clevos` ([`android/clevos`](android/clevos)) |
-| Windows shell layer | Profile **W** — replace/sideline Explorer | investigate — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
+| Windows shell layer | Profile **W** — W3.1 Big Picture fullscreen | shipped — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
 ---
 
@@ -56,7 +56,7 @@
 | **B — IDE only** (`ide`) | **No** | Native tip-host |
 | **A — Whole OS** (`os`) | Netinst | Lean session appliance |
 | **D — Android desktop/TV** (`android-desktop`) | Device | Standalone tip-host APK live; **HOME / shell blocked** until [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) is green |
-| **W — Windows shell** (`windows-shell`) | No (Win host) | Investigate — clevos as shell layer / Explorer replace |
+| **W — Windows shell** (`windows-shell`) | No (Win host) | **W3.1** Steam-style fullscreen + tray; Explorer underneath |
 | **gateway** | **No** | Relay **server** — light mesh default / publisher optional — [`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) |
 
 ### Profile D — Android desktop / TV (intent)
@@ -69,9 +69,9 @@ See [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md), shell UX prompt [`
 
 Details: [`docs/NETWORK_INSTALL.md`](docs/NETWORK_INSTALL.md), [`docs/INSTALL_EXISTING_UBUNTU.md`](docs/INSTALL_EXISTING_UBUNTU.md).
 
-### Profile W — Windows shell layer (investigate)
+### Profile W — Windows shell layer
 
-Investigate ways to run **clevos / Relay OS as a shell layer on Windows**, including replacing or sidelining **`explorer.exe`**, so SI tip apps and the Profile C desktop can be the primary surface on existing Windows PCs. **Research only until exit criteria** — see [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) and Phase **W**.
+**W3.1 Big Picture fullscreen** shipped: Steam-style Edge/Chrome `--start-fullscreen`, tray, tip SPA apps, client-hook wallpaper, receiver mode. Explorer stays underneath (not Android HOME). W1 Shell replace remains lab-only — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md).
 
 ---
 
@@ -97,7 +97,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **9** | Branded lean image (optional) | `in progress` — `scripts/image/`: one provision script for qcow2 / OVA / netinst; KVM + VirtualBox OVA boot to the Weston kiosk; gateway + Ergo mesh + IPFS + GitFS on first boot; old-laptop + real server-ISO netinst left |
 | **10** | SI fleet mesh (IRC default, SI routine cache) | `in progress` — local Ergo + 2-node same-host mesh OK; inference_cache stub armed; routine-template architecture documented; LAN/fleet + real cache store still open |
 | **D** | Android desktop/TV | `standalone live` · HOME blocked on transition gate |
-| **W** | Windows shell / Explorer replace | `W3 package` — dual-forge clevos + SMB; PC smoke → W2/W1 |
+| **W** | Windows Big Picture fullscreen | `W3.1` — fullscreen + wallpaper + receiver; W1 lab-only |
 | **11** | Native components / Notepad dual-ship | `done` |
 | **12** | Shell hook + unified FS + live reload | `done` — desktop in-window reload; desktop renders clevos-home (text, colors, layout; icons still unpainted) |
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
@@ -437,24 +437,26 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ---
 
-## Phase W — Windows shell layer (investigate)
+## Phase W — Windows Big Picture fullscreen (W3.1)
 
-**Goal:** Investigate how **clevos / Relay OS** can act as a **shell layer on Windows**, including options that **replace or sideline `explorer.exe`**.
+**Goal:** Steam-style exclusive fullscreen clevos on Windows without replacing Explorer.
 
 **Contract:** [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md)
 
 ### Steps
 
-- [x] Document investigation tracks (Winlogon Shell, Assigned Access, fullscreen browser, native host, companion, soft shells)
-- [x] Compare Win10 vs Win11 feasibility and break-glass restore of Explorer
-- [x] Recommend first experiment (W3 fullscreen → W1 user `Shell` on VM only)
-- [x] Record pursue / defer / drop decision in changelog
+- [x] Investigation matrix + break-glass (W1 lab)
+- [x] W3 package (tray + `--app=`)
+- [x] **W3.1** `--start-fullscreen` default + tray Open fullscreen/windowed
+- [x] Client-hook wallpaper (Horizon / Mesh / Slate) + Settings
+- [x] Receiver mode Settings/status + tray MCP bridge
+- [ ] Optional: gamepad Big Picture map; W2 Assigned Access
 
 ### Exit criteria
 
-- [x] Written matrix + recommended first spike
-- [x] Break-glass restore procedure documented
-- [x] No production claim of Explorer replacement until spike proves safe rollback (lab rule in PROFILE_W)
+- [x] Fullscreen launch documented + packaged (`clevos` ≥ 0.2.0)
+- [x] Tip apps usable on `https://clevos.app/` from Windows path
+- [x] No production Explorer replacement claim
 
 ---
 

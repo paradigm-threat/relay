@@ -25,8 +25,9 @@ In-shell instructions tile: **/apps/install-desktop/** on the clevos desktop (â€
 
 | Layer | Role |
 |-------|------|
-| **OS system tray** | `clevos-tray` companion (build with `--features native-tray` when system libs available; CI Release builds include it) |
+| **OS system tray** | `clevos-tray` companion (build with `--features native-tray` when system libs available; CI Release builds include it). **W3.1:** Open fullscreen / windowed; Enter/Leave receiver mode (MCP). |
 | **In-shell panel** | Status bar **Bell** â†’ notification list; launch-time forge update check via `clevos-notifications.js` |
+| **Fullscreen** | Default on (`CLEVOS_FULLSCREEN=1`, `--start-fullscreen`). Exit: F11 / Alt+F4 / tray Quit. Explorer stays underneath. |
 
 Update checks: **GitHub + GitLab `clevos` Releases only**.
 

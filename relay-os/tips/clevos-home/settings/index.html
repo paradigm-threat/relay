@@ -12,6 +12,8 @@
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-associations.js" defer></script>
     <script src="/assets/clevos-settings.js" defer></script>
+    <script src="/assets/clevos-wallpaper.js" defer></script>
+    <script src="/assets/clevos-receiver.js" defer></script>
     <script src="/assets/clevos-fallback.js" defer></script>
   </head>
   <body class="clevos-shell">
@@ -41,10 +43,25 @@
       </div>
 
       <h2 style="font-size: var(--cv-type-title-size)">Appearance</h2>
-      <p class="cv-muted">Working now</p>
+      <p class="cv-muted">Theme + desktop wallpaper (client hook / ux-kit).</p>
       <button type="button" class="cv-btn" data-theme-toggle>
         Switch to <span data-theme-label>Light</span> theme
       </button>
+      <fieldset style="border: 0; padding: 0; margin: 16px 0 0">
+        <legend class="cv-muted" style="padding: 0; margin-bottom: 8px">Wallpaper</legend>
+        <label style="display: block; margin-bottom: 8px">
+          <input type="radio" name="wallpaper" value="horizon" data-wallpaper-choice />
+          Horizon
+        </label>
+        <label style="display: block; margin-bottom: 8px">
+          <input type="radio" name="wallpaper" value="mesh" data-wallpaper-choice />
+          Mesh
+        </label>
+        <label style="display: block; margin-bottom: 8px">
+          <input type="radio" name="wallpaper" value="slate" data-wallpaper-choice />
+          Slate gradient
+        </label>
+      </fieldset>
 
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">Keyboard shortcuts</h2>
       <p class="cv-muted">
@@ -127,11 +144,18 @@
         Override MCP base with <code>localStorage.clevosMcpBase</code>.
       </p>
 
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">Receiver mode</h2>
+      <p class="cv-muted">
+        Accept fleet share / cast / sync. Distinct from theater watch-together.
+        Calls SI MCP when a local gateway is up; otherwise tip-local state only.
+      </p>
+      <label style="display: block; margin-bottom: 8px">
+        <input type="checkbox" data-receiver-toggle /> Receiver mode
+      </label>
+      <span class="cv-chip" data-receiver-chip>Receiver: …</span>
+
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">System</h2>
       <div class="cv-muted">
-        <label style="display: block; margin-bottom: 8px">
-          <input type="checkbox" disabled /> Wallpaper — not wired
-        </label>
         <label style="display: block; margin-bottom: 8px">
           <input type="checkbox" disabled /> Overlay auto-commit — off by default
         </label>

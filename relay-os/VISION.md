@@ -56,7 +56,7 @@ Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) →
 | Fleet mesh / IRC / SI cache | Relay server defaults | Phase 10 — [`docs/FLEET_MESH.md`](docs/FLEET_MESH.md) · [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) |
 | SI OS curation | Git history + git routine cache + IPFS blobs | Phase **16** — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) |
 | Android desktop / TV | Profile **D** | Documented; try after C |
-| Windows shell layer | Profile **W** | Investigate Explorer replace / shell layer — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
+| Windows shell layer | Profile **W** | **W3.1** Steam-style fullscreen + tray (Explorer underneath) — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
 
 Home is a **generic launcher** (`apps.json`) — not hard-coded forever to two apps.
 
@@ -95,7 +95,7 @@ Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Ic
 | **B — IDE only** (`ide`) | No | Native tip-host window |
 | **A — Whole OS** (`os`) | Netinst default | Appliance / VB image |
 | **D — Android desktop/TV** (`android-desktop`) | Device-dependent | Later — Android shell mimic under clevos |
-| **W — Windows shell** (`windows-shell`) | No (existing Windows) | W3 package — dual-forge `clevos` + tray ([`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md)) |
+| **W — Windows shell** (`windows-shell`) | No (existing Windows) | W3.1 Big Picture fullscreen — dual-forge `clevos` + tray ([`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md)) |
 | **gateway** | No | Relay **server** — **light mesh** by default, **publisher full** optional ([`docs/PROFILE_GATEWAY.md`](docs/PROFILE_GATEWAY.md) · [`docs/SERVER_PORTS.md`](docs/SERVER_PORTS.md)) |
 
 ### Product shape — one clevos app (locked)
@@ -116,9 +116,9 @@ Try an **Android desktop (and TV)** experience under the **clevos** brand: launc
 
 **One APK named clevos** (`net.clevertree.clevos`): product flavors `shell` | `standalone` | optional `chat`; `HOME` / `LEANBACK_LAUNCHER` + normal `LAUNCHER` activities share one tip host. Scaffold: [`android/clevos/`](android/clevos/). **HOME blocked** until [PROFILE_D_ANDROID gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) + QuizGate Q1–Q9 are green.
 
-### Profile W — Windows shell layer (investigate)
+### Profile W — Windows shell layer
 
-Investigate running **clevos as a shell layer on Windows** — including replacing or sidelining **Explorer**. Investigation complete: pursue **W3 fullscreen → W1 Shell** (VM + break-glass); defer native Win host; see [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md).
+**W3.1 Big Picture fullscreen** (Steam-style `--app=` + `--start-fullscreen`, tray, tip apps, client-hook wallpaper, receiver mode). Explorer remains underneath — **not** Android-style HOME/Shell replace. W1 Shell replace stays lab-only. See [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md).
 
 ### Profile gateway — server / mesh node
 

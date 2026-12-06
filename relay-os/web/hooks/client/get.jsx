@@ -193,6 +193,24 @@ function ensureWmAssets() {
       head.appendChild(kb)
     }
   }
+  if (!document.querySelector('script[data-clevos-wallpaper]')) {
+    var wp = document.createElement('script')
+    if (wp && typeof wp.setAttribute === 'function') {
+      wp.setAttribute('src', '/assets/clevos-wallpaper.js')
+      wp.setAttribute('defer', 'true')
+      wp.setAttribute('data-clevos-wallpaper', '1')
+      head.appendChild(wp)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-receiver]')) {
+    var rv = document.createElement('script')
+    if (rv && typeof rv.setAttribute === 'function') {
+      rv.setAttribute('src', '/assets/clevos-receiver.js')
+      rv.setAttribute('defer', 'true')
+      rv.setAttribute('data-clevos-receiver', '1')
+      head.appendChild(rv)
+    }
+  }
 }
 
 function wmReady() {

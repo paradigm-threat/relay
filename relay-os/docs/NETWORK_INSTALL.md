@@ -13,7 +13,7 @@ Bootstrap is HTTP-first. **Production web:** [clevos.app](https://clevos.app).
 | `--profile=os` | A — Whole OS | Yes | Session + services |
 | `--profile=gateway` | Relay **server** | No | **Light mesh** by default (IRC edge + git + SI cache); optional **publisher full** — [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · [`SERVER_PORTS.md`](SERVER_PORTS.md) |
 | `--profile=android-desktop` | **D — Android desktop/TV** | Device image | Later — Android shell under clevos |
-| `--profile=windows-shell` | **W — Windows shell** | No (Win host) | Investigate — Explorer replace / shell layer |
+| `--profile=windows-shell` | **W — Windows shell** | No (Win host) | W3.1 Big Picture fullscreen + tray |
 
 Aliases: `c`→web, `b`→ide, `a`→os, `d`→android-desktop, `w`→windows-shell.
 
@@ -46,7 +46,7 @@ Documented intent only: Android desktop/TV launcher mimicking common shell apps 
 
 ## Profile W note
 
-**W3 shipped:** Edge/Chrome `--app=` + optional `clevos-tray`. Install from dual-forge [`paradigm-threat/clevos`](https://github.com/paradigm-threat/clevos) / [`clevertree/clevos`](https://gitlab.com/clevertree/clevos) or `\\nobiserv.local\Public\Relay\clevos-windows\`. See [`PROFILE_W_WINDOWS_SHELL.md`](PROFILE_W_WINDOWS_SHELL.md) · [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md).
+**W3.1 shipped:** Edge/Chrome `--app=` + `--start-fullscreen` (default) + `clevos-tray`. Install from dual-forge [`paradigm-threat/clevos`](https://github.com/paradigm-threat/clevos) / [`clevertree/clevos`](https://gitlab.com/clevertree/clevos) or `\\nobiserv.local\Public\Relay\clevos-windows\`. See [`PROFILE_W_WINDOWS_SHELL.md`](PROFILE_W_WINDOWS_SHELL.md) · [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md).
 
 ## Profile gateway note
 
