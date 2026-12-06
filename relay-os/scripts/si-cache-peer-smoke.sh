@@ -49,10 +49,11 @@ curl -sf -m5 "$PEER/api/mcp/clevos-os?health=1" >/dev/null
 echo OK
 
 echo "== PUT $TID on peer =="
-curl -sf -m5 -X PUT "$PEER/api/si-cache/entry" \
+PUT_BODY=$(curl -sf -m5 -X PUT "$PEER/api/si-cache/entry" \
   -H 'content-type: application/json' \
-  -d "{\"template_id\":\"$TID\",\"slots_schema\":[\"n\"],\"summary\":\"Host-peer smoke {{n}}\",\"privacy\":\"fleet\",\"confirm_required\":false,\"plan\":{\"steps\":[{\"tool\":\"os_sys_status\",\"args\":{},\"confirm_required\":false}]}}" \
-  | tee /dev/stderr | grep -q '"stored":true'
+  -d "{\"template_id\":\"$TID\",\"slots_schema\":[\"n\"],\"summary\":\"Host-peer smoke {{n}}\",\"privacy\":\"fleet\",\"confirm_required\":false,\"plan\":{\"steps\":[{\"tool\":\"os_sys_status\",\"args\":{},\"confirm_required\":false}]}}")
+echo "$PUT_BODY"
+echo "$PUT_BODY" | grep -q '"stored":true'
 
 fuser -k "${HOST_PORT}/tcp" 2>/dev/null || true
 sleep 0.2

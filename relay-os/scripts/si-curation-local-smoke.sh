@@ -6,7 +6,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GW="${RELAY_GATEWAY_DIR:-$ROOT/../relay-gateway}"
 OVERLAY="${CLEVOS_SHELL_OVERLAY:-$HOME/.clevos/shell}"
-BIND="${RELAY_SI_SMOKE_BIND:-127.0.0.1:18088}"
+# Avoid 18088 — VirtualBox clevos-appliance NAT-forwards host 18088→guest :8088.
+BIND="${RELAY_SI_SMOKE_BIND:-127.0.0.1:18089}"
 STATE_DIR="${RELAY_SI_SMOKE_STATE:-/tmp/si-curation-smoke}"
 PORT="${BIND##*:}"
 
