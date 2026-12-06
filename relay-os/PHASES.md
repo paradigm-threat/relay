@@ -52,7 +52,7 @@
 
 | Profile | Reinstall? | Role |
 |---------|------------|------|
-| **C — Web fullscreen** (`web`) | **No** | **Preferred** — clevos.app / `:8090` home |
+| **C — Web fullscreen** (`web`) | **No** | **Preferred** — clevos.app / `:8090`; Ubuntu host bridge for Device apps |
 | **B — IDE only** (`ide`) | **No** | Native tip-host |
 | **A — Whole OS** (`os`) | Netinst | Lean session appliance |
 | **D — Android desktop/TV** (`android-desktop`) | Device | Standalone tip-host APK live; **HOME / shell blocked** until [Shell transition gate](docs/PROFILE_D_ANDROID.md#shell-transition-gate-yes-verdict) is green |
@@ -67,7 +67,11 @@ Mimic common Android shell (launcher/drawer, app loading, typical Settings, TV l
 
 See [`docs/PROFILE_D_ANDROID.md`](docs/PROFILE_D_ANDROID.md), shell UX prompt [`docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md`](docs/CLEVOS_UX_CHATGPT_PROMPT_PROFILE_D.md), and [`VISION.md`](VISION.md).
 
-Details: [`docs/NETWORK_INSTALL.md`](docs/NETWORK_INSTALL.md), [`docs/INSTALL_EXISTING_UBUNTU.md`](docs/INSTALL_EXISTING_UBUNTU.md).
+Details: [`docs/NETWORK_INSTALL.md`](docs/NETWORK_INSTALL.md), [`docs/INSTALL_EXISTING_UBUNTU.md`](docs/INSTALL_EXISTING_UBUNTU.md), [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md).
+
+### Profile C — Ubuntu host (U1)
+
+**Fullscreen + host bridge** shipped: `clevos-ubuntu-open` / dock **clevos** → `--start-fullscreen` on GNOME; `clevos-host-bridge` lists/launches `.desktop` apps (Cursor, Chrome); **Exit to Ubuntu**. Optional GDM **ClevOS (GNOME)** session = GNOME + autostart (cage deferred). — [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md).
 
 ### Profile W — Windows shell layer
 
@@ -97,6 +101,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **9** | Branded lean image (optional) | `in progress` — `scripts/image/`: one provision script for qcow2 / OVA / netinst; KVM + VirtualBox OVA boot to the Weston kiosk; gateway + Ergo mesh + IPFS + GitFS on first boot; old-laptop + real server-ISO netinst left |
 | **10** | SI fleet mesh (IRC default, SI routine cache) | `in progress` — local Ergo + 2-node same-host mesh OK; inference_cache stub armed; routine-template architecture documented; LAN/fleet + real cache store still open |
 | **D** | Android desktop/TV | `standalone live` · HOME blocked on transition gate |
+| **U** | Ubuntu Profile C host | `U1` — fullscreen + host bridge Device apps + Exit |
 | **W** | Windows Big Picture fullscreen | `W3.1` — fullscreen + wallpaper + receiver; W1 lab-only |
 | **11** | Native components / Notepad dual-ship | `done` |
 | **12** | Shell hook + unified FS + live reload | `done` — desktop in-window reload; desktop renders clevos-home (text, colors, layout; icons still unpainted) |
@@ -437,6 +442,16 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ---
 
+## Phase U — Ubuntu Profile C host (fullscreen + Device apps)
+
+**Goal:** Usable clevos on existing Ubuntu — fullscreen SPA, launch real host apps, exit to GNOME.
+
+- [x] `clevos-ubuntu-open.sh` + dock launcher → `https://clevos.app/` `--start-fullscreen`
+- [x] `clevos-host-bridge.py` list/launch `.desktop` (Cursor, Chrome smoke)
+- [x] All apps Device section + `clevosHost.launchNative` + Exit to Ubuntu
+- [x] Optional GDM **ClevOS (GNOME)** session (GNOME + autostart; cage deferred)
+- [x] Docs: [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md)
+
 ## Phase W — Windows Big Picture fullscreen (W3.1)
 
 **Goal:** Steam-style exclusive fullscreen clevos on Windows without replacing Explorer.
@@ -610,3 +625,4 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **16** SI OS curation docs (C0) — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md); git routine seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP; VISION + Git/IPFS/Finder cross-links; C1–C5 planned |
 | 2026-12-05 | Phase **16 C1** — seed `os.git.*` (G1–G7) in `si-cache/` + gateway embed; MCP `os_git_*` stubs (confirm-gated mutators); offline HIT `source: distro`; HOME still **no** |
 | 2026-12-05 | SI cache storage docs — token asymmetry validated; git=references / plans-not-prompts; routine vs chat; OSS preprocessor vs native `os_*` MCP; [`docs/SI_CACHE_STORAGE.md`](docs/SI_CACHE_STORAGE.md); HOME still **no** |
+| 2026-12-06 | Phase **U1** Ubuntu Profile C — fullscreen launcher + host bridge Device apps (Cursor/Chrome) + Exit to Ubuntu; optional GDM ClevOS (GNOME); [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) |

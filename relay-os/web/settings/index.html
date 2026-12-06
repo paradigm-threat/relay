@@ -14,6 +14,7 @@
     <script src="/assets/clevos-settings.js" defer></script>
     <script src="/assets/clevos-wallpaper.js" defer></script>
     <script src="/assets/clevos-receiver.js" defer></script>
+    <script src="/assets/clevos-host-bridge.js" defer></script>
     <script src="/assets/clevos-fallback.js" defer></script>
   </head>
   <body class="clevos-shell">
@@ -153,6 +154,21 @@
         <input type="checkbox" data-receiver-toggle /> Receiver mode
       </label>
       <span class="cv-chip" data-receiver-chip>Receiver: …</span>
+
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">Ubuntu host</h2>
+      <p class="cv-muted">
+        Local bridge lists and launches real Ubuntu programs (Cursor, Chrome, …).
+        GNOME stays underneath — Exit returns to your normal desktop.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px">
+        <span class="cv-chip" data-host-bridge-chip>Host bridge: …</span>
+        <button type="button" class="cv-btn cv-btn-ghost" data-host-bridge-refresh>Refresh apps</button>
+        <button type="button" class="cv-btn cv-btn-primary" data-exit-ubuntu>Exit to Ubuntu</button>
+      </div>
+      <p class="cv-muted" style="font-size: 0.9em">
+        Install: <code>./scripts/install-web-launcher.sh</code> · bridge
+        <code>http://127.0.0.1:8765</code> · also Super / Alt+F4 / close window.
+      </p>
 
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">System</h2>
       <div class="cv-muted">

@@ -1,9 +1,10 @@
 [Desktop Entry]
-Name=ClevOS (Web Fullscreen)
-Comment=clevos — CleverTree OS home (Profile C)
-TryExec=chromium-browser
-Exec=sh -c 'URL="${RELAY_WEB_URL:-https://clevos-five.vercel.app/}"; if command -v chromium-browser >/dev/null; then exec chromium-browser --app="$URL" --start-fullscreen; elif command -v google-chrome >/dev/null; then exec google-chrome --app="$URL" --start-fullscreen; elif command -v chromium >/dev/null; then exec chromium --app="$URL" --start-fullscreen; else exec xdg-open "$URL"; fi'
+Name=clevos
+Comment=CleverTree OS — fullscreen shell on Ubuntu (GNOME stays underneath)
+TryExec=google-chrome
+Exec=sh -c 'exec "${XDG_DATA_HOME:-$HOME/.local/share}/clevos/clevos-ubuntu-open.sh"'
 Terminal=false
 Type=Application
-Categories=Network;Development;
-Keywords=clevos;relay;cleverscript;
+Categories=Network;System;Utility;
+Keywords=clevos;relay;cleverscript;shell;
+StartupNotify=true

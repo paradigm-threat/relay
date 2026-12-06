@@ -39,6 +39,7 @@ Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) →
 
 - Local: kiosk / launcher → gateway or static tip server; **static `web/` fallback** if the hook fails.
 - Production: park **clevos.app** → shell tip / static shell.
+- **Ubuntu:** GNOME underneath + host bridge for Device apps (Cursor, Chrome) + **Exit to Ubuntu** — [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md).
 - **Git-first:** desktop + shell overlay are git repos; full OS uses **GitFS** ([`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md)).
 - **IPFS on by default** for binaries (CID pointers in git) ([`docs/IPFS.md`](docs/IPFS.md)).
 
@@ -57,6 +58,7 @@ Daily driver: **fullscreen browser → clevos-shell tip (`tips/clevos-home`) →
 | SI OS curation | Git history + git routine cache + IPFS blobs | Phase **16** — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) |
 | Android desktop / TV | Profile **D** | Documented; try after C |
 | Windows shell layer | Profile **W** | **W3.1** Steam-style fullscreen + tray (Explorer underneath) — [`docs/PROFILE_W_WINDOWS_SHELL.md`](docs/PROFILE_W_WINDOWS_SHELL.md) |
+| Ubuntu host shell | Profile **C** | Fullscreen + host bridge Device apps; Exit to Ubuntu — [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) |
 
 Home is a **generic launcher** (`apps.json`) — not hard-coded forever to two apps.
 
@@ -91,7 +93,7 @@ Not for: compositor, DRM, stock panel/dock, system daemons, rewriting Flutter/Ic
 
 | Profile | Reinstall? | Role |
 |---------|------------|------|
-| **C — Web fullscreen** (`web`) | No | **Preferred** — clevos.app / local kiosk |
+| **C — Web fullscreen** (`web`) | No | **Preferred** — clevos.app / local kiosk; Ubuntu host bridge Device apps |
 | **B — IDE only** (`ide`) | No | Native tip-host window |
 | **A — Whole OS** (`os`) | Netinst default | Appliance / VB image |
 | **D — Android desktop/TV** (`android-desktop`) | Device-dependent | Later — Android shell mimic under clevos |

@@ -1,0 +1,13 @@
+[Unit]
+Description=clevos host bridge (list/launch Ubuntu apps for Profile C)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/clevos/clevos-host-bridge.py --port 8765
+Restart=on-failure
+RestartSec=2
+Environment=CLEVOS_BRIDGE_PORT=8765
+
+[Install]
+WantedBy=default.target

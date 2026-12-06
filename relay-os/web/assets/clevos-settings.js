@@ -286,6 +286,9 @@
       if (global.clevosReceiver && global.clevosReceiver.bindForm) {
         global.clevosReceiver.bindForm(document)
       }
+      if (global.clevosHostBridge && global.clevosHostBridge.bindForm) {
+        global.clevosHostBridge.bindForm(document)
+      }
     })
   }
 })(typeof window !== 'undefined' ? window : globalThis)

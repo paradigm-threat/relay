@@ -77,6 +77,7 @@ Static HTML/textarea Notepad is a **preview stub** until WASM CE is loaded.
 
 **Profile C (browser):** always open `href` (WASM).  
 **OS / tip-host with bridge:** if `window.clevosHost.launchNative` exists, prefer `native`; else `href`.  
+**Ubuntu Device apps:** `clevos-host-bridge` (`127.0.0.1:8765`) + `clevos-host-bridge.js` sets `clevosHost.launchNative` for `.desktop` ids (`native:desktop:…`) — [`PROFILE_C_UBUNTU.md`](PROFILE_C_UBUNTU.md).  
 **Desktop file:** [`../scripts/clevos-notepad.desktop`](../scripts/clevos-notepad.desktop).
 
 ## Video policy

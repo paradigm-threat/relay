@@ -18,14 +18,17 @@ Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
 | Movies | sibling [`fan-edits`](../fan-edits) (wired from home `apps.json`) |
 | UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (mirrored in tip `assets/ux-kit/`) |
 
-## See something (local)
+## See something (local / Ubuntu)
 
 ```bash
+./scripts/install-web-launcher.sh   # launcher + host bridge (Device apps)
+gtk-launch clevos                   # fullscreen → clevos.app (GNOME underneath)
+# Local tip:
 ./scripts/run-clevos-local.sh
-# then open the printed URLs, or:
-./scripts/install-web-launcher.sh
-gtk-launch clevos-web-fullscreen
+RELAY_WEB_URL=http://127.0.0.1:8090/ clevos-ubuntu-open
 ```
+
+Ubuntu details: [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) — Exit to Ubuntu / Super; All apps → Device launches Cursor & Chrome.
 
 ## Docs
 
@@ -34,6 +37,7 @@ gtk-launch clevos-web-fullscreen
 | [`docs/LEAN_BUDGETS.md`](docs/LEAN_BUDGETS.md) | Idle/size budgets |
 | [`docs/NETWORK_INSTALL.md`](docs/NETWORK_INSTALL.md) | Profiles incl. C / D |
 | [`docs/INSTALL_EXISTING_UBUNTU.md`](docs/INSTALL_EXISTING_UBUNTU.md) | No-reinstall paths |
+| [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) | Ubuntu fullscreen + host bridge + Exit |
 | [`docs/VIRTUALBOX.md`](docs/VIRTUALBOX.md) | VM recipe |
 | [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md) | Open virt-manager / VirtualBox, start smoke VM, click-test |
 | [`docs/CLEVOS_APP_PARK.md`](docs/CLEVOS_APP_PARK.md) | clevos.app park notes |

@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>All apps (stub) · clevos</title>
+    <title>All apps · clevos</title>
     <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-host-bridge.js" defer></script>
   </head>
   <body class="clevos-shell wallpaper">
     <header class="cv-status">
@@ -16,25 +17,21 @@
         <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
         <span>clevos</span>
       </a>
+      <span class="cv-chip" data-host-bridge-chip>Host bridge: …</span>
+      <button type="button" class="cv-btn cv-btn-ghost" data-exit-ubuntu>Exit to Ubuntu</button>
       <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
         <span data-theme-label>Light</span>
       </button>
     </header>
 
-    <div class="cv-banner-stub" role="status">
-      <span class="cv-chip cv-chip-stub">Stub</span>
-      <div>
-        <strong>Stub — not live.</strong>
-        App drawer search is cosmetic. List mirrors <code>apps.json</code> only.
-      </div>
-    </div>
-
     <section class="cv-hero" style="padding-bottom: 0">
       <p class="cv-eyebrow">All apps</p>
       <h1>Drawer</h1>
-      <p class="cv-lede">Installed vs planned — stubs marked Soon.</p>
+      <p class="cv-lede">
+        Tip apps plus Ubuntu Device apps (Cursor, Chrome, …) via the local host bridge.
+      </p>
       <label class="cv-muted" style="display: block; margin-top: 16px; font-size: 12px">
-        Search (stub)
+        Search
         <input
           id="search"
           type="search"
@@ -54,8 +51,24 @@
       </label>
     </section>
 
-    <main>
-      <div id="grid" class="cv-grid" aria-label="All apps"></div>
+    <main style="padding: 0 24px 96px">
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 8px">Workspace</h2>
+      <div id="grid-tip" class="cv-grid" aria-label="Tip apps"></div>
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">
+        Device
+        <button
+          type="button"
+          class="cv-btn cv-btn-ghost"
+          data-host-bridge-refresh
+          style="margin-left: 8px; font-size: 12px"
+        >
+          Refresh
+        </button>
+      </h2>
+      <p id="device-status" class="cv-muted" style="margin-top: 0">
+        Loading host bridge…
+      </p>
+      <div id="grid-device" class="cv-grid" aria-label="Device apps"></div>
     </main>
 
     <div class="cv-dock">
@@ -65,53 +78,119 @@
     </div>
 
     <script>
-      let apps = []
-      function render(list) {
-        const grid = document.getElementById('grid')
-        grid.innerHTML = ''
+      let tipApps = []
+      let deviceApps = []
+
+      function esc(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function renderGrid(el, list, kind) {
+        el.innerHTML = ''
         list.forEach((app) => {
           const stub = app.status === 'stub'
-          const a = document.createElement('a')
-          a.className = 'cv-tile' + (stub ? ' is-stub' : '')
-          a.href = app.href
-          if (app.href && app.href.indexOf('http') === 0) {
-            a.target = '_blank'
-            a.rel = 'noopener noreferrer'
-          }
-          a.innerHTML =
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'cv-tile' + (stub ? ' is-stub' : '')
+          btn.innerHTML =
             (stub ? '<span class="cv-chip cv-chip-soon">Soon</span>' : '') +
             '<span class="cv-tile-icon"><img src="' +
-            (app.icon || '') +
+            esc(app.icon || '/assets/ux-kit/assets/icons/apps.svg') +
             '" alt="" /></span>' +
             '<span class="cv-tile-title">' +
-            (app.title || '') +
+            esc(app.title || '') +
             '</span>' +
             '<span class="cv-tile-sub">' +
-            (stub ? 'Stub' : 'Live') +
+            esc(stub ? 'Stub' : kind === 'device' ? 'Ubuntu' : 'Tip') +
             '</span>'
-          grid.appendChild(a)
+          btn.addEventListener('click', () => {
+            if (kind === 'device') {
+              if (window.clevosHost && window.clevosHost.launchNative) {
+                window.clevosHost.launchNative(app.native || app.id, app.nativeHref)
+              }
+              return
+            }
+            if (stub) return
+            if (window.clevosWM && window.clevosWM.open) {
+              window.clevosWM.open({
+                id: app.id,
+                title: app.title,
+                icon: app.icon,
+                href: app.href,
+                external: !!app.external,
+              })
+              return
+            }
+            if (app.href) {
+              if (app.href.indexOf('http') === 0) {
+                window.open(app.href, '_blank', 'noopener,noreferrer')
+              } else {
+                location.href = app.href
+              }
+            }
+          })
+          el.appendChild(btn)
         })
       }
+
+      function filterList(list, q) {
+        if (!q) return list
+        return list.filter(
+          (a) =>
+            (a.title && a.title.toLowerCase().indexOf(q) >= 0) ||
+            (a.subtitle && a.subtitle.toLowerCase().indexOf(q) >= 0) ||
+            (a.id && a.id.toLowerCase().indexOf(q) >= 0)
+        )
+      }
+
+      function render() {
+        const q = (document.getElementById('search').value || '').toLowerCase()
+        renderGrid(document.getElementById('grid-tip'), filterList(tipApps, q), 'tip')
+        renderGrid(document.getElementById('grid-device'), filterList(deviceApps, q), 'device')
+      }
+
+      function loadDevice() {
+        const status = document.getElementById('device-status')
+        const api = window.clevosHostBridge
+        if (!api || !api.listDeviceApps) {
+          status.textContent =
+            'Host bridge client missing. On Ubuntu run: ./scripts/install-web-launcher.sh'
+          return
+        }
+        api.listDeviceApps('').then((apps) => {
+          deviceApps = apps || []
+          if (api.paintChips) api.paintChips(document)
+          if (!api.lastOk || !api.lastOk()) {
+            status.textContent =
+              'Host bridge off — install/start bridge to launch Cursor, Chrome, and other Ubuntu apps.'
+          } else {
+            status.textContent = deviceApps.length + ' Ubuntu apps available.'
+          }
+          render()
+        })
+      }
+
       fetch('/apps.json')
         .then((r) => r.json())
         .then((data) => {
-          apps = data || []
-          render(apps)
+          tipApps = data || []
+          render()
         })
         .catch(() => {
-          render([])
+          tipApps = []
+          render()
         })
-      document.getElementById('search').addEventListener('input', (e) => {
-        const q = (e.target.value || '').toLowerCase()
-        render(
-          apps.filter(
-            (a) =>
-              !q ||
-              (a.title && a.title.toLowerCase().indexOf(q) >= 0) ||
-              (a.subtitle && a.subtitle.toLowerCase().indexOf(q) >= 0)
-          )
-        )
+
+      document.getElementById('search').addEventListener('input', render)
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(loadDevice, 200)
       })
+      window.addEventListener('clevos:host-apps', loadDevice)
+      setTimeout(loadDevice, 500)
     </script>
   </body>
 </html>

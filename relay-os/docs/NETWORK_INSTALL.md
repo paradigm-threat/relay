@@ -8,7 +8,7 @@ Bootstrap is HTTP-first. **Production web:** [clevos.app](https://clevos.app).
 
 | Flag | Name | Needs netinst? | Installs |
 |------|------|----------------|----------|
-| `--profile=web` | **C — clevos web** (preferred) | No | Home tip / kiosk → clevos.app or local `:8090` |
+| `--profile=web` | **C — clevos web** (preferred) | No | Fullscreen → clevos.app; Ubuntu: host bridge Device apps — [`PROFILE_C_UBUNTU.md`](PROFILE_C_UBUNTU.md) |
 | `--profile=ide` | B — IDE only | No | Native tip host |
 | `--profile=os` | A — Whole OS | Yes | Session + services |
 | `--profile=gateway` | Relay **server** | No | **Light mesh** by default (IRC edge + git + SI cache); optional **publisher full** — [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · [`SERVER_PORTS.md`](SERVER_PORTS.md) |

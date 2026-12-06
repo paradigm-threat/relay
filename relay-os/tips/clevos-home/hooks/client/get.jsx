@@ -211,6 +211,15 @@ function ensureWmAssets() {
       head.appendChild(rv)
     }
   }
+  if (!document.querySelector('script[data-clevos-host-bridge]')) {
+    var hb = document.createElement('script')
+    if (hb && typeof hb.setAttribute === 'function') {
+      hb.setAttribute('src', '/assets/clevos-host-bridge.js')
+      hb.setAttribute('defer', 'true')
+      hb.setAttribute('data-clevos-host-bridge', '1')
+      head.appendChild(hb)
+    }
+  }
 }
 
 function wmReady() {
@@ -286,8 +295,10 @@ function openApp(app) {
   var icon = field(app, 'icon')
   var external = field(app, 'external') === 'true' || isExternalHref(href)
 
-  // Prefer native host when available, but still open a WM task so the taskbar
-  // keeps a restore target (standard OS: minimized apps stay listed).
+  // Ubuntu Device apps: host bridge only (real GNOME windows — no WM iframe).
+  var isDevice =
+    field(app, 'source') === 'device' ||
+    (field(app, 'nativeHref') && field(app, 'nativeHref').indexOf('native:desktop:') === 0)
   if (
     field(app, 'native') &&
     has(globalThis, 'clevosHost') &&
@@ -296,8 +307,13 @@ function openApp(app) {
     try {
       globalThis.clevosHost.launchNative(field(app, 'native'), field(app, 'nativeHref') || null)
     } catch (e) {}
+    if (isDevice) {
+      return
+    }
   }
 
+  // Prefer native host when available, but still open a WM task so the taskbar
+  // keeps a restore target (standard OS: minimized apps stay listed).
   if (!wmReady()) {
     // WM script still loading — cooperative schedule retries (non-blocking).
     // Never fall back to location.href (keeps SPA shell intact).
@@ -388,6 +404,26 @@ export default function ClevosShell() {
     } catch (e) {
       setLoadErr(field(e, 'message') || str(e))
     }
+  }, [])
+
+  // Bind Exit / host-bridge chips after chrome scripts load (browser host only).
+  useEffect(() => {
+    var tries = 0
+    var tick = null
+    tick = () => {
+      tries = tries + 1
+      var api = has(globalThis, 'clevosHostBridge') ? globalThis.clevosHostBridge : null
+      if (api && typeof api.bindForm === 'function') {
+        try {
+          api.bindForm(document)
+        } catch (e) {}
+        return
+      }
+      if (tries <= 40) {
+        schedule(tick, 100)
+      }
+    }
+    schedule(tick, 100)
   }, [])
 
   useEffect(() => {
@@ -530,7 +566,6 @@ export default function ClevosShell() {
       title: 'All apps',
       href: '/apps/',
       icon: '/assets/ux-kit/assets/icons/apps.svg',
-      status: 'stub',
     },
   ]
 
