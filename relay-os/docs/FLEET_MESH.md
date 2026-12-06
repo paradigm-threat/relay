@@ -49,7 +49,7 @@ flowchart LR
 | Piece | How it fits |
 |-------|-------------|
 | Fleet `#relay` IRC sync (pub1 / mesh) | Production pattern to **generalize** to LAN/home fleets |
-| Clevertree Chat / Console / SI panels | **Same room UI**, two buses: **Console** = private local IRC (this host + OS SI bot + MCP); **Chat** = fleet IRC. Dual input + non-blocking jobs — [`CHAT.md`](CHAT.md). Sysinfo widgets are local-host only. |
+| Clevertree Chat / Console / SI panels | **Same room UI**, two buses: **Console** = private local IRC `#console` (this host + OS SI bot + MCP); **Chat** = fleet IRC `#clevos-fleet`. **Topics** (`[[t:N]]`) = multiple chats per channel — [`CHAT.md`](CHAT.md). Dual input + non-blocking jobs. Sysinfo widgets are local-host only. |
 | `relay-gateway` | Hosts IRC client/server hooks + SI cache MCP + `/api/si-cache/*` peer HTTP (M4) |
 | Profile **C** web | UI front door; mesh runs as **server** services under the hood |
 | Profile **A** / **gateway** | Install paths that enable the full server + IRC mesh by default |

@@ -306,6 +306,10 @@ def check_no_app_iframes(fails: list[str]) -> None:
         if path.parent.name in ("console", "si-chat"):
             if "clevos-room-mount" not in text or "room-root" not in text:
                 fails.append(f"{path}: expected #room-root + clevos-room-mount")
+            if "topic-rail" not in text or "mountWithTopics" not in text:
+                fails.append(f"{path}: expected #topic-rail + mountWithTopics")
+            if "clevos-topics.js" not in text:
+                fails.append(f"{path}: expected clevos-topics.js script")
 
     wm = TIP / "assets/clevos-wm.js"
     if wm.is_file():
@@ -319,6 +323,88 @@ def check_no_app_iframes(fails: list[str]) -> None:
         fails.append(
             f"missing vendored room UI {room} — run scripts/sync-clevertree-room.sh"
         )
+    mounts = TIP / "assets/clevos-app-mounts.js"
+    if mounts.is_file():
+        mt = mounts.read_text(encoding="utf-8")
+        if "mountWithTopics" not in mt or "wm-topic-rail" not in mt:
+            fails.append(f"{mounts}: WM Console/Chat mounts must use topic rail")
+
+
+def check_topics(fails: list[str]) -> None:
+    """Topic indexes: one IRC channel, many [[t:N]] chats (id 0 = general)."""
+    import json
+
+    specs = (
+        (
+            TIP / "assets/clevos-topics-console.json",
+            WEB / "assets/clevos-topics-console.json",
+            "#console",
+            "local",
+        ),
+        (
+            TIP / "assets/clevos-topics-fleet.json",
+            WEB / "assets/clevos-topics-fleet.json",
+            "#clevos-fleet",
+            "fleet",
+        ),
+    )
+    for tip_p, web_p, channel, bus in specs:
+        for path in (tip_p, web_p):
+            if not path.is_file():
+                fails.append(f"missing topics index {path}")
+                continue
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as e:
+                fails.append(f"{path}: invalid JSON ({e})")
+                continue
+            if doc.get("schema") != "clevertree.chat-topics.v1":
+                fails.append(f"{path}: schema must be clevertree.chat-topics.v1")
+            if doc.get("irc_channel") != channel:
+                fails.append(f"{path}: irc_channel must be {channel}")
+            if doc.get("bus") != bus:
+                fails.append(f"{path}: bus must be {bus}")
+            topics = doc.get("topics")
+            if not isinstance(topics, list) or not topics:
+                fails.append(f"{path}: topics[] required")
+                continue
+            ids = []
+            for t in topics:
+                if not isinstance(t, dict):
+                    fails.append(f"{path}: topic entry must be object")
+                    continue
+                for key in ("id", "slug", "title"):
+                    if key not in t:
+                        fails.append(f"{path}: topic missing {key}")
+                if "id" in t:
+                    ids.append(t["id"])
+            if 0 not in ids:
+                fails.append(f"{path}: topic id 0 (general) required")
+            if len(ids) != len(set(ids)):
+                fails.append(f"{path}: duplicate topic ids")
+        if tip_p.is_file() and web_p.is_file():
+            if tip_p.read_text(encoding="utf-8") != web_p.read_text(encoding="utf-8"):
+                fails.append(f"parity: tip/web drift for {tip_p.name}")
+
+    for rel in (
+        "assets/clevos-topics.js",
+        "assets/clevos-room-mount.js",
+    ):
+        tip_p, web_p = TIP / rel, WEB / rel
+        if not tip_p.is_file():
+            fails.append(f"missing {tip_p}")
+            continue
+        text = tip_p.read_text(encoding="utf-8")
+        if rel.endswith("clevos-topics.js") and "clevosTopics" not in text:
+            fails.append(f"{tip_p}: expected window.clevosTopics")
+        if rel.endswith("clevos-room-mount.js"):
+            for needle in ("mountWithTopics", "topicId", "selectTopic"):
+                if needle not in text:
+                    fails.append(f"{tip_p}: expected {needle}")
+        if web_p.is_file() and tip_p.read_text(encoding="utf-8") != web_p.read_text(
+            encoding="utf-8"
+        ):
+            fails.append(f"parity: tip/web drift for {rel}")
 
 
 def check_tip_web_parity(fails: list[str]) -> None:
@@ -412,6 +498,7 @@ def main() -> int:
     # Prefer tokens.css dark/light for contrast; shell defaults fill gaps.
     check_contrast(themes, fails)
     check_no_app_iframes(fails)
+    check_topics(fails)
 
     if not args.skip_parity:
         check_tip_web_parity(fails)
@@ -424,7 +511,8 @@ def main() -> int:
 
     print(
         "check_chrome_a11y: OK "
-        "(chrome opaque, token bridge, WCAG pairs, notepad .bar, no app iframes)"
+        "(chrome opaque, token bridge, WCAG pairs, notepad .bar, "
+        "no app iframes, topics indexes)"
     )
     return 0
 

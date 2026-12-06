@@ -48,7 +48,7 @@ gtk-launch clevos-web-fullscreen
 | [`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md) | Search index, tombstones, IPFS hosted list |
 | [`docs/KEYBOARD.md`](docs/KEYBOARD.md) | WM shortcut templates (clevos / Windows / Ubuntu) |
 | [`docs/SHELL_HOOK.md`](docs/SHELL_HOOK.md) | Default client hook + overlay / live reload |
-| [`docs/CHAT.md`](docs/CHAT.md) | SI Chat inside one **clevos** APK (`?surface=chat`) |
+| [`docs/CHAT.md`](docs/CHAT.md) | Console + Fleet Chat (same room UI, topics/`[[t:N]]`, `?surface=chat`) |
 | [`docs/CLEVOS_UX_CHATGPT_PROMPT.md`](docs/CLEVOS_UX_CHATGPT_PROMPT.md) | Prompt to flush out multi-surface UX |
 | [`android/clevos/`](android/clevos/) | Profile D APK **clevos** (`app.clevos`) flavors scaffold |
 | [`native/clevos-notepad`](native/clevos-notepad) | Notepad Rust core → OS binary + WASM |

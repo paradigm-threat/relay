@@ -7,8 +7,9 @@
 ## Locked IA (do not reopen)
 
 - One Clevertree Chat **room UI** for Console and Chat.
-- **Console** = private local IRC (this computer) + SI panel + local-only sysinfo widgets.
-- **Chat** = fleet IRC; no local sysinfo.
+- **Console** = private local IRC `#console` (this computer) + SI panel + local-only sysinfo widgets + **topic rail** (multiple chats via `[[t:N]]`).
+- **Chat** = fleet IRC `#clevos-fleet` + topic rail; no local sysinfo.
+- Topics look like separate chats; they are filters/tags on one channel — not new sockets. Indexes: `clevos-topics-console.json` / `clevos-topics-fleet.json`.
 - **Taskbar** replaces dock: open + minimized apps stay listed; click restores.
 - Notifications on the taskbar; native `clevos-tray` is separate.
 - No sysinfo widgets on the desktop wallpaper by default.

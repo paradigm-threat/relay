@@ -2,22 +2,39 @@
 
 **Brand:** **clevos** = CleverTree OS. Product language: **SI**, never “AI.”  
 **Room UI:** vendored Clevertree Chat component — `CleverTreeRoom.mount` from [`tips/clevos-home/assets/clevertree-room/`](../tips/clevos-home/assets/clevertree-room/) (sync: [`scripts/sync-clevertree-room.sh`](../scripts/sync-clevertree-room.sh)). **Never** iframe `https://clevertree.chat/`.  
-**Console (this computer):** `/console/` — private **local IRC** context + SI panel (`panel.md`) + MCP status  
-**Chat (fleet / people):** `/si-chat/` (legacy `/chat/` redirects here) — **fleet IRC** context  
+**Console (this computer):** `/console/` — private **local IRC** context + SI panel (`panel.md`) + MCP status + **topics**  
+**Chat (fleet / people):** `/si-chat/` (legacy `/chat/` redirects here) — **fleet IRC** context + **topics**  
 **Fullscreen fleet SI:** `/?surface=chat` or `/si-chat/?surface=chat`
 
 ## Role
 
-**Same UI, different buses.** Console and Chat both mount the Clevertree room shell (transcript + composer) via [`clevos-room-mount.js`](../tips/clevos-home/assets/clevos-room-mount.js). CleverScript does not reimplement chat chrome. The shell does not own bubbles or the composer.
+**Same UI, different buses.** Console and Chat both mount the Clevertree room shell (transcript + composer) via [`clevos-room-mount.js`](../tips/clevos-home/assets/clevos-room-mount.js) (`mountWithTopics`). CleverScript does not reimplement chat chrome. The shell does not own bubbles or the composer.
 
-| Surface | Badge | Bus | Sysinfo widgets |
-|---------|-------|-----|-----------------|
-| **Console** | This computer | Private **local** IRC (loopback Ergo) → OS SI bot → MCP | **Local host only** |
-| **Chat** | Fleet | Fleet / pub IRC mesh | **Never** (off-host / unavailable) |
+| Surface | Badge | Bus | Channel | Sysinfo widgets |
+|---------|-------|-----|---------|-----------------|
+| **Console** | This computer | Private **local** IRC (loopback Ergo) → OS SI bot → MCP | `#console` | **Local host only** |
+| **Chat** | Fleet | Fleet / pub IRC mesh | `#clevos-fleet` | **Never** (off-host / unavailable) |
 
 **Local-host affinity:** system info components read variables on **this** machine only. Fail closed on fleet rooms or unknown context (`data-clevos-room-context`).
 
 **Product shape:** both live inside the one APK / product **clevos**. See [`VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · UX [`CLEVOS_UX_CHATGPT_PROMPT_V2.md`](CLEVOS_UX_CHATGPT_PROMPT_V2.md) · kit [`../web/assets/ux-kit/spec/UX-SPEC.md`](../web/assets/ux-kit/spec/UX-SPEC.md).
+
+## Topics (locked — same as online Clevertree)
+
+**One IRC channel, many topic chats.** Topics are **not** separate WebSockets or channels. They are context-tag slices `[[t:N]]` on the same bus/channel (Clevertree `docs/context-tags.md`; vendored [`context-tags.js`](../tips/clevos-home/assets/clevertree-room/context-tags.js)).
+
+| Piece | Role |
+|-------|------|
+| Index | [`clevos-topics-console.json`](../tips/clevos-home/assets/clevos-topics-console.json) · [`clevos-topics-fleet.json`](../tips/clevos-home/assets/clevos-topics-fleet.json) (`schema: clevertree.chat-topics.v1`, id **0** = general) |
+| Rail UI | [`clevos-topics.js`](../tips/clevos-home/assets/clevos-topics.js) — chat-list look; selecting a topic remounts the room with that `topicId` |
+| Mount | `clevosRoomMount.mountWithTopics({ roomEl, railEl, context, channel })` passes `topicId`, `topics[]`, `context.topicId` so compose auto-tags and log filter defaults to **active** |
+| Deep link | `?topic=<slug>` or `?topicId=<n>`; panel `clevos://local/<slug>` → `clevosRoomMount.selectTopic` / `clevos:select-topic` |
+| Memory | `localStorage` keys `clevos.console.topicId` / `clevos.fleet.topicId` |
+
+**UX:** the topic rail looks like **multiple chats**. Switching topics filters the transcript and tags new sends — it does not open a second IRC channel. Room chrome may still offer logAttr “all / untagged / t:N” like online.
+
+**Console default topics:** general, system-health, files, packages, updates, power.  
+**Fleet default topics:** general, help, mesh, announce.
 
 ## Console model (locked)
 
@@ -38,8 +55,10 @@ The console is **one input surface** (the room composer) that accepts **both**:
 
 | URL | Behavior |
 |-----|----------|
-| `/console/` | **Console** — local room mount, SI panel from `/assets/ux-kit/console/panel.md`, `clevos-sysinfo.js`, MCP **status** strip (no second composer) |
-| `/si-chat/` | **Fleet Chat** — fleet badge; no local sysinfo |
+| `/console/` | **Console** — topic rail + local room mount, SI panel from `/assets/ux-kit/console/panel.md`, `clevos-sysinfo.js`, MCP **status** strip (no second composer) |
+| `/console/?topic=files` | Same Console channel, Files topic slice |
+| `/si-chat/` | **Fleet Chat** — topic rail + fleet badge; no local sysinfo |
+| `/si-chat/?topic=mesh` | Fleet channel, Mesh topic slice |
 | `/chat/` | Legacy redirect → `/si-chat/` |
 | `/?surface=chat` | Home bootstraps into fullscreen fleet Chat |
 

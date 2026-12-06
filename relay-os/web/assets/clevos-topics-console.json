@@ -1,0 +1,51 @@
+{
+  "schema": "clevertree.chat-topics.v1",
+  "irc_channel": "#console",
+  "bus": "local",
+  "badge": "This computer",
+  "notes": "One IRC channel (#console); topics are context-tag slices [[t:N]] — filter, don't splinter. Index 0 is always general.",
+  "topics": [
+    {
+      "id": 0,
+      "slug": "general",
+      "title": "General",
+      "subtitle": "Talk to this computer",
+      "href": "/console/?topic=general"
+    },
+    {
+      "id": 1,
+      "slug": "system-health",
+      "title": "System health",
+      "subtitle": "CPU, memory, disk, network",
+      "href": "/console/?topic=system-health"
+    },
+    {
+      "id": 2,
+      "slug": "files",
+      "title": "Files",
+      "subtitle": "Find and open files",
+      "href": "/console/?topic=files"
+    },
+    {
+      "id": 3,
+      "slug": "packages",
+      "title": "Packages",
+      "subtitle": "Install and remove software",
+      "href": "/console/?topic=packages"
+    },
+    {
+      "id": 4,
+      "slug": "updates",
+      "title": "Updates",
+      "subtitle": "Check for OS and app updates",
+      "href": "/console/?topic=updates"
+    },
+    {
+      "id": 5,
+      "slug": "power",
+      "title": "Power",
+      "subtitle": "Shut down, reboot, sleep",
+      "href": "/console/?topic=power"
+    }
+  ]
+}

@@ -19,7 +19,7 @@
 | ClevOS Shell (home) | [`tips/clevos-home`](tips/clevos-home) | Phase **12** — default client hook + chrome/ |
 | Notepad | Native OS + WASM CE ([`native/clevos-notepad`](native/clevos-notepad)) | Phase **11** (kit/static = preview stub) |
 | Movie Player | `fan-edits` / flashbackrepository.org | **wired** ([MOVIES.md](tips/clevos-home/MOVIES.md)) |
-| Chat / console | `/chat/` (+ `?surface=chat` fullscreen) → [clevertree.chat](https://clevertree.chat/) | **Phase 8** — SI surface: CLI + natural language; non-blocking jobs ([`docs/CHAT.md`](docs/CHAT.md)) |
+| Chat / console | `/console/` + `/si-chat/` (+ `?surface=chat`); topics `[[t:N]]` on one channel — never iframe clevertree.chat | **Phase 8** — SI surface: CLI + natural language; non-blocking jobs; topics ([`docs/CHAT.md`](docs/CHAT.md)) |
 | Finder / Settings / All apps | [`tips/clevos-stubs`](tips/clevos-stubs) + home `finder/` | Phase **15** — Pass A landed; search/index planned ([`docs/FINDER.md`](docs/FINDER.md)) |
 | UX kit | [`web/assets/ux-kit`](web/assets/ux-kit) (+ tip `assets/ux-kit/`) | **updated** (complete kit; park needs tip republish) |
 | Catalog tips | Any tip via `apps.json` | ongoing |
@@ -593,6 +593,7 @@ Default stack above stands unless you override:
 | 2026-12-05 | SI OS MCP + build milestones — manage-my-OS demo catalog; agent=user MCP contract [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md); M0–M5 in SI_ROUTINE_CACHE; Phase 10 steps refined |
 | 2026-12-05 | **M1** SI seed cache + `POST /api/mcp/clevos-os` in relay-gateway (14 demo routines; classify → lookup HIT; confirm-gated destructive stubs) |
 | 2026-12-05 | Console model locked — dual input (CLI + natural language; SI classifies → cache/backends) + non-blocking concurrent jobs (not a REPL); [`docs/CHAT.md`](docs/CHAT.md); Profile D HOME unchanged |
+| 2026-12-05 | Console / Fleet **topics** — topic rail + `[[t:N]]` on `#console` / `#clevos-fleet` (multiple chats, one channel); indexes `clevos-topics-*.json`; [`docs/CHAT.md`](docs/CHAT.md) |
 | 2026-12-05 | **M2** confirm-gated destructive execute (simulated default; `RELAY_OS_MCP_REAL_EXEC=1` for host) + **M3** local SI console on `/chat/` (`clevos-si-console.js` → classify/lookup); HOME still **no** |
 | 2026-12-05 | Profile D Chrome daily-apps row **PASS** on re-check (enabled=1); goal 8 matrix 7/7; **HOME still no**. Phase 10 multi-VM + Phase 9 bare-metal `--firmware` deferred |
 | 2026-12-05 | VB appliance SSH `:2223` banner hang documented (no multi-VM / VB GitFS evidence); Ergo loopback re-up; host `clevos-gitfs` remount smoke OK; KVM guest GitFS/mesh remain prior green |

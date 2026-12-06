@@ -10,6 +10,7 @@
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-surface.js" defer></script>
+    <script src="/assets/clevos-topics.js" defer></script>
     <script src="/assets/clevos-room-mount.js" defer></script>
     <script src="/assets/clevos-si-console.js" defer></script>
     <style>
@@ -22,8 +23,21 @@
         flex-direction: column;
         min-height: 100%;
       }
+      .chat-layout {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+      }
+      .chat-topics {
+        flex: 0 0 clamp(180px, 18vw, 240px);
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
       .chat-main {
         flex: 1;
+        min-width: 0;
         min-height: 0;
         display: flex;
         flex-direction: column;
@@ -56,6 +70,15 @@
         height: 100%;
         overflow: hidden;
       }
+      @media (max-width: 900px) {
+        .chat-layout {
+          flex-direction: column;
+        }
+        .chat-topics {
+          flex: 0 0 auto;
+          max-height: 28vh;
+        }
+      }
     </style>
   </head>
   <body class="clevos-shell">
@@ -77,30 +100,35 @@
     <div class="cv-banner-si cv-banner-stub" role="status" style="border-color: var(--cv-accent)">
       <span class="cv-chip">Chat</span>
       <div>
-        Same Clevertree room component as Console · bus is <strong>fleet IRC</strong> (people / mesh).
-        Local system details stay on Console only. Fullscreen: <code>?surface=chat</code>.
+        Same Clevertree room as Console · <strong>fleet IRC</strong> (#clevos-fleet).
+        Topics look like separate chats on one channel. Fullscreen: <code>?surface=chat</code>.
       </div>
     </div>
 
-    <div class="chat-main">
-      <div
-        id="room-root"
-        class="clevos-room-root"
-        role="region"
-        aria-label="Fleet chat room"
-      ></div>
-      <div class="si-console-host" data-si-console data-room-context="fleet" data-si-status-only></div>
+    <div class="chat-layout">
+      <nav class="chat-topics" id="topic-rail" aria-label="Fleet topics"></nav>
+      <div class="chat-main">
+        <div
+          id="room-root"
+          class="clevos-room-root"
+          role="region"
+          aria-label="Fleet chat room"
+        ></div>
+        <div class="si-console-host" data-si-console data-room-context="fleet" data-si-status-only></div>
+      </div>
     </div>
 
     <script>
       document.documentElement.setAttribute('data-clevos-room-context', 'fleet')
       function bootRoom() {
-        if (window.clevosRoomMount) {
-          window.clevosRoomMount.mount(document.getElementById('room-root'), {
+        if (window.clevosRoomMount && window.clevosRoomMount.mountWithTopics) {
+          window.clevosRoomMount.mountWithTopics({
             context: 'fleet',
             id: 'fleet-page',
             title: 'Fleet',
             channel: '#clevos-fleet',
+            roomEl: document.getElementById('room-root'),
+            railEl: document.getElementById('topic-rail'),
           })
         } else {
           setTimeout(bootRoom, 50)

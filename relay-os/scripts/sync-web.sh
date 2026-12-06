@@ -31,10 +31,18 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
   # Shell chrome (WM / theme / fallback) — tip is park source of truth
   find "$ROOT/tips/clevos-home/assets" -maxdepth 1 -type f \( -name 'clevos-*.js' -o -name 'clevos-*.css' \) \
     -exec cp {} "$WEB/assets/" \;
+  # Topic indexes (one IRC channel → many [[t:N]] chats) — see docs/CHAT.md
+  find "$ROOT/tips/clevos-home/assets" -maxdepth 1 -type f -name 'clevos-topics*.json' \
+    -exec cp {} "$WEB/assets/" \;
   # Vendored Clevertree room UI (CleverTreeRoom.mount — not an iframe)
   if [[ -d "$ROOT/tips/clevos-home/assets/clevertree-room" ]]; then
     mkdir -p "$WEB/assets/clevertree-room"
     cp -a "$ROOT/tips/clevos-home/assets/clevertree-room/." "$WEB/assets/clevertree-room/"
+  fi
+  # UX kit Console panel + specs (topics deep links in panel.md)
+  if [[ -d "$ROOT/tips/clevos-home/assets/ux-kit" ]]; then
+    mkdir -p "$WEB/assets/ux-kit"
+    cp -a "$ROOT/tips/clevos-home/assets/ux-kit/." "$WEB/assets/ux-kit/"
   fi
 fi
 # App hosts: prefer tip copies (SPA iframe targets on park), else stubs / notepad tip

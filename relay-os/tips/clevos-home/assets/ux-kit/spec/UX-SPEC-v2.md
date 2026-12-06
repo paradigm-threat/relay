@@ -43,7 +43,7 @@ Notepad path: Desktop > Notepad > type a note > Minimize (not Close) > Desktop o
 
 ## 3. First-run Console and jobs
 
-Fresh install reads bundled default `panel.md` (see file). The live file is local and writable only via authorized local MCP; exact widget placeholder syntax is proposed and must map to existing room renderer allowlist. Expanded view left SI panel (320–440px, preferred 360), right transcript/composer; no extra sidebars. Room header identifies local context even when panel hidden. Panel has “Hide SI panel” and the same header exposes “Show SI panel” afterward. Hide retains content and drafts. Panel file changes update in place, preserve scroll/focus, announce meaningful changes only. If missing or malformed use bundled read-only welcome and display a recovery action. No remote widget loading, arbitrary scripts, HTML or local file URLs. 
+Fresh install reads bundled default `panel.md` (see file). The live file is local and writable only via authorized local MCP; exact widget placeholder syntax is proposed and must map to existing room renderer allowlist. Expanded view: SI panel (280–400px) + topic rail (chat-list of [[t:N]] slices on one IRC channel) + transcript/composer. Topic rail is required product chrome (not a widget sidebar). Room header identifies local context even when panel hidden. Panel has “Hide SI panel” and the same header exposes “Show SI panel” afterward. Hide retains content and drafts. Panel file changes update in place, preserve scroll/focus, announce meaningful changes only. If missing or malformed use bundled read-only welcome and display a recovery action. No remote widget loading, arbitrary scripts, HTML or local file URLs. 
 
 User types plain language or CLI-style text (e.g., `uptime`). SI classifies intent and returns a message or a job chip. Queued → Working → Waiting for your approval (if consequential) → Finished / Failed / Cancelled / Interrupted. Composer never locks for a job; correlation ID associates replies, cards and notices. Approval states show action, scope, consequence and explicit Approve / Cancel; approval binds tool + arguments + host + expiry and is enforced server-side, not by chat text. Read-only tools may run under current authorization; both human and bot use the same MCP policy. No shell bypass or fleet tool invocation of local MCP. Cancellation only shown if supported; reconnect reconciles jobs instead of duplicating them. Unknown outcome says “Check whether this finished before trying again.”
 
@@ -70,7 +70,7 @@ Each metric has icon/compact chip/card variants; icon-only requires accessible n
 | E | Chat | same room UI with Fleet badge, people and fleet SI; panel contains room welcome only | same breakpoints |
 | F | Status/tray | shell connection/notification vs host tray diagram, Settings update route | no second native shade |
 | G | Widget gallery | six local metrics in icon/chip/card variants and all unavailable states | wrapping cards |
-| H | Fresh Console | exact panel.md outline and no fake conversation, suggested questions | same room; accessible panel toggle |
+| H | Fresh Console | exact panel.md outline, topic rail (general + OS topics), no fake conversation | same room; accessible panel + topic switch |
 
 Every mockup supports dark/light. The browser prototype has a scenario selector outside the shell for inspection; not a product control. Supporting apps are illustrative placeholders, not redesigned internals.
 

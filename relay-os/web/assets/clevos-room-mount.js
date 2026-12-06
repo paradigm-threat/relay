@@ -1,6 +1,7 @@
 /**
  * Shared Clevertree room mount for Console (local) and Chat (fleet).
  * Same component — different buses. Never iframe clevertree.chat.
+ * Topics: one IRC channel, many [[t:N]] slices (see clevos-topics.js).
  */
 ;(function () {
   'use strict'
@@ -13,6 +14,7 @@
   ]
   var loaded = null
   var instances = {}
+  var topicSessions = {}
 
   function loadCss(href, id) {
     if (id && document.getElementById(id)) return
@@ -67,6 +69,11 @@
     return loaded
   }
 
+  function ensureTopicsScript() {
+    if (window.clevosTopics) return Promise.resolve()
+    return loadScript('/assets/clevos-topics.js')
+  }
+
   function localMcpBase() {
     try {
       var q = new URLSearchParams(location.search).get('mcp')
@@ -97,54 +104,94 @@
     return out
   }
 
+  function seedFor(context, topic) {
+    var isLocal = context === 'local'
+    var title = (topic && topic.title) || (isLocal ? 'General' : 'General')
+    var tag = topic && topic.id != null ? ' [[t:' + topic.id + ']]' : ' [[t:0]]'
+    if (isLocal) {
+      return [
+        {
+          nick: 'si',
+          text:
+            'Topic: ' +
+            title +
+            '. Ask in plain language or CLI style. Same #console channel — messages stay in this topic slice.' +
+            tag,
+          time: '',
+        },
+      ]
+    }
+    return [
+      {
+        nick: 'clevertree',
+        text:
+          'Fleet topic: ' +
+          title +
+          '. People and mesh SI share #clevos-fleet; this view filters to this topic.' +
+          tag,
+        time: '',
+      },
+    ]
+  }
+
   function mountOpts(context, extra) {
     extra = extra || {}
     var isLocal = context === 'local'
     var apiBase = isLocal ? localMcpBase() : FLEET_API
     var mirrors = isLocal ? localWsCandidates(apiBase) : FLEET_MIRRORS.slice()
     var channel = extra.channel || (isLocal ? '#console' : '#clevos-fleet')
-    var title = extra.title || (isLocal ? 'This computer' : 'Fleet')
-    var seed = isLocal
-      ? [
-          {
-            nick: 'si',
-            text:
-              'Welcome to this computer. Ask in plain language or CLI style. ' +
-              'Local IRC binds when the on-host chat adapter is up — until then MCP status stays below.',
-            time: '',
-          },
-        ]
-      : [
-          {
-            nick: 'clevertree',
-            text: 'Fleet room — people and mesh SI. Local system details stay on Console.',
-            time: '',
-          },
-        ]
+    var topic = extra.topic || null
+    var topicId =
+      extra.topicId != null
+        ? Number(extra.topicId)
+        : topic && topic.id != null
+          ? Number(topic.id)
+          : 0
+    var topics = extra.topics || []
+    var titleBase = extra.title || (isLocal ? 'This computer' : 'Fleet')
+    var title =
+      topic && topic.title && Number(topicId) !== 0
+        ? titleBase + ' · ' + topic.title
+        : titleBase
 
+    var mountExtra = Object.assign({}, extra.mount || {})
+    var mountCtx = mountExtra.context || {}
+    delete mountExtra.context
     return Object.assign(
       {
         mode: 'embed',
         channel: channel,
+        lockChannel: true,
         title: title,
         apiBase: apiBase,
         mirrors: mirrors,
         wsUrl: mirrors[0],
         siteOrigin: typeof location !== 'undefined' ? location.origin : undefined,
         showGather: false,
-        seedMessages: seed,
-        context: {
-          topic: isLocal ? 'console' : 'fleet',
-          clevosRoom: isLocal ? 'local' : 'fleet',
-        },
+        topicId: topicId,
+        topics: topics,
+        seedMessages: extra.seedMessages || seedFor(context, topic || { id: topicId, title: 'General' }),
       },
-      extra.mount || {}
+      mountExtra,
+      {
+        topicId: topicId,
+        topics: topics,
+        context: Object.assign(
+          {
+            topicId: topicId,
+            topic: topic && topic.slug ? topic.slug : isLocal ? 'console' : 'fleet',
+            clevosRoom: isLocal ? 'local' : 'fleet',
+          },
+          mountCtx
+        ),
+      }
     )
   }
 
   /**
    * @param {HTMLElement} el
-   * @param {{ context?: 'local'|'fleet', id?: string, channel?: string, title?: string, mount?: object }} opts
+   * @param {{ context?: 'local'|'fleet', id?: string, channel?: string, title?: string,
+   *           topicId?: number, topic?: object, topics?: array, mount?: object }} opts
    */
   function mount(el, opts) {
     opts = opts || {}
@@ -165,6 +212,7 @@
       el.innerHTML = ''
       el.classList.add('clevos-room-root')
       el.setAttribute('data-clevos-room-context', context)
+      if (opts.topicId != null) el.setAttribute('data-topic-id', String(opts.topicId))
       var api = window.CleverTreeRoom.mount(el, mountOpts(context, opts))
       instances[id] = api
       return api
@@ -178,13 +226,146 @@
       } catch (_) {}
     }
     delete instances[id]
+    if (topicSessions[id]) {
+      try {
+        document.removeEventListener('clevos:select-topic', topicSessions[id].onEvent)
+      } catch (_) {}
+      delete topicSessions[id]
+    }
+  }
+
+  function persistTopic(bus, topic) {
+    if (!topic) return
+    window.clevosTopics.writeStoredTopicId(bus, topic.id)
+    try {
+      var u = new URL(location.href)
+      if (topic.slug) u.searchParams.set('topic', topic.slug)
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash)
+    } catch (_) {}
+  }
+
+  function remountTopic(id, cfg, topic, doc) {
+    return mount(cfg.roomEl, {
+      context: cfg.context,
+      id: id,
+      channel: cfg.channel,
+      title: cfg.title,
+      topicId: topic.id,
+      topic: topic,
+      topics: (doc && doc.topics) || [],
+      mount: cfg.mount,
+    }).then(function (api) {
+      try {
+        document.documentElement.setAttribute('data-topic-id', String(topic.id))
+        document.documentElement.setAttribute('data-topic-slug', topic.slug || '')
+      } catch (_) {}
+      if (typeof cfg.onTopic === 'function') cfg.onTopic(topic, doc, api)
+      return api
+    })
+  }
+
+  function paintRail(session) {
+    if (!session.cfg.railEl || !session.doc) return
+    window.clevosTopics.renderRail(session.cfg.railEl, {
+      bus: session.bus,
+      doc: session.doc,
+      activeId: session.topic && session.topic.id,
+      onSelect: function (next) {
+        applyTopic(session, next)
+      },
+    })
+  }
+
+  function applyTopic(session, topic) {
+    if (!topic) return Promise.resolve(null)
+    session.topic = topic
+    persistTopic(session.bus, topic)
+    paintRail(session)
+    return remountTopic(session.id, session.cfg, topic, session.doc)
+  }
+
+  function resolveTopicFromDetail(doc, detail) {
+    if (!detail) return null
+    if (detail.topicId != null) return window.clevosTopics.findTopic(doc, detail.topicId)
+    var slug = String(detail.slug || detail.topic || '')
+      .replace(/^clevos:\/\/local\//i, '')
+      .replace(/^clevos:\/\/fleet\//i, '')
+      .replace(/\?.*$/, '')
+      .replace(/\/+$/, '')
+    if (!slug) return null
+    var topics = (doc && doc.topics) || []
+    for (var i = 0; i < topics.length; i++) {
+      if (String(topics[i].slug) === slug) return topics[i]
+      if (String(topics[i].id) === slug) return topics[i]
+    }
+    return null
+  }
+
+  /**
+   * Mount room + topic rail. Selecting a topic remounts the same channel with a new topicId.
+   * @param {{ roomEl, railEl?, context, id?, channel?, title?, topicId? }} cfg
+   */
+  function mountWithTopics(cfg) {
+    cfg = cfg || {}
+    var context = cfg.context === 'fleet' ? 'fleet' : 'local'
+    var id = cfg.id || context + '-room'
+    var bus = context === 'fleet' ? 'fleet' : 'local'
+
+    if (topicSessions[id] && topicSessions[id].onEvent) {
+      document.removeEventListener('clevos:select-topic', topicSessions[id].onEvent)
+    }
+
+    return ensureTopicsScript()
+      .then(function () {
+        return window.clevosTopics.loadIndex(bus)
+      })
+      .then(function (doc) {
+        var topicId = window.clevosTopics.resolveTopicId(bus, doc, cfg.topicId)
+        var topic = window.clevosTopics.findTopic(doc, topicId)
+        var session = {
+          id: id,
+          bus: bus,
+          cfg: cfg,
+          doc: doc,
+          topic: topic,
+        }
+        function onEvent(ev) {
+          var detail = (ev && ev.detail) || {}
+          if (detail.bus && detail.bus !== bus) return
+          var next = resolveTopicFromDetail(doc, detail)
+          if (next) applyTopic(session, next)
+        }
+        session.onEvent = onEvent
+        topicSessions[id] = session
+        document.addEventListener('clevos:select-topic', onEvent)
+        persistTopic(bus, topic)
+        paintRail(session)
+        return remountTopic(id, cfg, topic, doc).then(function (api) {
+          return { api: api, topic: topic, doc: doc, selectTopic: function (t) {
+            return applyTopic(session, typeof t === 'object' ? t : resolveTopicFromDetail(doc, { slug: t, topicId: t }))
+          } }
+        })
+      })
+  }
+
+  /** Programmatic topic switch (panel.md clevos://local/<slug>). */
+  function selectTopic(slugOrId, bus) {
+    var detail = { bus: bus || 'local' }
+    if (typeof slugOrId === 'number' || /^\d+$/.test(String(slugOrId))) {
+      detail.topicId = Number(slugOrId)
+    } else {
+      detail.slug = String(slugOrId || '').replace(/^clevos:\/\/local\//, '').replace(/^\/+/, '')
+    }
+    document.dispatchEvent(new CustomEvent('clevos:select-topic', { detail: detail }))
   }
 
   window.clevosRoomMount = {
     ensureRoomAssets: ensureRoomAssets,
     mount: mount,
+    mountWithTopics: mountWithTopics,
     destroy: destroy,
     mountOpts: mountOpts,
+    selectTopic: selectTopic,
     FLEET_API: FLEET_API,
   }
 })()

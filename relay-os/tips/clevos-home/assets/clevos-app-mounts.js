@@ -66,16 +66,22 @@
       '<div class="clevos-app-console" data-clevos-room-context="local" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
       '<div class="console-layout" style="flex:1;min-height:0;display:flex">' +
       '<aside class="console-si-panel" id="wm-si-panel" aria-label="SI panel" ' +
-      'style="flex:0 0 clamp(280px,32%,400px);overflow:auto;padding:12px 16px;border-right:1px solid var(--cv-border);background:var(--cv-surface)">' +
+      'style="flex:0 0 clamp(240px,28%,360px);overflow:auto;padding:12px 16px;border-right:1px solid var(--cv-border);background:var(--cv-surface)">' +
       '<div id="wm-si-panel-body">Loading…</div></aside>' +
+      '<nav id="wm-topic-rail" class="console-topics" aria-label="Console topics" ' +
+      'style="flex:0 0 clamp(160px,18%,220px);min-width:0;min-height:0;display:flex;flex-direction:column"></nav>' +
       '<div class="console-main" style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">' +
       '<div id="wm-room-root" class="clevos-room-root" role="region" aria-label="Console room" ' +
       'style="flex:1;min-height:0;overflow:hidden"></div>' +
       '<div class="si-console-host" data-si-console data-room-context="local" data-si-status-only></div>' +
       '</div></div></div>'
 
+    var q = queryFromHref((opts && opts.href) || '')
+    var topicQ = q.get('topic') || q.get('topicId')
+
     return Promise.all([
       loadScript('/assets/clevos-sysinfo.js'),
+      loadScript('/assets/clevos-topics.js'),
       loadScript('/assets/clevos-room-mount.js'),
       loadScript('/assets/clevos-si-console.js'),
     ]).then(function () {
@@ -85,11 +91,14 @@
       if (window.clevosSiConsole && window.clevosSiConsole.mount) {
         window.clevosSiConsole.mount()
       }
-      return window.clevosRoomMount.mount(body.querySelector('#wm-room-root'), {
+      return window.clevosRoomMount.mountWithTopics({
         context: 'local',
         id: 'wm-console-' + ((opts && opts.id) || 'console'),
         title: 'This computer',
         channel: '#console',
+        topicId: topicQ,
+        roomEl: body.querySelector('#wm-room-root'),
+        railEl: body.querySelector('#wm-topic-rail'),
       })
     })
   }
@@ -97,23 +106,34 @@
   function mountChat(body, opts) {
     body.innerHTML =
       '<div class="clevos-app-chat" data-clevos-room-context="fleet" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
+      '<div class="chat-layout" style="flex:1;min-height:0;display:flex">' +
+      '<nav id="wm-topic-rail" class="chat-topics" aria-label="Fleet topics" ' +
+      'style="flex:0 0 clamp(160px,18%,220px);min-width:0;min-height:0;display:flex;flex-direction:column"></nav>' +
+      '<div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">' +
       '<div id="wm-room-root" class="clevos-room-root" role="region" aria-label="Fleet chat room" ' +
       'style="flex:1;min-height:0;overflow:hidden"></div>' +
       '<div class="si-console-host" data-si-console data-room-context="fleet" data-si-status-only></div>' +
-      '</div>'
+      '</div></div></div>'
+
+    var q = queryFromHref((opts && opts.href) || '')
+    var topicQ = q.get('topic') || q.get('topicId')
 
     return Promise.all([
+      loadScript('/assets/clevos-topics.js'),
       loadScript('/assets/clevos-room-mount.js'),
       loadScript('/assets/clevos-si-console.js'),
     ]).then(function () {
       if (window.clevosSiConsole && window.clevosSiConsole.mount) {
         window.clevosSiConsole.mount()
       }
-      return window.clevosRoomMount.mount(body.querySelector('#wm-room-root'), {
+      return window.clevosRoomMount.mountWithTopics({
         context: 'fleet',
         id: 'wm-chat-' + ((opts && opts.id) || 'chat'),
         title: 'Fleet',
         channel: '#clevos-fleet',
+        topicId: topicQ,
+        roomEl: body.querySelector('#wm-room-root'),
+        railEl: body.querySelector('#wm-topic-rail'),
       })
     })
   }

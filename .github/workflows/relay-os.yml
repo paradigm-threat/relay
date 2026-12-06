@@ -39,13 +39,19 @@ jobs:
           for rel in (
               "tips/clevos-home/apps.json",
               "tips/clevos-home/assets/clevertree-room/channel-policy.json",
+              "tips/clevos-home/assets/clevos-topics-console.json",
+              "tips/clevos-home/assets/clevos-topics-fleet.json",
+              "web/assets/clevos-topics-console.json",
+              "web/assets/clevos-topics-fleet.json",
               "si-cache/si_routine_seed.json",
               "web/apps.json",
           ):
               p = root / rel
               if not p.is_file():
                   raise SystemExit(f"missing {rel}")
-              json.loads(p.read_text(encoding="utf-8"))
+              doc = json.loads(p.read_text(encoding="utf-8"))
+              if "topics" in rel and doc.get("schema") != "clevertree.chat-topics.v1":
+                  raise SystemExit(f"{rel}: bad topics schema")
               print(f"ok {rel}")
           PY
 
@@ -56,7 +62,10 @@ jobs:
           test -f tips/clevos-home/assets/clevertree-room/clevertree-room.js
           test -f tips/clevos-home/assets/clevos-room-mount.js
           test -f tips/clevos-home/assets/clevos-app-mounts.js
+          test -f tips/clevos-home/assets/clevos-topics.js
           ! grep -RIn --include='*.html' 'src="https://clevertree.chat/' tips/clevos-home/console tips/clevos-home/si-chat web/console web/si-chat
+          grep -q mountWithTopics tips/clevos-home/console/index.html
+          grep -q mountWithTopics tips/clevos-home/si-chat/index.html
 
       - name: Tip → web sync stays applied
         run: |

@@ -11,6 +11,7 @@
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-surface.js" defer></script>
     <script src="/assets/clevos-sysinfo.js" defer></script>
+    <script src="/assets/clevos-topics.js" defer></script>
     <script src="/assets/clevos-room-mount.js" defer></script>
     <script src="/assets/clevos-si-console.js" defer></script>
     <style>
@@ -30,7 +31,7 @@
         gap: 0;
       }
       .console-si-panel {
-        flex: 0 0 clamp(320px, 36vw, 440px);
+        flex: 0 0 clamp(280px, 28vw, 400px);
         max-width: 100%;
         overflow: auto;
         padding: 16px 20px;
@@ -39,6 +40,13 @@
       }
       .console-si-panel[hidden] {
         display: none !important;
+      }
+      .console-topics {
+        flex: 0 0 clamp(180px, 18vw, 240px);
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
       }
       .console-main {
         flex: 1;
@@ -76,9 +84,13 @@
         }
         .console-si-panel {
           flex: 0 0 auto;
-          max-height: 40vh;
+          max-height: 32vh;
           border-right: 0;
           border-bottom: 1px solid var(--cv-border);
+        }
+        .console-topics {
+          flex: 0 0 auto;
+          max-height: 28vh;
         }
       }
     </style>
@@ -102,8 +114,8 @@
     <div class="cv-banner-si cv-banner-stub" role="status">
       <span class="cv-chip">Console</span>
       <div>
-        Same Clevertree room component as Chat · bus is <strong>private local IRC</strong> (this computer).
-        Fleet Chat is a separate room. One composer — ask in plain language or CLI style.
+        Same Clevertree room as Chat · private <strong>local IRC</strong> (#console).
+        Topics are separate chats on that one channel — pick a topic in the list.
       </div>
     </div>
 
@@ -111,6 +123,7 @@
       <aside class="console-si-panel" id="si-panel" data-role="si" aria-label="SI panel">
         <div id="si-panel-body">Loading Console notes…</div>
       </aside>
+      <nav class="console-topics" id="topic-rail" aria-label="Console topics"></nav>
       <div class="console-main">
         <div
           id="room-root"
@@ -143,12 +156,14 @@
         }
       }
       function bootRoom() {
-        if (window.clevosRoomMount) {
-          window.clevosRoomMount.mount(document.getElementById('room-root'), {
+        if (window.clevosRoomMount && window.clevosRoomMount.mountWithTopics) {
+          window.clevosRoomMount.mountWithTopics({
             context: 'local',
             id: 'console-page',
             title: 'This computer',
             channel: '#console',
+            roomEl: document.getElementById('room-root'),
+            railEl: document.getElementById('topic-rail'),
           })
         } else {
           setTimeout(bootRoom, 50)
