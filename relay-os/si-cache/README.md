@@ -7,7 +7,7 @@ Canonical privacy-redacted catalog for offline SI routine HITs. Tip/`web` copies
 | [`si_routine_seed.json`](si_routine_seed.json) | **24** routines — demo OS + git + Finder + file-history curation |
 | [`fixtures/`](fixtures/) | Regression contracts (Cache A/B, Unorganized, tags, Finder/history) |
 
-**After seed edits:** copy this file to `relay-gateway/src/si_routine_seed.json` before release. GitHub job `si-cache / seed parity` checks tip/`web`/canonical hashes; gateway `scripts/check-si-seed-parity.sh` compares the embed when the sibling `relay-os` tree is present (`RELAY_OS_SI_SEED` overrides the path).
+**After seed edits:** copy this file to `relay-gateway/src/si_routine_seed.json` before release. GitHub job `si-cache / seed parity` (monorepo `relay-os.yml`) checks tip/`web`/canonical hashes; gateway GitHub `si-verify` + `scripts/check-si-seed-parity.sh` compare the embed when the sibling `relay-os` tree is present (`RELAY_OS_SI_SEED` overrides). **CI is GitHub-only** (GitLab runners off for minute limits).
 
 Local match-CI:
 
