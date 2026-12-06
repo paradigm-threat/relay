@@ -87,6 +87,78 @@ jobs:
           test -x scripts/sync-web.sh
           test -f scripts/check_chrome_a11y.py
 
+  si-cache:
+    name: si-cache / seed parity
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay-os
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Seed count + tip/web/canonical hash parity
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path(".")
+          paths = {
+              "canonical": root / "si-cache/si_routine_seed.json",
+              "tip": root / "tips/clevos-home/si-cache/si_routine_seed.json",
+              "web": root / "web/si-cache/si_routine_seed.json",
+          }
+          hashes = {}
+          for label, p in paths.items():
+              if not p.is_file():
+                  raise SystemExit(f"missing {p}")
+              data = p.read_bytes()
+              hashes[label] = hashlib.sha256(data).hexdigest()
+              doc = json.loads(data.decode("utf-8"))
+              routines = doc.get("routines")
+              if not isinstance(routines, list):
+                  raise SystemExit(f"{p}: routines must be a list")
+              n = len(routines)
+              if n != 24:
+                  raise SystemExit(f"{p}: expected 24 routines, got {n}")
+              print(f"ok {label}: count={n} sha256={hashes[label]}")
+
+          if len(set(hashes.values())) != 1:
+              raise SystemExit(
+                  "si_routine_seed.json hash drift: "
+                  + ", ".join(f"{k}={v}" for k, v in hashes.items())
+              )
+          print("seed hash parity ok")
+          PY
+
+      - name: Load si-cache fixture JSON
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          roots = [
+              Path("si-cache/fixtures"),
+              Path("tips/clevos-home/si-cache/fixtures"),
+              Path("web/si-cache/fixtures"),
+          ]
+          seen = 0
+          for root in roots:
+              if not root.is_dir():
+                  continue
+              for p in sorted(root.glob("*.json")):
+                  json.loads(p.read_text(encoding="utf-8"))
+                  print(f"ok {p}")
+                  seen += 1
+          if seen == 0:
+              raise SystemExit("no fixture JSON found under si-cache/fixtures")
+          print(f"loaded {seen} fixture JSON files")
+          PY
+
+      - name: Tag / autotag fixture runner
+        run: node si-cache/fixtures/run-tag-autotag.mjs
+
   native:
     name: native crates
     runs-on: ubuntu-latest

@@ -70,6 +70,7 @@ Workflow: [`.github/workflows/relay-os.yml`](../.github/workflows/relay-os.yml) 
 | Job | Checks |
 |-----|--------|
 | **shell / tip / a11y** | tip JSON, no clevertree.chat iframes, `check_chrome_a11y.py`, `sync-web.sh` parity, `bash -n` scripts |
+| **si-cache / seed parity** | seed count=24, tip/web/canonical hash equality, fixture JSON load, `run-tag-autotag.mjs` |
 | **native crates** | `clevos-notepad` (lib) + `clevos-gitfs` check/test |
 
 Manual: **Actions → relay-os → Run workflow**.
