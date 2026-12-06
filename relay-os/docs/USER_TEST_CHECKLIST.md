@@ -81,3 +81,4 @@ Free memory before you start the other copy (each one uses 6 GiB).
 
 - **clevos.app DNS** — registered at Namecheap with Vercel nameservers but not attached to a Vercel project; add it only after you confirm which team/project ([park notes](CLEVOS_APP_PARK.md)).
 - **Fleet IRC on pub1** — needs `RELAY_IRC_ACCOUNT` / `RELAY_IRC_PASSWORD` (or CertFP) from fleet ops ([FLEET_MESH](FLEET_MESH.md)).
+- **SI Console smoke (appliance / local gateway)** — open Console; confirm topics include **Finder** / **File history** / **Unorganized**; ask “find …” and “show file history rules”; Approve/Cancel a pending job in the SI panel. Architecture: [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · checklist context [`CHAT.md`](CHAT.md).

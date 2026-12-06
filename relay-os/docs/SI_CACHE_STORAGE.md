@@ -1,8 +1,8 @@
 # SI cache storage (tiers, prompt vs plan, toolchain)
 
-**Status:** Architecture plan — aligns with Phase **10** (routine cache) + Phase **16** (curation) + Profile C lean vs Profile A full OS.  
+**Status:** Architecture plan — aligns with Phase **10** (routine cache) + Phase **16** (curation) + **twofold Console** (Cache A topics / Cache B OS plans) + Profile C lean vs Profile A full OS.  
 **Product language:** Always **SI** (system intelligence). Never “AI” in clevos / Relay product UI. External LLM / CDN products may be cited by real names when comparing designs.  
-**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`IPFS.md`](IPFS.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`LEAN_BUDGETS.md`](LEAN_BUDGETS.md) · [`../VISION.md`](../VISION.md) · [`../PHASES.md`](../PHASES.md)
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`CHAT.md`](CHAT.md) · [`IPFS.md`](IPFS.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`LEAN_BUDGETS.md`](LEAN_BUDGETS.md) · [`../VISION.md`](../VISION.md) · [`../PHASES.md`](../PHASES.md)
 
 ---
 
@@ -128,12 +128,22 @@ Keep two lanes hard-split:
 Auto-curation (Phase 16) uses **routine** plans (`os.git.*`) under user rules — it must not write chat dumps into git. Console remains non-blocking ([`CHAT.md`](CHAT.md)); concurrent jobs attach to routine records by job id, not by pasting the whole transcript into the cache entry.
 
 ```
-Console ask ──► si_classify ──► routine lane ──► cache lookup / put (plan)
+Console ask ──► outbox delta ──► Cache A (si_curate_topics / overlay)
                      │
-                     └──► chat lane (session UX only; not distro seed)
+                     ├──► OS ask ──► Cache B (si_classify → lookup / put plan)
+                     ├──► Unorganized (id 6) — track, no Cache B put
+                     └──► chat lane (session UX only; never HIT payload)
 ```
 
+Daily file-history curation uses `os.curation.*` / `os.git.*` plans under user rules — still **routine lane**, never chat dumps.
+
 ---
+
+## Twofold console cache (plans, not logs)
+
+See [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md). Cache A stores topic-assignment plans from sanitized log **deltas**; Cache B stores OS ToolPlans. Chat transcripts never become HIT payloads. Annotation is a local overlay — IRC stays append-only.
+
+Hugging Face **libraries** (Apache-2.0) may ship in apps with attribution; **model cards** govern weights; **Hub inference must not** sit on the SI request path. Prefer commercially clear embedders if ONNX assist is added later on the server only.
 
 ## Preprocessor toolchain (first-pass before big inference)
 
@@ -176,7 +186,7 @@ Clear ownership; no large binary vendoring into git this pass (pointers / packag
 | IPFS for bulky blobs / tool packages | Pointers OK; Kubo optional | **Default on** |
 | Chat transcript in git | **Never** | **Never** |
 | Native `os_*` / `os.git.*` MCP | Via gateway endpoint when available | **Yes** |
-| Auto git curation worker | Settings later; no extra daemons required for C | Phase 16 C3+ |
+| Auto git curation worker | Rules via gateway MCP; Settings UI later; no extra daemons on C | **C2 MCP** daily default; **C3** real FS worker |
 
 Profile **C** must remain the lean front door: seed + classify/lookup against a reachable gateway is enough. Full OS ships the richer offline preprocessor + mesh stack without forcing that cost onto web-only installs.
 
@@ -190,6 +200,8 @@ Profile **C** must remain the lean front door: seed + classify/lookup against a 
 - [x] Git = references; bulky = tip-local / LAN / IPFS  
 - [x] Cache **plans**, not megaprompts  
 - [x] Separate chat chrome from routine records  
+- [x] Twofold: Cache A topics + Cache B plans; never cache chat logs as HITs ([`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md))  
+- [x] Seed **24** includes Finder + file-history curation templates  
 - [x] No large binary vendoring in-repo this pass  
 
 ---
@@ -197,7 +209,8 @@ Profile **C** must remain the lean front door: seed + classify/lookup against a 
 ## Cross-links (implementers)
 
 - Routine template keys + M0–M6: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)  
-- Curation + IPFS pointers: [`SI_OS_CURATION.md`](SI_OS_CURATION.md)  
-- MCP catalog: [`SI_OS_MCP.md`](SI_OS_MCP.md)  
+- Twofold Console (outbox / overlay / jobs): [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md)  
+- Curation + IPFS pointers (daily default): [`SI_OS_CURATION.md`](SI_OS_CURATION.md)  
+- MCP catalog: [`SI_OS_MCP.md`](SI_OS_MCP.md) · gateway [`../../relay-gateway/docs/CLEVOS_OS_MCP.md`](../../relay-gateway/docs/CLEVOS_OS_MCP.md)  
 - Fleet mesh: [`FLEET_MESH.md`](FLEET_MESH.md)  
 - Phase checklist: [`../PHASES.md`](../PHASES.md) Phase **10** / **16**

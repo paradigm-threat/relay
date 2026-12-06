@@ -49,6 +49,17 @@ fi
 if [[ -d /var/lib/clevos ]] && ! grep -q '^RELAY_SI_CACHE_PATH=' "$ENV_FILE" 2>/dev/null; then
   echo 'RELAY_SI_CACHE_PATH=/var/lib/clevos/si-routine-cache.json' >>"$ENV_FILE"
 fi
+# C3 file-history: shell overlay only (safest default)
+OVERLAY_DEFAULT="${CLEVOS_SHELL_OVERLAY:-$HOME/.clevos/shell}"
+if ! grep -q '^CLEVOS_SHELL_OVERLAY=' "$ENV_FILE" 2>/dev/null; then
+  echo "CLEVOS_SHELL_OVERLAY=$OVERLAY_DEFAULT" >>"$ENV_FILE"
+fi
+if ! grep -q '^RELAY_SI_CURATION_REPO=' "$ENV_FILE" 2>/dev/null; then
+  echo "RELAY_SI_CURATION_REPO=$OVERLAY_DEFAULT" >>"$ENV_FILE"
+fi
+if [[ -d /var/lib/clevos ]] && ! grep -q '^RELAY_SI_CONSOLE_STATE_PATH=' "$ENV_FILE" 2>/dev/null; then
+  echo 'RELAY_SI_CONSOLE_STATE_PATH=/var/lib/clevos/si-console-state.json' >>"$ENV_FILE"
+fi
 
 cat <<EOF
 Updated mesh defaults → $ENV_FILE
@@ -61,6 +72,9 @@ Gateway reads:
   RELAY_INFERENCE_CACHE / RELAY_SI_CACHE (fleet arm + LAN SI store)
   RELAY_SI_CACHE_PEERS (optional comma HTTP bases for peer HIT)
   RELAY_SI_SEED_PATH (M5 distro seed; else embed /opt/clevos/si-cache/…)
+  RELAY_SI_CURATION_REPO / CLEVOS_SHELL_OVERLAY (C3 file-history root; default ~/.clevos/shell)
+  RELAY_SI_CONSOLE_STATE_PATH (twofold outbox/overlay/jobs/curation rules)
+  RELAY_SI_CURATION_REAL_GIT (default on; set 0 to stub os_git_* even for overlay)
   RELAY_BIND (appliance: 0.0.0.0:8088 for host-only SI/MCP; else loopback)
 
 Merge SI peers (keeps static; optional mDNS):

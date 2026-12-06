@@ -179,4 +179,4 @@ Track in [`../PHASES.md`](../PHASES.md) Phase **15**.
 
 ## Related SI
 
-MCP already sketches `os_fs_*` ([`SI_OS_MCP.md`](SI_OS_MCP.md)). Long-term: SI “find file” → same index/query router Finder uses (one truth).
+MCP ships `os_fs_find` + related `os_fs_*` ([`SI_OS_MCP.md`](SI_OS_MCP.md)); seed template `os.fs.find` HITs offline. Console **Finder** topic curates “find/search” asks ([`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md)). Long-term: SI “find file” → same index/query router the Finder UI uses (one truth).

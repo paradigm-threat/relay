@@ -12,7 +12,7 @@ Finder is the **real filesystem surface** for clevos — not a bolted-on web toy
 | **Native feel** | Places, path bar, selection, open-with, keyboard — OS-like, not a gallery mock |
 | **Real FS** | Working trees + GitFS + (later) peer / IPFS roots as first-class places |
 | **Search that works** | Local index → history/tombstones → network/IPFS — see [`FINDER_SEARCH.md`](FINDER_SEARCH.md) |
-| **SI-aware** | SI can ask “find X” / open files via MCP (`os_fs_*`); Finder stays the visual surface. SI **curation** of git history + IPFS pointers: [`SI_OS_CURATION.md`](SI_OS_CURATION.md) |
+| **SI-aware** | SI can ask “find X” / open files via MCP (`os_fs_find`, `os_fs_*`); Console topic **Finder** (`finder`, id 7) via twofold Cache A/B ([`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · seed `os.fs.find`). Finder stays the visual surface. SI **file-history curation** (daily commits, IPFS pointers): [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · Console topic **File history** |
 
 ## Hybrid architecture (today)
 
@@ -22,7 +22,7 @@ Finder is the **real filesystem surface** for clevos — not a bolted-on web toy
 | Virtualized rows | `<clevos-finder-list>` CE | [`../web/assets/clevos-finder-list-element.js`](../web/assets/clevos-finder-list-element.js) |
 | MIME / open-with / click mode | `clevos-associations.js` (skeleton) | tip + `web/assets/` |
 | Places (Desktop, GitFS, IPFS pins stub) | Finder page + Settings IPFS | GitFS when mounted; else working tree |
-| Git / IPFS badges | Row props from git status / `.ipfs.json` | Phase 13 contracts |
+| Git / IPFS badges | Row props from git status / `.ipfs.json` (SI curation C4: binaries → IPFS pointers, badge `ipfs`) | Phase 13 + 16 C4 |
 
 ```mermaid
 flowchart TB

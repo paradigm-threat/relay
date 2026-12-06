@@ -1,10 +1,10 @@
 # LAN fleet mesh (IRC-default Relay server)
 
-**Status:** IRC mesh + **M4–M6 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup + curated distro seed + **backends on miss**). mDNS discover stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh); env merge [`../scripts/enable-si-cache-peers.sh`](../scripts/enable-si-cache-peers.sh) (keeps static `RELAY_SI_CACHE_PEERS`); peer smoke [`../scripts/si-cache-peer-smoke.sh`](../scripts/si-cache-peer-smoke.sh). Channel-history stub `GET /api/si-cache/channel-history`. Appliance binds gateway **`0.0.0.0:8088`** so host-only peers can HIT SI/MCP (exposes on every NIC — prefer host-only / trusted LAN + firewall).
+**Status:** IRC mesh + **M4–M6 SI routine store** live (durable disk + `/api/si-cache/*` peer HTTP + LAN lookup + **24**-row distro seed + **backends on miss**) + **twofold console** state on the appliance MCP (`si_curate_topics` / outbox / jobs — local to each node; peers still share Cache B plans via `/api/si-cache`). mDNS discover stub [`../scripts/si-cache-mdns-discover.sh`](../scripts/si-cache-mdns-discover.sh); env merge [`../scripts/enable-si-cache-peers.sh`](../scripts/enable-si-cache-peers.sh); peer smoke [`../scripts/si-cache-peer-smoke.sh`](../scripts/si-cache-peer-smoke.sh). Channel-history stub `GET /api/si-cache/channel-history`. Appliance binds gateway **`0.0.0.0:8088`** so host-only peers can HIT SI/MCP (trusted host-only / lab LAN + firewall).
 **Focus:** **100% SI** — every mesh capability exists to make SI cheaper, closer, and always-on across the LAN.  
-**SI routine cache (architecture):** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) — Fastly-like edge HIT/MISS with **routine template keys + variable slots**; product language is **SI**, not “AI.”  
-**OS MCP (execution):** [`SI_OS_MCP.md`](SI_OS_MCP.md) — onboard agent and user share the same manage-my-OS tools (no private agent wiring).  
-**Public / VPS server roles** (light mesh vs publisher full, Linode live + Rackspace retired): [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · ports [`SERVER_PORTS.md`](SERVER_PORTS.md).
+**SI routine cache:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · twofold Console path [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) — product language **SI**, not “AI.”  
+**OS MCP:** [`SI_OS_MCP.md`](SI_OS_MCP.md) — agent and user share the same tools.  
+**Public / VPS roles:** [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · ports [`SERVER_PORTS.md`](SERVER_PORTS.md).
 
 ## North star
 

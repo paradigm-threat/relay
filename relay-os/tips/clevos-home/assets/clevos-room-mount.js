@@ -157,6 +157,25 @@
     var mountExtra = Object.assign({}, extra.mount || {})
     var mountCtx = mountExtra.context || {}
     delete mountExtra.context
+    var prevOnSend = mountExtra.onSend
+    if (isLocal) {
+      mountExtra.onSend = function (tagged, msg) {
+        try {
+          document.dispatchEvent(
+            new CustomEvent('clevos:console-send', {
+              detail: {
+                text: tagged,
+                body: tagged,
+                nick: msg && msg.nick,
+                msg_ref: (msg && (msg.clientId || msg.id)) || undefined,
+                topicId: topicId,
+              },
+            })
+          )
+        } catch (_) {}
+        if (typeof prevOnSend === 'function') prevOnSend(tagged, msg)
+      }
+    }
     return Object.assign(
       {
         mode: 'embed',

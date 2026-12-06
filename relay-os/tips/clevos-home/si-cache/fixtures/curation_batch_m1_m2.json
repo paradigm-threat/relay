@@ -1,0 +1,13 @@
+{
+  "name": "curation_batch_m1_m2",
+  "description": "M1 creates packages topic; M2 in same delta must share topic_id via overlay",
+  "lines": [
+    { "msg_ref": "m1", "text": "Install Firefox" },
+    { "msg_ref": "m2", "text": "install chromium too" }
+  ],
+  "expect": {
+    "same_topic": true,
+    "family_slug": "packages",
+    "overlay_both": true
+  }
+}

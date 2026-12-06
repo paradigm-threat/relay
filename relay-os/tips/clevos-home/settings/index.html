@@ -139,10 +139,63 @@
         <span class="cv-chip" data-si-chip="mcp">SI MCP: …</span>
         <span class="cv-chip" data-si-chip="cache">SI cache: …</span>
         <span class="cv-chip" data-si-chip="fleet">Fleet arm: …</span>
+        <span class="cv-chip" data-si-chip="hitrate">HIT rate: …</span>
       </div>
       <p class="cv-muted" style="font-size: 0.9em">
         HIT sources when verified: <code>local</code> / <code>lan</code> / <code>distro</code>.
         Override MCP base with <code>localStorage.clevosMcpBase</code>.
+      </p>
+
+      <h3 style="font-size: 1.05rem; margin-top: 20px">History curation</h3>
+      <p class="cv-muted">
+        SI saves the shell overlay (<code>~/.clevos/shell</code>) as reasoned git commits.
+        Default cadence is <strong>daily</strong>. Binaries stay on IPFS (pointers only).
+      </p>
+      <label style="display: block; margin-bottom: 8px">
+        <input type="checkbox" data-curation-enabled /> Enable file-history curation
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        Cadence
+        <select data-curation-cadence style="display: block; margin-top: 6px; min-width: 16rem">
+          <option value="daily">Daily schedule</option>
+          <option value="daily_plus_idle">Daily + idle debounce</option>
+          <option value="idle">Idle debounce only</option>
+          <option value="manual">Manual / Console only</option>
+        </select>
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        Daily hour (local 0–23)
+        <input type="number" data-curation-hour min="0" max="23" value="2" style="display: block; margin-top: 6px; width: 6rem" />
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        Idle debounce (seconds)
+        <input type="number" data-curation-idle min="30" max="3600" value="120" style="display: block; margin-top: 6px; width: 6rem" />
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        Path allow (one glob per line)
+        <textarea data-curation-allow rows="3" style="display: block; margin-top: 6px; width: 100%; max-width: 28rem; font-family: inherit"></textarea>
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        Path deny (one glob per line)
+        <textarea data-curation-deny rows="3" style="display: block; margin-top: 6px; width: 100%; max-width: 28rem; font-family: inherit"></textarea>
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        Quiet hours (optional, e.g. <code>22-6</code>)
+        <input type="text" data-curation-quiet placeholder="off" style="display: block; margin-top: 6px; width: 10rem" />
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        <input type="checkbox" data-curation-reasoned checked /> Reasoned commit messages
+      </label>
+      <label style="display: block; margin-bottom: 8px">
+        <input type="checkbox" data-curation-branches checked /> Topic / branch batching
+      </label>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0">
+        <button type="button" class="cv-btn cv-btn-primary" data-curation-save>Save curation rules</button>
+        <button type="button" class="cv-btn cv-btn-ghost" data-curation-run>Run once now</button>
+        <span class="cv-chip" data-curation-status>Curation: …</span>
+      </div>
+      <p class="cv-muted" style="font-size: 0.9em" data-curation-hint>
+        Requires local gateway MCP. Saves via <code>si_curation_put_rules</code> (confirm).
       </p>
 
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">Receiver mode</h2>
@@ -169,13 +222,6 @@
         Install: <code>./scripts/install-web-launcher.sh</code> · bridge
         <code>http://127.0.0.1:8765</code> · also Super / Alt+F4 / close window.
       </p>
-
-      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">System</h2>
-      <div class="cv-muted">
-        <label style="display: block; margin-bottom: 8px">
-          <input type="checkbox" disabled /> Overlay auto-commit — off by default
-        </label>
-      </div>
 
       <p style="margin-top: 24px">
         <a class="cv-btn cv-btn-primary" href="/">Back to home</a>

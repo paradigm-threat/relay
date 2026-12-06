@@ -89,6 +89,11 @@
         return chip('battery', 'Battery', data.battery || 'Not available on this device', data.sampledAt)
       case 'sysinfo.network':
         return chip('network', 'Network', data.network, data.sampledAt)
+      case 'si.jobs':
+        return (
+          '<div class="cv-si-jobs" data-role="si-jobs-live" id="si-jobs-live">' +
+          '<p class="cv-si-jobs-hint">Loading live tasks…</p></div>'
+        )
       default:
         return ''
     }
@@ -240,6 +245,9 @@
       .then(function (md) {
         tryBattery(function () {
           mountPanel(root, md)
+          if (global.clevosSiConsole && typeof global.clevosSiConsole.startPanelLive === 'function') {
+            global.clevosSiConsole.startPanelLive(root)
+          }
         })
       })
       .catch(function () {
@@ -247,8 +255,11 @@
           '<div class="cv-banner-stub"><p>Could not load Console notes. Using a short welcome.</p></div>'
         mountPanel(
           root,
-          '# Welcome to this computer\n\nI am the SI for this computer.\n\n{{widget:sysinfo.summary}}'
+          '# Welcome to this computer\n\nI am the SI for this computer.\n\n{{widget:sysinfo.summary}}\n\n{{widget:si.jobs}}'
         )
+        if (global.clevosSiConsole && typeof global.clevosSiConsole.startPanelLive === 'function') {
+          global.clevosSiConsole.startPanelLive(root)
+        }
       })
   }
 

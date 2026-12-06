@@ -33,8 +33,10 @@
 
 **UX:** the topic rail looks like **multiple chats**. Switching topics filters the transcript and tags new sends — it does not open a second IRC channel. Room chrome may still offer logAttr “all / untagged / t:N” like online.
 
-**Console default topics:** general, system-health, files, packages, updates, power.  
+**Console default topics:** general, system-health, files, **finder** (id **7** — search/find), **file-history** (id **8** — git + daily curation), packages, updates, power, **unorganized** (id **6** — uncognized / non-OS backlog; track everything, cache OS only).  
 **Fleet default topics:** general, help, mesh, announce.
+
+**Twofold SI path:** new Console lines → sanitized outbox delta → `si_curate_topics` (Cache A) → local annotation overlay → OS `si_job_plan` (Cache B) or unresolved. Compose auto-tags `[[t:N]]` when filtered; SI replies must include the same tag. Topic switch and destructive OS plans need SI panel **Approve** (`confirm: true`). File-history defaults to **daily** reasoned commits ([`SI_OS_CURATION.md`](SI_OS_CURATION.md)). Architecture: [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md).
 
 ## Console model (locked)
 

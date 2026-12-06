@@ -1,0 +1,13 @@
+{
+  "name": "non_os_unorganized",
+  "description": "Uncognized ask → Unorganized topic 6, unresolved job, no Cache B put",
+  "lines": [
+    { "msg_ref": "m9", "text": "What is the meaning of life?" }
+  ],
+  "expect": {
+    "topic_id": 6,
+    "job_status": "unresolved",
+    "job_kind": "general",
+    "cache_b_put": false
+  }
+}

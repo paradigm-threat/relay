@@ -173,7 +173,7 @@ Normative content sync: **`git://HOST:9418/{repo}.git`** — never `git@` for ti
 - Vision profiles: [`../VISION.md`](../VISION.md)
 - Phase 10 mesh: [`../PHASES.md`](../PHASES.md)
 - clevos.app park on pub1: [`CLEVOS_APP_PARK.md`](CLEVOS_APP_PARK.md)
-- SI cache / MCP: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md)
+- SI cache / MCP: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · gateway [`../../relay-gateway/docs/CLEVOS_OS_MCP.md`](../../relay-gateway/docs/CLEVOS_OS_MCP.md)
 - IPFS product: [`IPFS.md`](IPFS.md)
 
 ## Changelog

@@ -3,7 +3,7 @@
 **Status:** living architecture note (2026-12-05)  
 **Budgets:** [`LEAN_BUDGETS.md`](LEAN_BUDGETS.md)  
 **Runtime flags:** [`relay-runtime/docs/PERF_FEATURE_FLAGS.md`](../../relay-runtime/docs/PERF_FEATURE_FLAGS.md)  
-**SI console (non-blocking):** [`CHAT.md`](CHAT.md) · [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)  
+**SI console (non-blocking):** [`CHAT.md`](CHAT.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md)  
 **Vision posture:** [`../VISION.md`](../VISION.md) § Performance posture
 
 This doc covers **Profile C** (web SPA + iframe WM), CleverScript tip hooks, **Profile D** Android WebView shell, appliance **Weston/Firefox kiosk**, and when **virt / containers / microVMs** beat classic full VMs — without treating VMs as the only path to “VM-like” isolation or speed.
@@ -55,7 +55,7 @@ Profile A appliance
 
 | Layer | Today | Gap |
 |-------|-------|-----|
-| **SI console** | Non-blocking job enqueue (`clevos-si-console.js`); classify/lookup without freezing input | Full SI scheduler UI (progress per job, cancel, priority) |
+| **SI console** | Non-blocking job enqueue (`clevos-si-console.js`); twofold outbox → Cache A topics → Cache B plans; panel Approve/Cancel without freezing input | Settings curation UI (C2b); full SI scheduler UI (priority) |
 | **Gateway** | Tokio async + `relay-ssr` worker threads + `ssr_cancel`; peer/mesh `thread::spawn` / `spawn_blocking` | Backends-on-miss must stay off the UI path (agent work elsewhere) |
 | **relay-runtime wasm32** | Single-threaded WASM; `setInterval`; cooperative `@relay/jobs` via `setTimeout` | True worker isolates; Atomics/SAB explicitly **out** until COOP/COEP + threat model |
 | **relay-runtime native** | `Rc`/`RefCell` interpreter; SSR cancel thread-local; `@relay/jobs` FIFO + `drain` | OS-thread CS workers behind `RELAY_PERF_CS_WORKERS` |
@@ -148,7 +148,7 @@ Classic type-2 VMs (VirtualBox appliances) still win for **shareable OVA**, Wind
 | [`LEAN_BUDGETS.md`](LEAN_BUDGETS.md) | Numeric idle/WASM budgets |
 | [`CROSS_PLATFORM_STACK.md`](CROSS_PLATFORM_STACK.md) | Profiles, painters, distribution sizes, Windows vs Ubuntu |
 | [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · [`SERVER_PORTS.md`](SERVER_PORTS.md) | Server light mesh / publisher; port matrix |
-| [`CHAT.md`](CHAT.md) | Non-blocking SI console |
+| [`CHAT.md`](CHAT.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) | Non-blocking SI console (twofold Cache A/B) |
 | [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) | CS vs native split |
 | [`VM_USER_KVM.md`](VM_USER_KVM.md) / [`VIRTUALBOX.md`](VIRTUALBOX.md) | Guest recipes |
 | [`IMAGE.md`](IMAGE.md) | Appliance / Weston kiosk |

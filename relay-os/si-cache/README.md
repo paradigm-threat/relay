@@ -1,28 +1,10 @@
-# SI routine seed (distro)
+# SI routine seed (canonical)
 
-**Milestone:** M5 — curated demo catalog for offline cold-start HITs.
+Canonical privacy-redacted catalog for offline SI routine HITs. Tip/`web` copies and the gateway embed must stay in sync.
 
-| Path | Role |
-|------|------|
-| [`si_routine_seed.json`](si_routine_seed.json) | **Canonical** privacy-redacted **21**-row seed (14 demo + 7 `os.git.*`) |
-| `tips/clevos-home/si-cache/` | Tip / park copy (synced into `web/si-cache/` by `scripts/sync-web.sh`) |
-| Appliance payload | `/opt/clevos/si-cache/si_routine_seed.json` (from `scripts/image/build-payload.sh`) |
+| Artifact | Count / role |
+|----------|----------------|
+| [`si_routine_seed.json`](si_routine_seed.json) | **24** routines — demo OS + git + Finder + file-history curation |
+| [`fixtures/`](fixtures/) | Regression contracts (Cache A/B, Unorganized, tags, Finder/history) |
 
-Gateway load order (`relay-gateway` `inference_cache`):
-
-1. **`RELAY_SI_SEED_PATH`** if set and readable  
-2. Else `$RELAY_INSTALL_ROOT/si-cache/si_routine_seed.json`  
-3. Else `/opt/clevos/si-cache/si_routine_seed.json` (and `…/web/si-cache/…`)  
-4. Else **embedded** `src/si_routine_seed.json` (compile-time fallback)
-
-All seed entries load as `source: distro`, `privacy: distro`. Durable local/LAN puts overlay the same ids; empty persist still HITs the seed offline.
-
-**Privacy:** public distro / tip seed must not contain home paths, emails, or personal filenames. LAN (`privacy: fleet`) may be richer; `si_cache_put` with `privacy: distro` redacts before store/propagate.
-
-Keep gateway embed in sync when editing this file (copy → `relay-gateway/src/si_routine_seed.json`).
-
-## Git routine seed (Phase 16 / C1 — **done**)
-
-Catalog (`os.git.status|add|commit|log|diff|stash|branch`): [`../docs/SI_ROUTINE_CACHE.md`](../docs/SI_ROUTINE_CACHE.md) · policy [`../docs/SI_OS_CURATION.md`](../docs/SI_OS_CURATION.md).
-
-G1–G7 live in `si_routine_seed.json` (and gateway embed). Classify/lookup HITs `source: distro` offline. MCP stubs `os_git_*` in gateway; `si_curation_*` deferred to C2.
+Docs: [`../docs/SI_ROUTINE_CACHE.md`](../docs/SI_ROUTINE_CACHE.md) · [`../docs/SI_TWOFOLD_CACHE.md`](../docs/SI_TWOFOLD_CACHE.md) · [`../docs/SI_OS_CURATION.md`](../docs/SI_OS_CURATION.md) · mirror notes [`../web/si-cache/README.md`](../web/si-cache/README.md).

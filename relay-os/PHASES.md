@@ -1,6 +1,6 @@
 # clevos — Phase Plan (living)
 
-**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A+B landed; C–E planned); Phase **16** SI OS curation **C1** — git routine seed + `os_git_*` stubs; C2–C5 open. User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
+**Status:** Phases 0–7 + 11 + 12 done; Phase **8** Chat + **M2/M3** SI MCP/console + **twofold** Cache A/B; Phase **W** investigation complete; Phase **13** GitFS host + KVM guest green — VB in-guest remount blocked on SSH hang; Phase **10** same-host mesh green, multi-VM/fleet blocked (VB `:2223` + creds); Phase **9** qcow2/OVA green — netinst/`--firmware` bare-metal left; Phase **14** performance & concurrency started (docs + WM/`@relay/jobs`); Phase **15** Finder search/FS **started** (Pass A+B landed; C–E planned); Phase **16** SI OS curation **C1–C5** shell-overlay path (Settings UI + scheduler + IPFS pointer policy + hit-rate stats). User click-test: [`docs/USER_TEST_CHECKLIST.md`](docs/USER_TEST_CHECKLIST.md)  
 **Last updated:** 2026-12-05  
 **How to use:** Check off steps as they land. Update **Status**, **Exit criteria**, and **Last updated** every phase change. Do not skip exit criteria.
 
@@ -108,7 +108,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 | **13** | Git desktop + GitFS + IPFS default | `in progress` — IPFS LAN/mesh announce done; GitFS = native read-only `clevos-gitfs` (host smoke OK); OS-image mount smoke left |
 | **14** | Performance & concurrency | `started` — [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md); WM iframe isolation; `@relay/jobs` cooperative API |
 | **15** | Finder — menus, search, FS/IPFS | `started` — Pass A landed; docs for B–E ([`docs/FINDER_SEARCH.md`](docs/FINDER_SEARCH.md)) |
-| **16** | SI OS curation (git history + offline cache) | `C1` — git seed + `os_git_*` stubs ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md)); C2–C5 open |
+| **16** | SI OS curation (git history + offline cache) | **C1–C5** shell-overlay — seed **24**, Settings History curation, daily/idle scheduler, pointer-only binaries, `si_cache_stats` hit-rate ([`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · smoke [`scripts/si-curation-local-smoke.sh`](scripts/si-curation-local-smoke.sh)); Desktop tree expansion later |
 
 ---
 
@@ -344,6 +344,7 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 - [x] **M4:** SI routine durable store + `/api/si-cache/*` peer HTTP + LAN lookup + IRC `SI_CACHE WARM`/`INVALIDATE` (`RELAY_INFERENCE_CACHE` / `RELAY_SI_CACHE` / `RELAY_SI_CACHE_PEERS`)
 - [x] **M5:** Seed / promote **basic OS routine** catalog into OS distribution repo (privacy-redacted; curated demo first) — [`si-cache/`](si-cache/) + tip/payload; gateway `RELAY_SI_SEED_PATH`
 - [x] **M6:** Built-in backends on miss (local OS planner + optional `RELAY_SI_BACKEND_URL`; auto put; HIT `source: backend`) — no end-user API keys; MCP stubs `os_fs_*` / `os_net_port_owner`
+- [x] **Twofold console cache:** Cache A topic curation (`si_curate_topics` / outbox / overlay) + Cache B OS plans / jobs; Unorganized topic; live SI panel Approve; fixtures — [`docs/SI_TWOFOLD_CACHE.md`](docs/SI_TWOFOLD_CACHE.md)
 - [ ] Extensible mesh service registry (future features plug in without new install modes)
 - [x] Local Ergo IRCd without sudo/secrets: [`scripts/ergo-local.sh`](scripts/ergo-local.sh) (install/start/register/unit) — gateway SASL-joins `#relay`
 - [x] Same-host two-node smoke: second gateway joins with its own account; node A lists B in `/internal/irc/status`
@@ -539,26 +540,30 @@ Lean Linux + **clevos** tip desktop, **100% SI-focused**. CleverScript = orchest
 
 ## Phase 16 — SI OS curation (git history + offline-first cache)
 
-**Goal:** **SI curates the OS** — decides when/how/how often to save into the local filesystem as **git commits** (user rules, frequency, topics). Automate file-saving history (allowlists; text vs binary). Binaries stay on **IPFS** with pointers in git. Seed **git routines** so basic ops and hands-off auto-curation work **offline / local / LAN by default**; external LLM backends become optional once hit-rate targets hold.
+**Goal:** **SI curates the OS** — decides when/how/how often to save into the local filesystem as **git commits** (user rules, frequency, topics). Default **daily** reasoned commits with topic/branch batching (meaningful history, not per-file archives). Binaries stay on **IPFS** with pointers in git. Seed **git + Finder + curation** routines so basic ops and hands-off auto-curation work **offline / local / LAN by default**.
 
-**Contract:** [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · git catalog in [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · MCP [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md) · [`docs/IPFS.md`](docs/IPFS.md) · [`docs/FINDER.md`](docs/FINDER.md)
+**Contract:** [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md) · twofold Console [`docs/SI_TWOFOLD_CACHE.md`](docs/SI_TWOFOLD_CACHE.md) · catalog [`docs/SI_ROUTINE_CACHE.md`](docs/SI_ROUTINE_CACHE.md) · MCP [`docs/SI_OS_MCP.md`](docs/SI_OS_MCP.md) · [`docs/GIT_DESKTOP.md`](docs/GIT_DESKTOP.md) · [`docs/IPFS.md`](docs/IPFS.md) · [`docs/FINDER.md`](docs/FINDER.md) · [`docs/CHAT.md`](docs/CHAT.md)
 
 ### Steps (C0–C5)
 
 - [x] **C0 — Docs:** policy model, commit cadence, allowlists, IPFS blob pointers, offline cache growth; VISION / PHASES / cross-links
-- [x] **C1 — Seed git routines:** distro/seed JSON for `os.git.status|add|commit|log|diff|stash|branch`; MCP `os_git_*` stubs; console HIT offline
-- [ ] **C2 — Curation rules UI:** Settings cadence / allow-deny / text-vs-binary / quiet hours; `si_curation_get_rules` / `put_rules`
-- [ ] **C3 — Auto-commit worker:** non-blocking debounce → classify dirty tree → IPFS for binaries → MCP commit plan
-- [ ] **C4 — IPFS blob policy:** enforce pointer-only commits; Finder badge; worker + pre-commit agree
-- [ ] **C5 — Offline hit-rate:** measure via `si_cache_stats`; drop default backend dependency when targets met (≥95% seed HIT; auto-curation needs no external server)
+- [x] **C1 — Seed git routines:** distro/seed JSON for `os.git.*`; MCP `os_git_*` stubs; console HIT offline
+- [x] **C2 — Curation rules MCP:** `si_curation_get_rules` / `put_rules` / `run_once`; default **`cadence: daily`**; Console topics Finder + File history; seed **24**
+- [x] **C2b — Curation rules UI:** Settings → History curation (cadence / allow-deny / quiet hours / run once) via MCP
+- [x] **C3 — Shell-overlay auto-commit:** `si_curation_run_once` commits dirty `~/.clevos/shell` (allowlist locked); host `os_git_*` for that repo; local smoke [`scripts/si-curation-local-smoke.sh`](scripts/si-curation-local-smoke.sh)
+- [x] **C3b — Schedule daemon:** background daily (+ optional idle) tick (`RELAY_SI_CURATION_SCHEDULER`, default on)
+- [x] **C4 — IPFS blob policy:** worker skips raw binaries (`.ipfs.json` OK); tip pre-commit agrees; Finder `ipfs` badge
+- [x] **C5 — Offline hit-rate:** `si_cache_stats` hit_rate / offline_ready / source breakdown + Settings chip
 
 ### Exit criteria
 
-- [ ] Cold appliance HIT on basic git asks without network (seed only)
-- [ ] User can enable SI auto-curation with persisted rules; console stays non-blocking
-- [ ] No raw binary blobs in curated git history (IPFS pointers only)
-- [ ] Product default path is local/LAN; external LLM backends opt-in / ops-only when metrics green
-- [ ] Profile **D** `HOME=yes` remains **no**
+- [x] Cold appliance HIT on basic git asks without network (seed only) — C1
+- [x] User can enable SI auto-curation with persisted rules in Settings; console stays non-blocking
+- [x] Real daily/idle worker commits allowlisted dirty shell-overlay trees with reasoned messages
+- [x] No raw binary blobs in curated shell-overlay history (IPFS pointers only)
+- [x] Hit-rate / offline-ready exposed; backends remain available but metrics flag local/LAN readiness
+- [x] Profile **D** `HOME=yes` remains **no**
+- [ ] Desktop / home-tree curation expansion (beyond shell overlay) — deferred
 
 ---
 
@@ -625,4 +630,8 @@ Default stack above stands unless you override:
 | 2026-12-05 | Phase **16** SI OS curation docs (C0) — [`docs/SI_OS_CURATION.md`](docs/SI_OS_CURATION.md); git routine seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP; VISION + Git/IPFS/Finder cross-links; C1–C5 planned |
 | 2026-12-05 | Phase **16 C1** — seed `os.git.*` (G1–G7) in `si-cache/` + gateway embed; MCP `os_git_*` stubs (confirm-gated mutators); offline HIT `source: distro`; HOME still **no** |
 | 2026-12-05 | SI cache storage docs — token asymmetry validated; git=references / plans-not-prompts; routine vs chat; OSS preprocessor vs native `os_*` MCP; [`docs/SI_CACHE_STORAGE.md`](docs/SI_CACHE_STORAGE.md); HOME still **no** |
+| 2026-12-06 | Twofold SI cache — Cache A curation + Cache B OS plans; outbox/overlay/jobs MCP; Unorganized topic; live panel Approve; HF licensing lock; fixtures — [`docs/SI_TWOFOLD_CACHE.md`](docs/SI_TWOFOLD_CACHE.md); HOME still **no** |
+| 2026-12-06 | Finder + File history console topics; seed 24 (`os.fs.find`, `os.curation.*`); C2 `si_curation_*` MCP with **daily** default; HOME still **no** |
+| 2026-12-06 | **C3 shell-overlay:** `si_curation_run_once` commits `~/.clevos/shell`; path_allow locked; local smoke `scripts/si-curation-local-smoke.sh` PASS; `enable-fleet-mesh.sh` wires `CLEVOS_SHELL_OVERLAY` / `RELAY_SI_CURATION_REPO` |
+| 2026-12-06 | **C2b–C5:** Settings History curation UI; scheduler daemon; pointer-only binary skip; `si_cache_stats` hit_rate/offline_ready + curation counters |
 | 2026-12-06 | Phase **U1** Ubuntu Profile C — fullscreen launcher + host bridge Device apps (Cursor/Chrome) + Exit to Ubuntu; optional GDM ClevOS (GNOME); [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) |

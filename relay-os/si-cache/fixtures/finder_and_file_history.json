@@ -1,0 +1,28 @@
+{
+  "name": "finder_and_file_history",
+  "description": "Classify/curate Finder search vs file-history curation into topics 7 and 8",
+  "cases": [
+    {
+      "ask": "Find files named budget",
+      "expect_template_id": "os.fs.find",
+      "expect_topic_id": 7,
+      "expect_topic_slug": "finder"
+    },
+    {
+      "ask": "Run curation for file history",
+      "expect_template_id": "os.curation.run",
+      "expect_topic_id": 8,
+      "expect_topic_slug": "file-history"
+    },
+    {
+      "ask": "Show file history rules",
+      "expect_template_id": "os.curation.status",
+      "expect_topic_id": 8
+    }
+  ],
+  "curation_defaults": {
+    "cadence": "daily",
+    "reasoned_messages": true,
+    "use_branches_for_topics": true
+  }
+}

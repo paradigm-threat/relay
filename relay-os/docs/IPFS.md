@@ -42,7 +42,7 @@ Convention: `assets/<name>.ipfs.json` (or `<path>.ipfs.json` beside logical path
 
 Helper: [`scripts/ipfs-add-asset.sh`](../scripts/ipfs-add-asset.sh) → writes pointer → stage pointer only.
 
-**SI curation:** when SI auto-saves binaries into a curated git tree, it **must** follow this pointer path — git history stores CID metadata, not blobs. Policy + worker plan: [`SI_OS_CURATION.md`](SI_OS_CURATION.md) (C4).
+**SI curation:** when SI auto-saves binaries into a curated git tree (default **daily** file-history), it **must** follow this pointer path — git history stores CID metadata, not blobs. Policy + worker plan: [`SI_OS_CURATION.md`](SI_OS_CURATION.md) (C4). Console topic **File history** · twofold path [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md).
 
 ## Install
 

@@ -142,12 +142,186 @@
             setChip(root, 'fleet', fleet ? label + ' · fleet on' : label + ' · local-only', !!m.available || fleet)
           })
           .catch(function () {})
+        // HIT-rate / offline-ready from si_cache_stats
+        mcpCall('si_cache_stats', {})
+          .then(function (stats) {
+            if (!stats) return
+            var rate =
+              stats.hit_rate != null
+                ? Math.round(Number(stats.hit_rate) * 1000) / 10 + '%'
+                : 'n/a'
+            var offline = stats.offline_ready === true
+            setChip(
+              root,
+              'hitrate',
+              offline ? 'HIT rate: ' + rate + ' · offline-ready' : 'HIT rate: ' + rate,
+              offline || Number(stats.hit_rate) >= 0.95
+            )
+          })
+          .catch(function () {})
       })
       .catch(function () {
         setChip(root, 'mcp', 'SI MCP: unreachable', false)
         setChip(root, 'cache', 'SI cache: unknown', false)
         setChip(root, 'fleet', 'Fleet arm: unknown', false)
+        setChip(root, 'hitrate', 'HIT rate: …', false)
       })
+  }
+
+  function mcpCall(name, argumentsObj) {
+    var base = mcpBase()
+    return fetch(base + '/api/mcp/clevos-os', {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: name, arguments: argumentsObj || {} },
+      }),
+    }).then(function (r) {
+      return r.json().then(function (body) {
+        var text = body && body.result && body.result.content && body.result.content[0]
+          ? body.result.content[0].text
+          : null
+        if (!text) return null
+        try {
+          return JSON.parse(text)
+        } catch (e) {
+          return { raw: text }
+        }
+      })
+    })
+  }
+
+  function linesToList(text) {
+    return String(text || '')
+      .split(/\r?\n/)
+      .map(function (s) {
+        return s.trim()
+      })
+      .filter(Boolean)
+  }
+
+  function listToLines(arr) {
+    return (arr || []).join('\n')
+  }
+
+  function setCurationStatus(root, text, ok) {
+    var el = root.querySelector('[data-curation-status]')
+    if (!el) return
+    el.textContent = text
+    el.classList.toggle('si-chip-hit', !!ok)
+    el.classList.toggle('si-chip-miss', ok === false)
+  }
+
+  function bindCuration(root) {
+    root = root || document
+    if (!root.querySelector('[data-curation-save]')) return
+    var enabled = root.querySelector('[data-curation-enabled]')
+    var cadence = root.querySelector('[data-curation-cadence]')
+    var hour = root.querySelector('[data-curation-hour]')
+    var idle = root.querySelector('[data-curation-idle]')
+    var allow = root.querySelector('[data-curation-allow]')
+    var deny = root.querySelector('[data-curation-deny]')
+    var quiet = root.querySelector('[data-curation-quiet]')
+    var reasoned = root.querySelector('[data-curation-reasoned]')
+    var branches = root.querySelector('[data-curation-branches]')
+    var saveBtn = root.querySelector('[data-curation-save]')
+    var runBtn = root.querySelector('[data-curation-run]')
+
+    function applyRules(rules) {
+      if (!rules) return
+      if (enabled) enabled.checked = rules.enabled !== false
+      if (cadence) cadence.value = rules.cadence || 'daily'
+      if (hour) hour.value = rules.daily_hour_local != null ? rules.daily_hour_local : 2
+      if (idle) idle.value = rules.idle_debounce_sec != null ? rules.idle_debounce_sec : 120
+      if (allow) allow.value = listToLines(rules.path_allow)
+      if (deny) deny.value = listToLines(rules.path_deny)
+      if (quiet) quiet.value = rules.quiet_hours || ''
+      if (reasoned) reasoned.checked = rules.reasoned_messages !== false
+      if (branches) branches.checked = rules.use_branches_for_topics !== false
+    }
+
+    function collectRules() {
+      var q = quiet && quiet.value ? String(quiet.value).trim() : ''
+      return {
+        enabled: enabled ? enabled.checked : true,
+        cadence: cadence ? cadence.value : 'daily',
+        daily_hour_local: hour ? Number(hour.value) || 2 : 2,
+        idle_debounce_sec: idle ? Number(idle.value) || 120 : 120,
+        path_allow: allow ? linesToList(allow.value) : ['~/.clevos/shell/**'],
+        path_deny: deny ? linesToList(deny.value) : [],
+        quiet_hours: q || null,
+        reasoned_messages: reasoned ? reasoned.checked : true,
+        use_branches_for_topics: branches ? branches.checked : true,
+        topic_batch: true,
+      }
+    }
+
+    setCurationStatus(root, 'Curation: loading…', null)
+    mcpCall('si_curation_get_rules', {})
+      .then(function (res) {
+        if (!res || !res.rules) {
+          setCurationStatus(root, 'Curation: MCP offline', false)
+          return
+        }
+        applyRules(res.rules)
+        var last = res.last_run_at ? ' · last run ' + res.last_run_at : ''
+        setCurationStatus(
+          root,
+          (res.rules.enabled === false ? 'Curation: off' : 'Curation: ' + (res.rules.cadence || 'daily')) +
+            last,
+          res.rules.enabled !== false
+        )
+      })
+      .catch(function () {
+        setCurationStatus(root, 'Curation: MCP offline', false)
+      })
+
+    if (saveBtn) {
+      saveBtn.addEventListener('click', function () {
+        setCurationStatus(root, 'Curation: saving…', null)
+        mcpCall('si_curation_put_rules', { rules: collectRules(), confirm: true })
+          .then(function (res) {
+            if (!res || res.ok !== true) {
+              setCurationStatus(root, 'Curation: save failed', false)
+              return
+            }
+            applyRules(res.rules)
+            setCurationStatus(root, 'Curation: saved (' + (res.rules.cadence || 'daily') + ')', true)
+          })
+          .catch(function () {
+            setCurationStatus(root, 'Curation: save failed', false)
+          })
+      })
+    }
+
+    if (runBtn) {
+      runBtn.addEventListener('click', function () {
+        setCurationStatus(root, 'Curation: running…', null)
+        mcpCall('si_curation_run_once', {
+          message: 'curation: settings run once',
+          confirm: true,
+        })
+          .then(function (res) {
+            if (!res || res.ok !== true) {
+              setCurationStatus(root, 'Curation: ' + (res && res.error ? res.error : 'run failed'), false)
+              return
+            }
+            var label = res.committed
+              ? 'Curation: committed ' + (res.sha || '')
+              : res.skipped
+                ? 'Curation: skipped (' + (res.reason || 'clean') + ')'
+                : 'Curation: ran'
+            setCurationStatus(root, label, true)
+          })
+          .catch(function () {
+            setCurationStatus(root, 'Curation: run failed', false)
+          })
+      })
+    }
   }
 
   function bindFinderPrefs(root) {
@@ -269,15 +443,18 @@
     setIpfsPrefs: setIpfsPrefs,
     bindForm: bindForm,
     bindSiFleet: bindSiFleet,
+    bindCuration: bindCuration,
     bindFinderPrefs: bindFinderPrefs,
     bindKeyboardPrefs: bindKeyboardPrefs,
     mcpBase: mcpBase,
+    mcpCall: mcpCall,
   }
 
   if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', function () {
       bindForm(document)
       bindSiFleet(document)
+      bindCuration(document)
       bindFinderPrefs(document)
       bindKeyboardPrefs(document)
       if (global.clevosWallpaper && global.clevosWallpaper.bindForm) {

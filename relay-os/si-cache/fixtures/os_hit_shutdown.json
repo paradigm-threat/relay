@@ -1,0 +1,11 @@
+{
+  "name": "os_hit_shutdown",
+  "description": "Shut down → Cache B HIT os.sys.shutdown; approve requires confirm:true",
+  "ask": "Shut down",
+  "expect": {
+    "template_id": "os.sys.shutdown",
+    "lookup_status": "HIT",
+    "approve_without_confirm": { "confirm_required": true, "executed": false },
+    "approve_with_confirm": { "executed": true }
+  }
+}

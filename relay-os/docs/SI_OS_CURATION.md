@@ -1,9 +1,9 @@
 # SI OS curation (git history + offline-first cache)
 
-**Status:** **C1 landed** — git routine seed + `os_git_*` MCP stubs (offline HIT); C2–C5 open.  
+**Status:** **C0–C5 shell-overlay path landed** — MCP + Settings History curation UI + real overlay commits + daily/idle scheduler + pointer-only binary policy + `si_cache_stats` hit-rate / offline-ready. Desktop tree expansion still deferred.  
 **Product language:** Always **SI** (system intelligence), never “AI” in clevos / Relay product copy. External **LLM backends** may be cited as optional fallbacks only.  
-**Scope:** Among other jobs, **SI curates the OS** — especially **when / how / how often** to save into the local filesystem as **git commits**, driven by **user rules**, frequency, topics, and allowlists.  
-**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · Phase **16** in [`../PHASES.md`](../PHASES.md) · gateway `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Scope:** Among other jobs, **SI curates the OS** — especially **when / how / how often** to save into the local filesystem as **git commits**, driven by **user rules**, frequency, topics, and allowlists. Goal: **meaningful topic/branch history** with reasoned commit messages — not a per-file archive.  
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`CHAT.md`](CHAT.md) · [`GIT_DESKTOP.md`](GIT_DESKTOP.md) · [`IPFS.md`](IPFS.md) · [`FINDER.md`](FINDER.md) · Phase **16** in [`../PHASES.md`](../PHASES.md) · gateway `relay-gateway/docs/CLEVOS_OS_MCP.md` · runtime `si_console_state.rs`
 
 ---
 
@@ -38,17 +38,20 @@ User rules + topics + cadence
 
 ## Policy model (**proposed**)
 
-User-editable rules live under Settings → **SI & Fleet** / **History curation** (UI in Phase 16 C1). Defaults below until product overrides.
+User-editable rules live under Settings → **SI & Fleet** / **History curation** (Settings UI = **C2b**, still open). Defaults below are already served by MCP `si_curation_*` until the UI lands.
 
 ### Commit cadence
 
 | Mode | Behavior | Default |
 |------|----------|---------|
-| **Idle debounce** | After N seconds with no FS churn in watched trees | **On** — 120s debounce (**proposed**) |
+| **Daily schedule** | Catch-up commit once per day (default product cadence) | **On** — local hour **02:00** (**locked** for Console file-history) |
+| **Idle debounce** | After N seconds with no FS churn in watched trees | **Optional** — 120s when `daily_plus_idle` or `idle` |
 | **Topic batch** | Group dirty paths by topic / path prefix into one commit | **On** |
 | **Manual only** | SI never auto-commits; user / console asks | Off (user can switch) |
-| **Interval floor** | Never more often than every T minutes even if busy | **On** — 5 min floor (**proposed**) |
+| **Interval floor** | Never more often than every T minutes even if busy | **On** — 5 min floor when idle mode is on |
 | **Quiet hours** | Suppress auto-commit in a wall-clock window | Off |
+
+**Default cadence:** `daily` (meaningful reasoned commit messages + topic/branch batching). MCP: `si_curation_get_rules` / `si_curation_put_rules` / `si_curation_run_once`. Console topics: **Finder** (`finder`) and **File history** (`file-history`).
 
 SI chooses **message style** from rules (short summary vs topic + file list). Destructive history rewrites (`reset --hard`, force push) are **never** auto; always confirm via MCP.
 
@@ -56,7 +59,7 @@ SI chooses **message style** from rules (short summary vs topic + file list). De
 
 | Rule | Meaning |
 |------|---------|
-| **Path allow** | Only these globs may be staged by auto-curation (e.g. `~/Desktop/**`, `~/.clevos/shell/**`) |
+| **Path allow** | Only these globs may be staged by auto-curation — **default locked to `~/.clevos/shell/**`** (expand later via Settings / `put_rules`) |
 | **Path deny** | Never stage (secrets, `target/`, `node_modules/`, `.env*`, credentials) — merge with [`templates/repo-rules/`](../templates/repo-rules/) |
 | **Topic tags** | Optional labels that gate cadence (“docs”, “tips”, “media”) |
 | **Max blob size (git)** | Above threshold → must use IPFS pointer path, not git blob |
@@ -132,14 +135,14 @@ Confirm policy: commit of allowlisted text = mild (Settings “trusted curation�
 |-------|-------------|-----------|
 | **C0 — Docs** | This doc + VISION/PHASES/cross-links + git seed catalog in SI_ROUTINE_CACHE / SI_OS_MCP | Docs merged |
 | **C1 — Seed git routines** | Distro/seed JSON entries for `os.git.status|add|commit|log|diff|stash|branch`; MCP stubs; console HIT offline | Cold start HIT without network — **done** |
-| **C2 — Curation rules UI** | Settings: cadence, allow/deny globs, text vs binary, quiet hours; `si_curation_*` MCP | Rules persist; MCP get/put round-trip |
-| **C3 — Auto-commit worker** | Non-blocking worker: debounce → classify dirty tree → IPFS for binaries → MCP commit plan | Hands-off curation works with Settings on; console stays responsive |
-| **C4 — IPFS blob policy** | Enforce pointer-only commits; Finder badge; deny raw binary stage in worker | Hook + worker agree; no binary blobs in curated history |
-| **C5 — Offline hit-rate** | Stats dashboard / `si_cache_stats` fields; drop default backend dependency when targets met | Measured HIT ≥ target; default path local/LAN |
+| **C2 — Curation rules** | `si_curation_*` MCP + Console **File history** + Settings **History curation** UI | **Done** (daily default; Settings persists via `put_rules`) |
+| **C3 — Auto-commit worker** | Real overlay commits + host `os_git_*`; C3b scheduler (daily / idle) | **Done** for `~/.clevos/shell`; Desktop expansion later |
+| **C4 — IPFS blob policy** | Worker skips raw binaries (`.ipfs.json` OK); tip pre-commit agrees; Finder `ipfs` badge | **Done** for shell-overlay curation |
+| **C5 — Offline hit-rate** | `si_cache_stats`: `hit_rate`, `distro_hits` / `local_hits` / `lan_hits` / `backend_hits`, `offline_ready`, curation counters | **Done** (target 0.95; Settings HIT-rate chip) |
 
-**Non-goals this pass:** full implementation, force-push automation, rewriting Phase 13 GitFS, flipping Profile D `HOME=yes`.
+**Non-goals this pass:** force-push automation, rewriting Phase 13 GitFS, flipping Profile D `HOME=yes`.
 
-**C1 note:** `os.git.*` seed entries ship in [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) (21 total); gateway embed + classify/lookup HIT `source: distro` offline. `si_curation_*` deferred to C2.
+**Seed note:** [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) is **24** routines (14 demo + 7 `os.git.*` + `os.fs.find` + `os.curation.status|run`). Gateway embed + tip/`web/si-cache` stay in sync. Console topics **Finder** (id 7) and **File history** (id 8) are first-class; twofold ask→topic→plan path: [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md).
 
 ---
 

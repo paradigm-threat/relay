@@ -1,9 +1,9 @@
 # SI OS MCP (manage-my-OS tool surface)
 
-**Status:** **M6 runtime** in `relay-gateway` — durable SI store + LAN peer HTTP + curated distro seed + **built-in backends on miss** (local OS planner; optional hosted URL); MCP remains sole agent/user contract; destructive tools execute only with `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
+**Status:** **M6** + **twofold console** + Phase **16 C1/C2-MCP** in `relay-gateway` — durable SI store + LAN + **24**-row distro seed + backends on miss + outbox/overlay/jobs + **daily** file-history curation tools; MCP remains sole agent/user contract; destructive tools need `confirm: true` (simulated by default; host via `RELAY_OS_MCP_REAL_EXEC=1`).  
 **Product language:** **SI** (system intelligence), never “AI” in clevos / Relay product copy.  
-**Scope:** Help the user **manage this OS** — not a general chatbot.  
-**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway MCP (sibling) `relay-gateway/docs/RELAY_MCP.md` · runtime `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Scope now:** Manage-this-OS routines + track every Console ask (non-OS → Unorganized). Console will eventually cover more; **cache OS action plans only** this phase.  
+**Related:** [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -20,7 +20,7 @@ Cache HIT/MISS returns a **plan** that names these MCP tools. Execution always g
 
 ### Console ↔ MCP
 
-The **console** (Chat / SI surface — [`CHAT.md`](CHAT.md)) accepts **both** command-line style input and plain spoken natural language; **SI** classifies (`si_classify`) and routes to cache / backends / these tools. The console is **non-blocking**: users may enqueue more asks while prior MCP calls or jobs still run — concurrent jobs, not a single-threaded wait-for-reply REPL. Product language: **SI**, never “AI.”
+The **console** (Chat / SI surface — [`CHAT.md`](CHAT.md)) accepts **both** command-line style input and plain spoken natural language. Flow: sanitize outbox delta → **`si_curate_topics` (Cache A)** → annotation overlay → **`si_classify` / `si_job_plan` (Cache B)** → MCP tools. The console is **non-blocking**; SI panel Approve/Cancel binds `confirm: true` (not chat “yes”). Product language: **SI**, never “AI.” Details: [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md).
 
 ---
 
@@ -65,8 +65,21 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | `si_cache_put` | `template_id`, `slots_schema`, `plan`, `privacy: "local"\|"fleet"\|"distro"` | `{ stored: true, key }` | Writes local (and later LAN/distro) cache | Yes if `privacy != "local"` |
 | `si_cache_stats` | — | counts, last HIT/MISS, armed flag | None | No |
 | `si_mesh_history` | `ask?: string`, `limit?: number` | Recent fleet IRC mesh events (`source: mesh`); prefer before remote Chat backends | None | No |
+| `si_outbox_append` | `lines: {msg_ref,text,nick?,ts?}[]` | Queue IRC lines for sanitized delta ship | Writes outbox | No |
+| `si_outbox_delta` | — | Sanitized delta since last ack | None | No |
+| `si_outbox_ack` | `through_msg_ref` | Advance outbox cursor | Writes cursor | No |
+| `si_curate_topics` | `lines?`, `use_cache?` | **Cache A** batch assignment `msg_ref→topic_id` (HIT/MISS); applies overlay | Overlay + jobs | No |
+| `si_overlay_get` | `msg_ref?` | Annotation overlay (no PRIVMSG rewrite) | None | No |
+| `si_jobs_list` | `topic_id?` | Jobs + topic statuses for live panel | None | No |
+| `si_job_plan` | `job_id`, `ask` | **Cache B** OS plan or decline non-OS → unresolved | Job update | No |
+| `si_job_approve` | `job_id`, `confirm: true` | UI Approve (not chat “yes”) | Job → done | **Yes** |
+| `si_job_cancel` | `job_id` | Cancel job | Job cancelled | No |
+| `si_topic_reassign` | propose fields **or** `confirm: true` | Topic switch plan; apply only with confirm | Overlay on authorize | **Yes** to apply |
+| `si_panel_snapshot` | — | Topics, pending jobs, outbox/overlay stats | None | No |
 
 **ToolPlan (**proposed**):** ordered steps `{ tool, args, confirm_required }[]` plus a short human `summary` with `{{slot}}` placeholders already filled for display.
+
+**Twofold cache:** [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) — Cache A = topic curation plans; Cache B = OS ToolPlans. Never cache chat logs as HITs. Unorganized topic id **6**.
 
 ### System power & session
 
@@ -95,10 +108,11 @@ On HIT, the cache returns a **templatized plan**; it does **not** auto-execute d
 | `os_wifi_connect` | `ssid: string`, `confirm: true` | `{ connected\|stubbed }` | Connect attempt | **Yes** |
 | `os_net_port_owner` | `port: string\|number` | `{ stub, port, owner? }` | None (stub) | No |
 
-### Filesystem (M6 stubs — backends may synthesize plans)
+### Filesystem (M6 stubs + Finder)
 
 | Tool | Args | Returns | Side-effects | Confirm |
 |------|------|---------|--------------|---------|
+| `os_fs_find` | `query: string` | stub matches (Finder topic) | None | No |
 | `os_fs_delete` | `path: string`, `confirm: true` | `{ deleted }` | Deletes path | **Yes** |
 | `os_fs_move` | `src`, `dst`, `confirm: true` | `{ moved }` | Moves/renames | **Yes** |
 
@@ -118,7 +132,15 @@ Cached templates for basic git ops + SI auto-curation. Default path is **offline
 | `os_git_branch_create` | `name: string`, `confirm?: true` | `{ created }` | Creates branch | Mild |
 | `os_git_branch_checkout` | `name: string`, `confirm?: true` | `{ checked_out }` | Switches branch | Mild |
 
-**Curation policy tools (C2):** `si_curation_get_rules`, `si_curation_put_rules`, `si_curation_run_once` — deferred; see [`SI_OS_CURATION.md`](SI_OS_CURATION.md). Binary content uses IPFS pointers, not git blobs ([`IPFS.md`](IPFS.md)).
+### File-history curation (Phase 16 / C2 MCP + C3 shell-overlay — **landed**; Settings UI + schedule daemon open)
+
+| Tool | Args | Returns | Side-effects | Confirm |
+|------|------|---------|--------------|---------|
+| `si_curation_get_rules` | — | Rules (default **`cadence: daily`**, reasoned messages, path allow/deny) | None | No |
+| `si_curation_put_rules` | `rules`, `confirm: true` | Persisted rules | Writes console state | **Yes** |
+| `si_curation_run_once` | `message?`, `confirm: true` | Simulated daily batch cycle + panel job | Job/overlay update | **Yes** |
+
+Policy: [`SI_OS_CURATION.md`](SI_OS_CURATION.md). Binary content uses IPFS pointers, not git blobs ([`IPFS.md`](IPFS.md)). Real git still via `os_git_*` (+ `RELAY_OS_MCP_REAL_EXEC` when host exec is enabled).
 
 ### Fleet / receiver
 

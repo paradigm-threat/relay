@@ -1,10 +1,10 @@
 # SI routine cache (edge pattern)
 
-**Status:** **M0–M6** + Phase **16 C1** — seed/MCP + confirm execute (M2) + local console prefer-cache (M3) + durable store / peer HTTP / LAN lookup + IRC warm (M4) + curated distro seed (M5; **21** routines incl. `os.git.*`) + **built-in backends on miss** (M6; no end-user API keys).  
+**Status:** **M0–M6** + Phase **16 C1** + **twofold console cache** (Cache A topic curation + Cache B OS routines; outbox / overlay / jobs).  
 **Product language:** Always **SI** (system intelligence). Do not say “AI” in clevos / Relay product UI or user-facing docs. External products (e.g. Fastly **AI** Accelerator) may be cited by their real names when comparing designs.  
-**Scope v0:** “Help me **manage my OS**” — common OS routines + MCP tool plans. Not a full chatbot.
+**Scope now:** Track **every** Console ask; **build and cache OS action plans only**. Non-OS → **Unorganized** / unresolved locally. Console will eventually cover everything.
 
-**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) (tiers, token asymmetry, toolchain) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway `src/inference_cache.rs` · `relay-gateway/docs/CLEVOS_OS_MCP.md`
+**Related:** [`../VISION.md`](../VISION.md) · [`FLEET_MESH.md`](FLEET_MESH.md) · [`CHAT.md`](CHAT.md) · [`SI_OS_MCP.md`](SI_OS_MCP.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · [`SI_CACHE_STORAGE.md`](SI_CACHE_STORAGE.md) · [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) · Phase **10** / **16** in [`../PHASES.md`](../PHASES.md) · gateway `src/inference_cache.rs` · `src/si_console_state.rs` · `relay-gateway/docs/CLEVOS_OS_MCP.md`
 
 ---
 
@@ -136,9 +136,17 @@ Basic **git** ops and SI auto-curation must resolve from **local / LAN / distro 
 | G6 | “Stash my changes” / “Pop stash” | `os.git.stash` | `action` (`push`\|`pop`\|`list`) | `os_git_stash` | Mild for push/pop |
 | G7 | “List branches” / “Switch to main” / “New branch topic” | `os.git.branch` | `action`, `name?` | `os_git_branch_list` / create / checkout | Mild for create/checkout |
 
-**Auto-curate (no user ask):** idle debounce / topic batch uses the same `os.git.*` plans under user rules ([`SI_OS_CURATION.md`](SI_OS_CURATION.md)) — HIT path stays offline once seed + local puts are warm. Binaries never enter the commit blob; SI stages IPFS pointers only ([`IPFS.md`](IPFS.md)).
+**Auto-curate (no user ask):** **daily** schedule (default) + optional idle debounce; topic batch uses the same `os.git.*` / `os.curation.*` plans under user rules ([`SI_OS_CURATION.md`](SI_OS_CURATION.md)). HIT path stays offline once seed + local puts are warm. Binaries never enter the commit blob; SI stages IPFS pointers only ([`IPFS.md`](IPFS.md)).
 
-**Seed file:** [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) includes G1–G7 (`os.git.*`) — **21** routines total (14 demo + 7 git). Gateway embed + tip/`web/si-cache` stay in sync.
+### Finder + file-history seed (Console topics — **seeded**)
+
+| # | Example asks | `template_id` | Slots | MCP tools | Confirm | Console topic |
+|---|--------------|---------------|-------|-----------|---------|---------------|
+| F1 | “Find files named budget” / “Search for notes” | `os.fs.find` | `query` | `os_fs_find` | No | **Finder** (`finder`, id 7) |
+| C1 | “Show file history rules” / “Commit schedule” | `os.curation.status` | — | `si_curation_get_rules` | No | **File history** (`file-history`, id 8) |
+| C2 | “Run curation” / “Save file history” / “Daily commit now” | `os.curation.run` | `message?` | `os_git_status` → `si_curation_run_once` | Yes | **File history** |
+
+**Seed file:** [`../si-cache/si_routine_seed.json`](../si-cache/si_routine_seed.json) — **24** routines total (14 demo + 7 git + Finder + 2 curation). Gateway embed + tip/`web/si-cache` stay in sync. Twofold Console flow (outbox → Cache A topics → Cache B plans): [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md). Unorganized topic id **6** tracks non-OS asks without Cache B puts.
 
 ---
 
@@ -153,7 +161,8 @@ Basic **git** ops and SI auto-curation must resolve from **local / LAN / distro 
 | **M4 — LAN + backends** | Gateway durable store + `/api/si-cache/*` peer HTTP; lookup `local→lan→distro`; fleet put propagates; IRC `SI_CACHE WARM`/`INVALIDATE` | Peer B HITs after A’s put — **done** (backends on miss still deferred) |
 | **M5 — Distro seed promotion** | Curated demo catalog in OS distribution repo (privacy-redacted) | Fresh install cold-starts with demo HITs offline — **done** (`si-cache/si_routine_seed.json` + tip/payload; gateway `RELAY_SI_SEED_PATH`) |
 | **M6 — Backends on miss** | Built-in local OS planner (+ optional `RELAY_SI_BACKEND_URL`); auto `si_cache_put` (privacy=local); HIT `source: backend` | Miss on extended OS template → HIT + next ask local HIT — **done** |
-| **C0–C5 — SI OS curation** | Git routine seed + curation rules + auto-commit worker + IPFS blob policy + offline hit-rate | See [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · Phase **16** — **C0+C1 done**; C2–C5 open |
+| **C0–C5 — SI OS curation** | Git routine seed + curation rules + auto-commit worker + IPFS blob policy + offline hit-rate | See [`SI_OS_CURATION.md`](SI_OS_CURATION.md) · Phase **16** — **C0+C1 done**; **C2 MCP** (`si_curation_*`, daily default) landed — Settings UI + C3 real FS worker still open |
+| **Twofold console** | Cache A topic curation + overlay/outbox/jobs; Cache B OS plans; live SI panel Approve | [`SI_TWOFOLD_CACHE.md`](SI_TWOFOLD_CACHE.md) — **landed** (unit fixtures green) |
 
 **v0 efficiency rule:** ship **M1–M2** before backends or mesh cache. Seed file + MCP is enough to demo “manage my OS.”  
 **Curation rule:** ship **git seed (C1)** before relying on external LLM backends for day-to-day history — offline / local / LAN is the default path.
