@@ -57,6 +57,17 @@ gtk-launch clevos-web-fullscreen
 | [`web/`](web/) | Static deploy root (home + notepad) |
 | [`web/assets/ux-kit/`](web/assets/ux-kit/) | Drop zone for UX kit zip |
 
+## CI (GitHub Actions)
+
+Workflow: [`.github/workflows/relay-os.yml`](../.github/workflows/relay-os.yml) on `paradigm-threat/relay` (path filter `relay-os/**`).
+
+| Job | Checks |
+|-----|--------|
+| **shell / tip / a11y** | tip JSON, no clevertree.chat iframes, `check_chrome_a11y.py`, `sync-web.sh` parity, `bash -n` scripts |
+| **native crates** | `clevos-notepad` (lib) + `clevos-gitfs` check/test |
+
+Manual: **Actions → relay-os → Run workflow**.
+
 ## Chrome a11y regressions
 
 Opaque headers / WCAG token contrast (catches glass status bars that hide title text):

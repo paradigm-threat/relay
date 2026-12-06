@@ -1,0 +1,108 @@
+# relay-os (clevos) — shell a11y, tip/web hygiene, native crates
+name: relay-os
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "relay-os/**"
+      - ".github/workflows/relay-os.yml"
+  pull_request:
+    paths:
+      - "relay-os/**"
+      - ".github/workflows/relay-os.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: relay-os-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    name: shell / tip / a11y
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay-os
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate tip JSON
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path(".")
+          for rel in (
+              "tips/clevos-home/apps.json",
+              "tips/clevos-home/assets/clevertree-room/channel-policy.json",
+              "si-cache/si_routine_seed.json",
+              "web/apps.json",
+          ):
+              p = root / rel
+              if not p.is_file():
+                  raise SystemExit(f"missing {rel}")
+              json.loads(p.read_text(encoding="utf-8"))
+              print(f"ok {rel}")
+          PY
+
+      - name: Tip hosts have no website iframes
+        run: |
+          python3 scripts/check_chrome_a11y.py
+          # Room component must be vendored (not fetched from clevertree.chat at runtime)
+          test -f tips/clevos-home/assets/clevertree-room/clevertree-room.js
+          test -f tips/clevos-home/assets/clevos-room-mount.js
+          test -f tips/clevos-home/assets/clevos-app-mounts.js
+          ! grep -RIn --include='*.html' 'src="https://clevertree.chat/' tips/clevos-home/console tips/clevos-home/si-chat web/console web/si-chat
+
+      - name: Tip → web sync stays applied
+        run: |
+          ./scripts/sync-web.sh
+          python3 scripts/check_chrome_a11y.py
+          # Fail if sync rewrote tracked web files that differ from tip (dirty tree)
+          if ! git -C .. diff --quiet -- relay-os/web; then
+            echo "::error::relay-os/web drifted from tips after sync-web.sh — commit sync output"
+            git -C .. diff --stat -- relay-os/web
+            exit 1
+          fi
+
+      - name: bash -n shell scripts
+        run: |
+          shopt -s nullglob
+          for s in scripts/*.sh; do
+            bash -n "$s"
+          done
+          test -x scripts/sync-web.sh
+          test -f scripts/check_chrome_a11y.py
+
+  native:
+    name: native crates
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay-os/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: System deps (FUSE / git2)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libssl-dev cmake \
+            libfuse3-dev fuse3
+
+      - name: clevos-notepad (lib, no egui)
+        working-directory: relay-os/native/clevos-notepad
+        run: |
+          cargo check --no-default-features
+          cargo test --no-default-features --lib
+
+      - name: clevos-gitfs
+        working-directory: relay-os/native/clevos-gitfs
+        run: |
+          cargo check
+          cargo test
