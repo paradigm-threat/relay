@@ -149,7 +149,7 @@ Full write-up: [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) · ports: [`SERVER_POR
 4. Perf bets (fewer iframes, CS jobs, GPU)—[`PERFORMANCE.md`](PERFORMANCE.md)
 5. Natives dual-ship finish; Chat stays embed
 6. iOS later (same native-prop model)
-7. ~~Windows W3 package~~ — dual-forge `clevos` + SMB; **PC smoke next**; W2/W1 later; **W4 deferred** ([`PROFILE_W_WINDOWS_SHELL.md`](PROFILE_W_WINDOWS_SHELL.md) · [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md))
+7. ~~Windows W3 package~~ — dual-forge `clevos` + SMB; **v0.1.2 ships `clevos-tray.exe` + NobiServ mirror; PC smoke next**; W2/W1 later; **W4 deferred** ([`PROFILE_W_WINDOWS_SHELL.md`](PROFILE_W_WINDOWS_SHELL.md) · [`DESKTOP_DISTRIBUTION.md`](DESKTOP_DISTRIBUTION.md))
 8. GitFS / IPFS / SI mesh (OS spine, not paint)
 9. Home `--profile=gateway` install parity with Linode tarball; unify node-role env vs `fleet.json`
 10. Dedicated webcast/SFU port runbook if cast grows beyond tip + receiver MCP
