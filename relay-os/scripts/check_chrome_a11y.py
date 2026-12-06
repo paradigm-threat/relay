@@ -28,7 +28,6 @@ CHROME_SELECTORS = (
     ".cv-dock",
     ".cv-window-bar",
     ".cv-win-titlebar",
-    ".cv-win-body .cv-win-external-bar",
 )
 
 TOKEN_KEYS = (
@@ -281,6 +280,47 @@ def check_contrast(themes: dict[str, dict[str, str]], fails: list[str]) -> None:
                 )
 
 
+def check_no_app_iframes(fails: list[str]) -> None:
+    """Console/Chat must mount CleverTreeRoom — never iframe clevertree.chat."""
+    hosts = (
+        TIP / "console/index.html",
+        TIP / "si-chat/index.html",
+        WEB / "console/index.html",
+        WEB / "si-chat/index.html",
+        WEB / "chat/index.html",
+    )
+    for path in hosts:
+        if not path.is_file():
+            fails.append(f"missing host {path}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        lower = text.lower()
+        if path.parent.name == "chat":
+            if "<iframe" in lower or "chat-frame" in text:
+                fails.append(f"{path}: legacy /chat/ must not iframe clevertree.chat")
+            continue
+        if "<iframe" in lower or "chat-frame" in text:
+            fails.append(f"{path}: app host must not use <iframe> / chat-frame")
+        if 'src="https://clevertree.chat/' in text or "src='https://clevertree.chat/" in text:
+            fails.append(f"{path}: must not hard-code marketing site iframe src")
+        if path.parent.name in ("console", "si-chat"):
+            if "clevos-room-mount" not in text or "room-root" not in text:
+                fails.append(f"{path}: expected #room-root + clevos-room-mount")
+
+    wm = TIP / "assets/clevos-wm.js"
+    if wm.is_file():
+        wm_text = wm.read_text(encoding="utf-8")
+        if "<iframe" in wm_text:
+            fails.append(f"{wm}: WM must not create <iframe> elements")
+        if "clevosAppMounts" not in wm_text:
+            fails.append(f"{wm}: WM must call clevosAppMounts.mount")
+    room = TIP / "assets/clevertree-room/clevertree-room.js"
+    if not room.is_file():
+        fails.append(
+            f"missing vendored room UI {room} — run scripts/sync-clevertree-room.sh"
+        )
+
+
 def check_tip_web_parity(fails: list[str]) -> None:
     pairs = (
         ("assets/clevos-shell.css", "assets/clevos-shell.css"),
@@ -344,10 +384,7 @@ def main() -> int:
         ".cv-dock",
         ".cv-window-bar",
     )
-    wm_sels = (
-        ".cv-win-titlebar",
-        ".cv-win-body .cv-win-external-bar",
-    )
+    wm_sels = (".cv-win-titlebar",)
     for p in shell_paths:
         if not p.is_file():
             fails.append(f"missing {p}")
@@ -374,6 +411,7 @@ def main() -> int:
     themes = check_token_bridge(token_paths, fails)
     # Prefer tokens.css dark/light for contrast; shell defaults fill gaps.
     check_contrast(themes, fails)
+    check_no_app_iframes(fails)
 
     if not args.skip_parity:
         check_tip_web_parity(fails)
@@ -386,7 +424,7 @@ def main() -> int:
 
     print(
         "check_chrome_a11y: OK "
-        f"(chrome opaque, token bridge, WCAG pairs dark/light, notepad .bar)"
+        "(chrome opaque, token bridge, WCAG pairs, notepad .bar, no app iframes)"
     )
     return 0
 

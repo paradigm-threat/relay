@@ -31,6 +31,11 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
   # Shell chrome (WM / theme / fallback) — tip is park source of truth
   find "$ROOT/tips/clevos-home/assets" -maxdepth 1 -type f \( -name 'clevos-*.js' -o -name 'clevos-*.css' \) \
     -exec cp {} "$WEB/assets/" \;
+  # Vendored Clevertree room UI (CleverTreeRoom.mount — not an iframe)
+  if [[ -d "$ROOT/tips/clevos-home/assets/clevertree-room" ]]; then
+    mkdir -p "$WEB/assets/clevertree-room"
+    cp -a "$ROOT/tips/clevos-home/assets/clevertree-room/." "$WEB/assets/clevertree-room/"
+  fi
 fi
 # App hosts: prefer tip copies (SPA iframe targets on park), else stubs / notepad tip
 for app in si-chat finder settings apps; do

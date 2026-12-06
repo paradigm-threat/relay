@@ -1,14 +1,14 @@
 # Chat / Console / SI (Phase 8 + UX v2)
 
 **Brand:** **clevos** = CleverTree OS. Product language: **SI**, never “AI.”  
-**Room UI:** Clevertree Chat ([https://clevertree.chat/](https://clevertree.chat/)) — one chrome for both buses.  
-**Console (this computer):** `/console/` — private **local IRC** context + SI panel (`panel.md`) + MCP  
-**Chat (fleet / people):** `/si-chat/` (and legacy `/chat/`) — **fleet IRC** context  
+**Room UI:** vendored Clevertree Chat component — `CleverTreeRoom.mount` from [`tips/clevos-home/assets/clevertree-room/`](../tips/clevos-home/assets/clevertree-room/) (sync: [`scripts/sync-clevertree-room.sh`](../scripts/sync-clevertree-room.sh)). **Never** iframe `https://clevertree.chat/`.  
+**Console (this computer):** `/console/` — private **local IRC** context + SI panel (`panel.md`) + MCP status  
+**Chat (fleet / people):** `/si-chat/` (legacy `/chat/` redirects here) — **fleet IRC** context  
 **Fullscreen fleet SI:** `/?surface=chat` or `/si-chat/?surface=chat`
 
 ## Role
 
-**Same UI, different buses.** Console and Chat both mount the Clevertree room shell (SI panel + transcript + composer). CleverScript does not reimplement chat chrome.
+**Same UI, different buses.** Console and Chat both mount the Clevertree room shell (transcript + composer) via [`clevos-room-mount.js`](../tips/clevos-home/assets/clevos-room-mount.js). CleverScript does not reimplement chat chrome. The shell does not own bubbles or the composer.
 
 | Surface | Badge | Bus | Sysinfo widgets |
 |---------|-------|-----|-----------------|
@@ -21,7 +21,7 @@
 
 ## Console model (locked)
 
-The console is **one input surface** that accepts **both**:
+The console is **one input surface** (the room composer) that accepts **both**:
 
 | Input style | Examples | Who decides |
 |-------------|----------|-------------|
@@ -38,10 +38,12 @@ The console is **one input surface** that accepts **both**:
 
 | URL | Behavior |
 |-----|----------|
-| `/console/` | **Console** — local room context, SI panel from `/assets/ux-kit/console/panel.md`, `clevos-sysinfo.js`, SI console strip → MCP |
+| `/console/` | **Console** — local room mount, SI panel from `/assets/ux-kit/console/panel.md`, `clevos-sysinfo.js`, MCP **status** strip (no second composer) |
 | `/si-chat/` | **Fleet Chat** — fleet badge; no local sysinfo |
-| `/chat/` | Legacy alias path (prefer `/si-chat/` / `/console/`) |
+| `/chat/` | Legacy redirect → `/si-chat/` |
 | `/?surface=chat` | Home bootstraps into fullscreen fleet Chat |
+
+**WM:** apps mount as in-document components ([`clevos-app-mounts.js`](../tips/clevos-home/assets/clevos-app-mounts.js)) — not iframes. External catalog entries (Movies) open in a new browser tab.
 
 **Taskbar (UX v2):** every open WM app (Notepad, Console, …) stays listed while running or minimized; click restores. Pins: Console, Desktop, All apps + Notifications.
 
@@ -49,9 +51,7 @@ The console is **one input surface** that accepts **both**:
 
 Console / Chat asks (CLI-style **or** natural language — see **Console model** above) should eventually hit the **SI routine cache** before backends when the ask matches a common **routine template** (variable slots like paths may differ). Hits return **MCP tool plans** for manage-my-OS routines ([`SI_OS_MCP.md`](SI_OS_MCP.md)); architecture: [`SI_ROUTINE_CACHE.md`](SI_ROUTINE_CACHE.md). Settings → **SI & Fleet** may show truthful cache / mesh chips only when verified. Cache / tool work must not block the input; concurrent jobs are the default.
 
-**M3 + UX v2 Console:** `/console/` (and fleet `/si-chat/`) host a non-blocking SI console strip (`/assets/clevos-si-console.js`) that calls `POST /api/mcp/clevos-os` → `si_classify` then `si_cache_lookup` (appliance default gateway `http://127.0.0.1:8088`; override with `?mcp=` or `localStorage.clevosMcpBase`). Clevertree Chat iframe remains the shared room UI. Local IRC transport for Console is the product bus (Ergo loopback — [`FLEET_MESH.md`](FLEET_MESH.md)); until bound, MCP strip + local SI panel still work on-host. Do not build a parallel private host API — MCP only.
-
-**Mesh-history prefer:** console + `/assets/clevos-chat-prefer.js` prefer **SI cache → local mesh history (`si_mesh_history` / `GET /api/si-cache/mesh-history`) → remote backends**. The tip posts `clevos.si.prefer` to the Clevertree iframe so history hydrate keeps local mirrors ahead of pub1; Clevertree `!question` tries local OS MCP before Groq when `CLEVERTREE_SI_MCP` / loopback gateway is reachable.
+**M3 + UX v2 Console:** `/console/` mounts `CleverTreeRoom` with local-only mirrors (no pub1 fallback). MCP status strip (`clevos-si-console.js`) probes `POST /api/mcp/clevos-os` health (appliance default gateway `http://127.0.0.1:8088`; override with `?mcp=` or `localStorage.clevosMcpBase`). Local IRC transport for Console is the product bus (Ergo loopback — [`FLEET_MESH.md`](FLEET_MESH.md)); a Clevertree-compatible visitor HTTP/WSS adapter onto that Ergo is a follow-on — until bound, show honest offline / reconnect states and keep MCP status on-host. Do not fall back by iframing fleet. Do not build a parallel private host API — MCP only.
 
 ## Fleet IRC expectation
 
@@ -59,8 +59,8 @@ When Profile **gateway** / **os** enables the SI fleet mesh (Phase 10):
 
 - Chat should prefer **local mesh channel history**, **SI routine cache**, and peers over cold cloud-only fetches.
 - IRC remains the default Relay server bus ([`FLEET_MESH.md`](FLEET_MESH.md)).
-- Until mesh is live on a host, Chat still works against production `clevertree.chat` (and may still use distro-bundled cache when present).
-- **Status:** local SI console + Settings chips + Clevertree prefer handshake prefer verified MCP cache / mesh history before remote backends.
+- Fleet Chat mounts the same room component with production `apiBase` / mirrors (`api.clevertree.chat` / pub1).
+- **Status:** MCP status strip + Settings chips prefer verified MCP cache / mesh history before remote backends.
 
 ## Native note
 

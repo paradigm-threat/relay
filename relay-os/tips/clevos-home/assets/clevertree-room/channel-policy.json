@@ -1,0 +1,275 @@
+{
+  "schema": "clevertree.channel-policy.v1",
+  "notes": "Channel topology (records still keyed by repo; lookup is by channel). One IRC channel can host many topics via context tags \u2014 one-channel Simple Max. #web is the front door / finder \u2014 same room as clevertree.chat and the Clevertree Chat app default. network_channels ship in every room dropdown; repos with listed:false (product sites) appear only where the embedding site passes its channel. Host channel_info is runtime SoT for repo/SI. | product_hosts/network_channels refreshed from relay-master catalog. Vision: docs/channels.md.",
+  "repos": {
+    "flashback": {
+      "listed": false,
+      "ai_open_default": true,
+      "hosts": [
+        "flashbackrepository.org",
+        "www.flashbackrepository.org"
+      ],
+      "default_channel": "#flashback",
+      "channels": [
+        "#flashback"
+      ],
+      "theme_path": "hooks/client/chat-theme/",
+      "lobby_playlist_path": "hooks/client/lobby/lobby.m3u",
+      "si_markdown_path": "hooks/client/si/panel.md",
+      "si_detail": {
+        "url_template": "/FanMixes/{id}/README.md",
+        "showing_json": "/hooks/client/si/showing.json"
+      },
+      "seed_topic": "Flashback Repository",
+      "placeholder": "Where can I find a movie\u2026 \u00b7 What do you recommend to watch\u2026 \u00b7 I'd like to request a fan edit of a movie\u2026 \u00b7 I'd like to submit a fan edit I made\u2026 \u00b7 Please change the SI panel to show\u2026",
+      "placeholder_collapsed": "Ask for a film\u2026",
+      "starters": [],
+      "notes": "Flashback lobby \u2014 catalog default in relay-master; House Lights theme from tip. Examples live in placeholder only (no starter chips)."
+    },
+    "paradigm-threat": {
+      "listed": false,
+      "hosts": [
+        "paradigmthreat.net",
+        "www.paradigmthreat.net",
+        "old.paradigmthreat.net"
+      ],
+      "site_origin": "https://paradigmthreat.net",
+      "default_channel": "#pt",
+      "channels": [
+        "#pt"
+      ],
+      "topic_via": "context_tags",
+      "topics_url": "/chat/topics.json",
+      "consolidate_from_prefix": "#pt-",
+      "si_markdown_path": "hooks/client/si/panel.md"
+    },
+    "myproblem": {
+      "hosts": [
+        "myproblem.app",
+        "www.myproblem.app"
+      ],
+      "default_channel": "#ga-general",
+      "demo_allowlist": [
+        "ga-general",
+        "ga-savannah-cat-rescue",
+        "il-general"
+      ],
+      "network_entry_channels": [
+        "#ga-general",
+        "#il-general"
+      ],
+      "channels": {
+        "ga-general": {
+          "irc_channel": "#ga-general",
+          "title": "MyProblem Georgia",
+          "region": "georgia",
+          "path": "/c/ga-general"
+        },
+        "ga-savannah-cat-rescue": {
+          "irc_channel": "#ga-savannah-cat-rescue",
+          "title": "Savannah Cat Rescue",
+          "collection_id": "savannah-cat-rescue",
+          "path": "/c/ga-savannah-cat-rescue",
+          "si_markdown_path": "hooks/client/si/ga-savannah-cat-rescue/panel.md",
+          "si_tickets_json": "hooks/client/si/ga-savannah-cat-rescue/tickets.json",
+          "si_default_poster": "hooks/client/si/ga-savannah-cat-rescue/default-ticket-cover.svg",
+          "region": "georgia"
+        },
+        "il-general": {
+          "irc_channel": "#il-general",
+          "title": "MyProblem Israel",
+          "region": "israel",
+          "lang": "he",
+          "path": "/il"
+        }
+      },
+      "tip_repos": {
+        "georgia": {
+          "title": "MyProblem Georgia",
+          "entry_channel": "#ga-general",
+          "description": "Georgia (USA) pilot: neighbors, helpers, and local businesses organize everyday help. Private ticket record in myproblem-tickets-georgia.",
+          "si_markdown_path": "hooks/client/si/ga/panel.md",
+          "collections": [
+            {
+              "id": "savannah-cat-rescue",
+              "channel": "#ga-savannah-cat-rescue",
+              "title": "Savannah Cat Rescue"
+            }
+          ],
+          "name": "myproblem-tickets-georgia",
+          "forge_url": "https://gitlab.com/clevertree/myproblem-tickets-georgia",
+          "visibility": "private",
+          "irc_prefix": "ga"
+        },
+        "israel": {
+          "title": "MyProblem Israel",
+          "entry_channel": "#il-general",
+          "description": "Israel pilot (Hebrew): free public help with its own organizing board, separate from Georgia. Private ticket record in myproblem-tickets-israel.",
+          "si_markdown_path": "hooks/client/si/il/panel.md",
+          "collections": [],
+          "name": "myproblem-tickets-israel",
+          "forge_url": "https://gitlab.com/clevertree/myproblem-tickets-israel",
+          "visibility": "private",
+          "irc_prefix": "il"
+        }
+      },
+      "notes": "SI panel cascade (later wins): defaults -> product repo -> region repo (tip_repos[region].si_*) -> collection/channel (channels[x].si_*). A channel with a region and no si_markdown_path of its own shows its region repo panel; a collection channel shows its own. Region -> tip_repos (private ticket SoT); SI panel files are public on myproblem.app. Server action channel_info returns the merged record (same cascade as siRepoForChannel)."
+    },
+    "public-web": {
+      "title": "Clevertree Chat",
+      "default_channel": "#web",
+      "channels": [
+        "#web"
+      ],
+      "topic_via": "domain_tag",
+      "site_origin": "https://clevertree.chat",
+      "si_markdown_path": "fronts/room/si/web/panel.md",
+      "notes": "Front door (#web): tied to no region. Topics are routing only \u2014 say hi, say what you want to find/do/need help with, and a person or the SI routes you to a regional/interest channel or takes a new-channel request. Clevertree Chat website + app + unassigned embeds; attribution [[d:host]] for non-product hosts."
+    },
+    "staff": {
+      "listed": false,
+      "title": "Staff",
+      "default_channel": "#staff",
+      "channels": [
+        "#staff"
+      ],
+      "site_origin": "https://clevertree.chat",
+      "si_markdown_path": "fronts/room/si/staff/panel.md",
+      "si_template": "ops",
+      "seed_topic": "Staff",
+      "notes": "Public-read / moderated-speak ops desk: approvals, !mcp, live ct-health + ct-mcp-auth via MCP. Panel lives with chat fronts (same pattern as #web)."
+    },
+    "inbox": {
+      "listed": false,
+      "title": "Inbox",
+      "default_channel": "#inbox",
+      "channels": [
+        "#inbox"
+      ],
+      "site_origin": "https://clevertree.chat",
+      "si_markdown_path": "fronts/room/si/inbox/panel.md",
+      "si_template": "mail",
+      "si_requires_account": "clevertree",
+      "seed_topic": "Inbox",
+      "notes": "Unlisted admin mailbox SI (ct-mail → MCP mail_*). Join/read open; speak +m (admins + bridge only). Mail data gated by admin MCP Bearer from Identity unlock."
+    },
+    "songwalker": {
+      "listed": false,
+      "hosts": [
+        "songwalker.net",
+        "www.songwalker.net"
+      ],
+      "default_channel": "#songwalker",
+      "channels": [
+        "#songwalker"
+      ],
+      "notes": "SongWalker product room \u2014 dedicated IRC channel"
+    },
+    "snesology": {
+      "listed": false,
+      "hosts": [
+        "snesology.org",
+        "www.snesology.org"
+      ],
+      "default_channel": "#snesology",
+      "channels": [
+        "#snesology"
+      ],
+      "notes": "SNESology product room \u2014 dedicated IRC channel"
+    }
+  },
+  "product_hosts": {
+    "clevertree.chat": {
+      "repo": "public-web",
+      "channel": "#web"
+    },
+    "www.clevertree.chat": {
+      "repo": "public-web",
+      "channel": "#web"
+    },
+    "clevertree.net": {
+      "repo": "clevertree-site",
+      "channel": "#web"
+    },
+    "www.clevertree.net": {
+      "repo": "clevertree-site",
+      "channel": "#web"
+    },
+    "quizgate.app": {
+      "repo": "public-web",
+      "channel": "#web"
+    },
+    "www.quizgate.app": {
+      "repo": "public-web",
+      "channel": "#web"
+    },
+    "api.clevertree.chat": {
+      "repo": "public-web",
+      "channel": "#web"
+    },
+    "flashbackrepository.org": {
+      "repo": "fan-edits",
+      "channel": "#flashback"
+    },
+    "www.flashbackrepository.org": {
+      "repo": "fan-edits",
+      "channel": "#flashback"
+    },
+    "paradigmthreat.net": {
+      "repo": "paradigm-threat-files",
+      "channel": "#pt"
+    },
+    "www.paradigmthreat.net": {
+      "repo": "paradigm-threat-files",
+      "channel": "#pt"
+    },
+    "myproblem.app": {
+      "repo": "myproblem",
+      "channel": "#ga-general"
+    },
+    "www.myproblem.app": {
+      "repo": "myproblem",
+      "channel": "#ga-general"
+    },
+    "songwalker.net": {
+      "repo": "songwalker",
+      "channel": "#songwalker"
+    },
+    "www.songwalker.net": {
+      "repo": "songwalker",
+      "channel": "#songwalker"
+    },
+    "snesology.org": {
+      "repo": "snesology",
+      "channel": "#snesology"
+    },
+    "www.snesology.org": {
+      "repo": "snesology",
+      "channel": "#snesology"
+    },
+    "relay.clevertree.net": {
+      "repo": "clevertree-site",
+      "channel": "#web"
+    },
+    "relay.paradigmthreat.net": {
+      "repo": "paradigm-threat-files",
+      "channel": "#pt"
+    }
+  },
+  "network_channels": [
+    "#web",
+    "#ga-general",
+    "#il-general",
+    "#staff",
+    "#alerts",
+    "#inbox"
+  ],
+  "mirrors": [
+    "pub1.relaygateway.net",
+    "mesh1.relaygateway.net",
+    "mesh2.relaygateway.net"
+  ],
+  "anonymous_default": true,
+  "visitor_uuid_for_chat": false,
+  "catalog_source": "/home/ari/dev/relay/relay-master/catalog/irc-channels.json"
+}

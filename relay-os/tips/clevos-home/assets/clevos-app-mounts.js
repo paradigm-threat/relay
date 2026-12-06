@@ -1,0 +1,303 @@
+/**
+ * In-document app mounts for the WM — no iframes.
+ * Console/Chat → CleverTreeRoom; Notepad → <clevos-notepad>; others → fetched page body.
+ */
+;(function () {
+  'use strict'
+
+  var scriptCache = {}
+
+  function loadScript(src) {
+    if (scriptCache[src]) return scriptCache[src]
+    scriptCache[src] = new Promise(function (resolve, reject) {
+      if (document.querySelector('script[src="' + src + '"]')) {
+        resolve()
+        return
+      }
+      var s = document.createElement('script')
+      s.src = src
+      s.onload = function () {
+        resolve()
+      }
+      s.onerror = reject
+      document.head.appendChild(s)
+    })
+    return scriptCache[src]
+  }
+
+  function loadCss(href, id) {
+    if (id && document.getElementById(id)) return
+    if (document.querySelector('link[href="' + href + '"]')) return
+    var link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = href
+    if (id) link.id = id
+    document.head.appendChild(link)
+  }
+
+  function parseHref(href) {
+    try {
+      return new URL(href, location.origin)
+    } catch (_) {
+      return null
+    }
+  }
+
+  function queryFromHref(href) {
+    var u = parseHref(href)
+    return u ? u.searchParams : new URLSearchParams()
+  }
+
+  function resolveAppId(opts) {
+    if (opts && opts.id) return opts.id
+    var href = (opts && opts.href) || ''
+    if (/\/console\/?/.test(href)) return 'console'
+    if (/\/si-chat\/?/.test(href) || /\/chat\/?/.test(href)) return 'chat'
+    if (/\/notepad\/?/.test(href)) return 'notepad'
+    if (/\/finder\/?/.test(href)) return 'finder'
+    if (/\/settings\/?/.test(href)) return 'settings'
+    if (/install-desktop/.test(href)) return 'install-desktop'
+    if (/Install-OS/.test(href)) return 'install-os'
+    return null
+  }
+
+  function mountConsole(body, opts) {
+    body.innerHTML =
+      '<div class="clevos-app-console" data-clevos-room-context="local" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
+      '<div class="console-layout" style="flex:1;min-height:0;display:flex">' +
+      '<aside class="console-si-panel" id="wm-si-panel" aria-label="SI panel" ' +
+      'style="flex:0 0 clamp(280px,32%,400px);overflow:auto;padding:12px 16px;border-right:1px solid var(--cv-border);background:var(--cv-surface)">' +
+      '<div id="wm-si-panel-body">Loading…</div></aside>' +
+      '<div class="console-main" style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">' +
+      '<div id="wm-room-root" class="clevos-room-root" role="region" aria-label="Console room" ' +
+      'style="flex:1;min-height:0;overflow:hidden"></div>' +
+      '<div class="si-console-host" data-si-console data-room-context="local" data-si-status-only></div>' +
+      '</div></div></div>'
+
+    return Promise.all([
+      loadScript('/assets/clevos-sysinfo.js'),
+      loadScript('/assets/clevos-room-mount.js'),
+      loadScript('/assets/clevos-si-console.js'),
+    ]).then(function () {
+      if (window.clevosSysinfo) {
+        window.clevosSysinfo.loadAndMount(body.querySelector('#wm-si-panel-body'))
+      }
+      if (window.clevosSiConsole && window.clevosSiConsole.mount) {
+        window.clevosSiConsole.mount()
+      }
+      return window.clevosRoomMount.mount(body.querySelector('#wm-room-root'), {
+        context: 'local',
+        id: 'wm-console-' + ((opts && opts.id) || 'console'),
+        title: 'This computer',
+        channel: '#console',
+      })
+    })
+  }
+
+  function mountChat(body, opts) {
+    body.innerHTML =
+      '<div class="clevos-app-chat" data-clevos-room-context="fleet" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
+      '<div id="wm-room-root" class="clevos-room-root" role="region" aria-label="Fleet chat room" ' +
+      'style="flex:1;min-height:0;overflow:hidden"></div>' +
+      '<div class="si-console-host" data-si-console data-room-context="fleet" data-si-status-only></div>' +
+      '</div>'
+
+    return Promise.all([
+      loadScript('/assets/clevos-room-mount.js'),
+      loadScript('/assets/clevos-si-console.js'),
+    ]).then(function () {
+      if (window.clevosSiConsole && window.clevosSiConsole.mount) {
+        window.clevosSiConsole.mount()
+      }
+      return window.clevosRoomMount.mount(body.querySelector('#wm-room-root'), {
+        context: 'fleet',
+        id: 'wm-chat-' + ((opts && opts.id) || 'chat'),
+        title: 'Fleet',
+        channel: '#clevos-fleet',
+      })
+    })
+  }
+
+  function mountNotepad(body, opts) {
+    loadCss('/assets/clevos-shell.css')
+    body.innerHTML =
+      '<div class="np-shell" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
+      '<clevos-notepad style="flex:1;min-height:0"></clevos-notepad></div>'
+
+    return Promise.all([
+      loadScript('/assets/clevos-associations.js'),
+      loadScript('/assets/clevos-markdown.js'),
+      loadScript('/assets/clevos-notepad-element.js'),
+    ]).then(function () {
+      var np = body.querySelector('clevos-notepad')
+      var q = queryFromHref((opts && opts.href) || '')
+      ;['src', 'name', 'mime'].forEach(function (k) {
+        var v = q.get(k)
+        if (v && np) np.setAttribute(k, v)
+      })
+      return np
+    })
+  }
+
+  function runInlineScripts(scripts) {
+    var chain = Promise.resolve()
+    scripts.forEach(function (old) {
+      chain = chain.then(function () {
+        if (old.src) {
+          return loadScript(old.src)
+        }
+        var code = old.textContent || ''
+        if (!code.trim()) return
+        try {
+          // Page inits expect DOMContentLoaded may have already fired.
+          var wrapped =
+            '(function(){var __run=function(){' +
+            code +
+            '};' +
+            'if(document.readyState==="loading"){' +
+            'document.addEventListener("DOMContentLoaded",__run);' +
+            '}else{__run();}' +
+            '})();'
+          // eslint-disable-next-line no-new-func
+          new Function(wrapped)()
+        } catch (e) {
+          console.warn('clevosAppMounts: inline script failed', e)
+        }
+      })
+    })
+    return chain
+  }
+
+  /**
+   * Fetch a same-origin tip page and mount its body (minus status chrome) in the WM.
+   */
+  function mountFetchedPage(body, opts) {
+    var href = (opts && opts.href) || '/'
+    var u = parseHref(href)
+    if (!u || u.origin !== location.origin) {
+      body.innerHTML =
+        '<div class="cv-panel" style="padding:16px"><p class="cv-muted">Cannot mount cross-origin page in-window.</p></div>'
+      return Promise.resolve()
+    }
+    var path = u.pathname
+    if (path.charAt(path.length - 1) === '/') path += 'index.html'
+    else if (!/\.[a-zA-Z0-9]+$/.test(path)) path += '/index.html'
+    var fetchUrl = path + (u.search || '')
+
+    body.innerHTML = '<div class="cv-panel" style="padding:16px"><p class="cv-muted">Loading…</p></div>'
+
+    return fetch(fetchUrl, { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        return r.text()
+      })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html')
+        var host = document.createElement('div')
+        host.className = 'clevos-fetched-app'
+        host.style.cssText = 'height:100%;min-height:0;overflow:auto;display:flex;flex-direction:column'
+
+        // Prefer main panel; drop standalone page status header.
+        var panel = doc.querySelector('.cv-panel') || doc.querySelector('main') || doc.body
+        var nodes = panel === doc.body ? Array.prototype.slice.call(doc.body.childNodes) : [panel]
+        var scripts = []
+        nodes.forEach(function (node) {
+          if (node.nodeType !== 1) {
+            if (node.nodeType === 3 && String(node.textContent).trim()) {
+              host.appendChild(document.createTextNode(node.textContent))
+            }
+            return
+          }
+          if (node.matches && node.matches('header.cv-status, .cv-status')) return
+          if (node.tagName === 'SCRIPT') {
+            scripts.push(node)
+            return
+          }
+          // Nested scripts inside panel
+          var clone = document.importNode(node, true)
+          Array.prototype.slice.call(clone.querySelectorAll('script')).forEach(function (s) {
+            scripts.push(s)
+            s.parentNode.removeChild(s)
+          })
+          host.appendChild(clone)
+        })
+        // Also collect head/body-level scripts from the page (external deps).
+        Array.prototype.slice.call(doc.querySelectorAll('script')).forEach(function (s) {
+          if (scripts.indexOf(s) >= 0) return
+          if (s.src && /clevos-wm\.js|clevos-theme\.js|clevos-surface\.js/.test(s.src)) return
+          scripts.push(s)
+        })
+
+        body.innerHTML = ''
+        body.appendChild(host)
+        return runInlineScripts(scripts)
+      })
+      .catch(function (e) {
+        body.innerHTML =
+          '<div class="cv-panel" style="padding:16px"><p>Failed to load app: ' +
+          String(e) +
+          '</p><p><a class="cv-btn" href="' +
+          href +
+          '" target="_blank" rel="noopener">Open in tab</a></p></div>'
+      })
+  }
+
+  function mountExternalNotice(body, opts) {
+    var href = (opts && opts.href) || '#'
+    body.innerHTML =
+      '<div class="cv-panel" style="padding:24px;display:flex;flex-direction:column;gap:12px;align-items:flex-start">' +
+      '<p style="margin:0">This app opens outside CleverTree OS (native players / external site).</p>' +
+      '<a class="cv-btn cv-btn-primary" href="' +
+      href +
+      '" target="_blank" rel="noopener noreferrer">Open in browser</a>' +
+      '</div>'
+    try {
+      window.open(href, '_blank', 'noopener,noreferrer')
+    } catch (_) {}
+    return Promise.resolve()
+  }
+
+  var mounts = {
+    console: mountConsole,
+    chat: mountChat,
+    notepad: mountNotepad,
+    'install-os': mountNotepad,
+    finder: function (body, opts) {
+      return Promise.all([
+        loadScript('/assets/clevos-associations.js'),
+        loadScript('/assets/clevos-finder-index.js'),
+        loadScript('/assets/clevos-finder-list-element.js'),
+      ]).then(function () {
+        return mountFetchedPage(body, opts)
+      })
+    },
+    settings: function (body, opts) {
+      return Promise.all([
+        loadScript('/assets/clevos-keyboard-templates.js'),
+        loadScript('/assets/clevos-settings.js'),
+        loadScript('/assets/clevos-associations.js'),
+      ]).then(function () {
+        return mountFetchedPage(body, opts)
+      })
+    },
+    'install-desktop': mountFetchedPage,
+    movies: mountExternalNotice,
+  }
+
+  function mount(body, opts) {
+    opts = opts || {}
+    var id = resolveAppId(opts)
+    if (opts.external || (opts.href && /^https?:/i.test(opts.href) && opts.href.indexOf(location.origin) !== 0)) {
+      return mountExternalNotice(body, opts)
+    }
+    var fn = (id && mounts[id]) || mountFetchedPage
+    return Promise.resolve(fn(body, opts))
+  }
+
+  window.clevosAppMounts = {
+    mounts: mounts,
+    mount: mount,
+    resolveAppId: resolveAppId,
+    loadScript: loadScript,
+  }
+})()

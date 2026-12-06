@@ -18,7 +18,7 @@ Do **not** implement full text editors or video pipelines in CleverScript. Tip c
 |---------|-------------|-------------------|
 | Video / media (web + mobile) | Platform player (TheaterPlayer / ExternalPlay / host AV) | Tip chrome, playlists, SI panels |
 | Notepad (OS) | Local OS binary `clevos-notepad` | Launcher / catalog / WM entry |
-| Notepad (web) | Custom element `<clevos-notepad>` + **WASM** (same core) | Home tile, WM iframe host |
+| Notepad (web) | Custom element `<clevos-notepad>` + **WASM** (same core) | Home tile, WM in-document mount |
 | **Finder** | Native **virtualized file list** (OS/WASM CE scaffold) | Chrome, sidebar, path bar, git/IPFS badges |
 | Future heavy apps | Native binary and/or WASM CE | Same split |
 
@@ -71,7 +71,7 @@ Static HTML/textarea Notepad is a **preview stub** until WASM CE is loaded.
 
 | Field | Meaning |
 |-------|---------|
-| `href` | Web / WM iframe path (WASM CE page) |
+| `href` | Web / WM mount path (WASM CE in window body) |
 | `native` | Binary / app id for OS host |
 | `nativeHref` | Optional `native:` URI for shell hosts |
 

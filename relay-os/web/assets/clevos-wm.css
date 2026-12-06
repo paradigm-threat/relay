@@ -118,34 +118,19 @@
   position: relative;
 }
 
-.cv-win-body iframe {
-  width: 100%;
+.cv-win-body > * {
   flex: 1;
   min-height: 0;
-  border: 0;
-  display: block;
-  background: var(--cv-background, #0B1220);
+  min-width: 0;
 }
 
-/* During drag/resize, disable iframe hit-testing (classic SPA WM win). */
+/* During drag/resize, disable content hit-testing so chrome keeps the pointer. */
 .cv-win.is-interacting {
   will-change: left, top, width, height;
 }
 
-.cv-win.is-interacting .cv-win-body iframe {
+.cv-win.is-interacting .cv-win-body {
   pointer-events: none;
-}
-
-.cv-win-body .cv-win-external-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--cv-space-12);
-  flex-wrap: wrap;
-  padding: var(--cv-space-8) var(--cv-space-12);
-  border-bottom: 1px solid var(--cv-border);
-  background: var(--cv-surface-raised);
-  flex-shrink: 0;
 }
 
 /* resize handles */

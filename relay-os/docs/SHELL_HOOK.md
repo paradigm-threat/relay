@@ -24,7 +24,7 @@ tips/clevos-home/           # aka clevos-shell
   hooks/client/get.jsx      # default OS route (SPA: tiles → clevosWM, no href nav)
   apps.json
   hooks/client/chrome/      # status, dock, wallpaper — CS modules
-  apps/ chat/ finder/ …     # iframe hosts for WM windows (+ apps.json launch contracts)
+  apps/ console/ si-chat/ finder/ …  # tip app hosts (+ apps.json); WM mounts components in-document (no iframes)
   assets/                   # clevos-wm.js/css + keyboard templates + ux-kit + IPFS pointer stubs
   fallback/                 # notes / mirrors for static recovery
   .gitignore                # repo rules — no binaries

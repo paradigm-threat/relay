@@ -31,8 +31,7 @@
     "subtitle": "Fleet · people",
     "href": "/si-chat/",
     "icon": "/assets/ux-kit/assets/app-tiles/chat-dark.svg",
-    "externalHref": "https://clevertree.chat/",
-    "note": "Fleet IRC Chat — same room UI as Console, different bus. No local sysinfo widgets."
+    "note": "Fleet IRC Chat — same CleverTreeRoom.mount as Console, different bus. No local sysinfo widgets."
   },
   {
     "id": "finder",
