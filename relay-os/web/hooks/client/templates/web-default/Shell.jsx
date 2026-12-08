@@ -89,7 +89,8 @@ export default function WebDefaultShell(props) {
     {
       id: 'apps',
       title: 'All apps',
-      href: '/apps/',
+      // Tip dirs return JSON listings; index.html is the real drawer document.
+      href: '/apps/index.html',
       icon: '/assets/ux-kit/assets/icons/apps.svg',
     },
   ]

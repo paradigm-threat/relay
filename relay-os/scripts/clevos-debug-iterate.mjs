@@ -53,10 +53,22 @@ async function bridgeJson(path, init) {
   }
 }
 
+function trayActiveSince() {
+  const r = spawnSync(
+    'systemctl',
+    ['--user', 'show', 'clevos-tray.service', '-p', 'ActiveEnterTimestamp', '--value'],
+    { encoding: 'utf8' }
+  )
+  const raw = (r.stdout || '').trim()
+  // Fallback: last 3 minutes
+  return raw && raw !== 'n/a' ? raw : '3 min ago'
+}
+
 function journalTray(n = 80) {
+  const since = trayActiveSince()
   const r = spawnSync(
     'journalctl',
-    ['--user', '-u', 'clevos-tray.service', '-n', String(n), '--no-pager'],
+    ['--user', '-u', 'clevos-tray.service', '--since', since, '-n', String(n), '--no-pager'],
     { encoding: 'utf8' }
   )
   return r.stdout || r.stderr || ''
@@ -75,6 +87,19 @@ function analyzeTrayLog(text) {
   const missing = lines.filter((l) => /tray menu hook missing/.test(l)).slice(-3)
   if (missing.length) {
     note('error', 'tray_hook_missing', 'tray menu hook path missing', { sample: missing })
+  }
+  // Fresh cache + no spawn errors ⇒ healthy even if older boots failed.
+  const cache = join(homedir(), '.cache/clevos/tray-menu.json')
+  if (existsSync(cache) && !recent.length) {
+    try {
+      const d = JSON.parse(readFileSync(cache, 'utf8'))
+      if ((d.items || []).length >= 3) {
+        note('info', 'tray_cache_ok', 'tray-menu cache healthy', {
+          items: d.items.length,
+          unread: d.inbox_unread,
+        })
+      }
+    } catch (_) {}
   }
 }
 
@@ -117,7 +142,7 @@ async function runBrowserDiagnose() {
   }
   // Headless load of All apps with diagnose query; dump DOM snippet only.
   // Full JS diagnose is flushed to bridge when scripts load + Private Network Access allows.
-  const target = `${URL}/apps/?clevosDebug=1&clevosDiagnose=1`
+  const target = `${URL}/apps/index.html?clevosDebug=1&clevosDiagnose=1`
   const out = join(STATE, 'headless-apps.html')
   const r = spawnSync(
     chrome,
@@ -135,16 +160,19 @@ async function runBrowserDiagnose() {
   const html = r.stdout || ''
   writeFileSync(out, html.slice(0, 500000))
   if (!/Inbox/i.test(html)) {
-    note('error', 'headless_apps_missing_inbox', 'headless /apps/ DOM missing Inbox tile', {
+    note('error', 'headless_apps_missing_inbox', 'headless /apps/index.html DOM missing Inbox tile', {
       out,
     })
   } else {
-    note('info', 'headless_apps_has_inbox', 'headless /apps/ DOM includes Inbox')
+    note('info', 'headless_apps_has_inbox', 'headless /apps/index.html DOM includes Inbox')
   }
   if (!/clevos-app-mounts\.js/.test(html)) {
     note('error', 'headless_apps_missing_mounts_script', 'apps page missing mounts script tag', {
       out,
     })
+  }
+  if (!/clevos-debug\.js/.test(html)) {
+    note('warn', 'headless_apps_missing_debug_script', 'apps page missing clevos-debug.js', { out })
   }
   return { out, bytes: html.length }
 }
@@ -155,9 +183,11 @@ async function main() {
   // Round 1 — static probes
   const required = [
     '/apps.json',
-    '/inbox/',
-    '/fleet/',
-    '/apps/',
+    // Tip park returns directory JSON for trailing-slash dirs; probe index.html.
+    '/inbox/index.html',
+    '/fleet/index.html',
+    '/apps/index.html',
+    '/console/index.html',
     '/assets/clevos-debug.js',
     '/assets/clevos-app-mounts.js',
     '/assets/clevos-inbox-element.js',
@@ -170,6 +200,21 @@ async function main() {
     const r = await probe(p)
     if (!r.ok) note('error', 'http_' + r.status, `${r.url} failed`, r)
     else console.log(`[ok] ${r.status} ${p}`)
+  }
+
+  // Guard: trailing-slash tip dirs are JSON listings (known park behavior).
+  for (const dir of ['/apps/', '/inbox/', '/fleet/']) {
+    const r = await fetch(URL + dir)
+    const ct = r.headers.get('content-type') || ''
+    const text = await r.text()
+    if (/application\/json/i.test(ct) || (text.trim().startsWith('{') && text.includes('index.html'))) {
+      note(
+        'info',
+        'tip_dir_json',
+        `${dir} is tip directory JSON (use ${dir}index.html / native mounts)`,
+        { contentType: ct }
+      )
+    }
   }
 
   const apps = await probe('/apps.json')
@@ -213,7 +258,9 @@ async function main() {
     }
   }
 
-  // Post a synthetic client diagnose batch so /debug/logs is warm
+  await runBrowserDiagnose()
+
+  // Post iterate findings (after browser) without re-ingesting them as client errors.
   await bridgeJson('/debug/log', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -229,12 +276,12 @@ async function main() {
     }),
   })
 
-  await runBrowserDiagnose()
-
-  // Pull bridge ring for client-side issues (if shell flushed)
+  // Pull bridge ring for real client-side issues (ignore our own iterate posts).
   const logs = await bridgeJson('/debug/logs?level=warn&limit=100')
   if (logs.ok && logs.j && Array.isArray(logs.j.entries)) {
     for (const e of logs.j.entries) {
+      const src = e && e._meta && e._meta.source
+      if (src === 'clevos-debug-iterate' || src === 'boot') continue
       if (e.level === 'error') {
         note('error', 'client_' + (e.scope || 'log'), e.msg || 'client error', e)
       }

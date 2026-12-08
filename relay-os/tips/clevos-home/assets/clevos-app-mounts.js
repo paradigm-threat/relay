@@ -236,6 +236,17 @@
   /**
    * Fetch a same-origin tip page and mount its body (minus status chrome) in the WM.
    */
+  function looksLikeTipDirJson(text) {
+    var t = String(text || '').trim()
+    if (!t || t.charAt(0) !== '{') return false
+    try {
+      var j = JSON.parse(t)
+      return !!(j && typeof j === 'object' && (j['index.html'] || j.index))
+    } catch (_) {
+      return false
+    }
+  }
+
   function mountFetchedPage(body, opts) {
     var href = (opts && opts.href) || '/'
     var u = parseHref(href)
@@ -245,11 +256,13 @@
       return Promise.resolve()
     }
     var path = u.pathname
+    // Tip park serves directory JSON for trailing-slash paths; always prefer index.html.
     if (path.charAt(path.length - 1) === '/') path += 'index.html'
     else if (!/\.[a-zA-Z0-9]+$/.test(path)) path += '/index.html'
     var fetchUrl = path + (u.search || '')
 
     body.innerHTML = '<div class="cv-panel" style="padding:16px"><p class="cv-muted">Loading…</p></div>'
+    dbg('debug', 'fetch page', { fetchUrl: fetchUrl, href: href })
 
     return fetch(fetchUrl, { credentials: 'same-origin' })
       .then(function (r) {
@@ -257,6 +270,10 @@
         return r.text()
       })
       .then(function (html) {
+        if (looksLikeTipDirJson(html)) {
+          dbg('warn', 'tip directory JSON for app path; expected HTML index', { fetchUrl: fetchUrl })
+          throw new Error('tip directory JSON (missing index.html content)')
+        }
         var doc = new DOMParser().parseFromString(html, 'text/html')
         var host = document.createElement('div')
         host.className = 'clevos-fetched-app'
