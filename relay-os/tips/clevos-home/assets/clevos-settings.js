@@ -92,6 +92,16 @@
     return 'http://127.0.0.1:8088'
   }
 
+  function onboardHealthUrl() {
+    try {
+      var q = new URLSearchParams(location.search).get('onboard')
+      if (q) return String(q).replace(/\/$/, '') + '/health'
+      var ls = localStorage.getItem('clevosOnboardSiUrl')
+      if (ls) return String(ls).replace(/\/$/, '') + (String(ls).endsWith('/health') ? '' : '/health')
+    } catch (e) {}
+    return 'http://127.0.0.1:18087/health'
+  }
+
   function setChip(root, key, text, ok) {
     var el = root.querySelector('[data-si-chip="' + key + '"]')
     if (!el) return
@@ -159,12 +169,36 @@
             )
           })
           .catch(function () {})
+        // Onboard SI stopgap planner (loopback agent --serve)
+        fetch(onboardHealthUrl(), { credentials: 'omit' })
+          .then(function (r) {
+            return r.json().then(function (j) {
+              return { ok: r.ok, j: j }
+            })
+          })
+          .then(function (res) {
+            if (!res.ok || !res.j || res.j.onboard !== true) {
+              setChip(root, 'onboard', 'Onboard SI: off', false)
+              return
+            }
+            var tick = res.j.last_tick_at ? ' · tick ok' : ''
+            setChip(
+              root,
+              'onboard',
+              res.j.last_ok === false ? 'Onboard SI: degraded' : 'Onboard SI: armed' + tick,
+              res.j.last_ok !== false
+            )
+          })
+          .catch(function () {
+            setChip(root, 'onboard', 'Onboard SI: off', false)
+          })
       })
       .catch(function () {
         setChip(root, 'mcp', 'SI MCP: unreachable', false)
         setChip(root, 'cache', 'SI cache: unknown', false)
         setChip(root, 'fleet', 'Fleet arm: unknown', false)
         setChip(root, 'hitrate', 'HIT rate: …', false)
+        setChip(root, 'onboard', 'Onboard SI: off', false)
       })
   }
 
@@ -449,6 +483,7 @@
     bindFinderPrefs: bindFinderPrefs,
     bindKeyboardPrefs: bindKeyboardPrefs,
     mcpBase: mcpBase,
+    onboardHealthUrl: onboardHealthUrl,
     mcpCall: mcpCall,
   }
 

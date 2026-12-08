@@ -165,6 +165,17 @@
       ],
       "notes": "SongWalker product room \u2014 dedicated IRC channel"
     },
+    "clevos-music": {
+      "listed": false,
+      "site_origin": "http://clevos-music.localhost:8088",
+      "default_channel": "#clevos-music",
+      "channels": [
+        "#clevos-music"
+      ],
+      "si_markdown_path": "hooks/client/si/panel.md",
+      "seed_topic": "ClevOS Music",
+      "notes": "LAN music room. The panel and station playlist are files in the clevos-music repo. Play history is the IRC channel."
+    },
     "snesology": {
       "listed": false,
       "hosts": [
@@ -258,11 +269,29 @@
   },
   "network_channels": [
     "#web",
+    "#relay",
     "#ga-general",
     "#il-general",
     "#staff",
     "#alerts",
     "#inbox"
+  ],
+  "network_groups": [
+    {
+      "id": "relay",
+      "title": "Relay",
+      "channels": ["#web", "#relay", "#staff", "#alerts", "#inbox"]
+    },
+    {
+      "id": "wan",
+      "title": "Regional / WAN",
+      "channels": ["#ga-general", "#il-general"]
+    },
+    {
+      "id": "local",
+      "title": "Local",
+      "channels": ["#console", "#clevos-fleet"]
+    }
   ],
   "mirrors": [
     "pub1.relaygateway.net",

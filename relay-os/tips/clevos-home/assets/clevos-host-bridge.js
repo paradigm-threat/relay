@@ -112,16 +112,81 @@
       })
   }
 
+  var lastRemote = { logged_in: false, subject: '', role: '' }
+
+  function getRemoteLogin() {
+    return fetchJson('/remote-login')
+      .then(function (res) {
+        if (res.ok && res.j) {
+          lastRemote = {
+            logged_in: !!res.j.logged_in,
+            subject: res.j.subject || '',
+            role: res.j.role || '',
+          }
+        }
+        return lastRemote
+      })
+      .catch(function () {
+        return lastRemote
+      })
+  }
+
+  function setRemoteLogin(state) {
+    state = state || {}
+    return fetchJson('/remote-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        logged_in: !!state.logged_in,
+        subject: state.subject || '',
+        role: state.role || '',
+        api_base: state.api_base || '',
+      }),
+    })
+      .then(function (res) {
+        if (res.j) {
+          lastRemote = {
+            logged_in: !!res.j.logged_in,
+            subject: res.j.subject || '',
+            role: state.role || '',
+          }
+        }
+        paintChips(document)
+        try {
+          global.dispatchEvent(
+            new CustomEvent('clevos:remote-login', { detail: lastRemote })
+          )
+        } catch (_) {}
+        return lastRemote
+      })
+      .catch(function () {
+        return lastRemote
+      })
+  }
+
   function paintChips(root) {
     root = root || document
     var chips = root.querySelectorAll('[data-host-bridge-chip]')
     var label = lastOk
       ? 'Host: ' + lastCount + ' apps'
       : 'Host bridge: off'
+    if (lastRemote.logged_in) {
+      label +=
+        ' · remote: ' + (lastRemote.subject || lastRemote.role || 'logged in')
+    }
     chips.forEach(function (el) {
       el.textContent = label
       el.classList.toggle('si-chip-hit', lastOk)
       el.classList.toggle('si-chip-miss', !lastOk)
+      el.classList.toggle('si-chip-remote', !!lastRemote.logged_in)
+    })
+    var remoteChips = root.querySelectorAll('[data-remote-login-chip]')
+    remoteChips.forEach(function (el) {
+      el.textContent = lastRemote.logged_in
+        ? 'Remote: ' + (lastRemote.subject || 'on')
+        : 'Remote: off'
+      el.classList.toggle('si-chip-hit', !!lastRemote.logged_in)
+      el.classList.toggle('si-chip-miss', !lastRemote.logged_in)
     })
   }
 
@@ -203,6 +268,14 @@
     },
   })
 
+  global.clevosHost = Object.assign(global.clevosHost || {}, {
+    getRemoteLogin: getRemoteLogin,
+    setRemoteLogin: setRemoteLogin,
+    remoteLogin: function () {
+      return lastRemote
+    },
+  })
+
   global.clevosHostBridge = {
     base: base,
     setBase: setBase,
@@ -212,12 +285,35 @@
     exitToUbuntu: exitToUbuntu,
     bindForm: bindForm,
     paintChips: paintChips,
+    getRemoteLogin: getRemoteLogin,
+    setRemoteLogin: setRemoteLogin,
+    lastRemoteLogin: function () {
+      return lastRemote
+    },
     lastOk: function () {
       return lastOk
     },
     lastCount: function () {
       return lastCount
     },
+  }
+
+  // Persist remote login chrome when room MCP session unlocks / clears.
+  if (typeof document !== 'undefined') {
+    document.addEventListener('clevertree-mcp-token', function (ev) {
+      var d = (ev && ev.detail) || {}
+      var tok = d.token || d.accessToken
+      if (tok) {
+        void setRemoteLogin({
+          logged_in: true,
+          subject: d.subject || d.nick || '',
+          role: d.role || 'admin',
+          api_base: d.apiBase || '',
+        })
+      } else if (d.cleared || d.logged_in === false) {
+        void setRemoteLogin({ logged_in: false })
+      }
+    })
   }
 
   if (typeof document !== 'undefined') {
@@ -227,10 +323,13 @@
     // Also probe soon after script load (SPA may not fire DOMContentLoaded again)
     setTimeout(function () {
       health().then(function (ok) {
-        if (ok) listDeviceApps('').then(function () {
-          paintChips(document)
-        })
-        else paintChips(document)
+        if (ok) {
+          listDeviceApps('').then(function () {
+            return getRemoteLogin()
+          }).then(function () {
+            paintChips(document)
+          })
+        } else paintChips(document)
       })
     }, 400)
   }

@@ -1,0 +1,17 @@
+{
+  "name": "clevos-inbox",
+  "type": "module",
+  "description": "clevos Inbox — native OS binary + WASM mailbox core",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "files": [
+    "clevos_inbox_bg.wasm",
+    "clevos_inbox.js",
+    "clevos_inbox.d.ts"
+  ],
+  "main": "clevos_inbox.js",
+  "types": "clevos_inbox.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

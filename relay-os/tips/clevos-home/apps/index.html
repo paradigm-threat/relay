@@ -7,8 +7,10 @@
     <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-app-mounts.js" defer></script>
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-mcp-session.js" defer></script>
     <script src="/assets/clevos-host-bridge.js" defer></script>
       <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/assets/ux-kit/assets/brand/web/favicon-dark.svg" data-clevos-favicon-svg="1" />
@@ -83,6 +85,84 @@
     <script>
       let tipApps = []
       let deviceApps = []
+      const BUILTIN_APPS = [
+        {
+          id: 'console',
+          title: 'Console',
+          subtitle: 'Talk to this computer',
+          href: '/console/',
+          icon: '/assets/ux-kit/assets/icons/console.svg',
+        },
+        {
+          id: 'notepad',
+          title: 'Notepad',
+          subtitle: 'Native / WASM editor',
+          href: '/notepad/',
+          icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
+        },
+        {
+          id: 'inbox',
+          title: 'Inbox',
+          subtitle: 'Mail · MCP / relay-ops',
+          href: '/inbox/',
+          icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg',
+        },
+        {
+          id: 'movies',
+          title: 'Movies',
+          subtitle: 'fan-edits / Flashback',
+          href: 'https://flashbackrepository.org/',
+          icon: '/assets/ux-kit/assets/app-tiles/movies-dark.svg',
+          external: true,
+        },
+        {
+          id: 'chat',
+          title: 'Chat',
+          subtitle: 'Fleet · people',
+          href: '/si-chat/',
+          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+        },
+        {
+          id: 'fleet',
+          title: 'Fleet',
+          subtitle: 'Nodes · #relay mesh log',
+          href: '/fleet/',
+          icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
+        },
+        {
+          id: 'finder',
+          title: 'Finder',
+          subtitle: 'Git + IPFS files',
+          href: '/finder/',
+          icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg',
+        },
+        {
+          id: 'settings',
+          title: 'Settings',
+          subtitle: 'IPFS + prefs',
+          href: '/settings/',
+          icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg',
+        },
+      ]
+
+      function mergeTipApps(list) {
+        const byId = {}
+        BUILTIN_APPS.forEach((a) => {
+          byId[a.id] = a
+        })
+        ;(list || []).forEach((a) => {
+          if (a && a.id) byId[a.id] = a
+        })
+        // Prefer catalog order when present; otherwise builtins then extras.
+        const order = (list && list.length ? list : BUILTIN_APPS).map((a) => a.id)
+        BUILTIN_APPS.forEach((a) => {
+          if (order.indexOf(a.id) < 0) order.push(a.id)
+        })
+        Object.keys(byId).forEach((id) => {
+          if (order.indexOf(id) < 0) order.push(id)
+        })
+        return order.map((id) => byId[id]).filter(Boolean)
+      }
 
       function esc(s) {
         return String(s || '')
@@ -118,8 +198,9 @@
               return
             }
             if (stub) return
-            if (window.clevosWM && window.clevosWM.open) {
-              window.clevosWM.open({
+            var wm = window.clevosWM || window.clevosWm
+            if (wm && typeof wm.open === 'function') {
+              wm.open({
                 id: app.id,
                 title: app.title,
                 icon: app.icon,
@@ -127,6 +208,22 @@
                 external: !!app.external,
               })
               return
+            }
+            if (window.parent && window.parent !== window) {
+              try {
+                window.parent.dispatchEvent(
+                  new CustomEvent('clevos:open-app', {
+                    detail: {
+                      id: app.id,
+                      title: app.title,
+                      icon: app.icon,
+                      href: app.href,
+                      external: !!app.external,
+                    },
+                  })
+                )
+                return
+              } catch (_) {}
             }
             if (app.href) {
               if (app.href.indexOf('http') === 0) {
@@ -177,14 +274,16 @@
         })
       }
 
+      tipApps = mergeTipApps([])
+      render()
       fetch('/apps.json')
         .then((r) => r.json())
         .then((data) => {
-          tipApps = data || []
+          tipApps = mergeTipApps(data || [])
           render()
         })
         .catch(() => {
-          tipApps = []
+          tipApps = mergeTipApps([])
           render()
         })
 

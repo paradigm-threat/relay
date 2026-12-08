@@ -46,6 +46,13 @@ var DEFAULT_APPS = [
     icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
   },
   {
+    id: 'inbox',
+    title: 'Inbox',
+    subtitle: 'Mail · MCP / relay-ops',
+    href: '/inbox/',
+    icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg',
+  },
+  {
     id: 'movies',
     title: 'Movies',
     subtitle: 'fan-edits / Flashback',
@@ -60,6 +67,13 @@ var DEFAULT_APPS = [
     // /chat/* is stolen by global Caddy → :8098; tip SI surface lives here.
     href: '/si-chat/',
     icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+  },
+  {
+    id: 'fleet',
+    title: 'Fleet',
+    subtitle: 'Nodes · #relay mesh log',
+    href: '/fleet/',
+    icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
   },
   {
     id: 'finder',
@@ -174,6 +188,26 @@ function ensureWmAssets() {
       shell.setAttribute('href', '/assets/clevos-shell.css')
       shell.setAttribute('data-clevos-shell-css', '1')
       head.appendChild(shell)
+    }
+  }
+  // App mounts must load before WM opens windows — otherwise body shows
+  // "App mounts unavailable."
+  if (!document.querySelector('script[data-clevos-app-mounts]')) {
+    var mounts = document.createElement('script')
+    if (mounts && typeof mounts.setAttribute === 'function') {
+      mounts.setAttribute('src', '/assets/clevos-app-mounts.js')
+      mounts.setAttribute('defer', 'true')
+      mounts.setAttribute('data-clevos-app-mounts', '1')
+      head.appendChild(mounts)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-mcp-session]')) {
+    var mcp = document.createElement('script')
+    if (mcp && typeof mcp.setAttribute === 'function') {
+      mcp.setAttribute('src', '/assets/clevos-mcp-session.js')
+      mcp.setAttribute('defer', 'true')
+      mcp.setAttribute('data-clevos-mcp-session', '1')
+      head.appendChild(mcp)
     }
   }
   if (!document.querySelector('script[data-clevos-wm]')) {

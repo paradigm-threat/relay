@@ -1,0 +1,300 @@
+#!/usr/bin/env node
+/**
+ * ClevOS tray menu client hook — customize labels/order here.
+ *
+ * Native tray runs this on an interval and caches JSON.
+ * Opening the StatusNotifier menu reads that cache only — no network on click.
+ *
+ * Prefetch order (hardened):
+ *   1. relay-ops /api/snapshot + /api/mail/list (loopback, no Bearer required)
+ *   2. Optional Clevertree MCP cycle when CLEVOS_MCP_BEARER is set
+ *
+ * Env: CLEVOS_URL, RELAY_OPS_URL, CLEVOS_CHAT_MCP, CLEVOS_MCP_BEARER, CLEVOS_TRAY_MENU_OUT
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import https from 'node:https';
+import http from 'node:http';
+
+const SHELL = (process.env.RELAY_WEB_URL || process.env.CLEVOS_URL || 'https://clevos.app/').replace(
+  /\/?$/,
+  '/',
+);
+const OPS = (process.env.RELAY_OPS_URL || 'http://127.0.0.1:7780').replace(/\/$/, '');
+const CHAT_MCP = (process.env.CLEVOS_CHAT_MCP || 'https://api.clevertree.chat/mcp').replace(
+  /\/$/,
+  '',
+);
+const BEARER = (process.env.CLEVOS_MCP_BEARER || process.env.CLEVERTREE_MCP_WRITE_TOKEN || '').trim();
+const FETCH_MS = Number(process.env.CLEVOS_TRAY_FETCH_MS || 6000);
+
+function fetchJson(url, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const lib = u.protocol === 'https:' ? https : http;
+    const req = lib.request(
+      url,
+      {
+        method: opts.method || 'GET',
+        headers: opts.headers || {},
+        timeout: opts.timeout || FETCH_MS,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          try {
+            resolve({
+              ok: res.statusCode >= 200 && res.statusCode < 300,
+              status: res.statusCode,
+              j: JSON.parse(text || '{}'),
+              text,
+            });
+          } catch {
+            resolve({ ok: false, status: res.statusCode, j: null, text });
+          }
+        });
+      },
+    );
+    req.on('error', reject);
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('timeout'));
+    });
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
+}
+
+async function mcpTool(name, args = {}) {
+  if (!BEARER) return { ok: false, error: 'no_bearer' };
+  const headers = {
+    'content-type': 'application/json',
+    authorization: BEARER.startsWith('Bearer ') ? BEARER : `Bearer ${BEARER}`,
+  };
+  const body = JSON.stringify({ tool: name, arguments: args });
+  try {
+    const r = await fetchJson(CHAT_MCP, { method: 'POST', headers, body });
+    if (!r.ok) return { ok: false, error: `http_${r.status}`, raw: r.j };
+    return r.j && typeof r.j === 'object' ? r.j : { ok: false, error: 'bad_json' };
+  } catch (e) {
+    return { ok: false, error: String(e && e.message ? e.message : e) };
+  }
+}
+
+function sep() {
+  return { type: 'separator' };
+}
+
+function label(text) {
+  return { type: 'label', label: String(text || '').slice(0, 96), enabled: false };
+}
+
+function open(text, pathOrUrl) {
+  const url = /^https?:/i.test(pathOrUrl) ? pathOrUrl : SHELL.replace(/\/$/, '') + pathOrUrl;
+  return { label: String(text || '').slice(0, 96), action: 'open', url };
+}
+
+function boxKey(m) {
+  if (!m) return '(other)';
+  if (m.origin) return String(m.origin);
+  if (m.box) return String(m.box);
+  const to = String(m.to || '');
+  const at = to.lastIndexOf('@');
+  if (at >= 0) {
+    return (
+      to
+        .slice(at + 1)
+        .replace(/[>,;\s].*$/, '')
+        .toLowerCase() || '(other)'
+    );
+  }
+  return '(other)';
+}
+
+async function refreshInbox() {
+  let msgs = [];
+  let host = '';
+  // Prefer loopback ops (works without MCP Bearer); enrich with MCP when present.
+  try {
+    const r = await fetchJson(`${OPS}/api/mail/list`);
+    if (r.ok && r.j) {
+      msgs = r.j.messages || (r.j.mail && r.j.mail.messages) || [];
+      host = r.j.host || '';
+    }
+  } catch (_) {}
+  if (BEARER) {
+    const mcp = await mcpTool('mail_list', {});
+    if (mcp && mcp.ok !== false && (mcp.mail || mcp.messages)) {
+      const mail = mcp.mail || {};
+      const m2 = mail.messages || mcp.messages || [];
+      if (Array.isArray(m2) && m2.length) {
+        msgs = m2;
+        host = mail.host || host;
+      }
+    }
+  }
+  if (!Array.isArray(msgs)) msgs = [];
+  const unread = msgs.filter((m) => m && m.unread).length;
+  const byBox = new Map();
+  for (const m of msgs) {
+    const box = boxKey(m);
+    const row = byBox.get(box) || { domain: box, unread: 0, total: 0 };
+    row.total += 1;
+    if (m && m.unread) row.unread += 1;
+    byBox.set(box, row);
+  }
+  return { msgs, unread, total: msgs.length, boxes: [...byBox.values()], host };
+}
+
+function fleetLinesFromSnapshot(snap) {
+  const lines = [];
+  let attention = false;
+  if (!snap || typeof snap !== 'object') {
+    lines.push(label('Fleet  (ops unreachable)'));
+    return { lines, attention: true };
+  }
+  const nodes = Array.isArray(snap.nodes) ? snap.nodes : [];
+  const ok = nodes.filter((n) => n && (n.healthy || n.sync_ok || n.ok || n.reachable)).length;
+  lines.push(label(`Fleet  ${ok}/${nodes.length} nodes`));
+  for (const n of nodes.slice(0, 10)) {
+    const name = (n && (n.fqdn || n.host || n.name)) || '?';
+    const short = String(name).split('.')[0];
+    let st = 'ok';
+    if (!(n && (n.healthy || n.ok || n.reachable))) st = 'down';
+    else if (n.sync_ok === false) st = 'drift';
+    else if (n.index_ok === false) st = 'index';
+    if (st !== 'ok') attention = true;
+    const miss = Array.isArray(n.missing_repos) ? n.missing_repos.length : 0;
+    const extra = miss ? ` missing=${miss}` : '';
+    lines.push(label(`  ${short}  ${st}${extra}`));
+  }
+  const ml = (snap.mesh_log && snap.mesh_log.lines) || [];
+  const ch = (snap.mesh_log && snap.mesh_log.channel) || '#relay';
+  if (Array.isArray(ml) && ml.length) {
+    const raw = ml[ml.length - 1];
+    let last = '';
+    if (typeof raw === 'string') last = raw;
+    else if (raw && typeof raw === 'object') {
+      last = String(raw.text || raw.line || raw.msg || raw.message || JSON.stringify(raw));
+    } else last = String(raw ?? '');
+    last = last.replace(/\s+/g, ' ').slice(0, 72);
+    lines.push(label(`${ch}  ${ml.length} lines`));
+    if (last) lines.push(label(`  ${last}`));
+  } else {
+    lines.push(label(`${ch}  (no cached lines)`));
+  }
+  return { lines, attention };
+}
+
+/** Optional MCP enrichment when Bearer is configured. */
+async function cycleMcp() {
+  if (!BEARER) return { lines: [], attention: false, used: false };
+  const tools = [
+    { name: 'fleet_drift', args: {} },
+    { name: 'mesh_log', args: { limit: 8 } },
+  ];
+  const lines = [];
+  let attention = false;
+  const results = await Promise.all(tools.map((t) => mcpTool(t.name, t.args).then((r) => ({ t, r }))));
+  for (const { t, r } of results) {
+    if (!r || r.ok === false) {
+      lines.push(label(`MCP ${t.name}: ${(r && r.error) || 'unavailable'}`));
+      continue;
+    }
+    if (t.name === 'fleet_drift') {
+      const drift = r.drift || r.snapshot || r;
+      const tips = (drift && (drift.tips_drift || drift.tipsDrift)) || 0;
+      const miss = (drift && (drift.missing_repos || drift.missing)) || [];
+      const missN = Array.isArray(miss) ? miss.length : Number(miss) || 0;
+      if (tips || missN) attention = true;
+      lines.push(label(`MCP drift  tips=${tips} missing=${missN}`));
+    } else if (t.name === 'mesh_log') {
+      const log = Array.isArray(r.log) ? r.log : [];
+      lines.push(label(`MCP #relay  ${log.length} lines`));
+    }
+  }
+  return { lines, attention, used: true };
+}
+
+export async function buildMenu() {
+  const [inbox, snapRes] = await Promise.all([
+    refreshInbox(),
+    fetchJson(`${OPS}/api/snapshot`).catch(() => ({ ok: false, j: null })),
+  ]);
+  const snap = snapRes && snapRes.ok ? snapRes.j : null;
+  const fleet = fleetLinesFromSnapshot(snap);
+  const mcp = await cycleMcp();
+
+  const items = [
+    open('Open ClevOS Fleet', '/fleet/'),
+    open('Open Inbox', '/inbox/'),
+    open('Open Chat', '/si-chat/'),
+    sep(),
+    open(
+      inbox.total === 0
+        ? 'Inbox  (empty)'
+        : inbox.unread > 0
+          ? `Inbox  ${inbox.unread} unread · ${inbox.total} total`
+          : `Inbox  ${inbox.total} total`,
+      '/inbox/',
+    ),
+    ...inbox.boxes.map((b) =>
+      open(
+        b.unread > 0
+          ? `  ${b.domain}  ${b.unread} unread · ${b.total} total`
+          : `  ${b.domain}  ${b.total} total`,
+        `/inbox/?box=${encodeURIComponent(b.domain)}`,
+      ),
+    ),
+    sep(),
+    ...fleet.lines,
+    ...(mcp.lines.length ? [sep(), ...mcp.lines] : []),
+    sep(),
+    open('Mesh log (#relay)', '/si-chat/?channel=%23relay'),
+    sep(),
+    { label: 'Quit', action: 'quit' },
+  ];
+
+  const attention = inbox.unread > 0 || fleet.attention || mcp.attention;
+  return {
+    tooltip:
+      inbox.unread > 0
+        ? `ClevOS · ${inbox.unread} unread`
+        : attention
+          ? 'ClevOS · fleet attention'
+          : 'ClevOS',
+    attention,
+    inbox_unread: inbox.unread,
+    items,
+    refreshed_at: new Date().toISOString(),
+    source: { ops: !!snap, mcp: mcp.used },
+  };
+}
+
+function atomicWrite(dest, body) {
+  const dir = path.dirname(dest);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.tray-menu.${process.pid}.${Date.now()}.tmp`);
+  fs.writeFileSync(tmp, body);
+  fs.renameSync(tmp, dest);
+}
+
+async function main() {
+  const menu = await buildMenu();
+  // Reject empty catastrophic menus — keep previous cache if writing via OUT.
+  if (!Array.isArray(menu.items) || menu.items.length < 3) {
+    throw new Error('tray-menu: refused to publish empty/short menu');
+  }
+  const out = JSON.stringify(menu, null, 2);
+  const dest = process.env.CLEVOS_TRAY_MENU_OUT;
+  if (dest) atomicWrite(dest, out);
+  else process.stdout.write(out + '\n');
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

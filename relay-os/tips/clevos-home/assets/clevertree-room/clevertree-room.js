@@ -3314,14 +3314,29 @@
     }
 
     /** In-memory MCP Bearer from admin Identity unlock (no localStorage). */
-    var mcpAccessToken = "";
+    var mcpAccessToken = (function () {
+      try {
+        if (typeof window !== "undefined" && window.clevosMcpSession) {
+          return String(window.clevosMcpSession.readToken() || "");
+        }
+        return String(sessionStorage.getItem("clevos.mcp.bearer.v1") || "");
+      } catch (e) {
+        return "";
+      }
+    })();
     var mcpTokenExpiresAt = "";
 
     function clearMcpBrowserToken() {
       mcpAccessToken = "";
       mcpTokenExpiresAt = "";
       try {
-        window.dispatchEvent(new CustomEvent("clevertree-mcp-token", { detail: { ok: false } }));
+        if (window.clevosMcpSession) window.clevosMcpSession.clear();
+        else sessionStorage.removeItem("clevos.mcp.bearer.v1");
+      } catch (eClr) {}
+      try {
+        window.dispatchEvent(
+          new CustomEvent("clevertree-mcp-token", { detail: { ok: false, cleared: true } })
+        );
       } catch (eTok) {}
     }
 
@@ -3332,16 +3347,27 @@
       mcpAccessToken = tok;
       mcpTokenExpiresAt = String(data.mcp_expires_at || "");
       try {
-        window.dispatchEvent(
-          new CustomEvent("clevertree-mcp-token", {
-            detail: {
-              ok: true,
-              expires_at: mcpTokenExpiresAt,
-              role: data.mcp_role || "",
-              subject: data.mcp_subject || "",
-            },
-          })
-        );
+        if (window.clevosMcpSession) {
+          window.clevosMcpSession.setSession({
+            token: tok,
+            subject: data.mcp_subject || data.nick || "",
+            role: data.mcp_role || "admin",
+            apiBase: typeof apiBase === "function" ? apiBase() : "",
+          });
+        } else {
+          sessionStorage.setItem("clevos.mcp.bearer.v1", tok);
+          window.dispatchEvent(
+            new CustomEvent("clevertree-mcp-token", {
+              detail: {
+                ok: true,
+                token: tok,
+                expires_at: mcpTokenExpiresAt,
+                role: data.mcp_role || "",
+                subject: data.mcp_subject || "",
+              },
+            })
+          );
+        }
       } catch (eTok2) {}
       return true;
     }
@@ -3407,6 +3433,9 @@
         refresh: refreshMcpBrowserSession,
         hasToken: function () {
           return !!mcpAccessToken;
+        },
+        setAccessToken: function (tok) {
+          mcpAccessToken = String(tok || "").trim();
         },
         clear: clearMcpBrowserToken,
         /** Admin-only pending MCP codes (Fleet Auth banner equivalent). */
@@ -7134,6 +7163,60 @@
       void loadChannelCatalog();
     }
 
+    /** Collapsed network subgroups in the channel picker (localStorage). */
+    var NET_COLLAPSE_KEY = "clevertree.room.networkCollapse.v1";
+    function readNetworkCollapse() {
+      try {
+        var raw = localStorage.getItem(NET_COLLAPSE_KEY);
+        var parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+    function writeNetworkCollapse(map) {
+      try {
+        localStorage.setItem(NET_COLLAPSE_KEY, JSON.stringify(map || {}));
+      } catch (e) {}
+    }
+
+    /** Default network groups when policy has none (relay / wan / local). */
+    var DEFAULT_NETWORK_GROUPS = [
+      { id: "relay", title: "Relay", channels: ["#web", "#relay", "#staff", "#alerts", "#inbox"] },
+      { id: "wan", title: "Regional / WAN", channels: ["#ga-general", "#il-general"] },
+      { id: "local", title: "Local", channels: ["#console", "#clevos-fleet"] },
+    ];
+    var NETWORK_GROUPS = DEFAULT_NETWORK_GROUPS.slice();
+
+    function groupNetworkRows(networkRows) {
+      var byCh = Object.create(null);
+      (networkRows || []).forEach(function (r) {
+        byCh[normalizeChannelName(r.channel)] = r;
+      });
+      var used = Object.create(null);
+      var groups = [];
+      (NETWORK_GROUPS || []).forEach(function (g) {
+        var rows = [];
+        (g.channels || []).forEach(function (c) {
+          var ch = normalizeChannelName(c);
+          if (byCh[ch]) {
+            rows.push(byCh[ch]);
+            used[ch] = true;
+          }
+        });
+        if (rows.length) {
+          groups.push({ id: g.id || g.title, title: g.title || g.id || "Network", rows: rows });
+        }
+      });
+      var rest = (networkRows || []).filter(function (r) {
+        return !used[normalizeChannelName(r.channel)];
+      });
+      if (rest.length) {
+        groups.push({ id: "other", title: "Network", rows: rest });
+      }
+      return groups;
+    }
+
     function renderChannelMenu(list) {
       if (!channelMenu) return;
       var rows = Array.isArray(list) ? list : [];
@@ -7153,19 +7236,42 @@
       });
       var current = normalizeChannelName(opts.channel);
       var html = "";
+      var collapse = readNetworkCollapse();
+      var netGroups = groupNetworkRows(parts.network);
+      if (netGroups.length) {
+        html += '<div class="channel-menu-section-label">' + esc(tr("channels.network")) + "</div>";
+        netGroups.forEach(function (g) {
+          var collapsed = !!collapse[g.id];
+          html +=
+            '<button type="button" class="channel-menu-net-toggle" data-net-group="' +
+            esc(g.id) +
+            '" aria-expanded="' +
+            (collapsed ? "false" : "true") +
+            '">' +
+            (collapsed ? "▸ " : "▾ ") +
+            esc(g.title) +
+            "</button>";
+          if (!collapsed) {
+            html += g.rows
+              .map(function (row) {
+                return channelOptionHtml(row, current);
+              })
+              .join("");
+          }
+        });
+      }
       var sections = [
-        { rows: parts.network, label: "channels.network" },
         { rows: parts.site, label: "channels.site" },
         { rows: dmRows, label: "channels.direct" },
         { rows: parts.custom, label: "channels.custom" },
       ].filter(function (s) {
         return s.rows.length;
       });
-      if (!sections.length) {
+      if (!netGroups.length && !sections.length) {
         html += '<div class="channel-menu-empty">' + esc(tr("channels.none")) + "</div>";
       } else {
-        sections.forEach(function (sec, idx) {
-          if (idx > 0) html += '<div class="channel-menu-sep" role="separator"></div>';
+        sections.forEach(function (sec) {
+          html += '<div class="channel-menu-sep" role="separator"></div>';
           html +=
             '<div class="channel-menu-section-label">' + esc(tr(sec.label)) + "</div>";
           html += sec.rows
@@ -7185,6 +7291,19 @@
         esc(tr("channels.add")) +
         "</button></div>";
       channelMenu.innerHTML = html;
+      var toggles = channelMenu.querySelectorAll("[data-net-group]");
+      for (var t = 0; t < toggles.length; t++) {
+        toggles[t].onclick = function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          var id = ev.currentTarget.getAttribute("data-net-group");
+          var map = readNetworkCollapse();
+          map[id] = !map[id];
+          writeNetworkCollapse(map);
+          renderChannelMenu(state._channelCatalog || []);
+          positionChannelMenu();
+        };
+      }
       var searchFromMenu = channelMenu.querySelector('[data-role="channel-menu-search"]');
       if (searchFromMenu) {
         searchFromMenu.onclick = function (ev) {
@@ -7499,6 +7618,15 @@
         var nc = policy && policy.network_channels;
         if (Array.isArray(nc) && nc.length) {
           NETWORK_CHANNELS = nc.map(normalizeChannelName);
+        }
+        if (Array.isArray(policy.network_groups) && policy.network_groups.length) {
+          NETWORK_GROUPS = policy.network_groups.map(function (g) {
+            return {
+              id: String(g.id || g.title || "net"),
+              title: String(g.title || g.id || "Network"),
+              channels: (g.channels || []).map(normalizeChannelName),
+            };
+          });
         }
         var fromPolicy = policyChannelTitles(policy);
         Object.keys(fromPolicy).forEach(function (k) {

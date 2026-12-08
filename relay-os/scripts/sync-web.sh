@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WEB="$ROOT/web"
 mkdir -p \
   "$WEB/notepad/hooks/client" \
+  "$WEB/inbox/hooks/client" \
   "$WEB/hooks/client" \
   "$WEB/assets" \
   "$WEB/si-chat" \
@@ -46,6 +47,11 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
     mkdir -p "$WEB/assets/clevertree-room"
     cp -a "$ROOT/tips/clevos-home/assets/clevertree-room/." "$WEB/assets/clevertree-room/"
   fi
+  # Inbox WASM package (clevos-inbox element)
+  if [[ -d "$ROOT/tips/clevos-home/assets/inbox-wasm" ]]; then
+    mkdir -p "$WEB/assets/inbox-wasm"
+    cp -a "$ROOT/tips/clevos-home/assets/inbox-wasm/." "$WEB/assets/inbox-wasm/"
+  fi
   # UX kit Console panel + specs (topics deep links in panel.md)
   if [[ -d "$ROOT/tips/clevos-home/assets/ux-kit" ]]; then
     mkdir -p "$WEB/assets/ux-kit"
@@ -53,14 +59,20 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
   fi
 fi
 # App hosts: prefer tip copies (SPA iframe targets on park), else stubs / notepad tip
-for app in si-chat finder settings apps; do
+for app in si-chat finder settings apps fleet; do
   if [[ -f "$ROOT/tips/clevos-home/$app/index.html" ]]; then
     mkdir -p "$WEB/$app"
     cp "$ROOT/tips/clevos-home/$app/index.html" "$WEB/$app/index.html"
-  else
+  elif [[ -f "$ROOT/tips/clevos-stubs/$app/index.html" ]]; then
+    mkdir -p "$WEB/$app"
     cp "$ROOT/tips/clevos-stubs/$app/index.html" "$WEB/$app/index.html"
   fi
 done
+# Fleet hook extras (panel assets next to index when present)
+if [[ -d "$ROOT/tips/clevos-home/fleet" ]]; then
+  mkdir -p "$WEB/fleet"
+  find "$ROOT/tips/clevos-home/fleet" -maxdepth 1 -type f ! -name 'index.html' -exec cp {} "$WEB/fleet/" \;
+fi
 if [[ -f "$ROOT/tips/clevos-home/notepad/index.html" ]]; then
   mkdir -p "$WEB/notepad/hooks/client"
   cp "$ROOT/tips/clevos-home/notepad/index.html" "$WEB/notepad/index.html"
@@ -69,7 +81,12 @@ else
   cp "$ROOT/tips/clevos-notepad/index.html" "$WEB/notepad/index.html"
   cp "$ROOT/tips/clevos-notepad/hooks/client/get.jsx" "$WEB/notepad/hooks/client/get.jsx"
 fi
-# Keep WASM + CE in web/assets (build: native/clevos-notepad/build-wasm.sh)
+if [[ -f "$ROOT/tips/clevos-home/inbox/index.html" ]]; then
+  mkdir -p "$WEB/inbox/hooks/client"
+  cp "$ROOT/tips/clevos-home/inbox/index.html" "$WEB/inbox/index.html"
+  cp "$ROOT/tips/clevos-home/inbox/hooks/client/get.jsx" "$WEB/inbox/hooks/client/get.jsx"
+fi
+# Keep WASM + CE in web/assets (build: native/clevos-notepad/build-wasm.sh, native/clevos-inbox/build-wasm.sh)
 
 # SI routine seed (M5) — tip copy preferred; fall back to repo-canonical si-cache/
 if [[ -f "$ROOT/tips/clevos-home/si-cache/si_routine_seed.json" ]]; then

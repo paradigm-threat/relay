@@ -17,6 +17,16 @@
     "nativeHref": "native:clevos-notepad"
   },
   {
+    "id": "inbox",
+    "title": "Inbox",
+    "subtitle": "Mail · MCP / relay-ops",
+    "href": "/inbox/",
+    "icon": "/assets/ux-kit/assets/app-tiles/inbox-dark.svg",
+    "native": "clevos-inbox",
+    "nativeHref": "native:clevos-inbox",
+    "note": "Native/WASM Inbox — multi-box filter; unlock Identity or IRC !mcp allow."
+  },
+  {
     "id": "movies",
     "title": "Movies",
     "subtitle": "fan-edits / Flashback",
@@ -31,7 +41,15 @@
     "subtitle": "Fleet · people",
     "href": "/si-chat/",
     "icon": "/assets/ux-kit/assets/app-tiles/chat-dark.svg",
-    "note": "Fleet IRC Chat — same CleverTreeRoom.mount as Console, different bus. No local sysinfo widgets."
+    "note": "Native Clevertree room (multi-network picker). No Fleet HTML iframe. SI ct-mail is not the primary inbox."
+  },
+  {
+    "id": "fleet",
+    "title": "Fleet",
+    "subtitle": "Nodes · #relay mesh log",
+    "href": "/fleet/",
+    "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
+    "note": "ClevOS Fleet hook — IRC #relay is the sole realtime mesh log; Inbox widget embedded."
   },
   {
     "id": "finder",

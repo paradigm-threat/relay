@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fleet · ClevOS</title>
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+  </head>
+  <body class="cv-panel" style="margin:0;min-height:100vh;display:flex;flex-direction:column">
+    <div id="fleet-root" style="flex:1;min-height:0"></div>
+    <script src="/assets/clevos-room-mount.js"></script>
+    <script src="/assets/clevos-fleet-hook.js"></script>
+    <script src="/assets/clevos-inbox-widget.js"></script>
+    <script>
+      ;(function () {
+        var root = document.getElementById('fleet-root')
+        if (window.clevosFleetHook) {
+          window.clevosFleetHook.mount(root, { showInboxWidget: true, showMeshLog: true })
+        }
+      })()
+    </script>
+  </body>
+</html>

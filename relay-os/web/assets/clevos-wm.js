@@ -246,9 +246,28 @@
     if (window.clevosAppMounts && typeof window.clevosAppMounts.mount === 'function') {
       return window.clevosAppMounts.mount(body, opts)
     }
+    // CleverScript injects mounts deferred; wait briefly before failing.
     body.innerHTML =
-      '<div class="cv-panel" style="padding:16px"><p class="cv-muted">App mounts unavailable.</p></div>'
-    return Promise.resolve()
+      '<div class="cv-panel" style="padding:16px"><p class="cv-muted">Loading app…</p></div>'
+    var tries = 0
+    return new Promise(function (resolve) {
+      var tick = function () {
+        tries += 1
+        if (window.clevosAppMounts && typeof window.clevosAppMounts.mount === 'function') {
+          resolve(window.clevosAppMounts.mount(body, opts))
+          return
+        }
+        if (tries >= 40) {
+          body.innerHTML =
+            '<div class="cv-panel" style="padding:16px"><p class="cv-muted">App mounts unavailable.</p>' +
+            '<p class="cv-muted" style="font-size:12px">Reload the shell so <code>clevos-app-mounts.js</code> can load.</p></div>'
+          resolve()
+          return
+        }
+        setTimeout(tick, 50)
+      }
+      setTimeout(tick, 50)
+    })
   }
 
   function navigateWindow(id, href) {
@@ -677,8 +696,19 @@
 
   document.addEventListener('keydown', onKeyDown)
 
+  function openApp(opts) {
+    return open(opts || {})
+  }
+
+  window.addEventListener('clevos:open-app', function (ev) {
+    var d = ev && ev.detail
+    if (!d) return
+    openApp(d)
+  })
+
   window.clevosWM = {
     open: open,
+    openApp: openApp,
     close: close,
     minimize: minimize,
     restore: restore,
@@ -696,6 +726,8 @@
     postToWindow: postToWindow,
     navigateWindow: navigateWindow,
   }
+  // Alias used by Inbox widget / Fleet hook (`clevosWm.openApp`).
+  window.clevosWm = window.clevosWM
 
   /**
    * CleverScript sandbox bridge: tip sets data-clevos-wm-cmd on <html> because

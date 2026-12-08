@@ -870,6 +870,18 @@
     return Promise.resolve({ ok: true, needsPlay: false, backend: "native" });
   }
 
+  function clevosNativeOpen(abs) {
+    var native = root.ClevosNative;
+    if (!native || typeof native.openExternal !== "function") return false;
+    try {
+      var res = native.openExternal(abs || "");
+      var parsed = typeof res === "string" ? JSON.parse(res || "{}") : res || {};
+      return !!(parsed && parsed.ok);
+    } catch (eN) {
+      return false;
+    }
+  }
+
   function playExternal(url, opts) {
     var ar = nativeBridge();
     var abs = url;
@@ -878,15 +890,17 @@
         abs = ClevertreeBuiltins.ext.absolute(url);
       }
     } catch (e0) {}
-    var opened = false;
-    if (ar && typeof ar.openExternal === "function") {
+    var opened = clevosNativeOpen(abs || url);
+    if (!opened && ar && typeof ar.openExternal === "function") {
       try {
         var res = ar.openExternal(abs || url);
         var parsed = typeof res === "string" ? JSON.parse(res || "{}") : res || {};
         opened = !!(parsed && parsed.ok);
       } catch (e1) {}
     }
-    if (!opened) {
+    /* ClevOS WebView must not navigate to intent: (ERR_UNKNOWN_URL_SCHEME). */
+    var nativeOwnsOpen = !!(root.ClevosNative && typeof root.ClevosNative.openExternal === "function");
+    if (!opened && !nativeOwnsOpen) {
       try {
         var ext = root.ClevertreeBuiltins && ClevertreeBuiltins.ext;
         if (ext) {

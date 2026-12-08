@@ -1,6 +1,7 @@
 /**
  * In-document app mounts for the WM — no iframes.
- * Console/Chat → CleverTreeRoom; Notepad → <clevos-notepad>; others → fetched page body.
+ * Console/Chat → CleverTreeRoom; Notepad → <clevos-notepad>; Inbox → <clevos-inbox>;
+ * others → fetched page body.
  */
 ;(function () {
   'use strict'
@@ -53,7 +54,9 @@
     var href = (opts && opts.href) || ''
     if (/\/console\/?/.test(href)) return 'console'
     if (/\/si-chat\/?/.test(href) || /\/chat\/?/.test(href)) return 'chat'
+    if (/\/fleet\/?/.test(href) || /\/ops\/?/.test(href)) return 'fleet'
     if (/\/notepad\/?/.test(href)) return 'notepad'
+    if (/\/inbox\/?/.test(href)) return 'inbox'
     if (/\/finder\/?/.test(href)) return 'finder'
     if (/\/settings\/?/.test(href)) return 'settings'
     if (/install-desktop/.test(href)) return 'install-desktop'
@@ -104,6 +107,7 @@
   }
 
   function mountChat(body, opts) {
+    // Native ClevOS room — never iframe Fleet HTML / clevertree.chat.
     body.innerHTML =
       '<div class="clevos-app-chat" data-clevos-room-context="fleet" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
       '<div class="chat-layout" style="flex:1;min-height:0;display:flex">' +
@@ -117,11 +121,14 @@
 
     var q = queryFromHref((opts && opts.href) || '')
     var topicQ = q.get('topic') || q.get('topicId')
+    var channelQ = q.get('channel') || '#clevos-fleet'
+    var apiBaseQ = q.get('apiBase') || q.get('server') || ''
 
     return Promise.all([
       loadScript('/assets/clevos-topics.js'),
       loadScript('/assets/clevos-room-mount.js'),
       loadScript('/assets/clevos-si-console.js'),
+      loadScript('/assets/clevos-chat-prefer.js'),
     ]).then(function () {
       if (window.clevosSiConsole && window.clevosSiConsole.mount) {
         window.clevosSiConsole.mount()
@@ -129,12 +136,31 @@
       return window.clevosRoomMount.mountWithTopics({
         context: 'fleet',
         id: 'wm-chat-' + ((opts && opts.id) || 'chat'),
-        title: 'Fleet',
-        channel: '#clevos-fleet',
+        title: 'Chat',
+        channel: channelQ,
+        apiBase: apiBaseQ || undefined,
+        lockChannel: false,
         topicId: topicQ,
         roomEl: body.querySelector('#wm-room-root'),
         railEl: body.querySelector('#wm-topic-rail'),
       })
+    })
+  }
+
+  function mountFleet(body, opts) {
+    body.innerHTML =
+      '<div class="clevos-app-fleet" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
+      '<div data-role="fleet-hook-root" style="flex:1;min-height:0;overflow:auto"></div></div>'
+    return Promise.all([
+      loadScript('/assets/clevos-room-mount.js'),
+      loadScript('/assets/clevos-fleet-hook.js'),
+      loadScript('/assets/clevos-inbox-widget.js').catch(function () {}),
+    ]).then(function () {
+      var root = body.querySelector('[data-role="fleet-hook-root"]')
+      if (window.clevosFleetHook && window.clevosFleetHook.mount) {
+        return window.clevosFleetHook.mount(root, { showInboxWidget: true, showMeshLog: true })
+      }
+      root.innerHTML = '<p class="cv-muted" style="padding:16px">Fleet hook unavailable</p>'
     })
   }
 
@@ -156,6 +182,17 @@
         if (v && np) np.setAttribute(k, v)
       })
       return np
+    })
+  }
+
+  function mountInbox(body, opts) {
+    loadCss('/assets/clevos-shell.css')
+    body.innerHTML =
+      '<div class="inbox-shell" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
+      '<clevos-inbox style="flex:1;min-height:0"></clevos-inbox></div>'
+
+    return loadScript('/assets/clevos-inbox-element.js').then(function () {
+      return body.querySelector('clevos-inbox')
     })
   }
 
@@ -280,7 +317,9 @@
   var mounts = {
     console: mountConsole,
     chat: mountChat,
+    fleet: mountFleet,
     notepad: mountNotepad,
+    inbox: mountInbox,
     'install-os': mountNotepad,
     finder: function (body, opts) {
       return Promise.all([

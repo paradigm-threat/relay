@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>clevos Inbox</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-inbox-element.js" defer></script>
+    <style>
+      html,
+      body {
+        height: 100%;
+      }
+      body.clevos-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .inbox-shell {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .inbox-shell clevos-inbox {
+        flex: 1;
+        min-height: 0;
+      }
+      html.cv-embed .inbox-chrome {
+        display: none;
+      }
+    </style>
+    <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/ux-kit/assets/brand/web/favicon-dark.svg"
+      data-clevos-favicon-svg="1"
+    />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
+  </head>
+  <body class="clevos-shell">
+    <header class="cv-status inbox-chrome">
+      <a class="cv-brand" href="/">
+        <img
+          data-clevos-mark="1"
+          src="/assets/ux-kit/assets/brand/mark-dark.svg"
+          alt=""
+          width="28"
+          height="28"
+        />
+        <span>clevos</span>
+      </a>
+      <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+        <span data-theme-label>Light</span>
+      </button>
+    </header>
+    <div class="inbox-shell">
+      <clevos-inbox></clevos-inbox>
+    </div>
+  </body>
+</html>

@@ -137,8 +137,15 @@
   function mountOpts(context, extra) {
     extra = extra || {}
     var isLocal = context === 'local'
-    var apiBase = isLocal ? localMcpBase() : FLEET_API
-    var mirrors = isLocal ? localWsCandidates(apiBase) : FLEET_MIRRORS.slice()
+    // Per-mount apiBase wins (multi-server rooms) — no global UI swap required.
+    var apiBase =
+      extra.apiBase ||
+      (extra.mount && extra.mount.apiBase) ||
+      (isLocal ? localMcpBase() : FLEET_API)
+    var mirrors =
+      extra.mirrors ||
+      (extra.mount && extra.mount.mirrors) ||
+      (isLocal ? localWsCandidates(apiBase) : FLEET_MIRRORS.slice())
     var channel = extra.channel || (isLocal ? '#console' : '#clevos-fleet')
     var topic = extra.topic || null
     var topicId =
@@ -157,6 +164,15 @@
     var mountExtra = Object.assign({}, extra.mount || {})
     var mountCtx = mountExtra.context || {}
     delete mountExtra.context
+    delete mountExtra.apiBase
+    delete mountExtra.mirrors
+    var lockChannel =
+      extra.lockChannel != null
+        ? !!extra.lockChannel
+        : mountExtra.lockChannel != null
+          ? !!mountExtra.lockChannel
+          : true
+    delete mountExtra.lockChannel
     var prevOnSend = mountExtra.onSend
     if (isLocal) {
       mountExtra.onSend = function (tagged, msg) {
@@ -180,7 +196,7 @@
       {
         mode: 'embed',
         channel: channel,
-        lockChannel: true,
+        lockChannel: lockChannel,
         title: title,
         apiBase: apiBase,
         mirrors: mirrors,
@@ -193,6 +209,10 @@
       },
       mountExtra,
       {
+        apiBase: apiBase,
+        mirrors: mirrors,
+        channel: channel,
+        lockChannel: lockChannel,
         topicId: topicId,
         topics: topics,
         context: Object.assign(
@@ -200,6 +220,7 @@
             topicId: topicId,
             topic: topic && topic.slug ? topic.slug : isLocal ? 'console' : 'fleet',
             clevosRoom: isLocal ? 'local' : 'fleet',
+            apiBase: apiBase,
           },
           mountCtx
         ),
@@ -210,6 +231,7 @@
   /**
    * @param {HTMLElement} el
    * @param {{ context?: 'local'|'fleet', id?: string, channel?: string, title?: string,
+   *           apiBase?: string, mirrors?: string[], lockChannel?: boolean,
    *           topicId?: number, topic?: object, topics?: array, mount?: object }} opts
    */
   function mount(el, opts) {
@@ -231,11 +253,31 @@
       el.innerHTML = ''
       el.classList.add('clevos-room-root')
       el.setAttribute('data-clevos-room-context', context)
+      if (opts.apiBase) el.setAttribute('data-api-base', String(opts.apiBase))
+      if (opts.channel) el.setAttribute('data-channel', String(opts.channel))
       if (opts.topicId != null) el.setAttribute('data-topic-id', String(opts.topicId))
       var api = window.CleverTreeRoom.mount(el, mountOpts(context, opts))
       instances[id] = api
       return api
     })
+  }
+
+  /**
+   * Mount an additional room window with its own (apiBase, channel) — no global swap.
+   */
+  function mountServerRoom(el, opts) {
+    opts = opts || {}
+    return mount(
+      el,
+      Object.assign(
+        {
+          context: opts.context || 'fleet',
+          id: opts.id || 'server-room-' + String(opts.channel || 'ch').replace(/^#/, ''),
+          lockChannel: opts.lockChannel != null ? opts.lockChannel : false,
+        },
+        opts
+      )
+    )
   }
 
   function destroy(id) {
@@ -269,6 +311,9 @@
       id: id,
       channel: cfg.channel,
       title: cfg.title,
+      apiBase: cfg.apiBase,
+      mirrors: cfg.mirrors,
+      lockChannel: cfg.lockChannel,
       topicId: topic.id,
       topic: topic,
       topics: (doc && doc.topics) || [],
@@ -381,10 +426,12 @@
   window.clevosRoomMount = {
     ensureRoomAssets: ensureRoomAssets,
     mount: mount,
+    mountServerRoom: mountServerRoom,
     mountWithTopics: mountWithTopics,
     destroy: destroy,
     mountOpts: mountOpts,
     selectTopic: selectTopic,
+    instances: instances,
     FLEET_API: FLEET_API,
   }
 })()
