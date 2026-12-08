@@ -1,4 +1,4 @@
-//! Cold-start render of the clevos shell tip (`relay-os/tips/clevos-home`): hook → layout → paint.
+//! Cold-start render of the clevos shell tip (`clevos/tips/clevos-home`): hook → layout → paint.
 
 use relay_runtime::host::{host_fetch_object, Host, HostHandle};
 use relay_runtime::value::Value;
@@ -45,7 +45,7 @@ impl Host for TipDirHost {
 }
 
 fn tip() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../relay-os/tips/clevos-home")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../clevos/tips/clevos-home")
 }
 
 #[test]

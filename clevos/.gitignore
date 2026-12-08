@@ -11,3 +11,6 @@ android/clevos/keystore.properties
 android/clevos/.gradle/
 android/clevos/**/build/
 android/clevos/app/build/
+
+# Rust build dirs
+native/clevos-inbox/target/
