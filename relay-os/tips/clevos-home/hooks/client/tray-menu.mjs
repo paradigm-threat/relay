@@ -228,10 +228,11 @@ export async function buildMenu() {
   const fleet = fleetLinesFromSnapshot(snap);
   const mcp = await cycleMcp();
 
+  // Deep links into the shell (`/?open=…`) — tip `/fleet/` paths are directory JSON.
   const items = [
-    open('Open ClevOS Fleet', '/fleet/'),
-    open('Open Inbox', '/inbox/'),
-    open('Open Chat', '/si-chat/'),
+    open('Open ClevOS Fleet', '/?open=fleet'),
+    open('Open Inbox', '/?open=inbox'),
+    open('Open Chat', '/?open=chat'),
     sep(),
     open(
       inbox.total === 0
@@ -239,21 +240,21 @@ export async function buildMenu() {
         : inbox.unread > 0
           ? `Inbox  ${inbox.unread} unread · ${inbox.total} total`
           : `Inbox  ${inbox.total} total`,
-      '/inbox/',
+      '/?open=inbox',
     ),
     ...inbox.boxes.map((b) =>
       open(
         b.unread > 0
           ? `  ${b.domain}  ${b.unread} unread · ${b.total} total`
           : `  ${b.domain}  ${b.total} total`,
-        `/inbox/?box=${encodeURIComponent(b.domain)}`,
+        `/?open=inbox&box=${encodeURIComponent(b.domain)}`,
       ),
     ),
     sep(),
     ...fleet.lines,
     ...(mcp.lines.length ? [sep(), ...mcp.lines] : []),
     sep(),
-    open('Mesh log (#relay)', '/si-chat/?channel=%23relay'),
+    open('Mesh log (#relay)', '/?open=chat&channel=%23relay'),
     sep(),
     { label: 'Quit', action: 'quit' },
   ];

@@ -134,7 +134,7 @@ export default function AndroidTvShell(props) {
               app={{
                 id: 'apps',
                 title: 'All apps',
-                href: '/apps/',
+                href: '/apps/index.html',
                 icon: '/assets/ux-kit/assets/icons/apps.svg',
               }}
               onOpen={openFullscreen}

@@ -93,7 +93,7 @@ export default function AndroidDeviceShell(props) {
     {
       id: 'apps',
       title: 'All apps',
-      href: '/apps/',
+      href: '/apps/index.html',
       icon: '/assets/ux-kit/assets/icons/apps.svg',
     },
     {

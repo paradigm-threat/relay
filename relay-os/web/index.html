@@ -254,15 +254,35 @@
 
       document.addEventListener('clevos:wm', syncDock)
 
+      function openFromSpec(spec) {
+        if (!spec) return
+        openApp(spec)
+        if (spec.maximize && window.clevosWM && window.clevosWM.toggleMaximize) {
+          window.clevosWM.toggleMaximize(spec.id)
+        }
+      }
+
       function openChatFullscreen() {
-        openApp({
+        openFromSpec({
           id: 'chat',
           title: 'Chat',
           subtitle: 'Clevertree SI',
           href: '/si-chat/',
           icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+          maximize: true,
         })
-        if (window.clevosWM) window.clevosWM.toggleMaximize('chat')
+      }
+
+      function honorOpenPending() {
+        try {
+          var raw = document.documentElement.getAttribute('data-clevos-open-pending')
+          if (!raw) return false
+          document.documentElement.setAttribute('data-clevos-open-pending', '')
+          openFromSpec(JSON.parse(raw))
+          return true
+        } catch (e) {
+          return false
+        }
       }
 
       document.getElementById('btn-home').addEventListener('click', function () {
@@ -272,10 +292,17 @@
       document.addEventListener('clevos:surface', function (ev) {
         if (ev && ev.detail && ev.detail.surface === 'chat') openChatFullscreen()
       })
-      if (document.documentElement.classList.contains('cv-surface-chat-pending')) {
-        openChatFullscreen()
-        document.documentElement.classList.remove('cv-surface-chat-pending')
+      document.addEventListener('clevos:open-app', function (ev) {
+        if (ev && ev.detail) openFromSpec(ev.detail)
+      })
+      if (!honorOpenPending()) {
+        if (document.documentElement.classList.contains('cv-surface-chat-pending')) {
+          openChatFullscreen()
+          document.documentElement.classList.remove('cv-surface-chat-pending')
+        }
       }
+      setTimeout(honorOpenPending, 300)
+      setTimeout(honorOpenPending, 900)
 
       function boot() {
         renderGrid(apps)

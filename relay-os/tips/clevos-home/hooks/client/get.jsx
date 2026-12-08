@@ -537,15 +537,50 @@ export default function ClevosShell() {
   }, [])
 
   useEffect(() => {
+    var openFromSpec = (spec) => {
+      if (!spec) return
+      openApp(spec)
+      var id = field(spec, 'id')
+      var max = field(spec, 'maximize') === 'true'
+      if (!max || !id) return
+      var tries = 0
+      var bump = null
+      bump = () => {
+        tries = tries + 1
+        if (wmReady()) {
+          wmCmd({ op: 'toggleMaximize', id: id })
+          return
+        }
+        if (tries <= 40) schedule(bump, 50)
+      }
+      schedule(bump, 80)
+    }
     var openChatSurface = () => {
-      openApp({
+      openFromSpec({
         id: 'chat',
         title: 'Chat',
         href: '/si-chat/',
         icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+        maximize: true,
       })
-      if (wmReady()) {
-        wmCmd({ op: 'toggleMaximize', id: 'chat' })
+    }
+    var honorOpenPending = () => {
+      try {
+        if (
+          !document ||
+          !document.documentElement ||
+          typeof document.documentElement.getAttribute !== 'function'
+        ) {
+          return false
+        }
+        var raw = document.documentElement.getAttribute('data-clevos-open-pending')
+        if (!raw) return false
+        document.documentElement.setAttribute('data-clevos-open-pending', '')
+        var spec = JSON.parse(raw)
+        openFromSpec(spec)
+        return true
+      } catch (eOpen) {
+        return false
       }
     }
     // CS document.addEventListener is a no-op stub — poll WM wins attribute instead.
@@ -577,18 +612,29 @@ export default function ClevosShell() {
         openChatSurface()
       }
     }, 250)
-    // Honor pending ?surface=chat if surface.js already fired before mount.
-    try {
-      if (
-        document &&
-        document.documentElement &&
-        typeof document.documentElement.getAttribute === 'function' &&
-        document.documentElement.getAttribute('data-clevos-surface-pending') === 'chat'
-      ) {
-        document.documentElement.setAttribute('data-clevos-surface-pending', '')
-        openChatSurface()
-      }
-    } catch (e) {}
+    // Honor pending ?open= / ?surface= if surface.js already fired before mount.
+    if (!honorOpenPending()) {
+      try {
+        if (
+          document &&
+          document.documentElement &&
+          typeof document.documentElement.getAttribute === 'function' &&
+          document.documentElement.getAttribute('data-clevos-surface-pending') === 'chat'
+        ) {
+          document.documentElement.setAttribute('data-clevos-surface-pending', '')
+          openChatSurface()
+        }
+      } catch (e) {}
+    }
+    // Retry briefly — WM / mounts may still be injecting.
+    var tries = 0
+    var retryOpen = null
+    retryOpen = () => {
+      tries = tries + 1
+      if (honorOpenPending()) return
+      if (tries <= 20) schedule(retryOpen, 100)
+    }
+    schedule(retryOpen, 200)
     return () => {
       clearInterval(pollId)
     }
