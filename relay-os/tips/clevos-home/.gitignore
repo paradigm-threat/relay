@@ -55,3 +55,6 @@ __pycache__/
 *.key
 id_rsa*
 credentials.json
+
+# Inbox WASM (force-tracked for park)
+!assets/inbox-wasm/*.wasm
