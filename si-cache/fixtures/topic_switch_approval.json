@@ -1,0 +1,9 @@
+{
+  "name": "topic_switch_approval",
+  "description": "si_topic_reassign propose then authorize only with confirm:true",
+  "expect": {
+    "propose_awaiting_approval": true,
+    "authorize_without_confirm": { "confirm_required": true },
+    "authorize_with_confirm": { "executed": true }
+  }
+}

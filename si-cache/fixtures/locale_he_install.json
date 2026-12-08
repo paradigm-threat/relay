@@ -1,0 +1,9 @@
+{
+  "name": "locale_he_install",
+  "description": "Hebrew install verb maps to same template_id os.pkg.install",
+  "asks": ["התקן firefox", "Install Firefox"],
+  "expect": {
+    "template_id": "os.pkg.install",
+    "slot_package": "firefox"
+  }
+}

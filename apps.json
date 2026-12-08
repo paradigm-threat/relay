@@ -1,0 +1,86 @@
+[
+  {
+    "id": "console",
+    "title": "Console",
+    "subtitle": "Talk to this computer",
+    "href": "/console/",
+    "icon": "/assets/ux-kit/assets/icons/console.svg",
+    "note": "Local IRC Console — Clevertree room UI + SI panel (panel.md) + MCP. Not fleet Chat."
+  },
+  {
+    "id": "notepad",
+    "title": "Notepad",
+    "subtitle": "Native / WASM editor",
+    "href": "/notepad/",
+    "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
+    "native": "clevos-notepad",
+    "nativeHref": "native:clevos-notepad"
+  },
+  {
+    "id": "inbox",
+    "title": "Inbox",
+    "subtitle": "Mail · MCP / relay-ops",
+    "href": "/inbox/",
+    "icon": "/assets/ux-kit/assets/app-tiles/inbox-dark.svg",
+    "native": "clevos-inbox",
+    "nativeHref": "native:clevos-inbox",
+    "note": "Native/WASM Inbox — multi-box filter; unlock Identity or IRC !mcp allow."
+  },
+  {
+    "id": "movies",
+    "title": "Movies",
+    "subtitle": "fan-edits / Flashback",
+    "href": "https://flashbackrepository.org/",
+    "icon": "/assets/ux-kit/assets/app-tiles/movies-dark.svg",
+    "external": true,
+    "note": "Native platform players only. Opens fan-edits tip."
+  },
+  {
+    "id": "chat",
+    "title": "Chat",
+    "subtitle": "Fleet · people",
+    "href": "/si-chat/",
+    "icon": "/assets/ux-kit/assets/app-tiles/chat-dark.svg",
+    "note": "Native Clevertree room (multi-network picker). No Fleet HTML iframe. SI ct-mail is not the primary inbox."
+  },
+  {
+    "id": "fleet",
+    "title": "Fleet",
+    "subtitle": "Nodes · #relay mesh log",
+    "href": "/fleet/",
+    "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
+    "note": "ClevOS Fleet hook — IRC #relay is the sole realtime mesh log; Inbox widget embedded."
+  },
+  {
+    "id": "finder",
+    "title": "Finder",
+    "subtitle": "Git + IPFS files",
+    "href": "/finder/",
+    "icon": "/assets/ux-kit/assets/app-tiles/finder-dark.svg",
+    "note": "CS chrome + native virtualized list; git/IPFS badges."
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "subtitle": "IPFS + prefs",
+    "href": "/settings/",
+    "icon": "/assets/ux-kit/assets/app-tiles/settings-dark.svg",
+    "note": "IPFS local/remote toggles default on."
+  },
+  {
+    "id": "install-os",
+    "title": "Install-OS.md",
+    "subtitle": "Desktop · install instructions",
+    "href": "/notepad/?src=/Desktop/Install-OS.md&name=Install-OS.md&mime=text/markdown",
+    "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
+    "note": "Opens Desktop/Install-OS.md in Notepad (Win/Linux/macOS one-liners)."
+  },
+  {
+    "id": "install-desktop",
+    "title": "Install desktop",
+    "subtitle": "Click here for instructions",
+    "href": "/apps/install-desktop/",
+    "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
+    "note": "HTML companion to Desktop/Install-OS.md."
+  }
+]

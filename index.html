@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClevOS</title>
+    <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/ux-kit/assets/brand/web/favicon-dark.svg"
+      data-clevos-favicon-svg="1"
+    />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
+    <link rel="manifest" href="/assets/ux-kit/assets/brand/web/site.webmanifest" />
+    <meta name="theme-color" content="#0B1220" />
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <link rel="stylesheet" href="/assets/clevos-surfaces.css" />
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-notifications.js" defer></script>
+    <script src="/assets/clevos-debug.js" defer></script>
+    <script src="/assets/clevos-app-mounts.js" defer></script>
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-keyboard-templates.js" defer></script>
+    <script src="/assets/clevos-fallback.js" defer></script>
+    <script src="/assets/clevos-live-reload.js" defer></script>
+    <script src="/assets/clevos-settings.js" defer></script>
+    <script src="/assets/clevos-profile.js" defer></script>
+    <script src="/assets/clevos-wallpaper.js" defer></script>
+    <script src="/assets/clevos-receiver.js" defer></script>
+    <script src="/assets/clevos-mcp-session.js" defer></script>
+    <script src="/assets/clevos-host-bridge.js" defer></script>
+    <script src="/assets/clevos-surface.js" defer></script>
+    <script src="/assets/clevertree-room/ct-builtins.js" defer></script>
+  </head>
+  <body class="clevos-shell wallpaper clevos-desktop">
+    <header class="cv-status">
+      <button type="button" class="cv-brand" id="btn-home" title="Show desktop">
+        <img
+          data-clevos-mark="1"
+          src="/assets/ux-kit/assets/brand/mark-dark.svg"
+          alt=""
+          width="28"
+          height="28"
+        />
+        <span>ClevOS</span>
+      </button>
+      <div class="cv-status-actions">
+        <button type="button" class="cv-btn cv-btn-ghost" id="btn-si-chat" title="Fullscreen SI Chat">
+          SI Chat
+        </button>
+        <span id="clock" class="cv-muted" style="font-size: var(--cv-type-caption-size)"></span>
+        <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+          <img
+            class="icon"
+            src="/assets/ux-kit/assets/icons/sun.svg"
+            alt=""
+            width="18"
+            height="18"
+          />
+          <span data-theme-label>Light</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="cv-desktop">
+      <div class="cv-desktop-scroll">
+        <section class="cv-hero">
+          <p class="cv-eyebrow">CleverTree OS</p>
+          <h1>ClevOS</h1>
+          <p class="cv-lede">
+            Default client-hook shell (static fallback). Apps open as windows — drag, resize,
+            maximize, or hide to the dock. Profiles: web-default, android-device, android-tv
+            (<code>?profile=</code>).
+          </p>
+          <p id="live-chip" class="cv-muted" style="display: none; margin-top: 8px; font-size: 12px">
+            Live reload active
+          </p>
+          <p id="load-err" class="cv-muted" style="display: none; margin-top: 8px; font-size: 12px"></p>
+        </section>
+        <main>
+          <div id="grid" class="cv-grid" aria-label="Pinned apps"></div>
+        </main>
+      </div>
+
+      <div class="cv-dock">
+        <div class="cv-dock-inner" id="dock">
+          <button type="button" class="cv-btn" id="dock-apps" title="All apps">
+            <img
+              class="icon"
+              src="/assets/ux-kit/assets/icons/apps.svg"
+              alt=""
+              width="18"
+              height="18"
+            />
+            All apps
+            <span class="cv-chip cv-chip-stub">Stub</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const DEFAULT_APPS = [
+        {
+          id: 'notepad',
+          title: 'Notepad',
+          subtitle: 'Native / WASM editor',
+          href: '/notepad/',
+          icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
+          native: 'clevos-notepad',
+          nativeHref: 'native:clevos-notepad',
+        },
+        {
+          id: 'movies',
+          title: 'Movies',
+          subtitle: 'fan-edits / Flashback',
+          href: 'https://flashbackrepository.org/',
+          icon: '/assets/ux-kit/assets/app-tiles/movies-dark.svg',
+          external: true,
+        },
+        {
+          id: 'chat',
+          title: 'Chat',
+          subtitle: 'Fleet · people',
+          href: '/si-chat/',
+          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+        },
+        {
+          id: 'console',
+          title: 'Console',
+          subtitle: 'Talk to this computer',
+          href: '/console/',
+          icon: '/assets/ux-kit/assets/icons/console.svg',
+        },
+        {
+          id: 'finder',
+          title: 'Finder',
+          subtitle: 'Git + IPFS files',
+          href: '/finder/',
+          icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg',
+        },
+        {
+          id: 'settings',
+          title: 'Settings',
+          subtitle: 'IPFS + prefs',
+          href: '/settings/',
+          icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg',
+        },
+      ]
+
+      let apps = DEFAULT_APPS.slice()
+
+      function openApp(app) {
+        // OS / tip-host bridge: prefer native binary when available
+        if (
+          app.native &&
+          window.clevosHost &&
+          typeof window.clevosHost.launchNative === 'function'
+        ) {
+          try {
+            window.clevosHost.launchNative(app.native, app.nativeHref || null)
+            return
+          } catch (e) {
+            console.warn('native launch failed, falling back to web', e)
+          }
+        }
+        if (!window.clevosWM) return
+        window.clevosWM.open({
+          id: app.id,
+          title: app.title,
+          icon: app.icon,
+          href: app.href,
+          external: !!app.external,
+          width: app.id === 'notepad' ? 720 : 860,
+          height: app.id === 'notepad' ? 520 : 580,
+        })
+      }
+
+      function renderGrid(list) {
+        const grid = document.getElementById('grid')
+        grid.innerHTML = ''
+        list.forEach((app) => {
+          const stub = app.status === 'stub'
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'cv-tile' + (stub ? ' is-stub' : '')
+          btn.dataset.appId = app.id
+          btn.innerHTML =
+            (stub ? '<span class="cv-chip cv-chip-soon">Soon</span>' : '') +
+            '<span class="cv-tile-icon"><img src="' +
+            (app.icon || '') +
+            '" alt="" /></span>' +
+            '<span class="cv-tile-title">' +
+            (app.title || '') +
+            '</span>' +
+            '<span class="cv-tile-sub">' +
+            (stub ? 'Stub — ' : '') +
+            (app.subtitle || '') +
+            '</span>'
+          btn.addEventListener('click', () => openApp(app))
+          grid.appendChild(btn)
+        })
+      }
+
+      function syncDock() {
+        const dock = document.getElementById('dock')
+        dock.querySelectorAll('[data-dock-win]').forEach((el) => el.remove())
+        if (!window.clevosWM) return
+        window.clevosWM.list().forEach((w) => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.className =
+            'cv-btn cv-dock-task' + (w.minimized ? ' is-min' : ' is-open')
+          b.dataset.dockWin = w.id
+          b.title = w.minimized ? 'Show ' + w.title : w.title
+          b.innerHTML =
+            (w.icon
+              ? '<img class="icon" src="' + w.icon + '" alt="" width="18" height="18" />'
+              : '') +
+            '<span>' +
+            w.title +
+            '</span>'
+          b.addEventListener('click', () => {
+            if (w.minimized) window.clevosWM.restore(w.id)
+            else window.clevosWM.focus(w.id)
+          })
+          dock.appendChild(b)
+        })
+      }
+
+      function tickClock() {
+        const el = document.getElementById('clock')
+        if (!el) return
+        el.textContent = new Date().toLocaleTimeString([], {
+          hour: 'numeric',
+          minute: '2-digit',
+        })
+      }
+      tickClock()
+      setInterval(tickClock, 30000)
+
+      document.getElementById('dock-apps').addEventListener('click', () => {
+        openApp({
+          id: 'apps',
+          title: 'All apps',
+          subtitle: 'Workspace + Device',
+          href: '/apps/index.html',
+          icon: '/assets/ux-kit/assets/icons/apps.svg',
+        })
+      })
+
+      document.addEventListener('clevos:wm', syncDock)
+
+      function openFromSpec(spec) {
+        if (!spec) return
+        openApp(spec)
+        if (spec.maximize && window.clevosWM && window.clevosWM.toggleMaximize) {
+          window.clevosWM.toggleMaximize(spec.id)
+        }
+      }
+
+      function openChatFullscreen() {
+        openFromSpec({
+          id: 'chat',
+          title: 'Chat',
+          subtitle: 'Clevertree SI',
+          href: '/si-chat/',
+          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+          maximize: true,
+        })
+      }
+
+      function honorOpenPending() {
+        try {
+          var raw = document.documentElement.getAttribute('data-clevos-open-pending')
+          if (!raw) return false
+          document.documentElement.setAttribute('data-clevos-open-pending', '')
+          openFromSpec(JSON.parse(raw))
+          return true
+        } catch (e) {
+          return false
+        }
+      }
+
+      document.getElementById('btn-home').addEventListener('click', function () {
+        if (window.clevosWM && window.clevosWM.dismissFocused) window.clevosWM.dismissFocused()
+      })
+      document.getElementById('btn-si-chat').addEventListener('click', openChatFullscreen)
+      document.addEventListener('clevos:surface', function (ev) {
+        if (ev && ev.detail && ev.detail.surface === 'chat') openChatFullscreen()
+      })
+      document.addEventListener('clevos:open-app', function (ev) {
+        if (ev && ev.detail) openFromSpec(ev.detail)
+      })
+      if (!honorOpenPending()) {
+        if (document.documentElement.classList.contains('cv-surface-chat-pending')) {
+          openChatFullscreen()
+          document.documentElement.classList.remove('cv-surface-chat-pending')
+        }
+      }
+      setTimeout(honorOpenPending, 300)
+      setTimeout(honorOpenPending, 900)
+
+      function boot() {
+        renderGrid(apps)
+        syncDock()
+        try {
+          if (window.clevosShell) window.clevosShell.markHookOk()
+          if (window.clevosLive && window.clevosLive.active) {
+            var chip = document.getElementById('live-chip')
+            if (chip) chip.style.display = 'block'
+          }
+        } catch (e) {}
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot)
+      } else {
+        boot()
+      }
+
+      fetch('/apps.json')
+        .then((r) => {
+          if (!r.ok) throw new Error('apps.json ' + r.status)
+          return r.json()
+        })
+        .then((data) => {
+          if (data && data.length) {
+            apps = data
+            renderGrid(apps)
+          }
+        })
+        .catch((e) => {
+          const err = document.getElementById('load-err')
+          err.style.display = 'block'
+          err.textContent = 'Using built-in apps list (' + e.message + ')'
+        })
+    </script>
+  </body>
+</html>

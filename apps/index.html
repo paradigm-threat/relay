@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>All apps · clevos</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-debug.js" defer></script>
+    <script src="/assets/clevos-app-mounts.js" defer></script>
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-mcp-session.js" defer></script>
+    <script src="/assets/clevos-host-bridge.js" defer></script>
+      <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/assets/ux-kit/assets/brand/web/favicon-dark.svg" data-clevos-favicon-svg="1" />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
+  </head>
+  <body class="clevos-shell wallpaper">
+    <header class="cv-status">
+      <a class="cv-brand" href="/">
+        <img data-clevos-mark="1" src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <span class="cv-chip" data-host-bridge-chip>Host bridge: …</span>
+      <button type="button" class="cv-btn cv-btn-ghost" data-exit-ubuntu>Exit to Ubuntu</button>
+      <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+        <span data-theme-label>Light</span>
+      </button>
+    </header>
+
+    <section class="cv-hero" style="padding-bottom: 0">
+      <p class="cv-eyebrow">All apps</p>
+      <h1>Drawer</h1>
+      <p class="cv-lede">
+        Tip apps plus Ubuntu Device apps (Cursor, Chrome, …) via the local host bridge.
+      </p>
+      <label class="cv-muted" style="display: block; margin-top: 16px; font-size: 12px">
+        Search
+        <input
+          id="search"
+          type="search"
+          placeholder="Filter titles…"
+          style="
+            display: block;
+            width: min(100%, 320px);
+            margin-top: 6px;
+            padding: 8px 12px;
+            border-radius: var(--cv-radius-sm);
+            border: 1px solid var(--cv-border);
+            background: var(--cv-surface);
+            color: var(--cv-text);
+            font: inherit;
+          "
+        />
+      </label>
+    </section>
+
+    <main style="padding: 0 24px 96px">
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 8px">Workspace</h2>
+      <div id="grid-tip" class="cv-grid" aria-label="Tip apps"></div>
+      <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">
+        Device
+        <button
+          type="button"
+          class="cv-btn cv-btn-ghost"
+          data-host-bridge-refresh
+          style="margin-left: 8px; font-size: 12px"
+        >
+          Refresh
+        </button>
+      </h2>
+      <p id="device-status" class="cv-muted" style="margin-top: 0">
+        Loading host bridge…
+      </p>
+      <div id="grid-device" class="cv-grid" aria-label="Device apps"></div>
+    </main>
+
+    <div class="cv-dock">
+      <div class="cv-dock-inner">
+        <a class="cv-btn cv-btn-primary" href="/">Back to home</a>
+      </div>
+    </div>
+
+    <script>
+      let tipApps = []
+      let deviceApps = []
+      const BUILTIN_APPS = [
+        {
+          id: 'console',
+          title: 'Console',
+          subtitle: 'Talk to this computer',
+          href: '/console/',
+          icon: '/assets/ux-kit/assets/icons/console.svg',
+        },
+        {
+          id: 'notepad',
+          title: 'Notepad',
+          subtitle: 'Native / WASM editor',
+          href: '/notepad/',
+          icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
+        },
+        {
+          id: 'inbox',
+          title: 'Inbox',
+          subtitle: 'Mail · MCP / relay-ops',
+          href: '/inbox/',
+          icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg',
+        },
+        {
+          id: 'movies',
+          title: 'Movies',
+          subtitle: 'fan-edits / Flashback',
+          href: 'https://flashbackrepository.org/',
+          icon: '/assets/ux-kit/assets/app-tiles/movies-dark.svg',
+          external: true,
+        },
+        {
+          id: 'chat',
+          title: 'Chat',
+          subtitle: 'Fleet · people',
+          href: '/si-chat/',
+          icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+        },
+        {
+          id: 'fleet',
+          title: 'Fleet',
+          subtitle: 'Nodes · #relay mesh log',
+          href: '/fleet/',
+          icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
+        },
+        {
+          id: 'finder',
+          title: 'Finder',
+          subtitle: 'Git + IPFS files',
+          href: '/finder/',
+          icon: '/assets/ux-kit/assets/app-tiles/finder-dark.svg',
+        },
+        {
+          id: 'settings',
+          title: 'Settings',
+          subtitle: 'IPFS + prefs',
+          href: '/settings/',
+          icon: '/assets/ux-kit/assets/app-tiles/settings-dark.svg',
+        },
+      ]
+
+      function mergeTipApps(list) {
+        const byId = {}
+        BUILTIN_APPS.forEach((a) => {
+          byId[a.id] = a
+        })
+        ;(list || []).forEach((a) => {
+          if (a && a.id) byId[a.id] = a
+        })
+        // Prefer catalog order when present; otherwise builtins then extras.
+        const order = (list && list.length ? list : BUILTIN_APPS).map((a) => a.id)
+        BUILTIN_APPS.forEach((a) => {
+          if (order.indexOf(a.id) < 0) order.push(a.id)
+        })
+        Object.keys(byId).forEach((id) => {
+          if (order.indexOf(id) < 0) order.push(id)
+        })
+        return order.map((id) => byId[id]).filter(Boolean)
+      }
+
+      function esc(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+      }
+
+      function renderGrid(el, list, kind) {
+        el.innerHTML = ''
+        list.forEach((app) => {
+          const stub = app.status === 'stub'
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.className = 'cv-tile' + (stub ? ' is-stub' : '')
+          btn.innerHTML =
+            (stub ? '<span class="cv-chip cv-chip-soon">Soon</span>' : '') +
+            '<span class="cv-tile-icon"><img src="' +
+            esc(app.icon || '/assets/ux-kit/assets/icons/apps.svg') +
+            '" alt="" /></span>' +
+            '<span class="cv-tile-title">' +
+            esc(app.title || '') +
+            '</span>' +
+            '<span class="cv-tile-sub">' +
+            esc(stub ? 'Stub' : kind === 'device' ? 'Ubuntu' : 'Tip') +
+            '</span>'
+          btn.addEventListener('click', () => {
+            if (kind === 'device') {
+              if (window.clevosHost && window.clevosHost.launchNative) {
+                window.clevosHost.launchNative(app.native || app.id, app.nativeHref)
+              }
+              return
+            }
+            if (stub) return
+            var wm = window.clevosWM || window.clevosWm
+            if (wm && typeof wm.open === 'function') {
+              wm.open({
+                id: app.id,
+                title: app.title,
+                icon: app.icon,
+                href: app.href,
+                external: !!app.external,
+              })
+              return
+            }
+            if (window.parent && window.parent !== window) {
+              try {
+                window.parent.dispatchEvent(
+                  new CustomEvent('clevos:open-app', {
+                    detail: {
+                      id: app.id,
+                      title: app.title,
+                      icon: app.icon,
+                      href: app.href,
+                      external: !!app.external,
+                    },
+                  })
+                )
+                return
+              } catch (_) {}
+            }
+            if (app.href) {
+              if (app.href.indexOf('http') === 0) {
+                window.open(app.href, '_blank', 'noopener,noreferrer')
+              } else {
+                location.href = app.href
+              }
+            }
+          })
+          el.appendChild(btn)
+        })
+      }
+
+      function filterList(list, q) {
+        if (!q) return list
+        return list.filter(
+          (a) =>
+            (a.title && a.title.toLowerCase().indexOf(q) >= 0) ||
+            (a.subtitle && a.subtitle.toLowerCase().indexOf(q) >= 0) ||
+            (a.id && a.id.toLowerCase().indexOf(q) >= 0)
+        )
+      }
+
+      function render() {
+        const q = (document.getElementById('search').value || '').toLowerCase()
+        renderGrid(document.getElementById('grid-tip'), filterList(tipApps, q), 'tip')
+        renderGrid(document.getElementById('grid-device'), filterList(deviceApps, q), 'device')
+      }
+
+      function loadDevice() {
+        const status = document.getElementById('device-status')
+        const api = window.clevosHostBridge
+        if (!api || !api.listDeviceApps) {
+          status.textContent =
+            'Host bridge client missing. On Ubuntu run: ./scripts/install-web-launcher.sh'
+          return
+        }
+        api.listDeviceApps('').then((apps) => {
+          deviceApps = apps || []
+          if (api.paintChips) api.paintChips(document)
+          if (!api.lastOk || !api.lastOk()) {
+            status.textContent =
+              'Host bridge off — install/start bridge to launch Cursor, Chrome, and other Ubuntu apps.'
+            if (window.clevosDebug) {
+              window.clevosDebug.warn('apps', 'device apps unavailable (bridge off)')
+            }
+          } else {
+            status.textContent = deviceApps.length + ' Ubuntu apps available.'
+            if (window.clevosDebug) {
+              window.clevosDebug.info('apps', 'device apps loaded', { count: deviceApps.length })
+            }
+          }
+          render()
+        })
+      }
+
+      tipApps = mergeTipApps([])
+      render()
+      fetch('/apps.json')
+        .then((r) => r.json())
+        .then((data) => {
+          tipApps = mergeTipApps(data || [])
+          if (window.clevosDebug) {
+            window.clevosDebug.info('apps', 'workspace tip apps', {
+              count: tipApps.length,
+              ids: tipApps.map((a) => a.id),
+            })
+          }
+          render()
+        })
+        .catch((e) => {
+          tipApps = mergeTipApps([])
+          if (window.clevosDebug) {
+            window.clevosDebug.warn('apps', 'apps.json failed; using builtins', {
+              error: String(e && e.message ? e.message : e),
+              count: tipApps.length,
+            })
+          }
+          render()
+        })
+
+      document.getElementById('search').addEventListener('input', render)
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(loadDevice, 200)
+      })
+      window.addEventListener('clevos:host-apps', loadDevice)
+      setTimeout(loadDevice, 500)
+      setTimeout(function () {
+        if (window.clevosDebug && window.clevosDebug.diagnose) {
+          window.clevosDebug.diagnose().then(function (r) {
+            if (window.clevosDebug.flush) window.clevosDebug.flush()
+            if (!r.ok && window.clevosDebug.warn) {
+              window.clevosDebug.warn('apps', 'drawer diagnose failed', r.findings)
+            }
+          })
+        }
+      }, 900)
+    </script>
+  </body>
+</html>

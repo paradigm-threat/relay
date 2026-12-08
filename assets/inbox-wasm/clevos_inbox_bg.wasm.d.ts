@@ -1,0 +1,31 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const __wbg_inboxwasm_free: (a: number, b: number) => void;
+export const inboxwasm_getBoxFilter: (a: number) => [number, number];
+export const inboxwasm_getBoxKeysJson: (a: number) => [number, number];
+export const inboxwasm_getFilteredJson: (a: number) => [number, number];
+export const inboxwasm_getHost: (a: number) => [number, number];
+export const inboxwasm_getMessagesJson: (a: number) => [number, number];
+export const inboxwasm_getSelectedId: (a: number) => [number, number];
+export const inboxwasm_getSelectedJson: (a: number) => [number, number];
+export const inboxwasm_getStatusFilter: (a: number) => [number, number];
+export const inboxwasm_isDirty: (a: number) => number;
+export const inboxwasm_isReaderDirty: (a: number) => number;
+export const inboxwasm_markAllReadLocal: (a: number) => void;
+export const inboxwasm_markClean: (a: number) => void;
+export const inboxwasm_markReadLocal: (a: number, b: number, c: number) => number;
+export const inboxwasm_new: () => number;
+export const inboxwasm_setBoxFilter: (a: number, b: number, c: number) => void;
+export const inboxwasm_setHost: (a: number, b: number, c: number) => void;
+export const inboxwasm_setMessagesJson: (a: number, b: number, c: number) => number;
+export const inboxwasm_setSelectedBody: (a: number, b: number, c: number) => void;
+export const inboxwasm_setSelectedId: (a: number, b: number, c: number) => void;
+export const inboxwasm_setStatusFilter: (a: number, b: number, c: number) => void;
+export const inboxwasm_statusLine: (a: number) => [number, number];
+export const inboxwasm_unreadCount: (a: number) => number;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_start: () => void;

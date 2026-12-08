@@ -1,0 +1,2 @@
+<!-- Merge into existing application; not a standalone manifest. -->
+<application xmlns:android="http://schemas.android.com/apk/res/android" android:label="ClevOS" android:icon="@mipmap/ic_launcher"/>

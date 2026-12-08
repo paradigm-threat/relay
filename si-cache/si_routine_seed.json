@@ -1,0 +1,444 @@
+{
+  "schema_version": "1",
+  "privacy": "distro",
+  "curated": true,
+  "description": "clevos demo OS SI routine seed \u2014 privacy-redacted (no home paths / PII); safe for public distro / tip / payload. Includes Phase 16 C1 git routines (os.git.*) + Finder search + file-history curation.",
+  "routines": [
+    {
+      "template_id": "os.pkg.install",
+      "slots_schema": [
+        "package"
+      ],
+      "summary": "Install package {{package}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_pkg_install",
+          "args": {
+            "package": "{{package}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.pkg.update",
+      "slots_schema": [
+        "package"
+      ],
+      "summary": "Update {{package}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_pkg_update",
+          "args": {
+            "package": "{{package}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.pkg.remove",
+      "slots_schema": [
+        "package"
+      ],
+      "summary": "Remove package {{package}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_pkg_remove",
+          "args": {
+            "package": "{{package}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.apps.list",
+      "slots_schema": [
+        "query"
+      ],
+      "summary": "List installed / catalog apps",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_apps_list",
+          "args": {
+            "query": "{{query}}"
+          },
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.sys.shutdown",
+      "slots_schema": [],
+      "summary": "Shut down the system",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_sys_shutdown",
+          "args": {
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.sys.restart",
+      "slots_schema": [],
+      "summary": "Restart the system",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_sys_restart",
+          "args": {
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.settings.open",
+      "slots_schema": [
+        "panel"
+      ],
+      "summary": "Open Settings{{panel}}",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_settings_open",
+          "args": {
+            "panel": "{{panel}}"
+          },
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.sys.status",
+      "slots_schema": [],
+      "summary": "Report system status (uptime, load, mem, disk)",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_sys_status",
+          "args": {},
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.net.wifi_list",
+      "slots_schema": [],
+      "summary": "List nearby Wi-Fi networks",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_wifi_list",
+          "args": {},
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.net.wifi_connect",
+      "slots_schema": [
+        "ssid"
+      ],
+      "summary": "Connect to Wi-Fi {{ssid}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_wifi_list",
+          "args": {},
+          "confirm_required": false
+        },
+        {
+          "tool": "os_wifi_connect",
+          "args": {
+            "ssid": "{{ssid}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.net.status",
+      "slots_schema": [],
+      "summary": "Report network interface status",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_net_status",
+          "args": {},
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.mesh.receiver_enter",
+      "slots_schema": [],
+      "summary": "Enter receiver mode (accept fleet share / cast / sync)",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_receiver_enter",
+          "args": {
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.mesh.receiver_leave",
+      "slots_schema": [],
+      "summary": "Leave receiver mode",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_receiver_leave",
+          "args": {},
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.mesh.status",
+      "slots_schema": [],
+      "summary": "Report fleet / mesh status",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_mesh_status",
+          "args": {},
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.git.status",
+      "slots_schema": [
+        "path"
+      ],
+      "summary": "Git status{{path}}",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_git_status",
+          "args": {
+            "path": "{{path}}"
+          },
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.git.add",
+      "slots_schema": [
+        "paths"
+      ],
+      "summary": "Stage {{paths}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_git_add",
+          "args": {
+            "paths": [
+              "{{paths}}"
+            ],
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.git.commit",
+      "slots_schema": [
+        "message",
+        "path"
+      ],
+      "summary": "Commit changes{{message}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_git_status",
+          "args": {
+            "path": "{{path}}"
+          },
+          "confirm_required": false
+        },
+        {
+          "tool": "os_git_add",
+          "args": {
+            "paths": [
+              "{{path}}"
+            ],
+            "confirm": true
+          },
+          "confirm_required": true
+        },
+        {
+          "tool": "os_git_commit",
+          "args": {
+            "message": "{{message}}",
+            "path": "{{path}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.git.log",
+      "slots_schema": [
+        "limit",
+        "path"
+      ],
+      "summary": "Show recent commits",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_git_log",
+          "args": {
+            "limit": "{{limit}}",
+            "path": "{{path}}"
+          },
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.git.diff",
+      "slots_schema": [
+        "path",
+        "staged"
+      ],
+      "summary": "Diff changes{{path}}",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_git_diff",
+          "args": {
+            "path": "{{path}}",
+            "staged": "{{staged}}"
+          },
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.git.stash",
+      "slots_schema": [
+        "action"
+      ],
+      "summary": "Git stash {{action}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_git_stash",
+          "args": {
+            "action": "{{action}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.git.branch",
+      "slots_schema": [
+        "action",
+        "name"
+      ],
+      "summary": "Git branch {{action}}{{name}}",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_git_branch_list",
+          "args": {},
+          "confirm_required": false
+        },
+        {
+          "tool": "os_git_branch_create",
+          "args": {
+            "name": "{{name}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        },
+        {
+          "tool": "os_git_branch_checkout",
+          "args": {
+            "name": "{{name}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    },
+    {
+      "template_id": "os.fs.find",
+      "slots_schema": [
+        "query"
+      ],
+      "summary": "Find files matching {{query}}",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "os_fs_find",
+          "args": {
+            "query": "{{query}}"
+          },
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.curation.status",
+      "slots_schema": [],
+      "summary": "Show file-history curation schedule and rules",
+      "confirm_required": false,
+      "plan": [
+        {
+          "tool": "si_curation_get_rules",
+          "args": {},
+          "confirm_required": false
+        }
+      ]
+    },
+    {
+      "template_id": "os.curation.run",
+      "slots_schema": [
+        "message"
+      ],
+      "summary": "Run file-history curation commit cycle",
+      "confirm_required": true,
+      "plan": [
+        {
+          "tool": "os_git_status",
+          "args": {},
+          "confirm_required": false
+        },
+        {
+          "tool": "si_curation_run_once",
+          "args": {
+            "message": "{{message}}",
+            "confirm": true
+          },
+          "confirm_required": true
+        }
+      ]
+    }
+  ]
+}

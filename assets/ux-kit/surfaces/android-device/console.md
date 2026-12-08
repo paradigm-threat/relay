@@ -1,0 +1,2 @@
+# Android device Console
+App + persistent dock pin. Open fullscreen on phone/tablet; same local #console room and SI panel, hideable; stack on phone, optional wide split. Deliberate composer focus opens system IME, keep draft and Send above keyboard. Review local MCP proposal, safe Cancel, explicit Approve, nonblocking job. Offline “Cannot connect to this computer”, draft only, Retry or Return home. Minimize/Back leaves task discoverable; Close removes task. Fleet Chat shares renderer but never local widgets. See MATRIX C01–C06.
