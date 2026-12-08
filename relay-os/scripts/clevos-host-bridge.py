@@ -17,6 +17,14 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 DEFAULT_PORT = 8765
 PENDING_FIRE = {"id": ""}
+# Remote Clevertree / MCP login chrome (SPA writes after IRC mcp_auth_complete).
+REMOTE_LOGIN: dict = {
+    "logged_in": False,
+    "subject": "",
+    "role": "",
+    "api_base": "",
+    "updated_at": "",
+}
 ALLOWED_ORIGINS = {
     "https://clevos.app",
     "https://clevos.relaygateway.net",
@@ -192,8 +200,36 @@ def exit_to_ubuntu() -> tuple[bool, str]:
     return False, "no browser pid (use Super / Alt+F4 / close window)"
 
 
+DEBUG_LOG_PATH = Path(
+    os.environ.get(
+        "CLEVOS_DEBUG_LOG",
+        str(Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "clevos" / "debug.jsonl"),
+    )
+)
+DEBUG_RING: list[dict] = []
+DEBUG_RING_MAX = 2000
+
+
+def _append_debug(entries: list, meta: dict | None = None) -> int:
+    DEBUG_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with DEBUG_LOG_PATH.open("a", encoding="utf-8") as fh:
+        for e in entries:
+            if not isinstance(e, dict):
+                continue
+            row = dict(e)
+            if meta:
+                row.setdefault("_meta", meta)
+            DEBUG_RING.append(row)
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            n += 1
+    if len(DEBUG_RING) > DEBUG_RING_MAX:
+        del DEBUG_RING[: len(DEBUG_RING) - DEBUG_RING_MAX]
+    return n
+
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "clevos-host-bridge/0.1"
+    server_version = "clevos-host-bridge/0.2"
 
     def log_message(self, fmt: str, *args) -> None:
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
@@ -254,7 +290,27 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         if path == "/health":
-            self._json(200, {"ok": True, "service": "clevos-host-bridge"})
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "service": "clevos-host-bridge",
+                    "remote_login": bool(REMOTE_LOGIN.get("logged_in")),
+                },
+            )
+            return
+        if path == "/remote-login":
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "logged_in": bool(REMOTE_LOGIN.get("logged_in")),
+                    "subject": REMOTE_LOGIN.get("subject") or "",
+                    "role": REMOTE_LOGIN.get("role") or "",
+                    "api_base": REMOTE_LOGIN.get("api_base") or "",
+                    "updated_at": REMOTE_LOGIN.get("updated_at") or "",
+                },
+            )
             return
         if path == "/schedule/pending":
             self._json(200, {"ok": True, "id": PENDING_FIRE.get("id") or ""})
@@ -266,6 +322,31 @@ class Handler(BaseHTTPRequestHandler):
             q = (qs.get("q") or qs.get("query") or [""])[0]
             apps = list_apps(q)
             self._json(200, {"ok": True, "apps": apps, "count": len(apps)})
+            return
+        if path == "/debug/logs":
+            from urllib.parse import parse_qs
+
+            qs = parse_qs(parsed.query)
+            try:
+                limit = int((qs.get("limit") or ["200"])[0])
+            except ValueError:
+                limit = 200
+            limit = max(1, min(limit, 1000))
+            level = ((qs.get("level") or [""])[0] or "").lower()
+            rows = list(DEBUG_RING)
+            if level:
+                order = {"debug": 0, "info": 1, "warn": 2, "error": 3}
+                min_l = order.get(level, 0)
+                rows = [r for r in rows if order.get(str(r.get("level") or "debug"), 0) >= min_l]
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "count": len(rows[-limit:]),
+                    "path": str(DEBUG_LOG_PATH),
+                    "entries": rows[-limit:],
+                },
+            )
             return
         if path == "/host-icon":
             from urllib.parse import parse_qs
@@ -309,11 +390,67 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"ok": False, "error": "missing id"})
                 return
             ok, how = launch_app(desktop_id)
+            _append_debug(
+                [
+                    {
+                        "level": "info" if ok else "warn",
+                        "scope": "bridge",
+                        "msg": "launch",
+                        "data": {"id": desktop_id, "ok": ok, "via": how},
+                    }
+                ]
+            )
             self._json(200 if ok else 404, {"ok": ok, "via": how, "id": desktop_id})
+            return
+        if path == "/debug/log":
+            entries = body.get("entries") if isinstance(body.get("entries"), list) else []
+            if not entries and isinstance(body.get("entry"), dict):
+                entries = [body["entry"]]
+            meta = {
+                "source": str(body.get("source") or "client")[:80],
+                "href": str(body.get("href") or "")[:300],
+                "userAgent": str(body.get("userAgent") or "")[:160],
+            }
+            n = _append_debug(entries, meta)
+            self._json(200, {"ok": True, "accepted": n, "path": str(DEBUG_LOG_PATH)})
             return
         if path == "/exit":
             ok, msg = exit_to_ubuntu()
             self._json(200, {"ok": ok, "message": msg})
+            return
+        if path == "/remote-login":
+            # SPA posts after IRC-gated MCP auth; Bearer stays in browser memory only.
+            logged_in = bool(body.get("logged_in"))
+            if not logged_in:
+                REMOTE_LOGIN.update(
+                    {
+                        "logged_in": False,
+                        "subject": "",
+                        "role": "",
+                        "api_base": "",
+                        "updated_at": "",
+                    }
+                )
+            else:
+                from datetime import datetime, timezone
+
+                REMOTE_LOGIN.update(
+                    {
+                        "logged_in": True,
+                        "subject": str(body.get("subject") or "")[:120],
+                        "role": str(body.get("role") or "")[:40],
+                        "api_base": str(body.get("api_base") or "")[:200],
+                        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    }
+                )
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "logged_in": bool(REMOTE_LOGIN.get("logged_in")),
+                    "subject": REMOTE_LOGIN.get("subject") or "",
+                },
+            )
             return
         if path == "/schedule":
             entries = body.get("entries") if isinstance(body.get("entries"), list) else []

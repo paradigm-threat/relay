@@ -8,6 +8,14 @@
 
   var scriptCache = {}
 
+  function dbg(level, msg, data) {
+    var api = typeof window !== 'undefined' ? window.clevosDebug : null
+    if (!api) return
+    if (level === 'error' && api.error) api.error('mounts', msg, data)
+    else if (level === 'warn' && api.warn) api.warn('mounts', msg, data)
+    else if (api.log) api.log('mounts', msg, data)
+  }
+
   function loadScript(src) {
     if (scriptCache[src]) return scriptCache[src]
     scriptCache[src] = new Promise(function (resolve, reject) {
@@ -346,11 +354,21 @@
   function mount(body, opts) {
     opts = opts || {}
     var id = resolveAppId(opts)
+    dbg('debug', 'mount', { id: id, href: opts.href, external: !!opts.external })
     if (opts.external || (opts.href && /^https?:/i.test(opts.href) && opts.href.indexOf(location.origin) !== 0)) {
       return mountExternalNotice(body, opts)
     }
     var fn = (id && mounts[id]) || mountFetchedPage
-    return Promise.resolve(fn(body, opts))
+    return Promise.resolve(fn(body, opts)).then(
+      function (v) {
+        dbg('debug', 'mount ok', { id: id })
+        return v
+      },
+      function (e) {
+        dbg('error', 'mount failed', { id: id, href: opts.href, error: String(e && e.message ? e.message : e) })
+        throw e
+      }
+    )
   }
 
   window.clevosAppMounts = {
@@ -359,4 +377,5 @@
     resolveAppId: resolveAppId,
     loadScript: loadScript,
   }
+  dbg('debug', 'clevosAppMounts ready', { keys: Object.keys(mounts) })
 })()

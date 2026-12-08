@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-debug.js" defer></script>
     <script src="/assets/clevos-app-mounts.js" defer></script>
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
@@ -267,8 +268,14 @@
           if (!api.lastOk || !api.lastOk()) {
             status.textContent =
               'Host bridge off — install/start bridge to launch Cursor, Chrome, and other Ubuntu apps.'
+            if (window.clevosDebug) {
+              window.clevosDebug.warn('apps', 'device apps unavailable (bridge off)')
+            }
           } else {
             status.textContent = deviceApps.length + ' Ubuntu apps available.'
+            if (window.clevosDebug) {
+              window.clevosDebug.info('apps', 'device apps loaded', { count: deviceApps.length })
+            }
           }
           render()
         })
@@ -280,10 +287,22 @@
         .then((r) => r.json())
         .then((data) => {
           tipApps = mergeTipApps(data || [])
+          if (window.clevosDebug) {
+            window.clevosDebug.info('apps', 'workspace tip apps', {
+              count: tipApps.length,
+              ids: tipApps.map((a) => a.id),
+            })
+          }
           render()
         })
-        .catch(() => {
+        .catch((e) => {
           tipApps = mergeTipApps([])
+          if (window.clevosDebug) {
+            window.clevosDebug.warn('apps', 'apps.json failed; using builtins', {
+              error: String(e && e.message ? e.message : e),
+              count: tipApps.length,
+            })
+          }
           render()
         })
 
@@ -293,6 +312,16 @@
       })
       window.addEventListener('clevos:host-apps', loadDevice)
       setTimeout(loadDevice, 500)
+      setTimeout(function () {
+        if (window.clevosDebug && window.clevosDebug.diagnose) {
+          window.clevosDebug.diagnose().then(function (r) {
+            if (window.clevosDebug.flush) window.clevosDebug.flush()
+            if (!r.ok && window.clevosDebug.warn) {
+              window.clevosDebug.warn('apps', 'drawer diagnose failed', r.findings)
+            }
+          })
+        }
+      }, 900)
     </script>
   </body>
 </html>

@@ -9,6 +9,14 @@
   var historyBound = false
   var suppressHist = false
 
+  function dbg(level, msg, data) {
+    var api = window.clevosDebug
+    if (!api) return
+    if (level === 'error' && api.error) api.error('wm', msg, data)
+    else if (level === 'warn' && api.warn) api.warn('wm', msg, data)
+    else if (api.log) api.log('wm', msg, data)
+  }
+
   function $(sel, root) {
     return (root || document).querySelector(sel)
   }
@@ -244,9 +252,11 @@
 
   function mountIntoBody(body, opts) {
     if (window.clevosAppMounts && typeof window.clevosAppMounts.mount === 'function') {
+      dbg('debug', 'mount immediate', { id: opts && opts.id, href: opts && opts.href })
       return window.clevosAppMounts.mount(body, opts)
     }
     // CleverScript injects mounts deferred; wait briefly before failing.
+    dbg('warn', 'mount wait — clevosAppMounts not ready', { id: opts && opts.id, href: opts && opts.href })
     body.innerHTML =
       '<div class="cv-panel" style="padding:16px"><p class="cv-muted">Loading app…</p></div>'
     var tries = 0
@@ -254,10 +264,16 @@
       var tick = function () {
         tries += 1
         if (window.clevosAppMounts && typeof window.clevosAppMounts.mount === 'function') {
+          dbg('debug', 'mount ready after wait', { tries: tries, id: opts && opts.id })
           resolve(window.clevosAppMounts.mount(body, opts))
           return
         }
         if (tries >= 40) {
+          dbg('error', 'App mounts unavailable after wait', {
+            tries: tries,
+            id: opts && opts.id,
+            href: opts && opts.href,
+          })
           body.innerHTML =
             '<div class="cv-panel" style="padding:16px"><p class="cv-muted">App mounts unavailable.</p>' +
             '<p class="cv-muted" style="font-size:12px">Reload the shell so <code>clevos-app-mounts.js</code> can load.</p></div>'
@@ -291,6 +307,7 @@
   function open(opts) {
     opts = opts || {}
     var id = opts.id || 'win-' + Date.now()
+    dbg('debug', 'open', { id: id, href: opts.href, external: !!opts.external, reuse: !!windows[id] })
     if (windows[id]) {
       focus(id)
       if (opts.navigate && opts.href) navigateWindow(id, opts.href)

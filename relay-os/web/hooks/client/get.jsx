@@ -190,6 +190,15 @@ function ensureWmAssets() {
       head.appendChild(shell)
     }
   }
+  if (!document.querySelector('script[data-clevos-debug]')) {
+    var dbg = document.createElement('script')
+    if (dbg && typeof dbg.setAttribute === 'function') {
+      dbg.setAttribute('src', '/assets/clevos-debug.js')
+      dbg.setAttribute('defer', 'true')
+      dbg.setAttribute('data-clevos-debug', '1')
+      head.appendChild(dbg)
+    }
+  }
   // App mounts must load before WM opens windows — otherwise body shows
   // "App mounts unavailable."
   if (!document.querySelector('script[data-clevos-app-mounts]')) {
