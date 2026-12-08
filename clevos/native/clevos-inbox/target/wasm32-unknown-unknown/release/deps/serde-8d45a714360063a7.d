@@ -1,0 +1,14 @@
+/home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/deps/serde-8d45a714360063a7.d: /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/build/serde-be74988460505410/out/private.rs
+
+/home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/deps/libserde-8d45a714360063a7.rlib: /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/build/serde-be74988460505410/out/private.rs
+
+/home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/deps/libserde-8d45a714360063a7.rmeta: /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/build/serde-be74988460505410/out/private.rs
+
+/home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs:
+/home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs:
+/home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs:
+/home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs:
+/home/ari/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs:
+/home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/build/serde-be74988460505410/out/private.rs:
+
+# env-dep:OUT_DIR=/home/ari/dev/relay/relay-os/native/clevos-inbox/target/wasm32-unknown-unknown/release/build/serde-be74988460505410/out

@@ -1,0 +1,13 @@
+[Unit]
+Description=ClevOS onboard SI stopgap agent (one MCP tick)
+Documentation=https://github.com/paradigm-threat/relay/blob/main/clevos/docs/SI_ONBOARD_STOPGAP.md
+
+[Service]
+Type=oneshot
+Environment=CLEVOS_SI_ONBOARD_PEERS=http://127.0.0.1:8088
+Environment=CLEVOS_SI_ONBOARD_STATE=%h/.config/clevos/si-onboard-state.json
+ExecStart=@NODE@ @SCRIPT@ --once
+WorkingDirectory=@HOME@
+
+[Install]
+WantedBy=default.target

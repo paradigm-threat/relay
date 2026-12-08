@@ -20,3 +20,8 @@ relay-client-desktop/fixtures/catalog/.git/
 /relay/relay-client-web/
 /relay/template/
 
+
+# local music checkouts (separate repos)
+clevos-music/
+clevos-music-data/
+relay-master-catalog/

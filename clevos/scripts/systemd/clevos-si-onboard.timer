@@ -1,0 +1,13 @@
+[Unit]
+Description=ClevOS onboard SI stopgap agent timer (30s)
+Documentation=https://github.com/paradigm-threat/relay/blob/main/clevos/docs/SI_ONBOARD_STOPGAP.md
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Persistent=false
+Unit=clevos-si-onboard.service
+
+[Install]
+WantedBy=timers.target

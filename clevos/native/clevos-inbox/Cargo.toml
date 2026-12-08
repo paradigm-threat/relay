@@ -1,0 +1,44 @@
+[workspace]
+
+[package]
+name = "clevos-inbox"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "clevos Inbox — native OS binary + WASM mailbox core"
+readme = "README.md"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "clevos_inbox"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clevos-inbox"
+path = "src/bin/clevos_inbox.rs"
+required-features = ["native-ui"]
+
+[features]
+default = ["native-ui"]
+native-ui = ["eframe", "egui"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dependencies.eframe]
+version = "0.29"
+optional = true
+default-features = true
+
+[dependencies.egui]
+version = "0.29"
+optional = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1"
+
+[profile.release]
+lto = true
+opt-level = "s"

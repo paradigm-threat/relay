@@ -1,0 +1,12 @@
+2026-12-06T12:46:21.309189Z  INFO relay_gateway: Repository path resolved repo_path=/tmp/si-curation-smoke/repos
+2026-12-06T12:46:21.309236Z  INFO relay_gateway: relay mesh node role mesh_role=Master mesh_http_publish=true
+2026-12-06T12:46:21.310882Z  INFO relay_server::inference_cache: inference_cache: SI routine store ready (fleet arm; LAN peers + persist) seed=24 seed_origin="embedded" peers=0 persist=/tmp/si-curation-smoke/si-routine-cache.json
+2026-12-06T12:46:21.310906Z  INFO relay_gateway: SI routine cache seed ready (/api/mcp/clevos-os)
+2026-12-06T12:46:21.310932Z  INFO relay_gateway: TLS is disabled: RELAY_TLS_CERT and RELAY_TLS_KEY not both set
+2026-12-06T12:46:21.310978Z  INFO relay_gateway: HTTP listening http_addr=127.0.0.1:18088
+2026-12-06T12:46:26.403923Z  INFO relay_gateway: Repository path resolved repo_path=/tmp/si-curation-smoke/repos
+2026-12-06T12:46:26.403982Z  INFO relay_gateway: relay mesh node role mesh_role=Master mesh_http_publish=true
+2026-12-06T12:46:26.405824Z  INFO relay_server::inference_cache: inference_cache: SI routine store ready (fleet arm; LAN peers + persist) seed=24 seed_origin="embedded" peers=0 persist=/tmp/si-curation-smoke/si-routine-cache.json
+2026-12-06T12:46:26.405846Z  INFO relay_gateway: SI routine cache seed ready (/api/mcp/clevos-os)
+2026-12-06T12:46:26.405873Z  INFO relay_gateway: TLS is disabled: RELAY_TLS_CERT and RELAY_TLS_KEY not both set
+2026-12-06T12:46:26.405916Z  INFO relay_gateway: HTTP listening http_addr=127.0.0.1:18089
