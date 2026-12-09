@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""Build clevos-music plaintext records from the Dec 3 takeout and ~/Music.
+"""Build clevos-music plaintext records from takeout/Music + shared YTM merge.
 
-Reads tags and hashes. Does not move, rename, or retag audio.
+Playlist membership and library-song IDs prefer
+`Music/ytm-metadata-export/library/merged` (ari + robobrow). Filter later with
+`account_labels`. Reads tags and hashes. Does not move, rename, or retag audio.
 Writes data/<id>/meta.yaml into the thin repo and a local stats report.
+
+For a non-destructive robobrow/ari playlist sync without rehashing files, use
+`sync-merged-accounts.py`.
 """
 from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import os
 import re
 import sys
 from collections import Counter, defaultdict
+from pathlib import Path
 
 try:
     from mutagen import File as mutagen_file
@@ -23,6 +30,8 @@ TAKEOUT = os.path.join(
     HD,
     "Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music",
 )
+# Shared ari+robobrow YTM merge (preferred for playlists / library songs).
+MERGED_YTM = os.path.join(HD, "Music/ytm-metadata-export/library/merged")
 MUSIC_DIR = os.path.join(HD, "Music")
 UPLOADS = os.path.join(TAKEOUT, "music (library and uploads)")
 PLAYLISTS = os.path.join(TAKEOUT, "playlists")
@@ -32,7 +41,7 @@ DATA = os.path.join(REPO, "data")
 STATS = os.path.expanduser("~/.local/share/clevos/music/stats.md")
 AUDIO = {".mp3", ".flac", ".ogg", ".m4a", ".wav", ".opus"}
 VIDEO = {".mp4", ".mkv", ".webm", ".mov"}
-SKIP_DIR_NAMES = {"ytm-metadata-export", ".git"}
+SKIP_DIR_NAMES = {"ytm-metadata-export", ".git", "slskd-downloads", "slskd-incomplete"}
 
 
 def norm(value: str) -> str:
@@ -83,6 +92,7 @@ def write_meta(track_id: str, fields: dict) -> None:
         "ipfs",
         "youtube_id",
         "playlists",
+        "account_labels",
     ]
     lines = []
     for key in order:
@@ -148,7 +158,51 @@ def load_uploads() -> list[dict]:
     return rows
 
 
+def load_merged_tables() -> (
+    tuple[dict[str, list[dict]], dict[str, list[str]], dict[str, list[str]]] | None
+):
+    """library-by-title, video->playlists, video->account_labels from merged JSONL."""
+    tracks_path = os.path.join(MERGED_YTM, "tracks.jsonl")
+    items_path = os.path.join(MERGED_YTM, "playlist_items.jsonl")
+    if not (os.path.isfile(tracks_path) and os.path.isfile(items_path)):
+        return None
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from merged_ytm import load_merged, video_account_labels, video_playlist_map
+
+    data = load_merged(Path(MERGED_YTM), labels=("ari", "robobrow"))
+    by_title: dict[str, list[dict]] = defaultdict(list)
+    for row in data["tracks"]:
+        title = (row.get("title") or "").strip()
+        vid = (row.get("videoId") or "").strip()
+        if not title or not vid:
+            continue
+        artists = []
+        for a in row.get("artists") or []:
+            if isinstance(a, dict) and a.get("name"):
+                artists.append(str(a["name"]))
+        item = {
+            "video_id": vid,
+            "title": title,
+            "album": (row.get("album") or "").strip(),
+            "artist": ", ".join(artists),
+            "key": norm(title),
+            "account_labels": list(row.get("accountLabels") or []),
+        }
+        by_title[item["key"]].append(item)
+    pl_map = video_playlist_map(data["playlist_items"])
+    label_map = video_account_labels(data["tracks"], data["playlist_items"])
+    print(
+        f"merged ytm tracks_titled={sum(len(v) for v in by_title.values())} "
+        f"playlist_videos={len(pl_map)} labels={data['labels']}",
+        flush=True,
+    )
+    return by_title, pl_map, label_map
+
+
 def load_library_songs() -> dict[str, list[dict]]:
+    merged = load_merged_tables()
+    if merged:
+        return merged[0]
     path = os.path.join(UPLOADS, "music library songs.csv")
     by_title: dict[str, list[dict]] = defaultdict(list)
     with open(path, newline="", encoding="utf-8") as handle:
@@ -164,14 +218,39 @@ def load_library_songs() -> dict[str, list[dict]]:
                 "album": (row.get("Album Title") or "").strip(),
                 "artist": ", ".join(artists),
                 "key": norm(row.get("Song Title") or ""),
+                "account_labels": ["ari"],
             }
             if item["key"] and item["video_id"]:
                 by_title[item["key"]].append(item)
     return by_title
 
 
-def load_playlists() -> tuple[dict[str, str], dict[str, list[str]], list[tuple[str, str, int]]]:
-    """video_id -> playlist titles, title -> id, and (title, id, count) rows."""
+def load_playlists() -> tuple[
+    dict[str, list[str]], dict[str, str], list[tuple[str, str, int]], dict[str, list[str]]
+]:
+    """video_id -> playlist titles, title -> id, counts, video_id -> account_labels."""
+    merged = load_merged_tables()
+    if merged:
+        _by_title, video_playlists, label_map = merged
+        title_to_id: dict[str, str] = {}
+        counts_map: dict[str, int] = defaultdict(int)
+        for _vid, titles in video_playlists.items():
+            for t in titles:
+                counts_map[t] += 1
+        pl_path = os.path.join(MERGED_YTM, "playlists.jsonl")
+        if os.path.isfile(pl_path):
+            for line in open(pl_path, encoding="utf-8"):
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                title = (row.get("title") or "").strip()
+                pid = (row.get("playlistId") or "").strip()
+                if title and pid:
+                    title_to_id[title] = pid
+        counts = [(t, title_to_id.get(t, ""), n) for t, n in sorted(counts_map.items())]
+        return video_playlists, title_to_id, counts, label_map
+
     meta_path = os.path.join(PLAYLISTS, "playlists.csv")
     playlists = []
     with open(meta_path, newline="", encoding="utf-8") as handle:
@@ -181,19 +260,18 @@ def load_playlists() -> tuple[dict[str, str], dict[str, list[str]], list[tuple[s
             if title and pid:
                 playlists.append((title, pid))
     files = [name for name in os.listdir(PLAYLISTS) if name.endswith("-videos.csv")]
-    video_playlists: dict[str, list[str]] = defaultdict(list)
+    video_playlists = defaultdict(list)
     counts = []
     used_files = set()
     for title, pid in playlists:
-        stem = title
         match = None
-        exact = f"{stem}-videos.csv"
+        exact = f"{title}-videos.csv"
         if exact in files:
             match = exact
         else:
             for name in files:
                 file_stem = name[: -len("-videos.csv")]
-                if stem.startswith(file_stem) or file_stem.startswith(stem[:40]):
+                if title.startswith(file_stem) or file_stem.startswith(title[:40]):
                     match = name
                     break
         if not match or match in used_files:
@@ -210,7 +288,8 @@ def load_playlists() -> tuple[dict[str, str], dict[str, list[str]], list[tuple[s
                 if title not in video_playlists[vid]:
                     video_playlists[vid].append(title)
         counts.append((title, pid, n))
-    return video_playlists, {title: pid for title, pid in playlists}, counts
+    label_map = {vid: ["ari"] for vid in video_playlists}
+    return video_playlists, {title: pid for title, pid in playlists}, counts, label_map
 
 
 def walk_files() -> list[tuple[str, str, str]]:
@@ -250,9 +329,13 @@ def main() -> int:
         if row["key"]:
             uploads_by_title[row["key"]].append(row)
     library = load_library_songs()
-    video_playlists, _playlist_ids, playlist_counts = load_playlists()
+    video_playlists, _playlist_ids, playlist_counts, account_label_map = load_playlists()
     files = walk_files()
-    print(f"files {len(files)} uploads {len(uploads)} playlist ids {len(video_playlists)}", flush=True)
+    print(
+        f"files {len(files)} uploads {len(uploads)} playlist ids {len(video_playlists)} "
+        f"account_labeled={len(account_label_map)}",
+        flush=True,
+    )
 
     os.makedirs(os.path.dirname(STATS), exist_ok=True)
     if os.path.isdir(DATA):
@@ -353,9 +436,12 @@ def main() -> int:
             tag_missing["duration"] += 1
         playlists = ""
         youtube_id = ""
+        account_labels = ""
         if lib:
             youtube_id = lib["video_id"]
             playlists = " | ".join(video_playlists.get(youtube_id, []))
+            labs = list(lib.get("account_labels") or []) or account_label_map.get(youtube_id, [])
+            account_labels = " | ".join(labs)
         if source == "music" and upload:
             matched_takeout_music += 1
         seen_sha.setdefault(digest, track_id)
@@ -376,6 +462,7 @@ def main() -> int:
                 "ipfs": "",
                 "youtube_id": youtube_id,
                 "playlists": playlists,
+                "account_labels": account_labels,
             },
         )
         records += 1
@@ -406,6 +493,7 @@ def main() -> int:
                 "ipfs": "",
                 "youtube_id": vid,
                 "playlists": " | ".join(titles),
+                "account_labels": " | ".join(account_label_map.get(vid, [])),
             },
         )
         youtube_only += 1

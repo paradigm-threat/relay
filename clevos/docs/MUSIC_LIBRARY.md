@@ -3,7 +3,7 @@
 **Status:** Contract locked. Catalog is a thin Relay repo. Audio stays off git.  
 **Related:** [`MUSIC_PLAYBACK.md`](MUSIC_PLAYBACK.md) · [`SCHEDULER.md`](SCHEDULER.md) · [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) · [`IPFS.md`](IPFS.md) · gateway [`QUERY_CLEVERSCRIPT.md`](../../relay-gateway/docs/QUERY_CLEVERSCRIPT.md) · [`RELAY_IPFS.md`](../../relay-gateway/docs/RELAY_IPFS.md) · [`MIGRATION_THIN_REPOS.md`](../../relay-gateway/docs/MIGRATION_THIN_REPOS.md)
 
-The personal library used by Clever Tree products (ClevOS and the same tip on web). Seeded from Ari’s YouTube Music takeout and the albums already on this machine. Search includes songs that have no file. Player queues hide those unless the filter is turned off.
+The personal library used by Clever Tree products (ClevOS and the same tip on web). Seeded from the shared YouTube Music merge (`ytm-metadata-export/library/merged`, accounts **ari** + **robobrow**) plus albums already on this machine. Filter with `account_labels` (`ari` | `robobrow`). Search includes songs that have no file. Player queues hide those unless the filter is turned off.
 
 ## Source of truth
 
@@ -55,12 +55,13 @@ playlists: Casual
 | `content_sha256` | Dedup key for upload. |
 | `ipfs` | CID once local Kubo has added the file. Empty until then. |
 | `youtube_id` | Set for library songs and playlist-only rows. |
-| `playlists` | Space-separated playlist titles so FTS can find them. |
+| `playlists` | Playlist titles (`\|`-separated) so FTS can find them. |
+| `account_labels` | `ari` and/or `robobrow` (`\|`-separated). Filter the shared YTM merge. |
 
 `search.yaml`:
 
-- `ftsFields`: `title`, `artist`, `album`, `playlists`
-- `filterFields`: `content_kind`, `availability`, `artist`, `album`, `path`, `youtube_id`, `shelf`, `source`
+- `ftsFields`: `title`, `artist`, `album`, `playlists`, `account_labels`
+- `filterFields`: `content_kind`, `availability`, `artist`, `album`, `path`, `youtube_id`, `shelf`, `source`, `account_labels`
 - `sortFields`: `path`, `title`, `artist`
 
 Default player filter is available only: `availability` `$in` `["local", "bunny"]`. Search UI can drop that filter. Queues never do, unless the caller asks.
