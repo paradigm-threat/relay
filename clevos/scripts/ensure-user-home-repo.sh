@@ -8,10 +8,34 @@ RULES="$ROOT/templates/repo-rules"
 HOME_REPO="${CLEVOS_HOME_REPO:-$HOME/.clevos/home}"
 
 mkdir -p \
-  "$HOME_REPO/hooks/client" \
+  "$HOME_REPO/hooks/client/schedules" \
+  "$HOME_REPO/hooks/client/fleet" \
   "$HOME_REPO/desktop" \
   "$HOME_REPO/folders" \
   "$HOME_REPO/assets"
+
+# Seed shared day desk + fleet automation from product tip when missing
+SEED_TIP="$ROOT/tips/clevos-home/hooks/client"
+if [[ -d "$SEED_TIP/schedules" ]]; then
+  for f in "$SEED_TIP/schedules/"*; do
+    [[ -f "$f" ]] || continue
+    base="$(basename "$f")"
+    if [[ ! -f "$HOME_REPO/hooks/client/schedules/$base" ]]; then
+      cp "$f" "$HOME_REPO/hooks/client/schedules/$base"
+      echo "==> seeded schedules/$base"
+    fi
+  done
+fi
+if [[ -d "$SEED_TIP/fleet" ]]; then
+  for f in "$SEED_TIP/fleet/"*; do
+    [[ -f "$f" ]] || continue
+    base="$(basename "$f")"
+    if [[ ! -f "$HOME_REPO/hooks/client/fleet/$base" ]]; then
+      cp "$f" "$HOME_REPO/hooks/client/fleet/$base"
+      echo "==> seeded fleet/$base"
+    fi
+  done
+fi
 
 cd "$HOME_REPO"
 

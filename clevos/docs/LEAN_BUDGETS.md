@@ -40,8 +40,9 @@ Measurement method: record on bare metal when possible; note VirtualBox overhead
 |--------|--------|
 | IRC | **On by default** with server profile (Phase 10) |
 | Mesh idle cost | Prefer light local IRC + cache; measure before locking RSS |
-| Light mesh VM | Nanode-class **~1 GiB** RAM proven (`mesh1`/`mesh2`) — [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md) |
+| Light mesh VM | Nanode-class **~1 GiB** RAM proven (`mesh1`/`mesh2`) — [`PROFILE_GATEWAY.md`](PROFILE_GATEWAY.md). Keep **`RELAY_FEAT_PIPER=0`**, **`RELAY_SSR_MAX_CONCURRENT=1`**, **`RELAY_INSTALL_IPFS=0`**, IRC edge-only |
 | Publisher VM | **≥4 GiB** (`pub1` `g6-standard-2`) for Ergo + SSR bake |
+| NobiServ hub | TS-X41 **1 GiB**: gateway-slim (`blobd`/`clevos-dms`/`ergo`/radio/sync) only; DMS streams `library-index.jsonl`; dual-run `:8201` until QDMS cutover; optional `CLEVOS_DMS_LIBRARY=0` House-only |
 | AI inference cache | Disk-backed; share hits across LAN peers |
 
 Profile **C** must not require mesh daemons. See [`FLEET_MESH.md`](FLEET_MESH.md) · [`SERVER_PORTS.md`](SERVER_PORTS.md).

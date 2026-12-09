@@ -1,0 +1,442 @@
+//! Index clevos-music tip (data/*/meta.yaml) for Library browse.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug)]
+pub struct Track {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub path: String,
+    pub availability: String,
+    pub playlists: Vec<String>,
+    pub duration_ms: u64,
+}
+
+#[derive(Default)]
+pub struct LibraryIndex {
+    pub tracks: BTreeMap<String, Track>,
+    /// artist -> album -> track ids
+    pub by_artist: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    /// album -> track ids
+    pub by_album: BTreeMap<String, Vec<String>>,
+    /// playlist -> track ids
+    pub by_playlist: BTreeMap<String, Vec<String>>,
+    pub bunny_origin: String,
+}
+
+impl LibraryIndex {
+    pub fn load(tip: &Path) -> Self {
+        // Light/gateway-slim: House-only DMS when library is disabled (saves ~index RSS).
+        if std::env::var("CLEVOS_DMS_LIBRARY")
+            .map(|v| v == "0" || v.eq_ignore_ascii_case("off") || v.eq_ignore_ascii_case("false"))
+            .unwrap_or(false)
+        {
+            eprintln!("clevos-dms: library index skipped (CLEVOS_DMS_LIBRARY=0)");
+            let _ = std::io::Write::flush(&mut std::io::stderr());
+            return LibraryIndex::default();
+        }
+        let prebuilt = tip.join("library-index.jsonl");
+        if prebuilt.is_file() {
+            let idx = Self::load_jsonl(&prebuilt);
+            eprintln!(
+                "clevos-dms: library (jsonl) tracks={} artists={} albums={} playlists={}",
+                idx.tracks.len(),
+                idx.by_artist.len(),
+                idx.by_album.len(),
+                idx.by_playlist.len()
+            );
+            let _ = std::io::Write::flush(&mut std::io::stderr());
+            return idx;
+        }
+        let mut idx = LibraryIndex {
+            bunny_origin: "https://clevos-music.b-cdn.net".into(),
+            ..Default::default()
+        };
+        let mirrors = tip.join("mirrors.yaml");
+        if let Ok(text) = fs::read_to_string(&mirrors) {
+            for line in text.lines() {
+                let line = line.trim();
+                if let Some(rest) = line.strip_prefix("bunny:") {
+                    let v = rest.trim().trim_matches('"').trim_matches('\'');
+                    if !v.is_empty() {
+                        idx.bunny_origin = v.trim_end_matches('/').to_string();
+                    }
+                }
+            }
+        }
+        let data = tip.join("data");
+        if !data.is_dir() {
+            eprintln!("clevos-dms: no music data at {}", data.display());
+            let _ = std::io::Write::flush(&mut std::io::stderr());
+            return idx;
+        }
+        let Ok(entries) = fs::read_dir(&data) else {
+            return idx;
+        };
+        let mut n = 0u64;
+        for ent in entries.flatten() {
+            let dir = ent.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let meta = dir.join("meta.yaml");
+            if !meta.is_file() {
+                continue;
+            }
+            let id = ent.file_name().to_string_lossy().to_string();
+            if let Some(t) = parse_meta(&id, &meta) {
+                if t.availability != "local" && t.availability != "bunny" {
+                    continue;
+                }
+                idx.insert(t);
+                n += 1;
+                if n % 2000 == 0 {
+                    eprintln!("clevos-dms: indexed {n}…");
+                    let _ = std::io::Write::flush(&mut std::io::stderr());
+                }
+            }
+        }
+        eprintln!(
+            "clevos-dms: library tracks={} artists={} albums={} playlists={}",
+            idx.tracks.len(),
+            idx.by_artist.len(),
+            idx.by_album.len(),
+            idx.by_playlist.len()
+        );
+        let _ = std::io::Write::flush(&mut std::io::stderr());
+        idx
+    }
+
+    fn load_jsonl(path: &Path) -> Self {
+        use std::io::{BufRead, BufReader};
+        let mut idx = LibraryIndex {
+            bunny_origin: "https://clevos-music.b-cdn.net".into(),
+            ..Default::default()
+        };
+        let Ok(file) = fs::File::open(path) else {
+            return idx;
+        };
+        // Stream lines — avoid holding the full ~3.5 MiB jsonl + parse trees at once.
+        let reader = BufReader::with_capacity(64 * 1024, file);
+        for line in reader.lines().flatten() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            if line.contains("\"_meta\"") {
+                if let Some(i) = line.find("\"bunny\"") {
+                    let rest = &line[i..];
+                    if let Some(start) = rest.find(':') {
+                        let v = rest[start + 1..]
+                            .trim()
+                            .trim_matches(',')
+                            .trim()
+                            .trim_matches('"');
+                        if !v.is_empty() && v.starts_with("http") {
+                            idx.bunny_origin = v.trim_end_matches('/').to_string();
+                        }
+                    }
+                }
+                continue;
+            }
+            // Minimal JSON field extractors (avoid serde dep)
+            let id = json_str(line, "id").unwrap_or_default();
+            if id.is_empty() {
+                continue;
+            }
+            let availability = json_str(line, "availability").unwrap_or_default();
+            if availability != "local" && availability != "bunny" {
+                continue;
+            }
+            let playlists = json_str_array(line, "playlists");
+            let t = Track {
+                id,
+                title: json_str(line, "title").unwrap_or_default(),
+                artist: json_str(line, "artist").unwrap_or_default(),
+                album: json_str(line, "album").unwrap_or_default(),
+                path: json_str(line, "path").unwrap_or_default(),
+                availability,
+                playlists,
+                duration_ms: json_u64(line, "duration_ms"),
+            };
+            idx.insert(t);
+        }
+        idx
+    }
+
+    fn insert(&mut self, mut t: Track) {
+        let artist = if t.artist.is_empty() {
+            "Unknown Artist".to_string()
+        } else {
+            t.artist.clone()
+        };
+        let album = if t.album.is_empty() {
+            "Unknown Album".to_string()
+        } else {
+            t.album.clone()
+        };
+        self.by_artist
+            .entry(artist.clone())
+            .or_default()
+            .entry(album.clone())
+            .or_default()
+            .push(t.id.clone());
+        self.by_album.entry(album).or_default().push(t.id.clone());
+        for pl in &t.playlists {
+            if !pl.is_empty() {
+                self.by_playlist
+                    .entry(pl.clone())
+                    .or_default()
+                    .push(t.id.clone());
+            }
+        }
+        // Indexes own playlist membership; drop per-track copies to cut RSS on 9k+ tips.
+        t.playlists.clear();
+        t.playlists.shrink_to_fit();
+        self.tracks.insert(t.id.clone(), t);
+    }
+
+    pub fn artists(&self) -> Vec<&str> {
+        self.by_artist.keys().map(|s| s.as_str()).collect()
+    }
+
+    pub fn albums_for(&self, artist: &str) -> Vec<&str> {
+        self.by_artist
+            .get(artist)
+            .map(|m| m.keys().map(|s| s.as_str()).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn all_albums(&self) -> Vec<&str> {
+        self.by_album.keys().map(|s| s.as_str()).collect()
+    }
+
+    pub fn playlists(&self) -> Vec<&str> {
+        self.by_playlist.keys().map(|s| s.as_str()).collect()
+    }
+
+    pub fn tracks_artist_album(&self, artist: &str, album: &str) -> Vec<&Track> {
+        self.by_artist
+            .get(artist)
+            .and_then(|m| m.get(album))
+            .map(|ids| ids.iter().filter_map(|id| self.tracks.get(id)).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn tracks_album(&self, album: &str) -> Vec<&Track> {
+        self.by_album
+            .get(album)
+            .map(|ids| ids.iter().filter_map(|id| self.tracks.get(id)).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn tracks_playlist(&self, name: &str) -> Vec<&Track> {
+        self.by_playlist
+            .get(name)
+            .map(|ids| ids.iter().filter_map(|id| self.tracks.get(id)).collect())
+            .unwrap_or_default()
+    }
+}
+
+struct TrackBuild {
+    id: String,
+    title: String,
+    artist: String,
+    album: String,
+    path: String,
+    availability: String,
+    playlists: Vec<String>,
+    duration_ms: u64,
+    content_kind_is_video: bool,
+}
+
+fn parse_meta(id: &str, path: &Path) -> Option<Track> {
+    let text = fs::read_to_string(path).ok()?;
+    let mut b = TrackBuild {
+        id: id.to_string(),
+        title: String::new(),
+        artist: String::new(),
+        album: String::new(),
+        path: String::new(),
+        availability: String::new(),
+        playlists: Vec::new(),
+        duration_ms: 0,
+        content_kind_is_video: false,
+    };
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((k, v)) = line.split_once(':') else {
+            continue;
+        };
+        let k = k.trim();
+        let v = unquote(v.trim());
+        match k {
+            "title" => b.title = v,
+            "artist" => b.artist = v,
+            "album" => b.album = v,
+            "path" => b.path = v,
+            "availability" => b.availability = v,
+            "duration_ms" => b.duration_ms = v.parse().unwrap_or(0),
+            "content_kind" => b.content_kind_is_video = v == "video",
+            "playlists" => {
+                b.playlists = v
+                    .split_whitespace()
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.to_string())
+                    .collect();
+            }
+            _ => {}
+        }
+    }
+    if b.content_kind_is_video {
+        return None;
+    }
+    if b.title.is_empty() {
+        b.title = id.to_string();
+    }
+    Some(Track {
+        id: b.id,
+        title: b.title,
+        artist: b.artist,
+        album: b.album,
+        path: b.path,
+        availability: b.availability,
+        playlists: b.playlists,
+        duration_ms: b.duration_ms,
+    })
+}
+
+fn unquote(s: &str) -> String {
+    let s = s.trim();
+    if (s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')) {
+        s[1..s.len() - 1].to_string()
+    } else {
+        s.to_string()
+    }
+}
+
+fn json_str(line: &str, key: &str) -> Option<String> {
+    let pat = format!("\"{key}\":");
+    let i = line.find(&pat)?;
+    let rest = line[i + pat.len()..].trim_start();
+    if rest.starts_with('"') {
+        let mut out = String::new();
+        let bytes = rest.as_bytes();
+        let mut j = 1;
+        while j < bytes.len() {
+            if bytes[j] == b'\\' && j + 1 < bytes.len() {
+                out.push(bytes[j + 1] as char);
+                j += 2;
+                continue;
+            }
+            if bytes[j] == b'"' {
+                return Some(out);
+            }
+            out.push(bytes[j] as char);
+            j += 1;
+        }
+    }
+    None
+}
+
+fn json_u64(line: &str, key: &str) -> u64 {
+    let pat = format!("\"{key}\":");
+    let Some(i) = line.find(&pat) else {
+        return 0;
+    };
+    let rest = line[i + pat.len()..].trim_start();
+    rest.split(|c: char| !c.is_ascii_digit())
+        .next()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0)
+}
+
+fn json_str_array(line: &str, key: &str) -> Vec<String> {
+    let pat = format!("\"{key}\":");
+    let Some(i) = line.find(&pat) else {
+        return Vec::new();
+    };
+    let rest = line[i + pat.len()..].trim_start();
+    if !rest.starts_with('[') {
+        return Vec::new();
+    }
+    let end = rest.find(']').unwrap_or(1);
+    let inner = &rest[1..end];
+    inner
+        .split(',')
+        .filter_map(|p| {
+            let p = p.trim().trim_matches('"');
+            if p.is_empty() {
+                None
+            } else {
+                Some(p.to_string())
+            }
+        })
+        .collect()
+}
+
+/// Resolve library track bytes: local music_files root, else bunny URL for proxy.
+pub fn resolve_bytes(
+    track: &Track,
+    music_files: Option<&Path>,
+    bunny_origin: &str,
+) -> Resolve {
+    if let Some(root) = music_files {
+        if !track.path.is_empty() {
+            let p = root.join(&track.path);
+            if p.is_file() {
+                return Resolve::Local(p);
+            }
+        }
+    }
+    if !track.path.is_empty()
+        && (track.availability == "bunny" || track.availability == "local")
+    {
+        let url = format!(
+            "{}/{}",
+            bunny_origin.trim_end_matches('/'),
+            track.path.trim_start_matches('/')
+        );
+        return Resolve::Bunny(url);
+    }
+    Resolve::Missing
+}
+
+pub enum Resolve {
+    Local(PathBuf),
+    Bunny(String),
+    Missing,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn parse_and_index() {
+        let dir = std::env::temp_dir().join("clevos-dms-lib-test");
+        let _ = fs::remove_dir_all(&dir);
+        let tid = "abc123";
+        let td = dir.join("data").join(tid);
+        fs::create_dir_all(&td).unwrap();
+        let mut f = fs::File::create(td.join("meta.yaml")).unwrap();
+        writeln!(
+            f,
+            "title: \"Song\"\nartist: \"Art\"\nalbum: \"Alb\"\navailability: local\ncontent_kind: track\npath: a/b.mp3\nplaylists: Casual Ambient\n"
+        )
+        .unwrap();
+        let idx = LibraryIndex::load(&dir);
+        assert_eq!(idx.tracks.len(), 1);
+        assert!(idx.by_artist.contains_key("Art"));
+        assert!(idx.by_playlist.contains_key("Casual"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

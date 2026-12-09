@@ -2695,7 +2695,12 @@
         }
         _postHost() {
           var host = root.clevosHost;
-          if (host && typeof host.scheduleReplace === "function") {
+          // CleverScript applyDaySchedule + @relay/schedule.replace owns Linux bridge timers.
+          if (
+            !root.clevosScheduleLinuxOwned &&
+            host &&
+            typeof host.scheduleReplace === "function"
+          ) {
             try {
               host.scheduleReplace(root.clevosSchedules.slice());
             } catch (eHost) {}

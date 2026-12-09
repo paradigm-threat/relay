@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
 import { schedule as jobsSchedule } from '@relay/jobs'
+import { applyDaySchedule } from 'hooks/client/schedule.jsx'
 import resolveProfile from 'hooks/client/templates/resolveProfile.jsx'
 import WebDefaultShell from 'hooks/client/templates/web-default/Shell.jsx'
 import AndroidDeviceShell from 'hooks/client/templates/android-device/Shell.jsx'
@@ -470,6 +471,10 @@ export default function ClevosShell() {
         globalThis.clevosProfile.apply(p)
       }
     } catch (eApply) {}
+    // Fleet day desk: CleverScript decides; @relay/schedule does OS registrar I/O.
+    try {
+      globalThis.clevosScheduleStatus = applyDaySchedule()
+    } catch (eSched) {}
   }, [])
 
   // CleverScript fetch is synchronous: { ok, status, text } (same contract as StyleContext).

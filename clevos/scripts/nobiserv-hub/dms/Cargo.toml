@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "clevos-dms"
+version = "0.1.0"
+edition = "2021"
+description = "Slim DLNA/UPnP MediaServer for NobiServ — House (Public FS) + Library (clevos-music)"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "clevos-dms"
+path = "src/main.rs"
+
+[dependencies]
+# none — std only for musl-static armv7 QTS
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "z"
+strip = true

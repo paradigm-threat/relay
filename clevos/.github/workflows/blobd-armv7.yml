@@ -1,0 +1,38 @@
+name: clevos-blobd armv7
+
+on:
+  push:
+    paths:
+      - "scripts/nobiserv-hub/blobd/**"
+      - "scripts/nobiserv-hub/build-blobd.sh"
+      - ".github/workflows/blobd-armv7.yml"
+  pull_request:
+    paths:
+      - "scripts/nobiserv-hub/blobd/**"
+      - "scripts/nobiserv-hub/build-blobd.sh"
+      - ".github/workflows/blobd-armv7.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-musleabihf,armv7-unknown-linux-gnueabihf
+      - name: Install musl.cc armv7l cross
+        run: |
+          sudo apt-get update && sudo apt-get install -y gcc-arm-linux-gnueabihf
+          curl -fsSL -o /tmp/armv7l-musl.tgz https://musl.cc/armv7l-linux-musleabihf-cross.tgz
+          sudo tar xzf /tmp/armv7l-musl.tgz -C /usr/local
+          echo "/usr/local/armv7l-linux-musleabihf-cross/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: |
+          export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER=armv7l-linux-musleabihf-gcc
+          ./scripts/nobiserv-hub/build-blobd.sh
+      - name: Upload armv7 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clevos-blobd-linux-armv7
+          path: scripts/nobiserv-hub/dist/linux-armv7/clevos-blobd

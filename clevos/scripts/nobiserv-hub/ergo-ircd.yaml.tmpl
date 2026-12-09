@@ -1,0 +1,39 @@
+# Minimal Ergo overrides — prefer merging onto package default.yaml at install.
+# This file is used when default.yaml is unavailable.
+network:
+  name: clevos-hub
+
+server:
+  name: __NAME__
+  listeners:
+    "127.0.0.1:6667":
+    "[::1]:6667":
+    ":6697":
+      tls:
+        cert: __STATE__/fullchain.pem
+        key: __STATE__/privkey.pem
+      min-tls-version: 1.2
+  max-sendq: 16k
+  enforce-utf8: false
+  check-ident: false
+  lookup-hostnames: false
+
+datastore:
+  path: __STATE__/ircd.db
+  autoupgrade: true
+
+accounts:
+  authentication-enabled: true
+  registration:
+    enabled: true
+
+channels:
+  default-modes: +nt
+
+history:
+  enabled: true
+  autohistory-cutoff: ""
+  persistence:
+    enabled: false
+
+lock-file: __STATE__/ircd.lock

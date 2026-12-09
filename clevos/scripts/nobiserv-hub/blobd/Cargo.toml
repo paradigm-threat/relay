@@ -1,0 +1,19 @@
+[workspace]
+
+[package]
+name = "clevos-blobd"
+version = "0.1.0"
+edition = "2021"
+description = "Light tip HTTP for NobiServ — serve a git working tree (gateway-slim stand-in)"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "clevos-blobd"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "z"
+strip = true

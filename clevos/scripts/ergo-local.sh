@@ -17,18 +17,34 @@ PIDFILE="$STATE/ergo.pid"
 MESH_ENV="${RELAY_IRC_ENV_FILE:-$HOME/.config/clevos/irc-mesh.env}"
 ACCOUNT="${RELAY_IRC_ACCOUNT:-$(hostname -s | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')}"
 
+ergo_asset() {
+  # Map host arch → Ergo release artifact name (NobiServ TS-X41 = armv7l → linux-armv6).
+  local m
+  m="$(uname -m)"
+  case "$m" in
+    x86_64|amd64) echo "linux-x86_64" ;;
+    aarch64|arm64) echo "linux-arm64" ;;
+    armv7l|armv6l|arm) echo "linux-armv6" ;;
+    *)
+      echo "unsupported arch for Ergo: $m (set ERGO_ASSET=linux-armv6|linux-x86_64|linux-arm64)" >&2
+      return 1
+      ;;
+  esac
+}
+
 fetch() {
   [[ -x $OPT/ergo ]] && return
   local tag="${ERGO_VERSION:-}"
   [[ -n $tag ]] || tag="$(curl -fsSL https://api.github.com/repos/ergochat/ergo/releases/latest |
     python3 -c 'import sys,json;print(json.load(sys.stdin)["tag_name"])')"
   local v="${tag#v}" base="https://github.com/ergochat/ergo/releases/download/$tag"
+  local asset="${ERGO_ASSET:-$(ergo_asset)}"
   local dir; dir="$(dirname "$OPT")"
   mkdir -p "$dir" && cd "$dir"
-  curl -fsSLO "$base/ergo-$v-linux-x86_64.tar.gz"
-  curl -fsSL "$base/ergo-$v-checksums.txt" | grep "linux-x86_64.tar.gz" | sha256sum -c
-  tar xzf "ergo-$v-linux-x86_64.tar.gz"
-  ln -sfn "ergo-$v-linux-x86_64" "$OPT"
+  curl -fsSLO "$base/ergo-$v-$asset.tar.gz"
+  curl -fsSL "$base/ergo-$v-checksums.txt" | grep "$asset.tar.gz" | sha256sum -c
+  tar xzf "ergo-$v-$asset.tar.gz"
+  ln -sfn "ergo-$v-$asset" "$OPT"
 }
 
 write_conf() {

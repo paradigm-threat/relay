@@ -1,0 +1,30 @@
+{
+  "schema": "clevos.fleet.servers.v1",
+  "hub": "pub1",
+  "servers": [
+    {
+      "id": "pub1",
+      "role": "hub",
+      "ergo": "pub1.relaygateway.net:6697",
+      "publish_origin": true,
+      "notes": "Linode publisher — sole network publish_origin"
+    },
+    {
+      "id": "mesh1",
+      "role": "edge",
+      "ergo": "pub1.relaygateway.net:6697"
+    },
+    {
+      "id": "mesh2",
+      "role": "edge",
+      "ergo": "pub1.relaygateway.net:6697"
+    },
+    {
+      "id": "nobiserv",
+      "role": "edge",
+      "ergo": "pub1.relaygateway.net:6697",
+      "local_ergo": "0.0.0.0:6697",
+      "notes": "QNAP house hub — gateway-slim + broadcast radio"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "clevos.fleet.automation.v1",
+  "schedules": {
+    "day": {
+      "path": "hooks/client/schedules/day.md",
+      "assignments": [
+        {
+          "server": "nobiserv",
+          "mode": "broadcast",
+          "notes": "LAN audio RTP house radio"
+        },
+        {
+          "server": "ari-laptop",
+          "mode": "local"
+        },
+        {
+          "server": "living-room-tv",
+          "mode": "local"
+        }
+      ]
+    }
+  }
+}

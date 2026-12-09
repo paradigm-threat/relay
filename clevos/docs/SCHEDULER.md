@@ -7,6 +7,10 @@ Apps in the shell get a single component, `ct-schedule`. It is the only wall-clo
 
 The clock is the OS scheduler. CleverScript decides what the fire means.
 
+### `@relay/schedule` (Rust helper)
+
+Shared parse / hostname / registrar I/O lives in **`@relay/schedule`** (`relay-runtime`). The client hook [`hooks/client/schedule.jsx`](../tips/clevos-home/hooks/client/schedule.jsx) (`applyDaySchedule`, called from `get.jsx`) is the **final desider**: it loads `fleet/automation.json` + `day.md`, keeps OS clocks only for `mode=local` on this computer name, and calls `replace()`. Optional per-block `hosts="a,b"` on `<ct-schedule>` further gates edges (also available as `filterForHost` / `replace(..., { hosts })`). `@relay/jobs.schedule` stays cooperative only and never registers alarms.
+
 ## Component
 
 Dropped into Markdown. It wraps the thing it runs. The attribute names the action. The parent does not know it is a playlist.
@@ -75,15 +79,15 @@ The same `ct-schedule` elements evaluate while the document is mounted, through 
 
 One file, `hooks/client/schedules/day.md`, mounted by `web-default`, `android-device`, and `android-tv`. `stop` is left off.
 
-Named playlists from the Dec 3 takeout (exact title, not Casual2 or the DKC casual lists):
+Named playlists from the Dec 3 takeout (exact title, not Casual2 or the DKC casual lists), plus SomaFM alternates when `pick="random"`:
 
-| Local time | Playlist | Id |
-|------------|----------|----|
-| 07:00 | Ambient | `PLdYCrt6hIRKb7gSF8wd1sYdqcZN0As7Nz` |
-| 10:00 | Casual | `PLdYCrt6hIRKaZUFPKC7JHDRRH0FcALzPe` |
-| 19:00 | Ambient | `PLdYCrt6hIRKb7gSF8wd1sYdqcZN0As7Nz` |
-| 23:00 | Sleep | `PLdYCrt6hIRKaYNUylan-JUWyNX4eC-lXI` |
+| Local time | Pool |
+|------------|------|
+| 07:00 | Ambient YT **or** SomaFM Deep Space One **or** Drone Zone |
+| 10:00 | Casual YT **or** SomaFM Groove Salad |
+| 19:00 | Ambient YT **or** Deep Space One **or** Drone Zone |
+| 23:00 | Sleep YT only (no SomaFM alternate) |
 
-Ambient is two schedule blocks around the same playlist URL. At 19:00 the new `play` stops Casual and opens Ambient in YouTube Music again.
+Fleet automation (`hooks/client/fleet/automation.json`) assigns each server `broadcast` (NobiServ RTP) or `local` (on-device play) for the same `day.md`. See [`NOBISERV_HUB.md`](NOBISERV_HUB.md).
 
 A test fire uses the same host fire URL the OS alarm uses. It does not use a private timer. Casual’s `play` runs, Ambient receives `stop`, and YouTube Music opens `https://music.youtube.com/playlist?list=PLdYCrt6hIRKaZUFPKC7JHDRRH0FcALzPe`.

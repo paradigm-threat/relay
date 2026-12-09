@@ -1,0 +1,123 @@
+#!/bin/sh
+# NobiServ keep-services — run at boot (delayed) and frequently via cron.
+# 1) Kill unwanted QPKGs that firmware/App Center re-enables
+# 2) Keep DLNA (port 8200) alive for Android / webOS TVs
+# 3) Re-apply memory + Samba guest settings
+#
+# Install: /etc/config/keep_services.sh
+
+LOG=/var/log/keep_services.log
+ML_CONF=/etc/config/medialibrary.conf
+QPKG_CONF=/etc/config/qpkg.conf
+
+# Packages that must stay OFF (no cloud backup / unused media apps)
+UNWANTED="HybridBackup Cinema28 PlexMediaServer VideoStationPro"
+
+# Packages that must stay ON for DLNA
+WANTED_ON="MultimediaConsole QDMS"
+
+log() { echo "[$(date '+%F %T')] $*" >> "$LOG"; }
+
+[ -d /share/CACHEDEV1_DATA ] || exit 0
+
+# --- Memory tuning (firmware resets these) ---
+sysctl -w vm.swappiness=10 >/dev/null 2>&1
+sysctl -w vm.vfs_cache_pressure=50 >/dev/null 2>&1
+mount -o remount,discard /share/CACHEDEV1_DATA 2>/dev/null
+
+# --- Force-disable unwanted QPKGs ---
+for pkg in $UNWANTED; do
+    en=$(/sbin/getcfg "$pkg" Enable -d FALSE -f "$QPKG_CONF" 2>/dev/null)
+    st=$(qpkg_cli -s "$pkg" --output 2 2>/dev/null)
+    case "$st" in
+        *'"status_value": "enabled"'*|*'"enabled": "true"'*)
+            log "Stopping/disabling unwanted: $pkg"
+            qpkg_service stop "$pkg" >/dev/null 2>&1
+            qpkg_service disable "$pkg" >/dev/null 2>&1
+            ;;
+    esac
+    if [ "$en" = "TRUE" ]; then
+        /sbin/setcfg "$pkg" Enable FALSE -f "$QPKG_CONF" 2>/dev/null
+        log "Forced Enable=FALSE for $pkg in qpkg.conf"
+    fi
+done
+
+# --- Keep DLNA master switch on ---
+if [ -f "$ML_CONF" ]; then
+    if ! awk '/^\[DMS\]/{d=1} /^\[/{if($0!="[DMS]")d=0} d&&/^ENABLE = 1/{f=1} END{exit f?0:1}' "$ML_CONF"; then
+        awk '/^\[DMS\]/{d=1} /^\[/{if($0!="[DMS]")d=0} d&&/^ENABLE = 0/{sub(/0/,"1")} {print}' \
+            "$ML_CONF" > /tmp/medialibrary.conf.new && mv /tmp/medialibrary.conf.new "$ML_CONF"
+        log "Set [DMS] ENABLE=1"
+    fi
+    # Disable heavy transcode/convert — Android TV DLNA uses direct play
+    awk '
+/^\[TRANSCODESVR\]/ {s=1}
+/^\[MyConvertServer\]/ {s=1}
+/^\[/ {if ($0!="[TRANSCODESVR]" && $0!="[MyConvertServer]") s=0}
+s && /^ENABLE = 1/ {sub(/1/,"0"); print; next}
+{print}
+' "$ML_CONF" > /tmp/medialibrary.conf.new && mv /tmp/medialibrary.conf.new "$ML_CONF"
+fi
+
+# --- Wanted packages autostart ---
+for pkg in $WANTED_ON; do
+    en=$(/sbin/getcfg "$pkg" Enable -d FALSE -f "$QPKG_CONF" 2>/dev/null)
+    if [ "$en" != "TRUE" ]; then
+        qpkg_service enable "$pkg" >/dev/null 2>&1
+        log "Enabled $pkg autostart"
+    fi
+done
+
+# --- Samba guest (Android SMB + some TV apps) ---
+if [ -x /etc/config/smb_public_guest_patch.sh ]; then
+    /etc/config/smb_public_guest_patch.sh >/dev/null 2>&1
+fi
+
+# --- DLNA listening ---
+if ! netstat -tln 2>/dev/null | grep -q ':8200 '; then
+    log "DLNA 8200 down — starting"
+    qpkg_service start MultimediaConsole >/dev/null 2>&1
+    sleep 20
+    qpkg_service start QDMS >/dev/null 2>&1
+    sleep 8
+    [ -x /etc/init.d/QMediaService.sh ] && /etc/init.d/QMediaService.sh startDMS >/dev/null 2>&1
+    sleep 3
+    if netstat -tln 2>/dev/null | grep -q ':8200 '; then
+        log "DLNA restored"
+    else
+        log "WARNING: DLNA still down"
+    fi
+fi
+
+# --- Cap Multimedia MariaDB buffer if too large (1GB RAM) ---
+MYCNF=/share/CACHEDEV1_DATA/.qpkg/MultimediaConsole/my.cnf
+if [ -f "$MYCNF" ] && grep -q 'innodb_buffer_pool_size = 128M' "$MYCNF"; then
+    sed -i 's/innodb_buffer_pool_size = 128M/innodb_buffer_pool_size = 48M/' "$MYCNF"
+    sed -i 's/table_open_cache = 400/table_open_cache = 64/' "$MYCNF"
+    log "Reduced MMC MariaDB innodb_buffer_pool to 48M (restart MMC to apply)"
+    # Soft restart medialibrary DB only if DLNA already up — avoid long outage on cron
+    if netstat -tln 2>/dev/null | grep -q ':8200 '; then
+        :
+    fi
+fi
+
+# --- clevos hub (gateway-slim blobd + Ergo + house-radio + sync-fetch) ---
+# Layout lives under the hub user's home (typically ari). Root cron can invoke
+# the start script via su; idempotent pidfiles under ~/clevos-hub/state.
+HUB_USER="${CLEVOS_HUB_USER:-ari}"
+HUB_HOME=$(getent passwd "$HUB_USER" 2>/dev/null | cut -d: -f6)
+[ -n "$HUB_HOME" ] || HUB_HOME="/share/CACHEDEV1_DATA/homes/$HUB_USER"
+HUB_ROOT="${CLEVOS_HUB_ROOT:-$HUB_HOME/clevos-hub}"
+if [ -x "$HUB_ROOT/bin/start-hub.sh" ]; then
+    # Keep QTS content web off when marker/script present (SSH admin)
+    if [ -x /etc/config/qts-web-off.sh ]; then
+        /etc/config/qts-web-off.sh >/dev/null 2>&1 || true
+    fi
+    if su - "$HUB_USER" -c "CLEVOS_HUB_ROOT=$HUB_ROOT $HUB_ROOT/bin/start-hub.sh" >/dev/null 2>&1; then
+        log "clevos hub start-hub ok"
+    else
+        log "WARNING: clevos hub start-hub failed"
+    fi
+fi
+
+exit 0
