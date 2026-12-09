@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
 import { schedule as jobsSchedule } from '@relay/jobs'
+import { filter as componentsFilter } from '@relay/components'
 import { applyDaySchedule } from 'hooks/client/schedule.jsx'
 import resolveProfile from 'hooks/client/templates/resolveProfile.jsx'
 import WebDefaultShell from 'hooks/client/templates/web-default/Shell.jsx'
@@ -477,8 +478,17 @@ export default function ClevosShell() {
     } catch (eSched) {}
   }, [])
 
-  // CleverScript fetch is synchronous: { ok, status, text } (same contract as StyleContext).
+  // Prefer in-memory @relay/components (lazy seed from components.json); apps.json fallback.
   useEffect(() => {
+    try {
+      if (typeof componentsFilter === 'function') {
+        var fromCat = componentsFilter({ kind: 'app' })
+        if (fromCat && fromCat.length > 0) {
+          setApps(fromCat)
+          return
+        }
+      }
+    } catch (eCat) {}
     var resp = fetch('/apps.json')
     if (!resp || resp.ok !== true) {
       setLoadErr('apps.json ' + field(resp, 'status'))

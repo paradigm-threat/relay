@@ -39,7 +39,8 @@ tips/clevos-home/           # aka clevos-shell
   hooks/client/get.jsx      # default OS route → profile templates
   hooks/client/templates/   # android-tv | android-device | web-default
   hooks/client/theme.yaml   # StyleContext / themed-styler
-  apps.json
+  apps.json              # static app-tile fallback
+  components.json        # unified catalog seed → @relay/components (in-memory)
   hooks/client/chrome/      # status, dock, wallpaper — CS modules
   apps/ console/ si-chat/ finder/ …
   assets/                   # clevos-wm + clevos-profile + surfaces CSS + ux-kit

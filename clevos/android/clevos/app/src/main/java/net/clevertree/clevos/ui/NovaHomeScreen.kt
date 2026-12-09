@@ -21,9 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,9 @@ fun NovaHomeScreen(
     onOpenSi: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val workspace = remember(context) { TipCatalog.workspace(context) }
+    val hotseat = remember(context) { TipCatalog.hotseat(context) }
     Box(
         modifier
             .fillMaxSize()
@@ -98,7 +103,7 @@ fun NovaHomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(TipCatalog.workspace, key = { it.id }) { app ->
+                items(workspace, key = { it.id }) { app ->
                     TipIcon(app) {
                         if (app.id == "console") onOpenSi() else onOpenTip(app)
                     }
@@ -113,7 +118,7 @@ fun NovaHomeScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TipCatalog.hotseat.forEach { app ->
+                hotseat.forEach { app ->
                     TipIcon(
                         app = app,
                         compact = true,

@@ -1,0 +1,208 @@
+[
+  {
+    "id": "console",
+    "title": "Console",
+    "subtitle": "Talk to this computer",
+    "kinds": ["app"],
+    "href": "/console/",
+    "icon": "/assets/ux-kit/assets/icons/console.svg",
+    "platforms": ["web", "android", "tv"],
+    "hotseat": true
+  },
+  {
+    "id": "notepad",
+    "title": "Notepad",
+    "subtitle": "Native / WASM editor",
+    "kinds": ["app", "native"],
+    "href": "/notepad/",
+    "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
+    "native": "clevos-notepad",
+    "nativeHref": "native:clevos-notepad",
+    "tag": "clevos-notepad",
+    "platforms": ["web", "android", "tv"]
+  },
+  {
+    "id": "inbox",
+    "title": "Inbox",
+    "subtitle": "Mail · MCP / relay-ops",
+    "kinds": ["app", "native"],
+    "href": "/inbox/",
+    "icon": "/assets/ux-kit/assets/app-tiles/inbox-dark.svg",
+    "native": "clevos-inbox",
+    "nativeHref": "native:clevos-inbox",
+    "tag": "clevos-inbox",
+    "platforms": ["web", "android", "tv"]
+  },
+  {
+    "id": "inbox-widget",
+    "title": "Inbox widget",
+    "subtitle": "Unread chip",
+    "kinds": ["widget", "ce"],
+    "tag": "clevos-inbox-widget",
+    "href": "/inbox/",
+    "embed": { "defaultSize": "s" },
+    "platforms": ["web"]
+  },
+  {
+    "id": "movies",
+    "title": "Movies",
+    "subtitle": "fan-edits / Flashback",
+    "kinds": ["app"],
+    "href": "https://flashbackrepository.org/",
+    "icon": "/assets/ux-kit/assets/app-tiles/movies-dark.svg",
+    "external": true,
+    "platforms": ["web", "android", "tv"]
+  },
+  {
+    "id": "chat",
+    "title": "Chat",
+    "subtitle": "Fleet · people",
+    "kinds": ["app"],
+    "href": "/si-chat/",
+    "icon": "/assets/ux-kit/assets/app-tiles/chat-dark.svg",
+    "platforms": ["web", "android", "tv"],
+    "hotseat": true
+  },
+  {
+    "id": "fleet",
+    "title": "Fleet",
+    "subtitle": "Nodes · #relay mesh log",
+    "kinds": ["app"],
+    "href": "/fleet/",
+    "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
+    "platforms": ["web", "android", "tv"]
+  },
+  {
+    "id": "finder",
+    "title": "Finder",
+    "subtitle": "Git + IPFS files",
+    "kinds": ["app", "native"],
+    "href": "/finder/",
+    "icon": "/assets/ux-kit/assets/app-tiles/finder-dark.svg",
+    "tag": "clevos-finder-list",
+    "platforms": ["web", "android", "tv"],
+    "hotseat": true
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "subtitle": "IPFS + prefs",
+    "kinds": ["app"],
+    "href": "/settings/",
+    "icon": "/assets/ux-kit/assets/app-tiles/settings-dark.svg",
+    "platforms": ["web", "android", "tv"]
+  },
+  {
+    "id": "install-os",
+    "title": "Install-OS.md",
+    "subtitle": "Desktop · install instructions",
+    "kinds": ["app"],
+    "href": "/notepad/?src=/Desktop/Install-OS.md&name=Install-OS.md&mime=text/markdown",
+    "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
+    "platforms": ["web"]
+  },
+  {
+    "id": "install-desktop",
+    "title": "Install desktop",
+    "subtitle": "Click here for instructions",
+    "kinds": ["app"],
+    "href": "/apps/install-desktop/",
+    "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
+    "platforms": ["web"]
+  },
+  {
+    "id": "desktop",
+    "title": "Desktop",
+    "subtitle": "Home shell",
+    "kinds": ["app"],
+    "href": "/",
+    "platforms": ["android", "tv"]
+  },
+  {
+    "id": "ct-carousel",
+    "title": "Carousel",
+    "kinds": ["ce", "widget"],
+    "tag": "ct-carousel",
+    "embed": { "defaultSize": "m" },
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-video",
+    "title": "Video",
+    "kinds": ["ce", "widget"],
+    "tag": "ct-video",
+    "embed": { "defaultSize": "m" },
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-playlist",
+    "title": "Playlist",
+    "kinds": ["ce", "widget"],
+    "tag": "ct-playlist",
+    "embed": { "defaultSize": "m" },
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-schedule",
+    "title": "Schedule",
+    "kinds": ["ce", "widget"],
+    "tag": "ct-schedule",
+    "embed": { "defaultSize": "s" },
+    "platforms": ["web", "android", "tv"]
+  },
+  {
+    "id": "ct-affirm",
+    "title": "Affirmation",
+    "kinds": ["ce"],
+    "tag": "ct-affirm",
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-channel",
+    "title": "Channel",
+    "kinds": ["ce", "widget"],
+    "tag": "ct-channel",
+    "embed": { "defaultSize": "s" },
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-health",
+    "title": "Health",
+    "kinds": ["ce", "widget"],
+    "tag": "ct-health",
+    "embed": { "defaultSize": "s" },
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-mail",
+    "title": "Mail (SI)",
+    "kinds": ["ce", "widget"],
+    "tag": "ct-mail",
+    "embed": { "defaultSize": "m" },
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-mcp-auth",
+    "title": "MCP auth",
+    "kinds": ["ce"],
+    "tag": "ct-mcp-auth",
+    "platforms": ["web"]
+  },
+  {
+    "id": "ct-map",
+    "title": "Map",
+    "kinds": ["ce", "widget", "native"],
+    "tag": "ct-map",
+    "embed": { "defaultSize": "m" },
+    "platforms": ["web", "android", "tv"]
+  },
+  {
+    "id": "ct-weather",
+    "title": "Weather",
+    "kinds": ["ce", "widget", "native"],
+    "tag": "ct-weather",
+    "embed": { "defaultSize": "m" },
+    "platforms": ["web", "android", "tv"],
+    "hotseat": false
+  }
+]

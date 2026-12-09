@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import net.clevertree.clevos.BuildConfig
@@ -83,8 +84,11 @@ fun SiPanelScreen(
 
 @Composable
 private fun NativeSiPanel(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Overview", "Findings", "Markdown")
+    val tabs = listOf("Overview", "Components", "Markdown")
+    val widgets = remember(context) { TipCatalog.widgets(context) }
+    val tags = remember(context) { TipCatalog.tags(context) }
     Column(modifier) {
         TabRow(selectedTabIndex = tab) {
             tabs.forEachIndexed { i, title ->
@@ -97,32 +101,37 @@ private fun NativeSiPanel(modifier: Modifier = Modifier) {
                 Text("Native SI panel (default)", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Renderer pref: ${RendererPrefs.NATIVE}. Switch to WebView SI in Settings to A/B without reinstall.",
+                    "Renderer pref: ${RendererPrefs.NATIVE}. Components catalog is in-memory after first load.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Recognition target: Console SI chrome from ux-kit (panel.md) — tabs, findings, approve flow.",
+                    "${widgets.size} widget/CE entries · ${tags.size} markdown tags",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
             1 -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Findings", style = MaterialTheme.typography.titleMedium)
+                Text("Reusable components", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                listOf(
-                    "Shell is native Compose — park WebView is not the desktop.",
-                    "SI WebView remains available as Settings alternate.",
-                    "QuizGate Hard lock still blocks chrome bypass."
-                ).forEach { line ->
-                    Text("• $line", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(6.dp))
+                if (widgets.isEmpty()) {
+                    Text(
+                        "No catalog entries yet — seed components.json on first use.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    widgets.forEach { w ->
+                        Text(
+                            "${w.label}${w.tag?.let { " · <$it>" } ?: ""}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
                 }
             }
             else -> Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Markdown sample", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                // Lightweight native Markdown preview (harness fixture text).
                 MarkdownLite(
                     """
                     # SI panel Markdown
@@ -130,9 +139,9 @@ private fun NativeSiPanel(modifier: Modifier = Modifier) {
                     Native path renders recognition fixtures without room WebView.
                     
                     - **Bold** and *emphasis*
-                    - Lists and headings
+                    - Iterable tags: ${tags.take(8).joinToString(", ")}
                     
-                    Perf flags: `RELAY_PERF_MD_*` on relay-runtime ANDROID_WEB_TEST.
+                    Catalog: TipCatalog / components.json (in-memory).
                     """.trimIndent()
                 )
             }

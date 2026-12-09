@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
     <script src="/assets/clevos-debug.js" defer></script>
+    <script src="/assets/clevos-components.js" defer></script>
     <script src="/assets/clevos-app-mounts.js" defer></script>
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
@@ -283,19 +284,34 @@
 
       tipApps = mergeTipApps([])
       render()
+      function applyWorkspaceList(data, source) {
+        tipApps = mergeTipApps(data || [])
+        if (window.clevosDebug) {
+          window.clevosDebug.info('apps', 'workspace tip apps', {
+            source: source || 'unknown',
+            count: tipApps.length,
+            ids: tipApps.map((a) => a.id),
+          })
+        }
+        render()
+      }
+      // Prefer in-memory catalog (lazy seed); apps.json remains fallback.
+      try {
+        if (window.clevosComponents && typeof window.clevosComponents.filter === 'function') {
+          var fromCat = window.clevosComponents.filter({ kind: 'app' })
+          if (fromCat && fromCat.length) {
+            applyWorkspaceList(fromCat, 'clevosComponents')
+          }
+        }
+      } catch (eCat) {}
       fetch('/apps.json')
         .then((r) => r.json())
         .then((data) => {
-          tipApps = mergeTipApps(data || [])
-          if (window.clevosDebug) {
-            window.clevosDebug.info('apps', 'workspace tip apps', {
-              count: tipApps.length,
-              ids: tipApps.map((a) => a.id),
-            })
-          }
-          render()
+          if (tipApps && tipApps.length) return
+          applyWorkspaceList(data || [], 'apps.json')
         })
         .catch((e) => {
+          if (tipApps && tipApps.length) return
           tipApps = mergeTipApps([])
           if (window.clevosDebug) {
             window.clevosDebug.warn('apps', 'apps.json failed; using builtins', {

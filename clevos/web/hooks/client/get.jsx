@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
 import { schedule as jobsSchedule } from '@relay/jobs'
+import { filter as componentsFilter } from '@relay/components'
 import { applyDaySchedule } from 'hooks/client/schedule.jsx'
 import resolveProfile from 'hooks/client/templates/resolveProfile.jsx'
 import WebDefaultShell from 'hooks/client/templates/web-default/Shell.jsx'
@@ -477,8 +478,17 @@ export default function ClevosShell() {
     } catch (eSched) {}
   }, [])
 
-  // CleverScript fetch is synchronous: { ok, status, text } (same contract as StyleContext).
+  // Prefer in-memory @relay/components (lazy seed from components.json); apps.json fallback.
   useEffect(() => {
+    try {
+      if (typeof componentsFilter === 'function') {
+        var fromCat = componentsFilter({ kind: 'app' })
+        if (fromCat && fromCat.length > 0) {
+          setApps(fromCat)
+          return
+        }
+      }
+    } catch (eCat) {}
     var resp = fetch('/apps.json')
     if (!resp || resp.ok !== true) {
       setLoadErr('apps.json ' + field(resp, 'status'))
@@ -545,12 +555,20 @@ export default function ClevosShell() {
     var openFromSpec = (spec) => {
       if (!spec) return
       openApp(spec)
-      if (field(spec, 'maximize') === 'true' || field(spec, 'id') === 'chat') {
-        var id = field(spec, 'id')
-        if (id && wmReady()) {
+      var id = field(spec, 'id')
+      var max = field(spec, 'maximize') === 'true'
+      if (!max || !id) return
+      var tries = 0
+      var bump = null
+      bump = () => {
+        tries = tries + 1
+        if (wmReady()) {
           wmCmd({ op: 'toggleMaximize', id: id })
+          return
         }
+        if (tries <= 40) schedule(bump, 50)
       }
+      schedule(bump, 80)
     }
     var openChatSurface = () => {
       openFromSpec({

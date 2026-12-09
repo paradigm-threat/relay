@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import net.clevertree.clevos.DeviceApp
 import net.clevertree.clevos.DeviceAppsLoadState
 import net.clevertree.clevos.DeviceAppsRepository
@@ -41,6 +43,8 @@ fun TvHomeScreen(
     onOpenSi: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val workspace = remember(context) { TipCatalog.workspace(context) }
     val deviceApps = when (val state = repository.load()) {
         is DeviceAppsLoadState.Ready -> state.apps.take(24)
         else -> emptyList()
@@ -84,7 +88,7 @@ fun TvHomeScreen(
         Spacer(Modifier.height(28.dp))
         Text("Workspace", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(12.dp))
-        TipRow(TipCatalog.workspace) { app ->
+        TipRow(workspace) { app ->
             if (app.id == "console") onOpenSi() else onOpenTip(app)
         }
 

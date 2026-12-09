@@ -84,6 +84,10 @@ Shared Rust crate: [`../native/clevos-inbox`](../native/clevos-inbox) — `Inbox
 
 Mail data: Clevertree MCP `mail_list` / `mail_read` / `mail_mark_*` (same as SI `<ct-mail>`), with relay-ops `GET /api/mail/list` fallback. Box chips = All + per-origin/domain present in the list.
 
+## Component catalog
+
+Iterable apps + widgets + CE + natives: [`COMPONENTS.md`](COMPONENTS.md) · tip [`components.json`](../tips/clevos-home/components.json) · CleverScript `@relay/components` (in-memory, lazy seed). `apps.json` remains a static fallback for app tiles.
+
 ## `apps.json` launch contract
 
 ```json

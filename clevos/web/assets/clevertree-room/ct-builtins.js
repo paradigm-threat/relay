@@ -105,6 +105,25 @@
     "ct-map",
     "ct-weather",
   ];
+  /* Prefer in-memory catalog tags when clevosComponents is available (lazy). */
+  try {
+    var cat = root.clevosComponents;
+    if (cat && typeof cat.tags === "function") {
+      var fromCat = cat.tags();
+      if (fromCat && fromCat.length) CT_TAGS = fromCat.slice();
+    }
+    if (cat && typeof cat.register === "function") {
+      CT_TAGS.forEach(function (tag) {
+        cat.register({
+          id: tag,
+          title: tag,
+          kinds: ["ce", "widget"],
+          tag: tag,
+          platforms: ["web"],
+        });
+      });
+    }
+  } catch (eCatTags) {}
   var CT_ATTRS = {
     src: 1,
     open: 1,
@@ -330,7 +349,30 @@
     });
   }
 
-  var SiMarkdown = { render: renderMarkdown, CT_TAGS: CT_TAGS };
+  var SiMarkdown = {
+    render: renderMarkdown,
+    CT_TAGS: CT_TAGS,
+    /** Iterable widget/CE entries from in-memory catalog (lazy). */
+    listComponents: function (kind) {
+      try {
+        if (root.clevosComponents && typeof root.clevosComponents.filter === "function") {
+          return root.clevosComponents.filter(kind ? { kind: kind } : { kind: "widget" });
+        }
+      } catch (eList) {}
+      return CT_TAGS.map(function (tag) {
+        return { id: tag, title: tag, kinds: ["ce", "widget"], tag: tag };
+      });
+    },
+    tags: function () {
+      try {
+        if (root.clevosComponents && typeof root.clevosComponents.tags === "function") {
+          var t = root.clevosComponents.tags();
+          if (t && t.length) return t;
+        }
+      } catch (eTags) {}
+      return CT_TAGS.slice();
+    },
+  };
 
   /* ------------------------------------------------------------------ */
   /* Affirmation (ct-affirm) storage helpers                            */
