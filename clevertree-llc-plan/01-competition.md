@@ -1,5 +1,7 @@
 # Competition: free problem-solving AI + image scan + local handoff
 
+**Mission cost barrier (Clevertree-wide):** the largest cost to a real **public SI utility** is the **lack of competition in inference backends**. Marketplace rivals below matter for MyProblem’s wedge; partner outreach to Akamai / Linode / Groq / Bedrock / peers is the nonprofit capacity path. See [`00-mission.md`](00-mission.md).
+
 **Product we are comparing against**
 
 A free, no-card, problem-oriented AI that:
@@ -28,7 +30,17 @@ A free, no-card, problem-oriented AI that:
 | Free vertical specialists? | **Seek / iNaturalist** (nature), **Ada** (symptom triage), **Lens** (lookup). Each is narrow. |
 | Israel vs Georgia competition density? | **Israel denser** on Hebrew AI→handyman apps; **Georgia** competes more with Thumbtack/Angi + DIY LLM. |
 
-Our wedge is not “another chat model.” It is **service-oriented investigation**: capture → queue → batch Projects, legal stops, dossier, local bid, place-tied KB — free for the consumer until habit forms, no card wall, businesses $0 forever.
+Our wedge is not “another chat model.” It is **service-oriented investigation**: capture → queue → batch Projects, legal stops, dossier, local bid, place-tied KB — free for the consumer on the public utility path, no card wall, businesses $0 forever; optional private-use fees later without paywalling public channels.
+
+## Inference backends (utility cost barrier)
+
+| Reality | Implication |
+|---|---|
+| Few metered providers dominate usable SI inference | Public free forever depends on price, quota, and partner goodwill |
+| No batch GPU fleet in this plan | We stay on Groq / Bedrock / peers — competition among those vendors matters |
+| Chatbot products sell private seats | Our private lane can compete there; public channels must not become that paywall |
+
+Approach providers interested in helping a nonprofit stand up SI as a utility — same ask as partner outreach in [`00-mission.md`](00-mission.md).
 
 ---
 

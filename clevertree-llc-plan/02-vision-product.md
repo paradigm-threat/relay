@@ -1,15 +1,17 @@
 # Vision and product
 
+**Mission lead:** [`00-mission.md`](00-mission.md) — standing up a nonprofit for SI as a public utility (free public forever; private-use fees only; Clever Tree OS + Relay; inference-backend competition).
+
 ## Brand
 
 **MyProblem** — product domain **myproblem.app** (registered 2026-11-07; Namecheap → Vercel DNS; live at https://myproblem.app).  
-**Legal entity:** **Clevertree LLC** (Georgia, new filing — not a revival of AZ Clevertree Solutions). Public brand stays MyProblem; optional DBA **MyProblem**. GA eCorp Clevertree search returned no hits (2026-11-08).  
+**Legal entity:** **Clevertree LLC** (Georgia, new filing — not a revival of AZ Clevertree Solutions) while the nonprofit is being stood up. Public brand stays MyProblem; optional DBA **MyProblem**. GA eCorp Clevertree search returned no hits (2026-11-08).  
 Earlier brand lean (**clevertree.ai**) is retired as a product domain. AZ Clevertree Solutions history is terminated entity-only.  
-Contact: **ari@asu.edu**. Coming-soon repos: GitLab `clevertree/myproblem` (deploy) · GitHub `paradigm-threat/myproblem` (mirror).
+Contact: **ari@clevertree.net** / **ari@asu.edu**. Coming-soon repos: GitLab `clevertree/myproblem` (deploy) · GitHub `paradigm-threat/myproblem` (mirror).
 
 ## What MyProblem is
 
-A Georgia LLC that runs a **Relay-native investigation service**: problem-solving AI (image, chat, voice) that helps people get as far as they can alone, then packages a dossier so a **local business** can help **before** any meeting — or so the person never needs to call at all.
+A Relay-native investigation service in the Clevertree public-utility stack: problem-solving SI (image, chat, voice) that helps people get as far as they can alone, then packages a dossier so a **local business** can help **before** any meeting — or so the person never needs to call at all. Public use stays free forever; a paid private lane may compete with existing chatbots without paywalling public channels.
 
 **Local businesses sign up at $0 application / $0 subscription.** Preferred stance: **free for businesses forever.** They use MyProblem as a **web / app front door** for uncertain customers: link the shop site (or QR) to **ticket creation** (audio recording + stills → deferred Project). **We do not answer the business phone line today** — no inbound call-center / VoIP product yet. Same “deflect unsure traffic” outcome without ringing the desk.
 
@@ -128,21 +130,23 @@ Shared Clevertree / Relay list (also on myproblem.app):
 
 ### Consumers (people with Problems)
 
-- Free forever. No card expected. The same help if they cannot leave a gift.
+- **Public use free forever.** No card expected for the public utility path. The same help if they cannot leave a gift.
 - If the help was good, a gratuity for the person, the AI, or both. Any time, any amount. $1, $5, and $10 are examples, not prices.
 - A busy queue is a wait, not a paywall.
+- **Private-use fees** (optional paid lane) may compete with existing chatbots; they must not gate public channels.
 
 ### Unlimited AI
 
-= unlimited for **solving problems** in-product, not a general everything-LLM. Soft rate limits and provider capacity still apply. Hitting a limit does not ask for a card.
+= unlimited for **solving problems** in-product on the public path, not a general everything-LLM. Soft rate limits and provider capacity still apply. Hitting a public-path limit does not ask for a card.
 
 ## Capacity
 
 | Who | Compute | When busy |
 |---|---|---|
-| Everyone (people and shops) | Metered AI providers + Linode CPU hosts, and reliable capacity when gifts cover it | “High demand — scanning is busy. Try again in a few minutes.” Preview may stay live. |
+| Public utility path (people and shops) | Metered AI providers + Linode CPU hosts; capacity from gifts, partners, and nonprofit help | “High demand — scanning is busy. Try again in a few minutes.” Preview may stay live. |
+| Private-use lane | Same backends; billed separately when offered | Compete with chatbots — not a substitute for public free forever |
 
-There is no paid lane. Reliable machines are something we run when we can afford them, not something a user buys.
+Reliable machines for the **public** path are something we run when gifts, partners, and nonprofit capacity allow — not something a public user must buy. The largest structural cost barrier is **lack of competition in inference backends** ([`01-competition.md`](01-competition.md)).
 
 ## UX principles
 

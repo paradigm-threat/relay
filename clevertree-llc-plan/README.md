@@ -1,8 +1,10 @@
-# MyProblem LLC plan (Georgia)
+# Clevertree / MyProblem plan (Georgia)
 
-**Brand:** MyProblem — **[myproblem.app](https://myproblem.app)** (registered; Vercel)
+**Shared mission:** [`00-mission.md`](00-mission.md) — standing up a nonprofit for high-quality SI / AI as a **public utility** (water / electricity / trash): **free for the public forever**; **fees only for private use** (compete with existing chatbots). Stack starts with **Clever Tree OS** + **Relay** (WebSocket-linked networks, public channels). Largest cost barrier: **lack of competition in inference backends**.
 
-Relay-native, no-salary company: free problem-solving AI forever → no card expected → a voluntary gratuity for the person, the AI, or both → no subscription and no payroll pool. **SI runs on metered providers** (Groq / Bedrock / peers — including audio/video); **no batch GPU fleet**. Tips help cover **servers + AI $/request** (we publicize costs). A future educational 501(c)(3) may fund free public AI separately from Clevertree LLC.
+**Brand:** MyProblem — **[myproblem.app](https://myproblem.app)** (registered; Vercel). Legal entity today may still be **Clevertree LLC** where filings require it; do **not** claim a filed 501(c)(3) until it exists.
+
+Relay-native, no-salary company: public problem-solving SI forever free → no card expected for public use → voluntary gratuity and/or **private-use fees** where a paid lane competes with chatbots → no payroll pool. **SI runs on metered providers** (Groq / Bedrock / peers — including audio/video); **no batch GPU fleet**. Tips and private-lane revenue help cover **servers + AI $/request** (we publicize costs). Partner outreach to inference providers is part of the nonprofit utility path.
 
 ## Virtues
 
@@ -17,7 +19,8 @@ Relay-native, no-salary company: free problem-solving AI forever → no card exp
 
 | # | File | Contents |
 |---|---|---|
-| 01 | [01-competition.md](01-competition.md) | Exact vs close competitors; free AI / image scan reality |
+| 00 | [00-mission.md](00-mission.md) | Nonprofit public SI utility — five-point directive for all public copy |
+| 01 | [01-competition.md](01-competition.md) | Exact vs close competitors; free AI / image scan; **inference-backend** cost barrier |
 | 02 | [02-vision-product.md](02-vision-product.md) | Product loop; **Problems not chats**; Projects; **local KB**; free policy; economics |
 | 03 | [03-investors-and-test-pools.md](03-investors-and-test-pools.md) | How to raise; GA + Israel pilots |
 | 04 | [04-georgia-llc.md](04-georgia-llc.md) | Forming the new GA LLC (not reviving AZ) |

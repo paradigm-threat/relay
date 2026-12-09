@@ -1,6 +1,6 @@
-# clevos (CleverTree OS)
+# clevos (Clever Tree OS)
 
-Planning, bootstrap stubs, and starter **tip apps** for **clevos**.
+Planning, bootstrap stubs, and starter **tip apps** for **clevos** — the OS piece of Clevertree’s nonprofit **public SI utility** (free for the public forever; fees only for private use; SI inference-based curation + Relay mesh). Mission: [`../clevertree-llc-plan/00-mission.md`](../clevertree-llc-plan/00-mission.md).
 
 - **Vision:** [`VISION.md`](VISION.md)
 - **Phases:** [`PHASES.md`](PHASES.md)
