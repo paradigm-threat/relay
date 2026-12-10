@@ -24,6 +24,13 @@ if rustup target list --installed | grep -qx armv7-unknown-linux-musleabihf; the
     export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER="$MUSL_GCC"
     RUSTFLAGS='-C target-feature=+crt-static -C link-arg=-static' \
       cargo build --release --target armv7-unknown-linux-musleabihf
+  else
+    # No musl gcc: rustup's target ships self-contained crt + libc, rust-lld links it.
+    CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER=rust-lld \
+    RUSTFLAGS='-C linker-flavor=ld.lld -C link-self-contained=yes -C target-feature=+crt-static' \
+      cargo build --release --target armv7-unknown-linux-musleabihf
+  fi
+  if [[ -x target/armv7-unknown-linux-musleabihf/release/clevos-dms ]]; then
     cp -f target/armv7-unknown-linux-musleabihf/release/clevos-dms "$DIST/linux-armv7/clevos-dms"
     chmod +x "$DIST/linux-armv7/clevos-dms"
     (cd "$DIST" && tar -czf clevos-dms-linux-armv7.tar.gz linux-armv7/clevos-dms)

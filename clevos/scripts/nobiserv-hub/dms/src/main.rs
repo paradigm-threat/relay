@@ -14,6 +14,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const PAGE_DEFAULT: usize = 50;
+/// Range-seekable, streaming, non-converted — LG refuses play without the 4th field.
+const DLNA_FEATURES: &str = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
 const PAGE_MAX: usize = 200;
 const HOUSE_TOP: &[&str] = &["Videos", "Music", "Photos"];
 
@@ -374,21 +376,75 @@ fn ssdp_loop(st: Arc<State>) {
 
 /* ---------------- HTTP ---------------- */
 
+/// Read headers + full Content-Length body; webOS sends the SOAP body in a separate segment.
+fn read_request(stream: &mut TcpStream) -> std::io::Result<Vec<u8>> {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
+    let mut data = Vec::with_capacity(4096);
+    let mut buf = [0u8; 16384];
+    let header_end = loop {
+        let n = stream.read(&mut buf)?;
+        if n == 0 {
+            return Ok(data);
+        }
+        data.extend_from_slice(&buf[..n]);
+        if let Some(i) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i + 4;
+        }
+        if data.len() > 256 * 1024 {
+            return Ok(data);
+        }
+    };
+    let head = String::from_utf8_lossy(&data[..header_end]).to_ascii_lowercase();
+    let want = head
+        .lines()
+        .find_map(|l| l.strip_prefix("content-length:"))
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .unwrap_or(0)
+        .min(1024 * 1024);
+    while data.len() < header_end + want {
+        let n = stream.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        data.extend_from_slice(&buf[..n]);
+    }
+    Ok(data)
+}
+
+fn header_value<'a>(req: &'a str, name: &str) -> Option<&'a str> {
+    req.split("\r\n\r\n").next()?.lines().find_map(|l| {
+        let (k, v) = l.split_once(':')?;
+        k.trim().eq_ignore_ascii_case(name).then(|| v.trim())
+    })
+}
+
 fn handle_http(mut stream: TcpStream, st: &State) -> std::io::Result<()> {
-    let mut buf = [0u8; 65536];
-    let n = stream.read(&mut buf)?;
-    if n == 0 {
+    let raw = read_request(&mut stream)?;
+    if raw.is_empty() {
         return Ok(());
     }
-    let req = String::from_utf8_lossy(&buf[..n]);
+    let req = String::from_utf8_lossy(&raw);
     let mut lines = req.lines();
     let line = lines.next().unwrap_or("");
     let mut parts = line.split_whitespace();
     let method = parts.next().unwrap_or("");
     let path = parts.next().unwrap_or("/");
     let path_only = path.split('?').next().unwrap_or("/");
+    let peer = stream
+        .peer_addr()
+        .map(|a| a.ip().to_string())
+        .unwrap_or_default();
+    let soap_action = header_value(&req, "SOAPACTION").unwrap_or("");
+    let agent = header_value(&req, "User-Agent").unwrap_or("");
+    eprintln!("req {peer} {method} {path_only} {soap_action} ua={agent}");
 
-    if method == "POST" && (path_only == "/ctl/ContentDirectory" || path_only.ends_with("ContentDirectory")) {
+    if method == "SUBSCRIBE" || method == "UNSUBSCRIBE" {
+        return respond_subscribe(&mut stream, method);
+    }
+    if method == "POST" && path_only.ends_with("ConnectionManager") {
+        return soap_connection_manager(&mut stream, &req);
+    }
+    if method == "POST" && path_only.ends_with("ContentDirectory") {
         return soap_browse(&mut stream, &req, st);
     }
     if method != "GET" && method != "HEAD" {
@@ -421,6 +477,7 @@ fn device_xml(st: &State) -> String {
   <specVersion><major>1</major><minor>0</minor></specVersion>
   <device>
     <deviceType>urn:schemas-upnp-org:device:MediaServer:1</deviceType>
+    <dlna:X_DLNADOC xmlns:dlna="urn:schemas-dlna-org:device-1-0">DMS-1.50</dlna:X_DLNADOC>
     <friendlyName>{}</friendlyName>
     <manufacturer>CleverTree</manufacturer>
     <modelName>clevos-dms</modelName>
@@ -530,13 +587,13 @@ fn soap_browse(stream: &mut TcpStream, req: &str, st: &State) -> std::io::Result
         return soap_ok(stream, "GetSystemUpdateID", "<Id>1</Id>");
     }
     if body.contains("GetProtocolInfo") {
-        return soap_ok_cm(
-            stream,
-            "<Source>http-get:*:audio/mpeg:*,http-get:*:video/mp4:*,http-get:*:image/jpeg:*</Source><Sink></Sink>",
-        );
+        return soap_connection_manager(stream, req);
     }
 
-    let object_id = soap_arg(body, "ObjectID").unwrap_or_else(|| "0".into());
+    let object_id = soap_arg(body, "ObjectID")
+        .or_else(|| soap_arg(body, "ContainerID"))
+        .map(|s| decode_xml_entities(&s))
+        .unwrap_or_else(|| "0".into());
     let browse_flag = soap_arg(body, "BrowseFlag").unwrap_or_else(|| "BrowseDirectChildren".into());
     let start: usize = soap_arg(body, "StartingIndex")
         .and_then(|s| s.parse().ok())
@@ -549,6 +606,7 @@ fn soap_browse(stream: &mut TcpStream, req: &str, st: &State) -> std::io::Result
     }
     count = count.min(PAGE_MAX);
 
+    eprintln!("  browse {browse_flag} id={object_id:?} start={start} count={count}");
     let (result_xml, total) = if browse_flag == "BrowseMetadata" {
         let didl = browse_metadata(&object_id, st);
         (didl, 1usize)
@@ -595,34 +653,124 @@ fn soap_ok(stream: &mut TcpStream, action: &str, inner: &str) -> std::io::Result
     respond_text(stream, 200, "text/xml; charset=\"utf-8\"", &envelope)
 }
 
-fn soap_ok_cm(stream: &mut TcpStream, inner: &str) -> std::io::Result<()> {
+fn soap_connection_manager(stream: &mut TcpStream, req: &str) -> std::io::Result<()> {
+    let body = req.split("\r\n\r\n").nth(1).unwrap_or("");
+    let (action, inner) = if body.contains("GetCurrentConnectionIDs") {
+        ("GetCurrentConnectionIDs", "<ConnectionIDs>0</ConnectionIDs>".to_string())
+    } else if body.contains("GetCurrentConnectionInfo") {
+        (
+            "GetCurrentConnectionInfo",
+            "<RcsID>-1</RcsID><AVTransportID>-1</AVTransportID><ProtocolInfo></ProtocolInfo>\
+             <PeerConnectionManager></PeerConnectionManager><PeerConnectionID>-1</PeerConnectionID>\
+             <Direction>Output</Direction><Status>OK</Status>"
+                .to_string(),
+        )
+    } else {
+        let source = SOURCE_MIMES
+            .iter()
+            .map(|m| format!("http-get:*:{m}:*"))
+            .collect::<Vec<_>>()
+            .join(",");
+        ("GetProtocolInfo", format!("<Source>{source}</Source><Sink></Sink>"))
+    };
     let envelope = format!(
         r#"<?xml version="1.0"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
 <s:Body>
-<u:GetProtocolInfoResponse xmlns:u="urn:schemas-upnp-org:service:ConnectionManager:1">
+<u:{action}Response xmlns:u="urn:schemas-upnp-org:service:ConnectionManager:1">
 {inner}
-</u:GetProtocolInfoResponse>
+</u:{action}Response>
 </s:Body>
 </s:Envelope>"#
     );
     respond_text(stream, 200, "text/xml; charset=\"utf-8\"", &envelope)
 }
 
+const SOURCE_MIMES: &[&str] = &[
+    "audio/mpeg",
+    "audio/mp4",
+    "audio/flac",
+    "audio/ogg",
+    "audio/x-wav",
+    "video/mp4",
+    "video/x-matroska",
+    "video/x-msvideo",
+    "image/jpeg",
+    "image/png",
+];
+
+/// GENA stub: clients (LG/Samsung) subscribe before browsing and give up on 405.
+fn respond_subscribe(stream: &mut TcpStream, method: &str) -> std::io::Result<()> {
+    let hdr = if method == "SUBSCRIBE" {
+        let sid = format!(
+            "uuid:c1e20500-5ab5-4000-8000-{:012x}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_micros() as u64 & 0xffff_ffff_ffff)
+                .unwrap_or(0)
+        );
+        format!(
+            "HTTP/1.1 200 OK\r\nSERVER: Linux/5.0 UPnP/1.0 clevos-dms/0.2\r\nSID: {sid}\r\nTIMEOUT: Second-1800\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+    } else {
+        "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+    };
+    stream.write_all(hdr.as_bytes())
+}
+
+fn decode_xml_entities(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        let tail = &rest[i..];
+        let Some(semi) = tail.find(';').filter(|&j| j <= 10) else {
+            out.push('&');
+            rest = &tail[1..];
+            continue;
+        };
+        let ent = &tail[1..semi];
+        let ch = match ent {
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "amp" => Some('&'),
+            e if e.starts_with("#x") || e.starts_with("#X") => {
+                u32::from_str_radix(&e[2..], 16).ok().and_then(char::from_u32)
+            }
+            e if e.starts_with('#') => e[1..].parse().ok().and_then(char::from_u32),
+            _ => None,
+        };
+        match ch {
+            Some(c) => {
+                out.push(c);
+                rest = &tail[semi + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /* ---------------- Browse tree ---------------- */
 
 fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (String, usize) {
-    let mut all: Vec<String> = Vec::new();
+    let mut all: Vec<Entry> = Vec::new();
     match object_id {
         "0" => {
-            all.push(container("house", "0", "House"));
-            all.push(container("library", "0", "Library"));
+            all.push(Entry::container("house", "0", "House"));
+            all.push(Entry::container("library", "0", "Library"));
         }
         "house" => {
             for name in HOUSE_TOP {
                 let p = st.cfg.house.join(name);
                 if p.is_dir() {
-                    all.push(container(&format!("house/{name}"), "house", name));
+                    all.push(Entry::container(&format!("house/{name}"), "house", name));
                 }
             }
         }
@@ -635,20 +783,16 @@ fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (
                         let mut entries: Vec<_> = rd.flatten().collect();
                         entries.sort_by_key(|e| e.file_name());
                         for e in entries {
-                            let name = e.file_name().to_string_lossy().to_string();
-                            if name.starts_with('.')
-                                || name == "desktop.ini"
-                                || name == "$RECYCLE.BIN"
-                                || name.ends_with(".code-workspace")
-                            {
+                            if !house_visible(&e) {
                                 continue;
                             }
+                            let name = e.file_name().to_string_lossy().to_string();
                             let child_id = format!("{id}/{name}");
                             let path = e.path();
                             if path.is_dir() {
-                                all.push(container(&child_id, id, &name));
+                                all.push(Entry::container(&child_id, id, &name));
                             } else if path.is_file() {
-                                all.push(house_item(&child_id, id, &name, &path, st));
+                                all.push(Entry::Raw(house_item(&child_id, id, &name, &path, st)));
                             }
                         }
                     }
@@ -656,15 +800,15 @@ fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (
             }
         }
         "library" => {
-            all.push(container("library/artists", "library", "Artists"));
-            all.push(container("library/albums", "library", "Albums"));
-            all.push(container("library/playlists", "library", "Playlists"));
+            all.push(Entry::container("library/artists", "library", "Artists"));
+            all.push(Entry::container("library/albums", "library", "Albums"));
+            all.push(Entry::container("library/playlists", "library", "Playlists"));
         }
         "library/artists" => {
             let lib = st.library.read().unwrap();
             for a in lib.artists() {
                 let enc = enc_seg(a);
-                all.push(container(
+                all.push(Entry::container(
                     &format!("library/artists/{enc}"),
                     "library/artists",
                     a,
@@ -679,7 +823,7 @@ fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (
             if parts.len() == 1 {
                 for alb in lib.albums_for(&artist) {
                     let enc = enc_seg(alb);
-                    all.push(container(
+                    all.push(Entry::container(
                         &format!("library/artists/{}/{enc}", parts[0]),
                         id,
                         alb,
@@ -688,7 +832,7 @@ fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (
             } else {
                 let album = dec_seg(parts[1]);
                 for t in lib.tracks_artist_album(&artist, &album) {
-                    all.push(track_item(t, id, st));
+                    all.push(Entry::Raw(track_item(t, id, st)));
                 }
             }
         }
@@ -696,7 +840,7 @@ fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (
             let lib = st.library.read().unwrap();
             for a in lib.all_albums() {
                 let enc = enc_seg(a);
-                all.push(container(
+                all.push(Entry::container(
                     &format!("library/albums/{enc}"),
                     "library/albums",
                     a,
@@ -707,14 +851,14 @@ fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (
             let album = dec_seg(&id["library/albums/".len()..]);
             let lib = st.library.read().unwrap();
             for t in lib.tracks_album(&album) {
-                all.push(track_item(t, id, st));
+                all.push(Entry::Raw(track_item(t, id, st)));
             }
         }
         "library/playlists" => {
             let lib = st.library.read().unwrap();
             for p in lib.playlists() {
                 let enc = enc_seg(p);
-                all.push(container(
+                all.push(Entry::container(
                     &format!("library/playlists/{enc}"),
                     "library/playlists",
                     p,
@@ -725,21 +869,103 @@ fn browse_children(object_id: &str, start: usize, count: usize, st: &State) -> (
             let name = dec_seg(&id["library/playlists/".len()..]);
             let lib = st.library.read().unwrap();
             for t in lib.tracks_playlist(&name) {
-                all.push(track_item(t, id, st));
+                all.push(Entry::Raw(track_item(t, id, st)));
             }
         }
         _ => {}
     }
     let total = all.len();
-    let page: Vec<String> = all.into_iter().skip(start).take(count).collect();
+    let page: Vec<String> = all
+        .into_iter()
+        .skip(start)
+        .take(count)
+        .map(|e| e.render(st))
+        .collect();
     (page.join(""), total)
+}
+
+/// Containers render lazily so childCount is only computed for the returned page.
+enum Entry {
+    Container { id: String, parent: String, title: String },
+    Raw(String),
+}
+
+impl Entry {
+    fn container(id: &str, parent: &str, title: &str) -> Entry {
+        Entry::Container {
+            id: id.to_string(),
+            parent: parent.to_string(),
+            title: title.to_string(),
+        }
+    }
+
+    fn render(self, st: &State) -> String {
+        match self {
+            Entry::Container { id, parent, title } => {
+                container_n(&id, &parent, &title, child_count(&id, st))
+            }
+            Entry::Raw(s) => s,
+        }
+    }
+}
+
+/// Folders plus playable media only; LG lists choke on generic object.item rows.
+fn house_visible(e: &fs::DirEntry) -> bool {
+    let name = e.file_name().to_string_lossy().to_string();
+    if name.starts_with('.') || name == "$RECYCLE.BIN" || name == "@Recycle" {
+        return false;
+    }
+    let path = e.path();
+    if path.is_dir() {
+        return true;
+    }
+    path.is_file() && content_type(&path) != "application/octet-stream"
+}
+
+fn child_count(id: &str, st: &State) -> usize {
+    match id {
+        "0" => 2,
+        "library" => 3,
+        "house" => HOUSE_TOP
+            .iter()
+            .filter(|n| st.cfg.house.join(n).is_dir())
+            .count(),
+        id if id.starts_with("house/") => safe_join(&st.cfg.house, &id["house/".len()..])
+            .and_then(|d| fs::read_dir(d).ok())
+            .map(|rd| rd.flatten().filter(house_visible).count())
+            .unwrap_or(0),
+        _ => {
+            let lib = st.library.read().unwrap();
+            match id {
+                "library/artists" => lib.by_artist.len(),
+                "library/albums" => lib.by_album.len(),
+                "library/playlists" => lib.by_playlist.len(),
+                id if id.starts_with("library/artists/") => {
+                    let rest = &id["library/artists/".len()..];
+                    let mut parts = rest.splitn(2, '/');
+                    let artist = dec_seg(parts.next().unwrap_or(""));
+                    match parts.next() {
+                        None => lib.albums_for(&artist).len(),
+                        Some(alb) => lib.tracks_artist_album(&artist, &dec_seg(alb)).len(),
+                    }
+                }
+                id if id.starts_with("library/albums/") => {
+                    lib.tracks_album(&dec_seg(&id["library/albums/".len()..])).len()
+                }
+                id if id.starts_with("library/playlists/") => {
+                    lib.tracks_playlist(&dec_seg(&id["library/playlists/".len()..])).len()
+                }
+                _ => 0,
+            }
+        }
+    }
 }
 
 fn browse_metadata(object_id: &str, st: &State) -> String {
     match object_id {
-        "0" => container("0", "-1", &st.cfg.friendly),
-        "house" => container("house", "0", "House"),
-        "library" => container("library", "0", "Library"),
+        "0" => container_n("0", "-1", &st.cfg.friendly, child_count("0", st)),
+        "house" => container_n("house", "0", "House", child_count("house", st)),
+        "library" => container_n("library", "0", "Library", child_count("library", st)),
         id if id.starts_with("library/track/") => {
             let tid = &id["library/track/".len()..];
             let lib = st.library.read().unwrap();
@@ -761,7 +987,7 @@ fn browse_metadata(object_id: &str, st: &State) -> String {
                     .map(|p| p.to_string_lossy().to_string())
                     .unwrap_or_else(|| "house".into());
                 if path.is_dir() {
-                    container(id, &parent, &name)
+                    container_n(id, &parent, &name, child_count(id, st))
                 } else {
                     house_item(id, &parent, &name, &path, st)
                 }
@@ -769,13 +995,16 @@ fn browse_metadata(object_id: &str, st: &State) -> String {
                 String::new()
             }
         }
-        _ => container(object_id, "0", object_id),
+        _ => {
+            let (parent, last) = object_id.rsplit_once('/').unwrap_or(("0", object_id));
+            container_n(object_id, parent, &dec_seg(last), child_count(object_id, st))
+        }
     }
 }
 
-fn container(id: &str, parent: &str, title: &str) -> String {
+fn container_n(id: &str, parent: &str, title: &str, children: usize) -> String {
     format!(
-        r#"<container id="{}" parentID="{}" restricted="1" searchable="0"><dc:title>{}</dc:title><upnp:class>object.container.storageFolder</upnp:class></container>"#,
+        r#"<container id="{}" parentID="{}" childCount="{children}" restricted="1" searchable="0"><dc:title>{}</dc:title><upnp:class>object.container.storageFolder</upnp:class></container>"#,
         xml_escape(id),
         xml_escape(parent),
         xml_escape(title)
@@ -791,7 +1020,7 @@ fn house_item(id: &str, parent: &str, title: &str, path: &Path, st: &State) -> S
     );
     let mime = content_type(path);
     let class = upnp_class(mime);
-    let proto = format!("http-get:*:{mime}:*");
+    let proto = format!("http-get:*:{mime}:{DLNA_FEATURES}");
     let size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     format!(
         r#"<item id="{}" parentID="{}" restricted="1"><dc:title>{}</dc:title><upnp:class>{class}</upnp:class><res protocolInfo="{proto}" size="{size}">{}</res></item>"#,
@@ -814,7 +1043,7 @@ fn track_item(t: &Track, parent: &str, st: &State) -> String {
         String::new()
     };
     format!(
-        r#"<item id="{}" parentID="{}" restricted="1"><dc:title>{}</dc:title><dc:creator>{}</dc:creator><upnp:artist>{}</upnp:artist><upnp:album>{}</upnp:album><upnp:class>object.item.audioItem.musicTrack</upnp:class><res protocolInfo="http-get:*:audio/mpeg:*"{dur}>{}</res></item>"#,
+        r#"<item id="{}" parentID="{}" restricted="1"><dc:title>{}</dc:title><dc:creator>{}</dc:creator><upnp:artist>{}</upnp:artist><upnp:album>{}</upnp:album><upnp:class>object.item.audioItem.musicTrack</upnp:class><res protocolInfo="http-get:*:audio/mpeg:{DLNA_FEATURES}"{dur}>{}</res></item>"#,
         xml_escape(&id),
         xml_escape(parent),
         xml_escape(&t.title),
@@ -1138,6 +1367,13 @@ fn respond_headers(
     );
     if let Some(e) = extra {
         hdr.push_str(e);
+    }
+    if code == 200 || code == 206 {
+        if !ctype.starts_with("text/") {
+            hdr.push_str(&format!(
+                "transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: {DLNA_FEATURES}\r\n"
+            ));
+        }
     }
     hdr.push_str("\r\n");
     stream.write_all(hdr.as_bytes())?;

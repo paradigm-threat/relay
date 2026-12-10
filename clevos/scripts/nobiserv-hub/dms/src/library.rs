@@ -327,19 +327,34 @@ fn json_str(line: &str, key: &str) -> Option<String> {
     let i = line.find(&pat)?;
     let rest = line[i + pat.len()..].trim_start();
     if rest.starts_with('"') {
-        let mut out = String::new();
+        // Accumulate raw bytes so multi-byte UTF-8 (ø, é, ＂) survives intact.
+        let mut out: Vec<u8> = Vec::new();
         let bytes = rest.as_bytes();
         let mut j = 1;
         while j < bytes.len() {
             if bytes[j] == b'\\' && j + 1 < bytes.len() {
-                out.push(bytes[j + 1] as char);
+                match bytes[j + 1] {
+                    b'n' => out.push(b'\n'),
+                    b't' => out.push(b'\t'),
+                    b'r' => out.push(b'\r'),
+                    b'u' if j + 5 < bytes.len() => {
+                        let hex = std::str::from_utf8(&bytes[j + 2..j + 6]).unwrap_or("");
+                        if let Some(c) = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32) {
+                            let mut tmp = [0u8; 4];
+                            out.extend_from_slice(c.encode_utf8(&mut tmp).as_bytes());
+                        }
+                        j += 6;
+                        continue;
+                    }
+                    other => out.push(other),
+                }
                 j += 2;
                 continue;
             }
             if bytes[j] == b'"' {
-                return Some(out);
+                return Some(String::from_utf8_lossy(&out).into_owned());
             }
-            out.push(bytes[j] as char);
+            out.push(bytes[j]);
             j += 1;
         }
     }
@@ -438,5 +453,12 @@ mod tests {
         assert!(idx.by_artist.contains_key("Art"));
         assert!(idx.by_playlist.contains_key("Casual"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn json_str_keeps_utf8() {
+        let line = r#"{"artist": "Bjørn Lynne", "title": "Say \"hi\" \u00e9"}"#;
+        assert_eq!(json_str(line, "artist").as_deref(), Some("Bjørn Lynne"));
+        assert_eq!(json_str(line, "title").as_deref(), Some("Say \"hi\" é"));
     }
 }
