@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build the day-schedule M3Us (sleep / ambient / casual) from the music catalog.
+"""Build the day-schedule M3Us (sleep / ambient / casual / christmas-library) from the music catalog.
 
 Reads clevos-music catalog/browse.jsonl and writes
-hooks/client/playlists/{sleep,ambient,casual}.m3u with #EXT-RANDOM. Only
+hooks/client/playlists/{sleep,ambient,casual,christmas-library}.m3u with #EXT-RANDOM. Only
 natively playable rows (availability "local", Bunny URL) are listed. Each file
 ends with a SomaFM stream so a slot is never silent while the library is thin
 (the player queues streams after the finite tracks).
@@ -41,6 +41,7 @@ SLOTS = {
         "https://ice2.somafm.com/deepspaceone-128-mp3",
     ),
     "casual": ("Casual", "SomaFM Groove Salad", "https://ice2.somafm.com/groovesalad-128-mp3"),
+    "christmas-library": ("Christmas", "SomaFM Christmas Lounge", "https://ice2.somafm.com/christmas-128-mp3"),
 }
 
 
