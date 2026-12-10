@@ -16,11 +16,6 @@
         {
           "server": "living-room-tv",
           "mode": "local"
-        },
-        {
-          "server": "music-phone",
-          "mode": "local",
-          "notes": "ClevOS ScheduleClock → ct-music CDN playlists"
         }
       ]
     }
