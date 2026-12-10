@@ -53,7 +53,9 @@ HERE = Path(__file__).resolve().parent
 REPO = Path("/home/ari/dev/relay/clevos-music")
 DATA = REPO / "data"
 HD = Path("/media/ari/HD")
-OUT_ROOT = HD / "Music/YouTube"
+OUT_ROOT = HD / "Music/Library"
+UNKNOWN_ARTIST = "_Unknown Artist"
+UNKNOWN_ALBUM = "_Unknown Album"
 ENV_FILE = HOME / ".config/clevos/ytm-helper.env"
 COOKIES = HOME / ".config/clevos/ytm-cookies.txt"
 CONFIG = HOME / ".config/clevos/ytm-queue.json"
@@ -66,7 +68,7 @@ LOCAL_ROOTS = [HD / "Music", HD / "OCRemix"]
 LOCAL_SKIP_DIRS = {"slskd-incomplete", "ytm-metadata-export"}
 AUDIO_EXT = {".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".wma", ".aiff"}
 OCR_RE = re.compile(r"\bOC ?ReMix\b|\bOCR\d{5}\b|ocremix\.org|OverClocked ReMix", re.I)
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 DEFAULT_PORT = 5041
 DEFAULT_CONFIG: dict[str, Any] = {
     "priority_playlists": ["Thumbs", "Casual"],
@@ -502,7 +504,7 @@ class Queue:
         title = up["title"] or fields.get("title") or item["title"]
         first_artist = up["artist"].split(",")[0].split(";")[0].strip()
         slug = self.fetch.slug_path
-        new = OUT_ROOT / slug(first_artist) / slug(up["album"] or "Singles") / (
+        new = OUT_ROOT / slug(first_artist) / slug(up["album"] or UNKNOWN_ALBUM) / (
             f"{slug(title)[:180]} [{item['videoId']}]{old.suffix}"
         )
         new.parent.mkdir(parents=True, exist_ok=True)
@@ -700,7 +702,7 @@ class Queue:
             known = bool(item["artist"] and item["title"])
             if known:
                 artist = item["artist"].split(",")[0].split(";")[0].strip()
-                dest = OUT_ROOT / fetch.slug_path(artist) / fetch.slug_path(item["album"] or "Singles")
+                dest = OUT_ROOT / fetch.slug_path(artist) / fetch.slug_path(item["album"] or UNKNOWN_ALBUM)
             else:  # catalog stub: let YouTube's own tags pick the folders and name
                 dest = OUT_ROOT
             log(f"download {item['videoId']} {item['artist'] or '?'} - {item['title'] or '?'}")
@@ -709,7 +711,7 @@ class Queue:
                 cookies_file=COOKIES if COOKIES.exists() else None,
                 js_runtime=js_runtime,
                 stem=item["title"] if known else None,
-                subdir=None if known else "%(artist,creator,uploader|Unknown)s/%(album|Singles)s",
+                subdir=None if known else f"%(artist,creator,uploader|{UNKNOWN_ARTIST})s/%(album|{UNKNOWN_ALBUM})s",
             )
             info = res.get("info") or {}
             for key in ("title", "artist", "album"):
