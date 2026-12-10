@@ -92,10 +92,172 @@ def bunny_url(origin: str, rel: str) -> str:
     return origin.rstrip("/") + "/" + quote(rel, safe="/")
 
 
+GENRE_ALIASES = {
+    "soundtracks": "Soundtrack",
+    "ost": "Soundtrack",
+    "original soundtrack": "Soundtrack",
+    "score": "Soundtrack",
+    "film score": "Soundtrack",
+    "game": "Video Game",
+    "games": "Video Game",
+    "video game music": "Video Game",
+    "vgm": "Video Game",
+    "game soundtrack": "Video Game",
+    "game music": "Video Game",
+    "game soundtrack remix": "Video Game",
+    "gamecube game": "Video Game",
+    "wii": "Video Game",
+    "snes": "Video Game",
+    "mega man": "Video Game",
+    "c64 remix": "Chiptune",
+    "complete movie soundtrack the samael version": "Soundtrack",
+    "general film music": "Soundtrack",
+    "sound clip": "Soundtrack",
+    "avantgarde": "Avant-Garde",
+    "alternrock": "Alternative",
+    "alt. rock": "Alternative",
+    "christmas music1": "Christmas",
+    "psychadelic": "Psychedelic",
+    "psychadelic trance": "Psychedelic Trance",
+    "psy trance": "Psychedelic Trance",
+    "psytrance - psyhop": "Psychedelic Trance",
+    "psytrance - psybient": "Psychedelic Trance",
+    "goa": "Psychedelic Trance",
+    "melodic idm": "IDM",
+    "wubstep": "Dubstep",
+    "euro-techno": "Techno",
+    "experimental techno": "Techno",
+    "experimental electro": "Electronic",
+    "pops": "Pop",
+    "symphony": "Classical",
+    "orchestral": "Classical",
+    "national folk": "Folk",
+    "ethnic": "World",
+    "chillout": "Downtempo",
+    "christian gangsta rap": "Hip-Hop",
+    "hip hop": "Hip-Hop",
+    "hiphop": "Hip-Hop",
+    "hip-hop": "Hip-Hop",
+    "rap": "Hip-Hop",
+    "r&b": "R&B",
+    "rnb": "R&B",
+    "rhythm and blues": "R&B",
+    "electronica": "Electronic",
+    "electro": "Electronic",
+    "edm": "Electronic",
+    "classic rock": "Rock",
+    "alt rock": "Alternative",
+    "alternative rock": "Alternative",
+    "alt": "Alternative",
+    "christmas music": "Christmas",
+    "holiday": "Christmas",
+    "new age": "New Age",
+    "newage": "New Age",
+    "anime": "Anime",
+    "j-pop": "J-Pop",
+    "jpop": "J-Pop",
+    "k-pop": "K-Pop",
+    "kpop": "K-Pop",
+    "drum & bass": "Drum and Bass",
+    "drum n bass": "Drum and Bass",
+    "dnb": "Drum and Bass",
+}
+GENRE_JUNK = {"", "genre", "other", "others", "unknown", "misc", "none", "null", "n/a", "-",
+              "default", "music", "various", "general", "<unknown>", "unknown genre",
+              "bv", "trash", "remix", "dsp", "beat", "dream", "shpongle", "weather report",
+              "ous tribute", "www.goodweatherforairstrikes.com"}
+GENRE_KEEP_CASE = {"R&B", "J-Pop", "K-Pop", "EDM", "IDM", "UK Garage"}
+
+
+def _id3v1_name(code: int) -> str:
+    try:
+        from mutagen.id3 import TCON
+        names = TCON.GENRES
+    except Exception:  # pragma: no cover - mutagen missing
+        return ""
+    return names[code] if 0 <= code < len(names) else ""
+
+
+def normalize_genres(values: list[str]) -> list[str]:
+    """Trim, split, alias and title-case raw genre tags; drop junk; keep order, no dupes."""
+    out: list[str] = []
+    for raw in values:
+        for part in re.split(r"\s*[;/,|]\s*|\x00", raw or ""):
+            part = part.strip().strip("\"'").strip()
+            m = re.fullmatch(r"\(?(\d{1,3})\)?(.*)", part)
+            if m:
+                part = m.group(2).strip() or _id3v1_name(int(m.group(1)))
+            key = re.sub(r"\s+", " ", part).lower()
+            # Shift-JIS / cp1252 tags decoded as latin-1 leave C1 control chars; not a real genre.
+            if key in GENRE_JUNK or len(key) < 2 or re.search(r"[\x00-\x1f\x7f-\x9f]", key):
+                continue
+            name = GENRE_ALIASES.get(key)
+            if not name:
+                keep = next((k for k in GENRE_KEEP_CASE if k.lower() == key), None)
+                name = keep or " ".join(w[:1].upper() + w[1:] for w in key.split(" "))
+            if name not in out:
+                out.append(name)
+    return out
+
+
+TAG_CACHE = Path.home() / ".local/share/clevos/music/tag-cache.json"
+
+
+def read_tags(path: Path) -> dict[str, list[str]]:
+    import mutagen
+
+    try:
+        f = mutagen.File(path, easy=True)
+    except Exception:
+        return {}
+    if not f or not f.tags:
+        return {}
+    tags: dict[str, list[str]] = {}
+    for key in ("genre", "artist", "album", "albumartist"):
+        try:
+            vals = [str(v) for v in (f.tags.get(key) or []) if str(v).strip()]
+        except Exception:
+            vals = []
+        if vals:
+            tags[key] = vals
+    return tags
+
+
+def load_tag_cache(metas: list[tuple[str, dict[str, str]]], media_root: Path) -> dict[str, dict]:
+    """sha256 -> tags for local rows; reads only files not already cached."""
+    cache: dict[str, dict] = {}
+    if TAG_CACHE.is_file():
+        try:
+            cache = json.loads(TAG_CACHE.read_text(encoding="utf-8"))
+        except ValueError:
+            cache = {}
+    todo = []
+    for _, f in metas:
+        sha, rel = f.get("content_sha256") or "", f.get("path") or ""
+        if f.get("availability") == "local" and sha and rel and sha not in cache:
+            todo.append((sha, media_root / rel))
+    if todo and not media_root.is_dir():
+        print(f"warning: media root {media_root} missing; {len(todo)} untagged rows skipped")
+        return cache
+    if todo:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for (sha, p), tags in zip(todo, pool.map(lambda t: read_tags(t[1]) if t[1].is_file() else None, todo)):
+                if tags is not None:
+                    cache[sha] = tags
+        TAG_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        TAG_CACHE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        print(f"read tags for {len(todo)} files (cache {len(cache)})")
+    return cache
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", type=Path, default=REPO)
     ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--media-root", type=Path, default=Path("/media/ari/HD"),
+                    help="root that local meta.yaml paths are relative to (for genre/artist tags)")
     args = ap.parse_args()
     repo: Path = args.repo
     data = repo / "data"
@@ -123,6 +285,11 @@ def main() -> int:
 
     def canon(name: str) -> str:
         return canonical.get(name.rstrip("'"), name)
+
+    tag_cache = load_tag_cache(metas, args.media_root)
+    genre_counts: Counter[str] = Counter()
+    artist_counts: Counter[str] = Counter()
+    tagged = 0
 
     browse_path = out_dir / "browse.jsonl"
     with browse_path.open("w", encoding="utf-8") as out:
@@ -153,11 +320,21 @@ def main() -> int:
                 duration_ms = int(f.get("duration_ms") or 0)
             except ValueError:
                 duration_ms = 0
+            tags = tag_cache.get(f.get("content_sha256") or "", {}) if f.get("availability") == "local" else {}
+            artist = f.get("artist") or (tags.get("artist") or [""])[0]
+            album = f.get("album") or (tags.get("album") or [""])[0]
+            album_artist = (tags.get("albumartist") or [""])[0].strip()
+            genres = normalize_genres(tags.get("genre") or [])
+            if genres:
+                tagged += 1
+            genre_counts.update(genres)
+            if album_artist or artist:
+                artist_counts[album_artist or artist] += 1
             row = {
                 "id": name,
                 "title": f.get("title") or name,
-                "artist": f.get("artist") or "",
-                "album": f.get("album") or "",
+                "artist": artist,
+                "album": album,
                 "duration_ms": duration_ms,
                 "playlists": pls,
                 "account_labels": account_labels,
@@ -166,7 +343,10 @@ def main() -> int:
                 "path": rel,
                 "content_kind": f.get("content_kind") or "track",
                 "url": url,
+                "genres": genres,
             }
+            if album_artist and album_artist != artist:
+                row["album_artist"] = album_artist
             if mirror_urls:
                 row["origin"] = origin
                 row["mirror_urls"] = mirror_urls
@@ -181,13 +361,25 @@ def main() -> int:
         if len(name) >= 2
     ]
     (out_dir / "playlists.json").write_text(
-        json.dumps({"v": 1, "bunny": bunny, "playlists": facets}, ensure_ascii=False, indent=2)
+        json.dumps(
+            {
+                "v": 1,
+                "bunny": bunny,
+                "playlists": facets,
+                "genres": [{"name": g, "count": c} for g, c in genre_counts.most_common()],
+                "artists": [{"name": a, "count": c} for a, c in artist_counts.most_common()],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
         + "\n",
         encoding="utf-8",
     )
     print(
         f"wrote {browse_path} tracks={n} playable_url={playable} mirror={mirrored} facets={len(facets)}"
     )
+    print(f"genres: {tagged}/{n} rows tagged, {len(genre_counts)} genres, {len(artist_counts)} artists")
+    print("top genres: " + ", ".join(f"{g} ({c})" for g, c in genre_counts.most_common(30)))
     return 0
 
 
