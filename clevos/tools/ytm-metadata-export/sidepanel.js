@@ -128,6 +128,13 @@ async function refreshQueueStatus() {
   } catch (err) {
     $("queueStatus").textContent = `Queue: ${err.message || err}`;
   }
+  const { uploadsSync: u } = await chrome.storage.local.get("uploadsSync");
+  if (u?.at) {
+    const at = new Date(u.at).toLocaleTimeString();
+    $("queueStatus").textContent += u.error
+      ? ` · upload info sync failed at ${at}: ${u.error}`
+      : ` · upload info synced ${at} (${u.with_artist}/${u.received} with artist, ${u.fixed_done} files fixed)`;
+  }
 }
 
 async function runQueue(scope) {
@@ -209,6 +216,16 @@ chrome.storage.local.get("helperToken").then(async ({ helperToken }) => {
   refreshQueueStatus();
 });
 
-ping().catch((err) => {
-  $("pageInfo").textContent = String(err.message || err);
+function reconnect() {
+  ping().catch((err) => {
+    $("pageInfo").textContent = String(err.message || err);
+  });
+}
+
+// The panel stays open across tabs and navigations, unlike a popup.
+chrome.tabs.onActivated.addListener(reconnect);
+chrome.tabs.onUpdated.addListener((_tabId, info, tab) => {
+  if (tab.active && (info.status === "complete" || info.url)) reconnect();
 });
+setInterval(refreshQueueStatus, 30_000);
+reconnect();

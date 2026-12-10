@@ -3,9 +3,11 @@
 const HELPER = "http://127.0.0.1:5041";
 const COOKIE_DOMAINS = ["youtube.com", "google.com"];
 
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+
 async function token() {
   const { helperToken } = await chrome.storage.local.get("helperToken");
-  if (!helperToken) throw new Error("Set the helper token in the popup first");
+  if (!helperToken) throw new Error("Set the helper token in the side panel first");
   return helperToken;
 }
 
@@ -95,7 +97,11 @@ chrome.runtime.onStartup.addListener(startup);
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "cookies") pushCookies().catch(() => {});
   if (alarm.name === "status") refreshBadge();
-  if (alarm.name === "uploads") syncUploads().catch(() => {});
+  if (alarm.name === "uploads") {
+    syncUploads().catch((err) =>
+      chrome.storage.local.set({ uploadsSync: { at: Date.now(), error: String(err.message || err) } })
+    );
+  }
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -127,7 +133,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: true, result: await syncUploads(message.tabId) });
         return;
       default:
-        return; // not ours (e.g. export progress for the popup)
+        return; // not ours (e.g. export progress for the side panel)
     }
   })().catch((err) => sendResponse({ ok: false, error: String(err.message || err) }));
   return message?.type?.startsWith("queue-");

@@ -10,7 +10,7 @@ Uses the same InnerTube `WEB_REMIX` browse API the site uses, with your signed-i
 2. Enable **Developer mode**
 3. **Load unpacked** → select this folder: `ytm-metadata-export`
 4. Open [music.youtube.com](https://music.youtube.com) and **sign in**
-5. Click the extension icon
+5. Click the extension icon to open the side panel (it stays open while you browse)
 
 ## What you can export
 
@@ -25,7 +25,7 @@ Works on a playlist, album (`/browse/MPRE…`), or artist (`/channel/UC…`) pag
 
 ## Download queue (v1.2, optional)
 
-The popup's **Download queue** section hands public tracks to the local ClevOS helper
+The side panel's **Download queue** section hands public tracks to the local ClevOS helper
 (`clevos/scripts/music/ytm-queue-helper.py`, systemd user unit `clevos-ytm-queue.service`,
 listening on `127.0.0.1:5041`). The extension itself still never downloads audio; the helper
 runs yt-dlp slowly (90–240 s apart, 120/day, backs off on "not a bot"/429/403) with cookies
