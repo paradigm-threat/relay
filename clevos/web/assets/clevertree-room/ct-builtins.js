@@ -4,6 +4,10 @@
  *   <ct-carousel src="/hooks/client/si/showing.json" open="tab" mode="grid"></ct-carousel>
  *   <ct-video src="https://…/movie.mp4" label="Watch"></ct-video>
  *   <ct-playlist src="/hooks/client/lobby/lobby.m3u" autoplay="1" theme="system"></ct-playlist>
+ *   <ct-music src="https://clevos-music.b-cdn.net/playlists/lobby.m3u"
+ *            catalog="https://clevos-music.b-cdn.net/catalog/browse.jsonl"
+ *            open="popup" autoplay="1"></ct-music>
+ *     Minimal bar (prev / play-pause / next / expand) + sheet with queue + catalog browser.
  *   <ct-affirm key="the-dream" kind="movie"> …children… </ct-affirm>
  *     Covers (and does not mount) its children until the viewer confirms.
  *     Per-key ack: localStorage clevertree.affirm.v1.<key>. Global opt-out:
@@ -96,7 +100,7 @@
     "ct-carousel",
     "ct-video",
     "ct-playlist",
-    "ct-schedule",
+    "ct-music",
     "ct-affirm",
     "ct-channel",
     "ct-health",
@@ -105,25 +109,6 @@
     "ct-map",
     "ct-weather",
   ];
-  /* Prefer in-memory catalog tags when clevosComponents is available (lazy). */
-  try {
-    var cat = root.clevosComponents;
-    if (cat && typeof cat.tags === "function") {
-      var fromCat = cat.tags();
-      if (fromCat && fromCat.length) CT_TAGS = fromCat.slice();
-    }
-    if (cat && typeof cat.register === "function") {
-      CT_TAGS.forEach(function (tag) {
-        cat.register({
-          id: tag,
-          title: tag,
-          kinds: ["ce", "widget"],
-          tag: tag,
-          platforms: ["web"],
-        });
-      });
-    }
-  } catch (eCatTags) {}
   var CT_ATTRS = {
     src: 1,
     open: 1,
@@ -137,6 +122,9 @@
     tracks: 1,
     subtitles: 1,
     "setup-href": 1,
+    catalog: 1,
+    schedule: 1,
+    "library-src": 1,
     // ct-affirm
     key: 1,
     body: 1,
@@ -153,16 +141,13 @@
     units: 1,
     view: 1,
     refresh: 1,
-    at: 1,
-    action: 1,
-    stop: 1,
   };
   // One regex for open, self-closing and close tags (group 1 = "/" for close).
   var CT_TAG_RE =
-    /<(\/?)(ct-carousel|ct-video|ct-playlist|ct-schedule|ct-affirm|ct-channel|ct-health|ct-mail|ct-mcp-auth|ct-map|ct-weather)\b((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/gi;
-  // Container tags keep children (markdown plus other allowlisted ct-* tags).
-  var CT_CONTAINERS = { "ct-affirm": 1, "ct-schedule": 1 };
-  var CONTAINER_MAX_DEPTH = 3;
+    /<(\/?)(ct-carousel|ct-video|ct-playlist|ct-music|ct-affirm|ct-channel|ct-health|ct-mail|ct-mcp-auth|ct-map|ct-weather)\b((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/gi;
+  // ct-affirm is the only container tag: its children are normal (escaped)
+  // markdown plus other allowlisted ct-* tags. Depth is capped.
+  var AFFIRM_MAX_DEPTH = 3;
 
   function cleanCtAttrs(raw) {
     var out = "";
@@ -244,28 +229,31 @@
       return "\n\n\u0000" + (ctStash.length - 1) + "\u0000\n\n";
     }
     // Allowlisted custom elements → placeholders (before escaping everything else).
-    // Container open/close tags are both emitted (balanced) so inner markdown
-    // renders as normal sanitized content. Other ct-* tags carry no inner text.
-    var containerStack = [];
+    // ct-affirm open/close tags are both emitted (balanced) so its inner markdown
+    // renders as normal sanitized content; other ct-* tags carry no inner text.
+    var affirmDepth = 0;
     src = src.replace(CT_TAG_RE, function (_, slash, tag, attrs, selfClose) {
       tag = tag.toLowerCase();
-      if (CT_CONTAINERS[tag]) {
+      if (tag === "ct-affirm") {
         if (slash) {
-          if (!containerStack.length || containerStack[containerStack.length - 1] !== tag) return "";
-          containerStack.pop();
-          return ctPlace("</" + tag + ">");
+          if (affirmDepth <= 0) return "";
+          affirmDepth--;
+          return ctPlace("</ct-affirm>");
         }
-        var open = "<" + tag + cleanCtAttrs(attrs) + ">";
-        if (selfClose) return ctPlace(open + "</" + tag + ">");
-        if (containerStack.length >= CONTAINER_MAX_DEPTH) return "";
-        containerStack.push(tag);
+        var open = "<ct-affirm" + cleanCtAttrs(attrs) + ">";
+        if (selfClose) return ctPlace(open + "</ct-affirm>");
+        if (affirmDepth >= AFFIRM_MAX_DEPTH) return "";
+        affirmDepth++;
         return ctPlace(open);
       }
+      // Explicit close tags after a non-self-closing open: open already emitted a
+      // complete element, so drop the stray closer. (Inner text is not supported.)
       if (slash) return "";
       return ctPlace("<" + tag + cleanCtAttrs(attrs) + ">" + "</" + tag + ">");
     });
-    while (containerStack.length) {
-      src += ctPlace("</" + containerStack.pop() + ">");
+    while (affirmDepth > 0) {
+      affirmDepth--;
+      src += ctPlace("</ct-affirm>");
     }
 
     var lines = src.split("\n");
@@ -349,30 +337,7 @@
     });
   }
 
-  var SiMarkdown = {
-    render: renderMarkdown,
-    CT_TAGS: CT_TAGS,
-    /** Iterable widget/CE entries from in-memory catalog (lazy). */
-    listComponents: function (kind) {
-      try {
-        if (root.clevosComponents && typeof root.clevosComponents.filter === "function") {
-          return root.clevosComponents.filter(kind ? { kind: kind } : { kind: "widget" });
-        }
-      } catch (eList) {}
-      return CT_TAGS.map(function (tag) {
-        return { id: tag, title: tag, kinds: ["ce", "widget"], tag: tag };
-      });
-    },
-    tags: function () {
-      try {
-        if (root.clevosComponents && typeof root.clevosComponents.tags === "function") {
-          var t = root.clevosComponents.tags();
-          if (t && t.length) return t;
-        }
-      } catch (eTags) {}
-      return CT_TAGS.slice();
-    },
-  };
+  var SiMarkdown = { render: renderMarkdown, CT_TAGS: CT_TAGS };
 
   /* ------------------------------------------------------------------ */
   /* Affirmation (ct-affirm) storage helpers                            */
@@ -461,9 +426,28 @@
   /* Custom elements (browser only)                                     */
   /* ------------------------------------------------------------------ */
 
-  var STYLE_ID = "ct-builtins-style-v15";
+  var STYLE_ID = "ct-builtins-style-v16";
   var CSS =
-    "ct-carousel,ct-video,ct-playlist{display:block;margin:14px 0}" +
+    "ct-carousel,ct-video,ct-playlist,ct-music{display:block;margin:14px 0}" +
+    "ct-music .ct-music-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}" +
+    "ct-music .ct-music-bar .ct-transport{display:flex;align-items:center;gap:2px}" +
+    "ct-music .ct-music-bar button.ct-btn.ct-icon{" +
+    "appearance:none;border:0;background:transparent;color:inherit;width:36px;height:36px;" +
+    "border-radius:18px;cursor:pointer;font-size:14px;line-height:1}" +
+    "ct-music .ct-music-bar button.ct-btn.ct-icon:hover{background:color-mix(in srgb,currentColor 10%,transparent)}" +
+    "ct-music .ct-music-bar button.ct-btn.ct-icon[data-ct=\"play\"]{" +
+    "background:color-mix(in srgb,#39855e 18%,transparent);font-weight:600}" +
+    "ct-music .ct-music-bar button.ct-btn.ct-icon[aria-pressed=\"false\"]{opacity:0.55}" +
+    "ct-music .ct-music-bar button.ct-btn.ct-icon[aria-pressed=\"true\"]{background:#39855e;color:#fff}" +
+    "ct-music .ct-music-now{flex:1;min-width:0;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    "ct-music .ct-music-now.is-idle,ct-music .ct-music-now.is-status{opacity:0.7}" +
+    "ct-music .ct-music-now.is-error{color:#b42318}" +
+    "ct-music .ct-music-embed{margin-top:10px}" +
+    "ct-music dialog.ct-music-dialog{" +
+    "border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:10px;" +
+    "padding:12px;max-width:min(920px,96vw);width:100%;color:inherit;" +
+    "background:var(--panel,#111);}" +
+    "ct-music dialog.ct-music-dialog::backdrop{background:rgba(0,0,0,0.45)}" +
     /* ct-affirm: cover card (children are unmounted until confirmed) */
     "ct-affirm{display:block;margin:14px 0}" +
     'ct-affirm[data-state="revealed"]{margin:0}' +
@@ -834,45 +818,12 @@
    * Parse extended M3U. Header `#EXT-RANDOM` shuffles when the frame is entered.
    * Nested playlists: `type="playlist"` on #EXTINF and/or URL ending in .m3u/.m3u8.
    */
-  function parseLengthMs(raw) {
-    var match = String(raw || "").trim().match(/^(\d+(?:\.\d+)?)(h|m|s)?$/i);
-    if (!match) return 0;
-    var n = parseFloat(match[1]);
-    if (!(n > 0)) return 0;
-    var unit = (match[2] || "s").toLowerCase();
-    if (unit === "h") return Math.round(n * 3600000);
-    if (unit === "m") return Math.round(n * 60000);
-    return Math.round(n * 1000);
-  }
-
-  function parsePls(text) {
-    var entries = [];
-    var files = {};
-    var titles = {};
-    String(text || "").split(/\r?\n/).forEach(function (line) {
-      var m = line.match(/^(File|Title)(\d+)\s*=\s*(.*)$/i);
-      if (!m) return;
-      var bucket = m[1].toLowerCase() === "file" ? files : titles;
-      bucket[m[2]] = m[3].trim();
-    });
-    Object.keys(files).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (key) {
-      entries.push({
-        url: files[key],
-        title: titles[key] || "",
-        kind: "stream",
-        lengthMs: 0,
-      });
-    });
-    return entries;
-  }
-
   function parseM3u(text) {
     var lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
     var random = false;
     var entries = [];
     var pendingTitle = "";
     var pendingPlaylist = false;
-    var pendingLength = 0;
     var headerDone = false;
     for (var i = 0; i < lines.length; i++) {
       var line = String(lines[i] || "").trim();
@@ -896,8 +847,6 @@
           pendingPlaylist =
             /\btype\s*=\s*["']?playlist["']?/i.test(attrs) ||
             /\bcontent-type\s*=\s*["']?playlist["']?/i.test(attrs);
-          var lengthAttr = attrs.match(/\blength\s*=\s*["']?([^"'\s]+)/i);
-          pendingLength = lengthAttr ? parseLengthMs(lengthAttr[1]) : 0;
           continue;
         }
         continue;
@@ -905,21 +854,14 @@
       headerDone = true;
       var url = line;
       var kind =
-        pendingPlaylist || /\.m3u8?(\?|#|$)/i.test(url) || /\.pls(\?|#|$)/i.test(url)
-          ? "playlist"
-          : "track";
-      if (kind === "track" && pendingLength && !/\.(mp3|flac|ogg|m4a|wav|mp4)(\?|#|$)/i.test(url)) {
-        kind = "stream";
-      }
+        pendingPlaylist || /\.m3u8?(\?|#|$)/i.test(url) ? "playlist" : "track";
       entries.push({
         url: url,
         title: pendingTitle || url.split("/").pop() || url,
         kind: kind,
-        lengthMs: pendingLength,
       });
       pendingTitle = "";
       pendingPlaylist = false;
-      pendingLength = 0;
     }
     return { random: random, entries: entries, headerDone: headerDone };
   }
@@ -1060,18 +1002,6 @@
       scheme +
       ";end"
     );
-  }
-
-  function extOpenViaNative(url) {
-    var native = root.ClevosNative;
-    if (!native || typeof native.openExternal !== "function") return false;
-    try {
-      var res = native.openExternal(extAbsolute(url));
-      var parsed = typeof res === "string" ? JSON.parse(res || "{}") : res || {};
-      return !!(parsed && parsed.ok);
-    } catch (e) {
-      return false;
-    }
   }
 
   function extNavigate(href) {
@@ -1312,7 +1242,6 @@
         if (!w) extNavigate(extAbsolute(url));
         return;
       }
-      if (mode === "intent" && extOpenViaNative(url)) return;
       var href = mode === "intent" ? extIntentUrl(url) : extVlcUrl(url);
       if (!href) {
         feedback("This link can't be opened externally.");
@@ -2015,23 +1944,6 @@
       customElements.define("ct-video", CtVideo);
     }
 
-    function invokeAction(el, name) {
-      if (!el) {
-        return Promise.reject(new Error("missing schedule child"));
-      }
-      var actions = el.clevosActions;
-      var fn = actions && actions[name];
-      if (typeof fn !== "function") {
-        return Promise.reject(new Error("no action " + name));
-      }
-      try {
-        return Promise.resolve(fn.call(el));
-      } catch (err) {
-        return Promise.reject(err);
-      }
-    }
-    root.clevosInvokeAction = invokeAction;
-
     /* ---------- ct-playlist (M3U + nested stack) ---------- */
     if (!customElements.get("ct-playlist")) {
       class CtPlaylist extends HTMLElement {
@@ -2096,15 +2008,6 @@
           this._unsub = mc ? mc.subscribe(function () { self._sync(); }) : null;
           this._sync();
           this._prefetchRoot();
-          var selfActions = this;
-          this.clevosActions = {
-            play: function () {
-              return selfActions._playExclusive();
-            },
-            stop: function () {
-              return selfActions._stopSelf();
-            },
-          };
           var ap = this.getAttribute("autoplay");
           if (ap && ap !== "0" && ap !== "false") {
             this._prefetchRoot().then(function () {
@@ -2115,7 +2018,6 @@
           }
         }
         disconnectedCallback() {
-          if (this._clearLength) this._clearLength();
           if (this._unsub) this._unsub();
           this._unsub = null;
           this._built = false;
@@ -2159,15 +2061,6 @@
           if (this._pre) return this._pre;
           var url = resolveUrl(this.getAttribute("src"), this);
           this._rootUrl = url;
-          if (this._externalWatchUrl()) {
-            this._lastTitle = String(this.getAttribute("title") || "").trim();
-            this._localError = "";
-            this._busy = false;
-            this._busyLabel = "";
-            this._pre = Promise.resolve();
-            this._sync();
-            return this._pre;
-          }
           if (!url) {
             this._rootFrame = null;
             this._setLocalError("No playlist URL");
@@ -2203,9 +2096,6 @@
           var self = this;
           var abs = resolveUrl(url, this);
           return fetchText(abs).then(function (text) {
-            if (/^\s*\[playlist\]/i.test(text) || /^File\d+\s*=/im.test(text)) {
-              return { url: abs, entries: parsePls(text), idx: 0 };
-            }
             var parsed = parseM3u(text);
             var entries = (parsed.entries || []).map(function (e) {
               return {
@@ -2304,9 +2194,6 @@
           } else if (this._rootFrame && !this._rootFrame.entries.length) {
             text = "Playlist empty";
             tone = "error";
-          } else if (this._externalWatchUrl()) {
-            text = String(this.getAttribute("title") || "").trim() || "Playlist";
-            tone = "status";
           }
           this._now.textContent = text;
           this._now.setAttribute("title", text);
@@ -2395,83 +2282,7 @@
         _nudgeVolume(delta) {
           this._setVolume((this._volume || 0.25) + Number(delta || 0));
         }
-        _externalWatchUrl() {
-          var src = String(this.getAttribute("src") || "");
-          if (/music\.youtube\.com\/playlist/i.test(src) || /youtube\.com\/playlist/i.test(src) || /youtu\.be\//i.test(src) || /youtube\.com\/watch/i.test(src)) {
-            return src;
-          }
-          return "";
-        }
-        _stopOthers() {
-          var nodes = document.querySelectorAll("ct-playlist");
-          for (var i = 0; i < nodes.length; i++) {
-            if (nodes[i] === this) continue;
-            invokeAction(nodes[i], "stop");
-          }
-          var mc = MC();
-          if (mc && typeof mc.stop === "function") {
-            try { mc.stop(); } catch (eStop) {}
-          }
-        }
-        _playExclusive() {
-          this._stopOthers();
-          var external = this._externalWatchUrl();
-          if (external) {
-            this._notice(this.getAttribute("title") || "Playlist", "external");
-            if (extOpenViaNative(external)) {
-              return Promise.resolve({ ok: true, external: true });
-            }
-            var mc = MC();
-            if (mc && typeof mc.play === "function") {
-              return mc.play(external, { kind: "video", owner: this, youtubePlayer: "external" });
-            }
-            window.location.href = external;
-            return Promise.resolve({ ok: true, external: true });
-          }
-          return this._startPlayback();
-        }
-        _stopSelf() {
-          this._clearLength();
-          var mc = MC();
-          if (mc && this._mine && this._mine() && typeof mc.stop === "function") {
-            try { mc.stop(); } catch (eStop) {}
-          }
-          this._localError = "";
-          this._busy = false;
-          if (typeof this._sync === "function") this._sync();
-          return Promise.resolve({ ok: true });
-        }
-        _clearLength() {
-          if (this._lengthTimer) clearTimeout(this._lengthTimer);
-          this._lengthTimer = null;
-        }
-        _armLength(entry) {
-          var self = this;
-          this._clearLength();
-          var ms = entry && entry.lengthMs ? entry.lengthMs : 0;
-          if (!ms && entry && entry.kind === "stream") {
-            ms = parseLengthMs(this.getAttribute("length"));
-          }
-          if (!ms) return;
-          this._lengthTimer = setTimeout(function () {
-            if (self.isConnected) self._advance();
-          }, ms);
-        }
-        _notice(title, how) {
-          var base = "http://127.0.0.1:8766";
-          try {
-            if (localStorage.getItem("clevos.musicHost") === "0") return;
-            var custom = localStorage.getItem("clevos.musicHostHttp");
-            if (custom) base = custom.replace(/\/$/, "");
-          } catch (e) {}
-          fetch(base + "/notice", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: title || "track", how: how || "playing" }),
-          }).catch(function () {});
-        }
         _advance() {
-          this._clearLength();
           var frame = this._frame();
           if (!frame) return Promise.resolve();
           this._localError = "";
@@ -2558,11 +2369,6 @@
                   frame.idx++;
                   return self._playNext();
                 }
-                if (entry.lengthMs) {
-                  child.entries.forEach(function (childEntry) {
-                    if (!childEntry.lengthMs) childEntry.lengthMs = entry.lengthMs;
-                  });
-                }
                 self._stack.push(child);
                 return self._playNext();
               },
@@ -2597,8 +2403,6 @@
               if (res && res.ok) {
                 self._localError = "";
                 self._lastTitle = pendingTitle;
-                self._armLength(entry);
-                self._notice(pendingTitle, entry.kind === "stream" ? "stream" : "playing");
               } else if (res && res.needsPlay) {
                 self._localError = "";
                 self._lastTitle = pendingTitle;
@@ -2655,10 +2459,6 @@
         }
         _onPlayPause() {
           var self = this;
-          if (this._externalWatchUrl()) {
-            this._playExclusive();
-            return;
-          }
           var mc = MC();
           if (!mc) {
             this._setLocalError("Player unavailable");
@@ -2696,73 +2496,605 @@
       customElements.define("ct-playlist", CtPlaylist);
     }
 
-    /* ---------- ct-schedule (one OS-backed clock; action via invokeAction) ---------- */
-    if (!customElements.get("ct-schedule")) {
-      var scheduleSeq = 0;
-      class CtSchedule extends HTMLElement {
+    /* ---------- ct-music (minimal bar + library sheet) ---------- */
+    var MUSIC_QUEUE_KEY = "clevertree.music.queue.v1";
+    var MUSIC_PLAYLISTS_KEY = "clevertree.music.playlists.v1";
+    var MUSIC_SHUFFLE_KEY = "clevertree.music.shuffle.v1";
+
+    function musicNewSeed() {
+      return (Math.random() * 4294967296) >>> 0;
+    }
+
+    /**
+     * Seeded Fisher-Yates (mulberry32) over queue positions; `first` (>= 0) goes up front. The same
+     * (n, seed, first) gives the same order, so a saved seed resumes the same shuffle.
+     */
+    function musicShuffleOrder(n, seed, first) {
+      var order = new Uint32Array(n);
+      for (var i = 0; i < n; i++) order[i] = i;
+      var a = seed >>> 0;
+      function rnd() {
+        a = (a + 0x6d2b79f5) >>> 0;
+        var t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+      for (var k = n - 1; k > 0; k--) {
+        var j = Math.floor(rnd() * (k + 1));
+        var t = order[k];
+        order[k] = order[j];
+        order[j] = t;
+      }
+      if (first >= 0 && first < n) {
+        var at = order.indexOf(first);
+        order[at] = order[0];
+        order[0] = first;
+      }
+      return order;
+    }
+    var MUSIC_DEFAULT_CATALOG =
+      "https://clevos-music.b-cdn.net/catalog/browse.jsonl";
+    var MUSIC_DEFAULT_SCHEDULE = "https://clevos.app/hooks/client/schedules/day.md";
+    var MUSIC_DEFAULT_LIBRARY_SRC =
+      "https://clevos-music.b-cdn.net/hooks/client/library/library.js";
+
+    function musicReadJson(key, fallback) {
+      try {
+        var raw = root.localStorage && root.localStorage.getItem(key);
+        if (!raw) return fallback;
+        var o = JSON.parse(raw);
+        return o == null ? fallback : o;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function musicWriteJson(key, value) {
+      try {
+        if (!root.localStorage) return;
+        var s = JSON.stringify(value);
+        if (s.length > 1800000) {
+          /* Cap: drop oldest saved playlists if oversized */
+          if (key === MUSIC_PLAYLISTS_KEY && Array.isArray(value) && value.length > 1) {
+            musicWriteJson(key, value.slice(1));
+            return;
+          }
+        }
+        root.localStorage.setItem(key, s);
+      } catch (e) {}
+    }
+
+    function musicEnsureLibrary(src) {
+      if (root.ClevertreeMusicLibrary && root.ClevertreeMusicLibrary.mount) {
+        return Promise.resolve(root.ClevertreeMusicLibrary);
+      }
+      var url = src || MUSIC_DEFAULT_LIBRARY_SRC;
+      return new Promise(function (resolve, reject) {
+        var existing = document.querySelector('script[data-ct-music-lib="1"]');
+        if (existing) {
+          existing.addEventListener("load", function () {
+            resolve(root.ClevertreeMusicLibrary);
+          });
+          existing.addEventListener("error", reject);
+          return;
+        }
+        var s = document.createElement("script");
+        s.src = url;
+        s.async = true;
+        s.setAttribute("data-ct-music-lib", "1");
+        s.onload = function () {
+          resolve(root.ClevertreeMusicLibrary);
+        };
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    function musicFlattenM3u(rootUrl, baseEl, depth) {
+      depth = depth || 0;
+      if (depth > 6 || !rootUrl) return Promise.resolve([]);
+      var abs = resolveUrl(rootUrl, baseEl);
+      return fetch(abs, { credentials: "omit" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("m3u " + r.status);
+          return r.text();
+        })
+        .then(function (text) {
+          var parsed = parseM3u(text);
+          var entries = parsed.entries || [];
+          if (parsed.random) shuffleInPlace(entries);
+          var jobs = entries.map(function (ent) {
+            if (ent.kind === "playlist") {
+              return musicFlattenM3u(ent.url, baseEl, depth + 1);
+            }
+            return Promise.resolve([
+              {
+                id: ent.url,
+                title: ent.title || ent.url,
+                artist: "",
+                album: "",
+                url: resolveUrl(ent.url, baseEl),
+                youtube_id: "",
+                path: "",
+                playlists: [],
+              },
+            ]);
+          });
+          return Promise.all(jobs).then(function (chunks) {
+            var out = [];
+            chunks.forEach(function (c) {
+              out.push.apply(out, c);
+            });
+            return out;
+          });
+        })
+        .catch(function () {
+          return [];
+        });
+    }
+
+    function musicStreamTrack(url, title, baseEl) {
+      var abs = resolveUrl(url, baseEl);
+      return { id: abs, title: title || abs, artist: "", album: "", url: abs, youtube_id: "", path: "", playlists: [] };
+    }
+
+    /** SomaFM-style .pls → its preferred stream; File2..N are mirrors of the same station, not more tracks. */
+    function musicPlsTracks(url, title, baseEl) {
+      return fetch(resolveUrl(url, baseEl), { credentials: "omit" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("pls " + r.status);
+          return r.text();
+        })
+        .then(function (text) {
+          var files = {};
+          var titles = {};
+          String(text || "")
+            .split(/\r?\n/)
+            .forEach(function (line) {
+              var m = /^\s*(File|Title)(\d+)\s*=\s*(.+?)\s*$/i.exec(line);
+              if (!m) return;
+              (m[1].toLowerCase() === "file" ? files : titles)[m[2]] = m[3];
+            });
+          return Object.keys(files)
+            .sort(function (a, b) {
+              return a - b;
+            })
+            .slice(0, 1)
+            .map(function (n) {
+              return musicStreamTrack(files[n], title || titles[n], baseEl);
+            });
+        })
+        .catch(function () {
+          return [];
+        });
+    }
+
+    if (!customElements.get("ct-music")) {
+      class CtMusic extends HTMLElement {
         connectedCallback() {
-          if (this._wired) return;
-          this._wired = true;
-          if (!this.id) {
-            scheduleSeq += 1;
-            this.id = "clevos-schedule-" + scheduleSeq;
-          }
-          this.setAttribute("data-schedule-id", this.id);
-          var at = String(this.getAttribute("at") || "").trim();
-          var action = String(this.getAttribute("action") || "play").trim() || "play";
-          var stop = String(this.getAttribute("stop") || "").trim();
-          root.clevosSchedules = root.clevosSchedules || [];
-          root.clevosSchedules.push({ id: this.id, at: at, stop: stop, action: action });
-          this._postHost();
+          if (this._built) return;
+          this._built = true;
+          ensureStyle();
+          var self = this;
+          this._queue = [];
+          this._index = 0;
+          this._sheet = null;
+          this._dialog = null;
+          this._busy = false;
+          this.innerHTML =
+            '<div class="ct-music-bar" role="group" aria-label="Music playback">' +
+            '<div class="ct-transport">' +
+            '<button type="button" class="ct-btn ct-icon" data-ct="prev" aria-label="Previous" title="Previous">⏮</button>' +
+            '<button type="button" class="ct-btn ct-icon" data-ct="play" aria-label="Play" title="Play">▶</button>' +
+            '<button type="button" class="ct-btn ct-icon" data-ct="next" aria-label="Next" title="Next">⏭</button>' +
+            '<button type="button" class="ct-btn ct-icon" data-ct="shuffle" aria-label="Shuffle" title="Shuffle" aria-pressed="false">🔀</button>' +
+            '<button type="button" class="ct-btn ct-icon" data-ct="expand" aria-label="Expand library" title="Library">▦</button>' +
+            "</div>" +
+            '<span class="ct-music-now is-idle" data-ct="now">Nothing playing</span>' +
+            "</div>" +
+            '<div class="ct-music-embed" data-ct="embed" hidden></div>' +
+            '<dialog class="ct-music-dialog" data-ct="dialog"></dialog>';
+          this._btn = this.querySelector('[data-ct="play"]');
+          this._now = this.querySelector('[data-ct="now"]');
+          this._embed = this.querySelector('[data-ct="embed"]');
+          this._dialog = this.querySelector('[data-ct="dialog"]');
+          this.querySelector('[data-ct="prev"]').onclick = function () {
+            self._prev();
+          };
+          this._btn.onclick = function () {
+            self._onPlayPause();
+          };
+          this.querySelector('[data-ct="next"]').onclick = function () {
+            self._next();
+          };
+          this.querySelector('[data-ct="expand"]').onclick = function () {
+            self._expand();
+          };
+          this._shufBtn = this.querySelector('[data-ct="shuffle"]');
+          this._shuf = musicReadJson(MUSIC_SHUFFLE_KEY, null) || {};
+          this._order = null;
+          this._shufBtn.onclick = function () {
+            self._setShuffle(!self._shuf.on);
+          };
+          this._paintShuffle();
+          var mc = MC();
+          this._unsub = mc
+            ? mc.subscribe(function () {
+                self._sync();
+              })
+            : null;
+          this._restoreOrSeed().then(function () {
+            self._sync();
+            var ap = self.getAttribute("autoplay");
+            if (ap && ap !== "0" && ap !== "false") {
+              var m = MC();
+              if (m && m.getState().active && !m.isActiveFor(self)) return;
+              if (self.isConnected && self._queue.length) self._playIndex(self._index);
+            }
+          });
         }
-        _children() {
-          return this.querySelectorAll(":scope > *");
+        disconnectedCallback() {
+          if (this._unsub) this._unsub();
+          this._unsub = null;
+          this._closeSheet(true);
+          this._built = false;
+          var mc = MC();
+          if (mc && mc.isActiveFor(this)) mc.stop();
         }
-        fire() {
-          var action = String(this.getAttribute("action") || "play").trim() || "play";
-          var kids = this._children();
-          var jobs = [];
-          for (var i = 0; i < kids.length; i++) {
-            jobs.push(invokeAction(kids[i], action));
-          }
-          return Promise.all(jobs);
+        _persist() {
+          musicWriteJson(MUSIC_QUEUE_KEY, {
+            v: 1,
+            src: this.getAttribute("src") || "",
+            index: this._index,
+            queue: this._queue,
+          });
         }
-        fireStop() {
-          var kids = this._children();
-          var jobs = [];
-          for (var i = 0; i < kids.length; i++) {
-            jobs.push(invokeAction(kids[i], "stop"));
-          }
-          return Promise.all(jobs);
-        }
-        _postHost() {
-          var host = root.clevosHost;
-          // CleverScript applyDaySchedule + @relay/schedule.replace owns Linux bridge timers.
+        _restoreOrSeed() {
+          var self = this;
+          var saved = musicReadJson(MUSIC_QUEUE_KEY, null);
+          var src = this.getAttribute("src") || "";
           if (
-            !root.clevosScheduleLinuxOwned &&
-            host &&
-            typeof host.scheduleReplace === "function"
+            saved &&
+            saved.v === 1 &&
+            Array.isArray(saved.queue) &&
+            saved.queue.length &&
+            (!src || !saved.src || saved.src === src)
           ) {
-            try {
-              host.scheduleReplace(root.clevosSchedules.slice());
-            } catch (eHost) {}
+            this._queue = saved.queue;
+            this._index = Math.max(0, Math.min(saved.index | 0, this._queue.length - 1));
+            return Promise.resolve();
           }
-          var native = root.ClevosNative;
-          if (native && typeof native.registerSchedules === "function") {
+          if (!src) return Promise.resolve();
+          this._setNow("Loading playlist…", "status");
+          return musicFlattenM3u(src, this).then(function (tracks) {
+            self._queue = tracks;
+            self._index = 0;
+            self._queueReplaced();
+            self._persist();
+          });
+        }
+        _resetLobby() {
+          var self = this;
+          try {
+            root.localStorage && root.localStorage.removeItem(MUSIC_QUEUE_KEY);
+          } catch (e) {}
+          this._queue = [];
+          this._index = 0;
+          var src = this.getAttribute("src") || "";
+          this._setNow("Loading playlist…", "status");
+          return musicFlattenM3u(src, this).then(function (tracks) {
+            self._queue = tracks;
+            self._index = 0;
+            self._queueReplaced();
+            self._persist();
+            if (self._sheet && self._sheet.setQueue) {
+              self._sheet.setQueue(self._queue, self._index);
+            }
+            self._sync();
+            if (self._queue.length) self._playIndex(0);
+          });
+        }
+        _setNow(text, cls) {
+          if (!this._now) return;
+          this._now.textContent = text || "";
+          this._now.className = "ct-music-now" + (cls ? " is-" + cls : "");
+        }
+        _cur() {
+          return this._queue[this._index] || null;
+        }
+        _sync() {
+          var t = this._cur();
+          var mc = MC();
+          var st = mc && mc.getState ? mc.getState() : null;
+          var active = mc && mc.isActiveFor && mc.isActiveFor(this);
+          if (active && st && st.playing) {
+            this._btn.textContent = "⏸";
+            this._btn.setAttribute("aria-label", "Pause");
+          } else {
+            this._btn.textContent = "▶";
+            this._btn.setAttribute("aria-label", "Play");
+          }
+          if (t) {
+            var label = t.title || t.id || "Track";
+            if (t.artist) label = t.artist + " — " + label;
+            this._setNow(label, "");
+          } else if (!this._busy) {
+            this._setNow("Nothing playing", "idle");
+          }
+        }
+        _onPlayPause() {
+          var mc = MC();
+          if (!mc) return;
+          if (mc.isActiveFor(this) && mc.getState().playing) {
+            mc.pause();
+            this._sync();
+            return;
+          }
+          if (mc.isActiveFor(this) && !mc.getState().playing) {
+            mc.resume();
+            this._sync();
+            return;
+          }
+          this._playIndex(this._index);
+        }
+        _paintShuffle() {
+          var on = !!this._shuf.on;
+          this._shufBtn.setAttribute("aria-pressed", on ? "true" : "false");
+          this._shufBtn.title = on ? "Shuffle on" : "Shuffle off";
+        }
+        _saveShuffle() {
+          var s = this._shuf;
+          musicWriteJson(MUSIC_SHUFFLE_KEY, { v: 1, on: !!s.on, seed: s.seed >>> 0, first: s.first | 0, n: s.n | 0, pos: s.pos | 0 });
+        }
+        /**
+         * Player shuffle plays the queue through a seeded order; the queue keeps its loaded order
+         * (which already honors a playlist's own #EXT-RANDOM). New seed on toggle-on, new queue and
+         * finished cycle; a reload with the same queue resumes the saved order.
+         */
+        _reshuffle(first) {
+          var n = this._queue.length;
+          this._shuf.seed = musicNewSeed();
+          this._shuf.first = first;
+          this._shuf.n = n;
+          this._shuf.pos = 0;
+          this._order = musicShuffleOrder(n, this._shuf.seed, first);
+          this._saveShuffle();
+        }
+        _setShuffle(on) {
+          this._shuf.on = !!on;
+          if (on && this._queue.length) this._reshuffle(this._index);
+          else this._saveShuffle();
+          this._paintShuffle();
+        }
+        _queueReplaced() {
+          this._order = null;
+          if (this._shuf.on && this._queue.length) this._reshuffle(this._index);
+        }
+        /** The live order with `pos` pointing at the current track, or null when shuffle is off. */
+        _shuffleOrder() {
+          var n = this._queue.length;
+          if (!this._shuf.on || n < 2) return null;
+          if (!this._order || this._order.length !== n) {
+            if (this._shuf.n === n && this._shuf.seed != null) {
+              this._order = musicShuffleOrder(n, this._shuf.seed, this._shuf.first | 0);
+            } else {
+              this._reshuffle(this._index);
+            }
+          }
+          if (this._order[this._shuf.pos | 0] !== this._index) {
+            this._shuf.pos = Math.max(0, this._order.indexOf(this._index));
+          }
+          return this._order;
+        }
+        _prev() {
+          if (!this._queue.length) return;
+          var order = this._shuffleOrder();
+          if (order) {
+            this._shuf.pos = (this._shuf.pos - 1 + order.length) % order.length;
+            this._index = order[this._shuf.pos];
+            this._saveShuffle();
+          } else {
+            this._index = (this._index - 1 + this._queue.length) % this._queue.length;
+          }
+          this._persist();
+          this._playIndex(this._index);
+          if (this._sheet && this._sheet.setIndex) this._sheet.setIndex(this._index);
+        }
+        _next() {
+          if (!this._queue.length) return;
+          var order = this._shuffleOrder();
+          if (order && this._shuf.pos + 1 >= order.length) {
+            var cur = this._index;
+            this._reshuffle(-1);
+            if (this._order[0] === cur) {
+              this._shuf.first = this._order[1];
+              this._order = musicShuffleOrder(order.length, this._shuf.seed, this._shuf.first);
+            }
+            this._index = this._order[0];
+            this._saveShuffle();
+          } else if (order) {
+            this._shuf.pos += 1;
+            this._index = order[this._shuf.pos];
+            this._saveShuffle();
+          } else {
+            this._index = (this._index + 1) % this._queue.length;
+          }
+          this._persist();
+          this._playIndex(this._index);
+          if (this._sheet && this._sheet.setIndex) this._sheet.setIndex(this._index);
+        }
+        _playIndex(i) {
+          var self = this;
+          if (!this._queue.length) return;
+          this._index = Math.max(0, Math.min(i | 0, this._queue.length - 1));
+          this._persist();
+          var t = this._cur();
+          if (!t) return;
+          var mc = MC();
+          if (!mc) {
+            this._setNow("Player unavailable", "error");
+            return;
+          }
+          if (t.youtube_id && !t.url) {
+            var yt =
+              "https://www.youtube.com/watch?v=" + encodeURIComponent(t.youtube_id);
+            if (typeof mc.playExternal === "function") {
+              mc.playExternal(yt, { owner: this, title: t.title || t.youtube_id });
+            } else if (root.open) {
+              root.open(yt, "_blank", "noopener,noreferrer");
+            }
+            this._sync();
+            return;
+          }
+          if (!t.url) {
+            this._setNow("Unavailable on web", "error");
+            return;
+          }
+          this._busy = true;
+          this._setNow("Loading…", "status");
+          mc.play(t.url, {
+            owner: this,
+            kind: "audio",
+            role: "lobby",
+            onended: function () {
+              self._next();
+            },
+          })
+            .then(function (res) {
+              self._busy = false;
+              if (res && (res.ok || res.needsPlay || res.superseded)) {
+                self._sync();
+                return;
+              }
+              self._setNow(
+                (res && res.error) || "Playback failed",
+                "error"
+              );
+            })
+            .catch(function (err) {
+              self._busy = false;
+              self._setNow((err && err.message) || "Playback failed", "error");
+            });
+        }
+        /** Replace the queue with a playlist / station (m3u, pls, stream) and play it; YouTube opens externally. Resolves to the track count. */
+        _playSource(src, title) {
+          var self = this;
+          var mc = MC();
+          if (/^https?:\/\/([\w-]+\.)?(youtube\.com|youtu\.be)\//i.test(src)) {
+            if (mc && typeof mc.playExternal === "function") {
+              mc.playExternal(src, { owner: this, title: title || src });
+            } else if (root.open) {
+              root.open(src, "_blank", "noopener,noreferrer");
+            }
+            this._sync();
+            return Promise.resolve(0);
+          }
+          this._setNow("Loading " + (title || "playlist") + "…", "status");
+          var load = /\.pls(\?|#|$)/i.test(src)
+            ? musicPlsTracks(src, title, this)
+            : /\.m3u8?(\?|#|$)/i.test(src)
+              ? musicFlattenM3u(src, this)
+              : Promise.resolve([musicStreamTrack(src, title, this)]);
+          return load.then(function (tracks) {
+            if (!tracks.length) {
+              self._setNow("Couldn't load " + (title || src), "error");
+              throw new Error("empty playlist");
+            }
+            self._queue = tracks;
+            self._index = 0;
+            self._queueReplaced();
+            self._persist();
+            if (self._sheet && self._sheet.setQueue) self._sheet.setQueue(self._queue, 0);
+            self._playIndex(0);
+            return tracks.length;
+          });
+        }
+        _expand() {
+          var self = this;
+          var mode = String(this.getAttribute("open") || "popup").toLowerCase();
+          if (mode !== "embed") mode = "popup";
+          musicEnsureLibrary(this.getAttribute("library-src"))
+            .then(function (lib) {
+              if (!lib || !lib.mount) throw new Error("library missing");
+              self._closeSheet(true);
+              var host =
+                mode === "embed" ? self._embed : document.createElement("div");
+              if (mode === "embed") {
+                self._embed.hidden = false;
+                self._embed.textContent = "";
+              }
+              self._sheet = lib.mount(host, {
+                queue: self._queue,
+                index: self._index,
+                catalogUrl: self.getAttribute("catalog") || MUSIC_DEFAULT_CATALOG,
+                savedPlaylists: musicReadJson(MUSIC_PLAYLISTS_KEY, []),
+                onQueueChange: function (q, idx) {
+                  var resized = q.length !== self._queue.length;
+                  self._queue = q;
+                  self._index = idx | 0;
+                  if (resized) self._queueReplaced();
+                  self._persist();
+                  self._sync();
+                },
+                onPlaylistsChange: function (list) {
+                  musicWriteJson(MUSIC_PLAYLISTS_KEY, list || []);
+                },
+                onPlayTrack: function (t, idx) {
+                  self._playIndex(idx);
+                },
+                onClose: function () {
+                  self._closeSheet(false);
+                },
+                onResetLobby: function () {
+                  self._resetLobby();
+                },
+                scheduleUrl: self.getAttribute("schedule") || MUSIC_DEFAULT_SCHEDULE,
+                onPlaySource: function (req) {
+                  return self._playSource(req.src, req.title);
+                },
+              });
+              if (mode === "popup") {
+                self._dialog.textContent = "";
+                self._dialog.appendChild(host);
+                if (typeof self._dialog.showModal === "function") self._dialog.showModal();
+                else self._dialog.setAttribute("open", "");
+                self._dialog.addEventListener(
+                  "close",
+                  function () {
+                    self._closeSheet(true);
+                  },
+                  { once: true }
+                );
+              }
+            })
+            .catch(function (err) {
+              console.warn("[ct-music] expand", err);
+              self._setNow("Couldn't open library", "error");
+            });
+        }
+        _closeSheet(destroy) {
+          if (this._sheet && destroy && this._sheet.destroy) {
             try {
-              native.registerSchedules(JSON.stringify(root.clevosSchedules || []));
-            } catch (eNative) {}
+              this._sheet.destroy();
+            } catch (e) {}
+          }
+          this._sheet = null;
+          if (this._embed) {
+            this._embed.hidden = true;
+            this._embed.textContent = "";
+          }
+          if (this._dialog) {
+            try {
+              if (this._dialog.open) this._dialog.close();
+            } catch (e2) {
+              this._dialog.removeAttribute("open");
+            }
+            this._dialog.textContent = "";
           }
         }
       }
-      customElements.define("ct-schedule", CtSchedule);
-      root.clevosScheduleFire = function (id) {
-        var el = document.getElementById(id) || document.querySelector('[data-schedule-id="' + id + '"]');
-        if (!el || typeof el.fire !== "function") {
-          return Promise.reject(new Error("unknown schedule " + id));
-        }
-        return el.fire();
-      };
+      customElements.define("ct-music", CtMusic);
     }
 
     /* ---------- ct-channel (switch the room to another IRC channel) ---------- */
@@ -3306,110 +3638,7 @@
     cfg.siteOrigin = String(origin || "").replace(/\/+$/, "");
   }
 
-  function mountDaySchedules(rootEl) {
-    var scope = rootEl && rootEl.querySelectorAll ? rootEl : document;
-    var nodes = scope.querySelectorAll("[data-clevos-day-schedule]");
-    for (var i = 0; i < nodes.length; i++) {
-      var host = nodes[i];
-      if (host.getAttribute("data-clevos-day-mounted") === "1") continue;
-      host.setAttribute("data-clevos-day-mounted", "1");
-      var src = host.getAttribute("data-src") || "/hooks/client/schedules/day.md";
-      fetch(src)
-        .then(function (r) {
-          if (!r.ok) throw new Error("schedule " + r.status);
-          return r.text();
-        })
-        .then(function (md) {
-          host.innerHTML = renderMarkdown(md);
-          upgrade(host);
-        })
-        .catch(function () {
-          host.setAttribute("data-clevos-day-mounted", "");
-        });
-    }
-  }
-
   defineElements();
-  function musicBase() {
-    var base = "http://127.0.0.1:8766";
-    try {
-      var custom = localStorage.getItem("clevos.musicHostHttp");
-      if (custom) base = custom.replace(/\/$/, "");
-    } catch (e) {}
-    return base;
-  }
-
-  function musicIsHost() {
-    try {
-      return localStorage.getItem("clevos.musicHost") !== "0";
-    } catch (e) {
-      return true;
-    }
-  }
-
-  function musicRun(cmd) {
-    if (cmd === "broadcast") {
-      var wt = root.ClevertreeWatchTogether;
-      if (wt && typeof wt.startFromMedia === "function") wt.startFromMedia();
-      return;
-    }
-    var player = document.querySelector("ct-playlist");
-    if (!player) return;
-    if (cmd === "next") {
-      var next = player.querySelector('[data-ct="next"]');
-      if (next) next.click();
-      return;
-    }
-    if (cmd === "play" || cmd === "stop") invokeAction(player, cmd);
-  }
-
-  function musicPollHost() {
-    if (!musicIsHost()) return;
-    fetch(musicBase() + "/pending")
-      .then(function (r) { return r.json(); })
-      .then(function (body) {
-        var cmd = body && body.cmd;
-        if (!cmd) return;
-        musicRun(cmd);
-        return fetch(musicBase() + "/ack", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cmd: cmd }),
-        });
-      })
-      .catch(function () {});
-  }
-
-  function musicListenGuest() {
-    if (musicIsHost() || typeof EventSource !== "function") return;
-    var es = new EventSource(musicBase() + "/events");
-    es.onmessage = function (ev) {
-      var line = String((ev && ev.data) || "");
-      if (line.indexOf("broadcasting rtp://") === -1) return;
-      var wt = root.ClevertreeWatchTogether;
-      if (wt && typeof wt.enterReceiverMode === "function") wt.enterReceiverMode();
-      var mc = MC();
-      if (mc && wt && wt.RTP_URL && typeof mc.play === "function") {
-        mc.play(wt.RTP_URL, { kind: "audio", role: "lobby" });
-      }
-    };
-  }
-
-  function bootDay() {
-    mountDaySchedules(document);
-    musicListenGuest();
-    setInterval(musicPollHost, 4000);
-  }
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootDay);
-  } else {
-    bootDay();
-  }
-  if (typeof MutationObserver === "function" && document.documentElement) {
-    new MutationObserver(function () {
-      mountDaySchedules(document);
-    }).observe(document.documentElement, { childList: true, subtree: true });
-  }
 
   return {
     SiMarkdown: SiMarkdown,
