@@ -7,7 +7,7 @@ The playlist engine owns the queue and the handoff. Each OS supplies a local pla
 
 ## Queue
 
-A queue is an ordered list of catalog rows ([`MUSIC_LIBRARY.md`](MUSIC_LIBRARY.md)). Default construction keeps `availability` in `local` or `bunny`. YouTube-only and missing rows are excluded unless the caller turns that filter off. The player default never includes them.
+A queue is an ordered list of catalog rows ([`MUSIC_LIBRARY.md`](MUSIC_LIBRARY.md)). Default construction keeps `availability` in `local`, `bunny`, or `mirror` (public mirror such as OC ReMix, tried in `mirror_urls` order). YouTube-only and missing rows are excluded unless the caller turns that filter off. The player default never includes them.
 
 Mixed queue: local file, local file, YouTube id, Bunny URL. The engine plays the first two in the platform player, hands the third to the YouTube app, and after return plays the Bunny URL in the platform player.
 
@@ -35,7 +35,7 @@ For a `https://music.youtube.com/playlist?list=ID` source, step 3 opens the YouT
 
 For a single YouTube video, step 3 opens the default YouTube app at `https://www.youtube.com/watch?v=ID`. Same rule: premium account lives in the installed app, not in an iframe. Android already has the handoff shape in `playExternal` / `AndroidRoom.openExternal`.
 
-For a `path` or Bunny URL, step 3 uses the platform player (web audio/video element, Android Media3, Linux player). Natural end advances the queue.
+For a `path`, Bunny URL, or public mirror URL, step 3 uses the platform player (web audio/video element, Android Media3, Linux player). Natural end advances the queue.
 
 A SomaFM-style station is an item in that same playlist. The entry is the station playlist (`.pls`) or the stream URL. A stream does not end. Optional `length` on the entry (`#EXTINF:-1 length="4h",Groove Salad`) or on the `ct-playlist` element is a wall-clock cap. When it elapses, the queue advances to the next item. No `length` means the station plays until skip, stop, or the next playlist.
 

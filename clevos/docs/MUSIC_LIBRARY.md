@@ -48,23 +48,25 @@ playlists: Casual
 | `title`, `artist`, `album` | Identity. FTS. |
 | `duration_ms` | Match key with the normalized title. |
 | `content_kind` | `track` (songs) or `video` (takeout `videos/`, not mixed into the song shelf). |
-| `availability` | `local` (file on disk), `bunny` (uploaded), `youtube` (video id, no file), `missing` (id known, no file, no playable URL). |
+| `availability` | `local` (file on disk), `bunny` (uploaded), `mirror` (public third-party mirror, never uploaded by us), `youtube` (video id, no file), `missing` (id known, no file, no playable URL). |
 | `shelf` | Review bucket. Not a genre. |
-| `source` | `takeout`, `music`, or `playlist`. |
-| `path` | Relative to the HTTP mirror root. Empty when there is no file. |
+| `source` | `takeout`, `music`, `playlist`, or `ocremix`. |
+| `path` | Relative to the HTTP mirror root, or to each `origin` mirror when `availability` is `mirror`. Empty when there is no file. |
+| `origin` | Only with `availability: mirror`. Names a list in `mirrors.yaml` (e.g. `ocremix`). |
 | `content_sha256` | Dedup key for upload. |
 | `ipfs` | CID once local Kubo has added the file. Empty until then. |
 | `youtube_id` | Set for library songs and playlist-only rows. |
+| `ocr_id` | OverClocked ReMix id (`OCR02011`) when the YouTube upload is an OC ReMix. Also set on `local`/`bunny` rows, which keep their own bytes. |
 | `playlists` | Playlist titles (`\|`-separated) so FTS can find them. |
 | `account_labels` | `ari` and/or `robobrow` (`\|`-separated). Filter the shared YTM merge. |
 
 `search.yaml`:
 
 - `ftsFields`: `title`, `artist`, `album`, `playlists`, `account_labels`
-- `filterFields`: `content_kind`, `availability`, `artist`, `album`, `path`, `youtube_id`, `shelf`, `source`, `account_labels`
+- `filterFields`: `content_kind`, `availability`, `artist`, `album`, `path`, `youtube_id`, `shelf`, `source`, `origin`, `ocr_id`, `account_labels`
 - `sortFields`: `path`, `title`, `artist`
 
-Default player filter is available only: `availability` `$in` `["local", "bunny"]`. Search UI can drop that filter. Queues never do, unless the caller asks.
+Default player filter is available only: `availability` `$in` `["local", "bunny", "mirror"]`. Search UI can drop that filter. Queues never do, unless the caller asks.
 
 ## Mirrors
 
@@ -74,22 +76,34 @@ Origins are named once, in `mirrors.yaml`, so a host change does not rewrite eve
 http: http://127.0.0.1:8091
 bunny: "https://clevos-music.b-cdn.net"
 ipfs_root: ""
+ocremix:
+  - https://iterations.org
+  - https://ocr.blueblue.fr
+  - https://ocrmirror.org
 ```
 
 | Key | Meaning |
 |-----|---------|
 | `http` | File mirror. Local test is a static server on `127.0.0.1:8091` rooted at `/media/ari/HD` so `path` resolves. Port 8090 is the clevos web preview on this machine. This stands in for Bunny. |
 | `bunny` | Private pull-zone origin. Empty until upload. Never `flashback-std` / `flashbackrepository.b-cdn.net`. |
+| `ocremix` (list) | OverClocked ReMix's public download mirrors, in preference order. A key holding a list is a mirror `origin`; rows point at it with `origin: ocremix` and `path: files/music/remixes/<File>.mp3`. These tracks are never uploaded to Bunny. |
 | `ipfs_root` | Directory CID from `ipfs add -r` of the seeded folder on local Kubo (`~/.ipfs` → `/media/ari/HD/ipfs-kubo`). |
 
 A callback resolves a row in this order:
 
 1. `youtube_id` set and the action is an external playlist or video handoff → YouTube Music / YouTube app ([`MUSIC_PLAYBACK.md`](MUSIC_PLAYBACK.md)).
-2. `path` set and `http` or `bunny` set → `origin + "/" + path`. Prefer `http` while it is the localhost test. Prefer `bunny` only when the client is told to.
-3. `ipfs` set → local Kubo gateway for that CID. Not the fleet cache.
-4. Otherwise the row is not playable.
+2. `availability: mirror` → each host in `mirrors.yaml[origin]` + `"/" + path` (percent-encoded), in order. The first that answers with audio wins; the next is the fallback.
+3. `path` set and `http` or `bunny` set → `origin + "/" + path`. Prefer `http` while it is the localhost test. Prefer `bunny` only when the client is told to.
+4. `ipfs` set → local Kubo gateway for that CID. Not the fleet cache.
+5. Otherwise the row is not playable.
 
 Every OS and app callback carries `track_id` plus the mirror fields from the QUERY row (`path`, `ipfs`, `youtube_id`, and the current `mirrors.yaml` origins). Schedule fire, `play`, `stop`, playback ended, external-player return, upload finished, and pin finished all use that shape. The APK, the web shell, and the Linux host do not keep a private copy of the URL.
+
+`catalog/browse.jsonl` (from `build-browse-index.py`) resolves this ahead of time: every playable row gets `url`, and mirror rows also get `origin` and `mirror_urls`. The NobiServ DLNA server (`clevos-dms`) builds its index from that file and streams mirror rows through itself with Range pass-through, failing over down `mirror_urls`.
+
+### OC ReMix
+
+`clevos/scripts/music/ocremix-link.py` links YouTube rows that are OC ReMix uploads (the "OCRemixes (All)" playlist by default) to the public mirrors. It reads the OCR number from the oEmbed title, fetches `https://ocremix.org/remix/OCRnnnnn` politely (cached under `~/.local/share/clevos/music/ocremix/`), takes the mirror filename and metadata from the page, range-probes the mirrors, and writes `availability: mirror`, `origin: ocremix`, `path`, `ocr_id`. Rows that already have our own bytes only gain `ocr_id`. `--dry-run`, `--limit N`, and `report.md` cover review.
 
 ## Shelves
 
@@ -138,7 +152,7 @@ curl -X QUERY 'http://127.0.0.1:8088/clevos-music?q=casual&limit=20' \
 
 curl -X QUERY 'http://127.0.0.1:8088/clevos-music' \
   -H 'Content-Type: application/json' -H 'Accept: application/json' \
-  --data '{"collection":"index","query":{"availability":{"$in":["local","bunny"]}},"limit":20}'
+  --data '{"collection":"index","query":{"availability":{"$in":["local","bunny","mirror"]}},"limit":20}'
 ```
 
 Fetching one local song is `GET` of `mirrors.http + "/" + path`.
