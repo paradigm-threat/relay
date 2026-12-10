@@ -59,7 +59,19 @@ Before the first register, the shell requests exact-alarm access with `ACTION_RE
 
 Battery-optimization exemption is not a scheduler permission and is not requested.
 
-The receiver stores the next edge only. On fire it starts the shell with `clevos://schedule/fire?id=` and the page runs the action. The receiver does not open YouTube itself.
+The receiver stores the next edge only. On fire it filters the block's `ct-playlist` children to native sources, applies `pick`, and hands the result to the music component (`chat.clevertree.components`, contract in `clevertree-components/android/PLAY_TARGET.md`): an explicit `PLAY` intent to its `MediaSessionService`, falling back to the `clevertree://component/ct-music?src=…&autoplay=1` activity deep link. The receiver does not open YouTube.
+
+Catch-up: on boot and app start the slot whose edge is the most recent before now plays once (deduplicated per edge).
+
+#### Fleet sync (Android)
+
+The phone is a fleet schedule node like NobiServ. Its server id is a device-local pref (Settings → Fleet schedule, or `clevos://fleet?server=<id>`), defaulting to a slug of the device name.
+
+- `MeshSyncService` (foreground, `dataSync`) is the Kotlin port of `scripts/nobiserv-hub/sync_fetch.py`. If the id is listed in `fleet/servers.json`, it connects with TLS to the hub Ergo and joins the `tip_sync` channels from `fleet/channels.json` (`#clevos-global`). It acts on `SYNC` / `MANIFEST` for the home tip only when the server-stamped `account` tag is the publish origin (`pub1`). Instead of `git fetch` it fetches `automation.json` + `day.md` over HTTPS from `CLEVOS_BASE_URL`. Failures post `ERR repo= reason= node=` on the channel. It also re-syncs on start and on every reconnect.
+- `ScheduleReconciler` is the port of `schedule_apply.py`: fingerprint = sha256(server, mode, path, day text, key-sorted automation). Same fingerprint is a no-op; a change writes `schedule_applied.json` / `active_plan.json` in app storage and calls `ScheduleClock.register` (replace). Unassigned (or a mode other than `local`) strips: alarm cancelled, plan cleared. Fetch or parse failures keep the last-good plan; network errors never strip.
+- `DaySchedule` reads the applied plan, falling back to the bundled `day.md` only when nothing was ever applied.
+
+Shell flavor appliance: with `foreground_component = ct-music`, `ShellHomeActivity` (HOME) brings the player back about 1 s after every resume (boot, Home press, player closed or killed). If the player's service is not running, it relaunches through the deep link for the live slot. A long press on that brief screen keeps the normal ClevOS home for 10 minutes. No player installed → normal home.
 
 If the exact-alarm grant is missing, the shell shows one permission gate and waits. It does not start a second clock. `setAndAllowWhileIdle` drifts under Doze. WorkManager and JobScheduler are deferrable and miss a 10:00 cut. A foreground-service timer runs only while the process lives and would be a second scheduler. Those APIs are not used.
 
@@ -79,14 +91,26 @@ The same `ct-schedule` elements evaluate while the document is mounted, through 
 
 One file, `hooks/client/schedules/day.md`, mounted by `web-default`, `android-device`, and `android-tv`. `stop` is left off.
 
-Named playlists from the Dec 3 takeout (exact title, not Casual2 or the DKC casual lists), plus SomaFM alternates when `pick="random"`:
+Named playlists from the Dec 3 takeout (exact title, not Casual2 or the DKC casual lists), plus SomaFM alternates when `pick="random"`, plus a CDN library M3U per block:
 
 | Local time | Pool |
 |------------|------|
-| 07:00 | Ambient YT **or** SomaFM Deep Space One **or** Drone Zone |
-| 10:00 | Casual YT **or** SomaFM Groove Salad |
-| 19:00 | Ambient YT **or** Deep Space One **or** Drone Zone |
-| 23:00 | Sleep YT only (no SomaFM alternate) |
+| 07:00 | Ambient library M3U **or** Ambient YT **or** SomaFM Deep Space One **or** Drone Zone |
+| 10:00 | Casual library M3U **or** Casual YT **or** SomaFM Groove Salad |
+| 19:00 | Ambient library M3U **or** Ambient YT **or** Deep Space One **or** Drone Zone |
+| 23:00 | Sleep library M3U, Sleep YT |
+
+### Native-playable children
+
+Native nodes (Android ClevOS, NobiServ broadcast) filter children to natively playable sources (CDN `.m3u`, `.pls`, stream URLs; never YouTube) **before** `pick`. Web/YouTube hosts keep their behavior. The CDN child is listed first so a web fire that plays every child still ends on the YouTube/SomaFM child.
+
+The library M3Us (`https://clevos-music.b-cdn.net/playlists/{sleep,ambient,casual}.m3u`) are built by `scripts/music/build-schedule-m3u.py` from the clevos-music catalog: `local` rows only, `#EXT-RANDOM`, and a trailing SomaFM stream (Drone Zone / Deep Space One / Groove Salad) so a slot is never silent while the library is thin. `logs/schedule-missing.tsv` lists YouTube-only rows still to mirror. Re-run with `--publish` after mirroring audio; clients need no change.
+
+### Changing the schedule remotely
+
+1. Edit `tips/clevos-home/hooks/client/schedules/day.md` (times / playlists) or a server's row in `hooks/client/fleet/automation.json` (`local`, or remove the row to strip). Commit.
+2. Publish the tip ([`CLEVOS_APP_PARK.md`](CLEVOS_APP_PARK.md) §1: forge push + pub1 fetch).
+3. Announce on the tip_sync bus from pub1: `ssh root@pub1.relaygateway.net 'python3 - clevos-home main' < scripts/nobiserv-hub/announce_tip_sync.py`. The relay-gateway mesh only announces on its own `#relay`; this posts the same `SYNC` line on `#clevos-global` with pub1's account.
 
 Fleet automation (`hooks/client/fleet/automation.json`) assigns each server `broadcast` (NobiServ RTP) or `local` (on-device play) for the same `day.md`. See [`NOBISERV_HUB.md`](NOBISERV_HUB.md).
 

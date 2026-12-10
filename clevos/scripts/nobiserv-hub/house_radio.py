@@ -80,6 +80,16 @@ def resolve_stream(src):
                 if url.startswith("http"):
                     return url
         return None
+    if low.endswith(".m3u"):
+        # Broadcast wants one endless input: prefer the M3U's stream entry.
+        try:
+            raw = urlopen(src, timeout=20).read().decode("utf-8", "replace")
+        except Exception as e:
+            print("m3u fetch failed: %s" % e)
+            return None
+        urls = [l.strip() for l in raw.splitlines() if l.strip().startswith("http")]
+        streams = [u for u in urls if "somafm.com" in u.lower()]
+        return (streams or urls or [None])[0]
     if src.startswith("http://") or src.startswith("https://"):
         return src
     if os.path.isfile(src):

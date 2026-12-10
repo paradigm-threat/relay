@@ -25,6 +25,12 @@
       "ergo": "pub1.relaygateway.net:6697",
       "local_ergo": "0.0.0.0:6697",
       "notes": "QNAP house hub — gateway-slim + broadcast radio"
+    },
+    {
+      "id": "music-phone",
+      "role": "edge",
+      "ergo": "pub1.relaygateway.net:6697",
+      "notes": "Android music phone — ClevOS shell HOME + ct-music play target; HTTPS tip fetch on SYNC"
     }
   ]
 }
