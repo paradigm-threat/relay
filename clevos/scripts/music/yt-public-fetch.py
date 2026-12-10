@@ -1,0 +1,412 @@
+#!/usr/bin/env python3
+"""Probe public YouTube availability and optionally download audio via yt-dlp.
+
+Feasibility notes
+-----------------
+- YouTube Music library rows often share a videoId that also exists on
+  youtube.com. Those can be fetched with yt-dlp when the watch page is public.
+- Music-subscription / region / age-gated / removed videos fail the probe —
+  treat as not publicly fetchable (no converter-site fallback).
+- Prefer yt-dlp over third-party "youtube to mp3" websites (malware/ToS).
+- Output lands under Music/Library/<Artist>/<Album>/ for promote/ingest parity.
+
+Examples
+--------
+  # Probe struggling queue albums (deferred/failed), no download
+  yt-public-fetch.py --from-queue --probe-only
+
+  # Download first public hits for Colony
+  yt-public-fetch.py --album Colony --limit 3
+
+  # Explicit ids
+  yt-public-fetch.py --ids W6qAvseaIY0,s-M-iN5BVIo --download
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+HOME = Path.home()
+MERGED = Path("/media/ari/HD/Music/ytm-metadata-export/library/merged")
+QUEUE = HOME / ".local/share/clevos/music/album-queue.json"
+OUT_ROOT = Path("/media/ari/HD/Music/Library")
+LOG = HOME / ".local/share/clevos/music/yt-public-fetch.log"
+
+SAFE = re.compile(r"[^\w\s\-&.()'\[\]]+", re.UNICODE)
+
+# Distro yt-dlp lags YouTube changes (stale builds 403); prefer the self-updated release.
+_LOCAL_YT_DLP = HOME / ".local/bin/yt-dlp"
+YT_DLP = str(_LOCAL_YT_DLP) if _LOCAL_YT_DLP.is_file() else "yt-dlp"
+
+
+def log(msg: str) -> None:
+    line = msg.rstrip()
+    print(line, flush=True)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def slug_path(text: str) -> str:
+    s = SAFE.sub("", text or "").strip() or "Unknown"
+    return s[:120]
+
+
+def load_tracks() -> list[dict[str, Any]]:
+    path = MERGED / "tracks.jsonl"
+    rows = []
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def artist_str(track: dict[str, Any]) -> str:
+    arts = track.get("artists") or []
+    if isinstance(arts, str):
+        return arts
+    names = []
+    for a in arts:
+        if isinstance(a, dict) and a.get("name"):
+            names.append(str(a["name"]))
+        elif isinstance(a, str):
+            names.append(a)
+    return ", ".join(names) if names else "Unknown"
+
+
+def album_artist_for(tracks: list[dict[str, Any]]) -> str:
+    """One folder per album: dominant first artist, else Various Artists."""
+    from collections import Counter
+
+    firsts = Counter(artist_str(t).split(",")[0].strip() for t in tracks)
+    if not firsts:
+        return "Unknown"
+    top, n = firsts.most_common(1)[0]
+    return top if n * 2 > len(tracks) else "Various Artists"
+
+
+def tracks_for_album(
+    tracks: list[dict[str, Any]], album_substr: str, *, exact: bool = False
+) -> list[dict[str, Any]]:
+    needle = album_substr.casefold().strip()
+    out = []
+    for t in tracks:
+        alb = (t.get("album") or "")
+        hay = alb.casefold().strip()
+        hit = hay == needle if exact else (needle in hay)
+        if hit and (t.get("videoId") or "").strip():
+            out.append(t)
+    # stable unique by videoId
+    seen: set[str] = set()
+    uniq = []
+    for t in out:
+        vid = t["videoId"].strip()
+        if vid in seen:
+            continue
+        seen.add(vid)
+        uniq.append(t)
+    return uniq
+
+
+def struggle_albums(queue_path: Path) -> list[str]:
+    data = json.loads(queue_path.read_text(encoding="utf-8"))
+    names: list[str] = []
+    for a in data.get("albums") or []:
+        ev = {h.get("event") for h in (a.get("history") or [])}
+        if a.get("status") in ("failed", "needs_review") or ev & {
+            "deferred_zero_progress",
+            "deferred_low_availability",
+        }:
+            names.append(a.get("album") or "")
+    return [n for n in names if n]
+
+
+def yt_probe(video_id: str) -> dict[str, Any]:
+    """Return {ok, reason, title} — oembed first (fast public check), then yt-dlp."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    watch = f"https://www.youtube.com/watch?v={video_id}"
+    oembed = "https://www.youtube.com/oembed?" + urllib.parse.urlencode(
+        {"url": watch, "format": "json"}
+    )
+    try:
+        with urllib.request.urlopen(oembed, timeout=20) as resp:
+            meta = json.loads(resp.read().decode("utf-8"))
+        title = meta.get("title") or ""
+        # oembed 200 ⇒ publicly embeddable (not private / not pure music-session)
+        return {"ok": True, "reason": "oembed", "videoId": video_id, "title": title}
+    except urllib.error.HTTPError as e:
+        # 401/403 = embedding disabled, which is often still a public watch page.
+        if e.code == 404:
+            return {"ok": False, "reason": f"oembed HTTP {e.code}", "videoId": video_id}
+    except Exception as e:
+        # fall through to yt-dlp
+        _ = e
+
+    cmd = [
+        YT_DLP,
+        "--skip-download",
+        "--ignore-no-formats-error",
+        "--no-warnings",
+        "--print",
+        "%(title)s\t%(availability)s",
+        watch,
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "reason": "timeout", "videoId": video_id}
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or "").strip().splitlines()
+        reason = err[-1] if err else f"exit {proc.returncode}"
+        return {"ok": False, "reason": reason[:240], "videoId": video_id}
+    line = (proc.stdout or "").strip().splitlines()
+    if not line:
+        return {"ok": False, "reason": "empty probe", "videoId": video_id}
+    parts = line[-1].split("\t")
+    title = parts[0] if parts else ""
+    availability = parts[1] if len(parts) > 1 else "public"
+    blocked = {"private", "premium_only", "subscriber_only", "needs_auth", "unavailable"}
+    if (availability or "").casefold() in blocked:
+        return {
+            "ok": False,
+            "reason": f"availability={availability}",
+            "videoId": video_id,
+            "title": title,
+        }
+    return {
+        "ok": True,
+        "reason": availability or "yt-dlp",
+        "videoId": video_id,
+        "title": title,
+    }
+
+
+def _yt_dlp_download(cmd: list[str]) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        return 1, "download timeout"
+    if proc.returncode == 0:
+        return 0, ""
+    err = (proc.stderr or proc.stdout or "").strip().splitlines()
+    return proc.returncode, (err[-1] if err else "download failed")[:240]
+
+
+def yt_download(video_id: str, dest_dir: Path) -> dict[str, Any]:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    # Note: Path.glob treats [] as a character class — match literally instead.
+    existing = [p for p in dest_dir.glob("*.mp3") if f"[{video_id}]" in p.name]
+    if existing:
+        return {"ok": True, "videoId": video_id, "path": str(existing[0]), "skipped": True}
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    outtmpl = str(dest_dir / "%(title).180B [%(id)s].%(ext)s")
+    attempts: list[list[str]] = []
+    for extra in (
+        ["-f", "ba/b"],
+        ["-f", "18/ba/b", "--extractor-args", "youtube:player_client=tv_embedded"],
+        ["-f", "ba/b", "--cookies-from-browser", "firefox"],
+    ):
+        attempts.append(
+            [
+                YT_DLP,
+                "-x",
+                "--audio-format",
+                "mp3",
+                "--audio-quality",
+                "0",
+                "--no-warnings",
+                "--no-continue",
+                *extra,
+                "-o",
+                outtmpl,
+                "--no-playlist",
+                url,
+            ]
+        )
+    last_err = "download failed"
+    for cmd in attempts:
+        code, err = _yt_dlp_download(cmd)
+        if code == 0:
+            mp3s = sorted(
+                (p for p in dest_dir.glob("*.mp3") if f"[{video_id}]" in p.name),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            return {
+                "ok": True,
+                "videoId": video_id,
+                "path": str(mp3s[0]) if mp3s else str(dest_dir),
+            }
+        last_err = err
+        if "video unavailable" in err.casefold() or "private video" in err.casefold():
+            break
+    return {"ok": False, "reason": last_err, "videoId": video_id}
+
+
+def fetch_album(
+    album: str,
+    *,
+    exact: bool = True,
+    download: bool = True,
+    limit: int = 0,
+    out: Path | None = None,
+) -> dict[str, Any]:
+    """Probe/download public YouTube tracks for one album title. Returns counts."""
+    tracks = load_tracks()
+    selected = tracks_for_album(tracks, album, exact=exact)
+    if limit and limit > 0:
+        selected = selected[:limit]
+    dest_root = out or OUT_ROOT
+    public = blocked = downloaded = 0
+    last_dir: str | None = None
+    if not selected:
+        log(f"youtube album={album!r} no merged video ids")
+        return {
+            "album": album,
+            "matched": 0,
+            "public": 0,
+            "blocked": 0,
+            "downloaded": 0,
+            "dest": None,
+        }
+    log(f"youtube album={album!r} matched={len(selected)} download={download}")
+    album_artist = album_artist_for(selected)
+    consecutive_403 = 0
+    for t in selected:
+        vid = t["videoId"].strip()
+        title = t.get("title") or vid
+        probe = yt_probe(vid)
+        if not probe.get("ok"):
+            blocked += 1
+            log(f"BLOCK {vid} | {title[:60]} | {probe.get('reason')}")
+            continue
+        public += 1
+        log(f"PUBLIC {vid} | {probe.get('title') or title}")
+        if not download:
+            continue
+        dest = dest_root / slug_path(album_artist) / slug_path(t.get("album") or album)
+        result = yt_download(vid, dest)
+        if result.get("ok"):
+            downloaded += 1
+            consecutive_403 = 0
+            last_dir = str(dest)
+            skipped = " (skip existing)" if result.get("skipped") else ""
+            log(f"SAVED {vid} → {result.get('path')}{skipped}")
+        else:
+            log(f"FAIL_DL {vid} | {result.get('reason')}")
+            if "403" in (result.get("reason") or ""):
+                consecutive_403 += 1
+                if consecutive_403 >= 3:
+                    log("abort album: 3 consecutive HTTP 403 — cool down")
+                    break
+            else:
+                consecutive_403 = 0
+        time.sleep(2.0)
+    summary = {
+        "album": album,
+        "matched": len(selected),
+        "public": public,
+        "blocked": blocked,
+        "downloaded": downloaded,
+        "dest": last_dir,
+    }
+    log(
+        f"summary public={public} blocked={blocked} downloaded={downloaded} matched={len(selected)}"
+    )
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--album", action="append", default=[], help="Album title (repeatable)")
+    ap.add_argument("--exact", action="store_true", help="Match album title exactly (default for single --album)")
+    ap.add_argument("--from-queue", action="store_true", help="Use deferred/failed/needs_review albums")
+    ap.add_argument("--ids", default="", help="Comma-separated videoIds")
+    ap.add_argument("--limit", type=int, default=0, help="Max tracks to process (0=all matched)")
+    ap.add_argument("--probe-only", action="store_true", help="Only check public availability")
+    ap.add_argument("--download", action="store_true", help="Download public tracks (default if not probe-only)")
+    ap.add_argument("--out", type=Path, default=OUT_ROOT)
+    args = ap.parse_args(argv)
+
+    do_download = args.download or not args.probe_only
+    if args.probe_only:
+        do_download = False
+
+    tracks = load_tracks()
+    selected: list[dict[str, Any]] = []
+
+    if args.ids.strip():
+        want = {x.strip() for x in args.ids.split(",") if x.strip()}
+        by_id = {(t.get("videoId") or "").strip(): t for t in tracks}
+        for vid in want:
+            t = by_id.get(vid) or {"videoId": vid, "title": vid, "album": "Unknown", "artists": []}
+            selected.append(t)
+
+    album_names = list(args.album)
+    if args.from_queue:
+        album_names.extend(struggle_albums(QUEUE))
+    exact = args.exact or (len(album_names) == 1 and not args.from_queue and not args.ids.strip())
+
+    for name in album_names:
+        selected.extend(tracks_for_album(tracks, name, exact=exact))
+
+    # unique
+    seen: set[str] = set()
+    uniq: list[dict[str, Any]] = []
+    for t in selected:
+        vid = (t.get("videoId") or "").strip()
+        if not vid or vid in seen:
+            continue
+        seen.add(vid)
+        uniq.append(t)
+    selected = uniq
+    if args.limit and args.limit > 0:
+        selected = selected[: args.limit]
+
+    if not selected:
+        log("no tracks selected")
+        return 1
+
+    log(f"selected={len(selected)} download={do_download}")
+    public = 0
+    blocked = 0
+    downloaded = 0
+    for t in selected:
+        vid = t["videoId"].strip()
+        title = t.get("title") or vid
+        album = t.get("album") or "Unknown"
+        artist = artist_str(t)
+        probe = yt_probe(vid)
+        if not probe.get("ok"):
+            blocked += 1
+            log(f"BLOCK {vid} | {title[:60]} | {probe.get('reason')}")
+            continue
+        public += 1
+        log(f"PUBLIC {vid} | {probe.get('title') or title} | avail={probe.get('reason')}")
+        if not do_download:
+            continue
+        dest = args.out / slug_path(artist.split(",")[0].strip()) / slug_path(album)
+        result = yt_download(vid, dest)
+        if result.get("ok"):
+            downloaded += 1
+            log(f"SAVED {vid} → {result.get('path')}")
+        else:
+            log(f"FAIL_DL {vid} | {result.get('reason')}")
+
+    log(f"summary public={public} blocked={blocked} downloaded={downloaded}")
+    return 0 if public else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

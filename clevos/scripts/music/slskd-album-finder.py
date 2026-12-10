@@ -36,6 +36,10 @@ DEFAULT_CONFIG = {
     "min_score": 8,
     "prefer_flac": True,
     "min_track_overlap": 0.5,
+    # ~3 min at poll_sec=15: 0% Queued/Requested with no bytes → defer to end of queue
+    "zero_progress_defer_polls": 12,
+    # ~10 min stuck at same nonzero % → fail (peer died mid-transfer)
+    "stall_fail_polls": 40,
 }
 
 
@@ -85,9 +89,18 @@ def primary_artist(artist: str) -> str:
 # ---------------------------------------------------------------------------
 
 HEADING_RE = re.compile(r"^###\s+(\d+)\.\s+(.+)\s*$")
-SECTION_RE = re.compile(r"^##\s+\d+\.\s+From\s+(\w+)\s*$")
+# Playlist names may include spaces / punctuation (e.g. "2014 - 2018", "Classics & Religious").
+SECTION_RE = re.compile(r"^##\s+\d+\.\s+From\s+(.+?)\s*$")
 ARTIST_RE = re.compile(r"^-\s*Artist:\s+(.+)\s*$")
 TRACK_RE = re.compile(r"^-\s*\[.\]\s+(.+?)\s+[—–-]\s+`")
+
+
+def album_match_key(album: dict[str, Any]) -> tuple[str, str]:
+    """Stable key across todo renumbering: (album-slug, primary-artist-slug)."""
+    return (
+        slugify(album.get("album") or ""),
+        slugify(primary_artist(album.get("artist") or "")),
+    )
 
 
 def parse_todo(path: Path) -> list[dict[str, Any]]:
@@ -169,13 +182,21 @@ def load_or_bootstrap(queue_path: Path, todo_path: Path) -> dict[str, Any]:
     if queue_path.is_file():
         data = json.loads(queue_path.read_text(encoding="utf-8"))
         by_id = {a["id"]: a for a in data.get("albums", [])}
-        # merge any new albums from todo without wiping state
+        by_key: dict[tuple[str, str], dict[str, Any]] = {}
+        for a in data.get("albums", []):
+            by_key.setdefault(album_match_key(a), a)
+        # merge any new albums from todo without wiping state.
+        # Prefer id match; fall back to album+artist so renumbered todos keep status.
         albums = []
-        seen = set()
+        used_old: set[int] = set()
         for a in parsed:
-            if a["id"] in by_id:
-                old = by_id[a["id"]]
-                # refresh static fields
+            old = by_id.get(a["id"])
+            if old is None:
+                old = by_key.get(album_match_key(a))
+            if old is not None and id(old) not in used_old:
+                used_old.add(id(old))
+                old["id"] = a["id"]  # follow current todo numbering
+                old["todo_num"] = a["todo_num"]
                 old["todo_tracks"] = a["todo_tracks"]
                 old["artist"] = a["artist"] or old.get("artist")
                 old["album"] = a["album"]
@@ -184,7 +205,6 @@ def load_or_bootstrap(queue_path: Path, todo_path: Path) -> dict[str, Any]:
                 albums.append(old)
             else:
                 albums.append(a)
-            seen.add(a["id"])
         data["albums"] = albums
         data.setdefault("config", dict(DEFAULT_CONFIG))
         for k, v in DEFAULT_CONFIG.items():
@@ -196,6 +216,56 @@ def load_or_bootstrap(queue_path: Path, todo_path: Path) -> dict[str, Any]:
         "config": dict(DEFAULT_CONFIG),
         "albums": parsed,
     }
+
+
+def transfers_zero_queued(transfers: list[dict[str, Any]]) -> bool:
+    """True when every transfer is still 0% and only waiting (not InProgress)."""
+    if not transfers:
+        return False
+    avg = sum(float(t.get("percent") or 0) for t in transfers) / len(transfers)
+    if avg > 0:
+        return False
+    return all(
+        any(tok in (t.get("state") or "") for tok in ("Queued", "Requested", "Initializing"))
+        for t in transfers
+    )
+
+
+def is_low_availability(album: dict[str, Any]) -> bool:
+    """Peer queue stall / enqueue timeout / transfer fail — retry later."""
+    if album.get("status") == "failed":
+        return True  # retry peer/enqueue failures after fresher albums
+    if album.get("status") != "downloading":
+        return False
+    return transfers_zero_queued(album.get("transfers") or [])
+
+
+def defer_album_to_end(
+    data: dict[str, Any],
+    album: dict[str, Any],
+    *,
+    reason: str = "deferred_low_availability",
+) -> None:
+    """Reset album to pending and move it to the end of the queue list."""
+    album["status"] = "pending"
+    album["error"] = None
+    album["transfers"] = []
+    album["chosen"] = None
+    album["candidates"] = []
+    append_history(album, reason)
+    albums = data.get("albums") or []
+    data["albums"] = [a for a in albums if a is not album] + [album]
+
+
+def defer_low_availability(data: dict[str, Any]) -> list[str]:
+    """Move low-availability albums to pending at end of queue. Returns titles moved."""
+    moved: list[str] = []
+    # Snapshot first — defer_album_to_end mutates list order.
+    targets = [a for a in list(data.get("albums") or []) if is_low_availability(a)]
+    for album in targets:
+        defer_album_to_end(data, album, reason="deferred_low_availability")
+        moved.append(album.get("album") or album.get("id") or "?")
+    return moved
 
 
 def detect_completed_on_disk(data: dict[str, Any], downloads: Path) -> int:
@@ -297,6 +367,26 @@ class Slskd:
     def downloads(self) -> list[dict[str, Any]]:
         data = self._req("GET", "/api/v0/transfers/downloads")
         return data if isinstance(data, list) else []
+
+    def cancel_download(self, username: str, transfer_id: str, *, remove: bool = True) -> None:
+        """Best-effort cancel of a single download transfer."""
+        q = "remove=true" if remove else "remove=false"
+        path = f"/api/v0/transfers/downloads/{quote(username, safe='')}/{quote(transfer_id, safe='')}?{q}"
+        try:
+            self._req("DELETE", path)
+        except RuntimeError:
+            pass
+
+    def cancel_album_transfers(self, transfers: list[dict[str, Any]]) -> int:
+        n = 0
+        for t in transfers:
+            tid = t.get("id")
+            user = t.get("username") or t.get("user")
+            if not tid or not user:
+                continue
+            self.cancel_download(str(user), str(tid), remove=True)
+            n += 1
+        return n
 
 
 # ---------------------------------------------------------------------------
@@ -495,6 +585,8 @@ def match_album_transfers(album: dict[str, Any], downloads: list[dict[str, Any]]
                 continue
         out.append(
             {
+                "id": f.get("id"),
+                "username": f.get("username"),
                 "filename": f.get("filename"),
                 "state": f.get("state"),
                 "percent": f.get("percentComplete") or 0,
@@ -552,6 +644,92 @@ def save(queue_path: Path, data: dict[str, Any]) -> None:
     atomic_write_json(queue_path, data)
 
 
+_YT_MOD: Any = None
+
+
+def youtube_fetch():
+    """Lazy-load yt-public-fetch (hyphenated filename)."""
+    global _YT_MOD
+    if _YT_MOD is None:
+        import importlib.util
+
+        path = Path(__file__).with_name("yt-public-fetch.py")
+        spec = importlib.util.spec_from_file_location("yt_public_fetch", path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"cannot load {path}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _YT_MOD = mod
+    return _YT_MOD
+
+
+def youtube_already(album: dict[str, Any]) -> bool:
+    """Skip only if we already saved files, or a recent empty attempt (cooldown)."""
+    now = datetime.now(timezone.utc)
+    for h in reversed(album.get("history") or []):
+        if h.get("event") != "youtube_fallback":
+            continue
+        if int(h.get("downloaded") or 0) > 0:
+            return True
+        # cooldown empty/403 attempts so we don't hammer YouTube every restart
+        at = h.get("at") or ""
+        try:
+            ts = datetime.strptime(at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            if (now - ts).total_seconds() < 24 * 3600:
+                return True
+        except ValueError:
+            return True
+        break
+    return False
+
+
+def try_youtube_fallback(
+    data: dict[str, Any], album: dict[str, Any], queue_path: Path, *, force: bool = False
+) -> str | None:
+    """Public YouTube download when Soulseek missed or stalled. Returns 'completed' if files saved."""
+    if not force and youtube_already(album):
+        return None
+    title = album.get("album") or ""
+    # Cap huge compilations — probing 100 tracks gets us rate-limited fast.
+    todo_n = len(album.get("todo_tracks") or [])
+    limit = 25 if todo_n > 25 else 0
+    print(f"   youtube fallback: {title}" + (f" (limit={limit})" if limit else ""))
+    try:
+        stats = youtube_fetch().fetch_album(
+            title, exact=True, download=True, limit=limit or 0
+        )
+    except Exception as e:
+        append_history(album, "youtube_fallback", error=str(e)[:240], downloaded=0)
+        save(queue_path, data)
+        print(f"   youtube error: {e}")
+        return None
+    append_history(
+        album,
+        "youtube_fallback",
+        matched=stats.get("matched"),
+        public=stats.get("public"),
+        blocked=stats.get("blocked"),
+        downloaded=stats.get("downloaded"),
+    )
+    downloaded = int(stats.get("downloaded") or 0)
+    if downloaded > 0:
+        album["status"] = "completed"
+        album["error"] = None
+        if stats.get("dest"):
+            album["download_dir"] = stats["dest"]
+            album["library_path"] = stats["dest"]
+        print(
+            f"   youtube saved {downloaded}/{stats.get('matched')} → {stats.get('dest')}"
+        )
+    else:
+        print(
+            f"   youtube none (matched={stats.get('matched')} public={stats.get('public')} "
+            f"blocked={stats.get('blocked')}) — retry after 24h"
+        )
+    save(queue_path, data)
+    return "completed" if downloaded > 0 else None
+
+
 def process_album(
     api: Slskd,
     data: dict[str, Any],
@@ -584,7 +762,7 @@ def process_album(
         album["error"] = str(e)
         append_history(album, "search_failed", detail=str(e))
         save(queue_path, data)
-        return "failed"
+        return try_youtube_fallback(data, album, queue_path) or "failed"
 
     print(
         f"   results: files={result.get('fileCount')} responses={result.get('responseCount')} "
@@ -604,7 +782,7 @@ def process_album(
         append_history(album, "needs_review", candidates=len(top))
         save(queue_path, data)
         print(f"   needs_review (top={top[:3]})")
-        return "needs_review"
+        return try_youtube_fallback(data, album, queue_path) or "needs_review"
 
     audio_files = [f for f in best["files"] if is_audio(f["filename"])]
     album["chosen"] = {
@@ -636,17 +814,30 @@ def process_album(
         album["error"] = f"enqueue failed: {e}"
         append_history(album, "enqueue_failed", detail=str(e))
         save(queue_path, data)
-        return "failed"
+        return try_youtube_fallback(data, album, queue_path) or "failed"
 
     album["status"] = "queued"
     append_history(album, "enqueued", user=best["user"], files=len(audio_files))
     save(queue_path, data)
 
-    # poll until done
     album["status"] = "downloading"
     save(queue_path, data)
+    return watch_download(api, data, album, queue_path)
+
+
+def watch_download(
+    api: Slskd,
+    data: dict[str, Any],
+    album: dict[str, Any],
+    queue_path: Path,
+) -> str:
+    """Poll transfers until complete, fail, or auto-defer on 0% queue stall."""
+    cfg = data["config"]
     poll = float(cfg.get("poll_sec") or 15)
+    zero_limit = int(cfg.get("zero_progress_defer_polls") or 12)
+    stall_limit = int(cfg.get("stall_fail_polls") or 40)
     stalled = 0
+    zero_queued = 0
     last_pct = -1.0
     while True:
         try:
@@ -658,12 +849,16 @@ def process_album(
             continue
         album["transfers"] = transfers
         if transfers:
-            avg = sum(t.get("percent") or 0 for t in transfers) / len(transfers)
+            avg = sum(float(t.get("percent") or 0) for t in transfers) / len(transfers)
             states: dict[str, int] = {}
             for t in transfers:
                 st = t.get("state") or "?"
                 states[st] = states.get(st, 0) + 1
             print(f"   progress avg={avg:.0f}% states={states}")
+            if transfers_zero_queued(transfers):
+                zero_queued += 1
+            else:
+                zero_queued = 0
             if avg == last_pct:
                 stalled += 1
             else:
@@ -672,7 +867,6 @@ def process_album(
         save(queue_path, data)
 
         done, failed = transfers_terminal(transfers)
-        # also check disk
         ddir = find_download_dir(album, DOWNLOADS)
         if ddir:
             album["download_dir"] = ddir
@@ -690,21 +884,39 @@ def process_album(
                 append_history(album, "completed")
             save(queue_path, data)
             print(f"   done: {album['status']} dir={album.get('download_dir')}")
+            if album["status"] == "failed":
+                return try_youtube_fallback(data, album, queue_path) or "failed"
             return album["status"]
 
-        # if transfers vanished but files on disk, complete
         if not transfers and album.get("download_dir"):
             album["status"] = "completed"
             append_history(album, "completed_from_disk")
             save(queue_path, data)
             return "completed"
 
-        if stalled > 40:  # ~10 min with no percent change
+        # 0% stuck in remote/local queue → defer to end (retry later)
+        if zero_queued > zero_limit:
+            cancelled = api.cancel_album_transfers(transfers)
+            mins = (zero_limit * poll) / 60.0
+            print(
+                f"   deferred: 0% queued ~{mins:.0f}m "
+                f"(cancelled={cancelled}) → youtube fallback"
+            )
+            if try_youtube_fallback(data, album, queue_path) == "completed":
+                return "completed"
+            defer_album_to_end(data, album, reason="deferred_zero_progress")
+            save(queue_path, data)
+            print("   deferred → end of queue")
+            return "deferred"
+
+        # Progressed but frozen mid-transfer → fail (not a peer-queue issue)
+        if stalled > stall_limit and not transfers_zero_queued(transfers):
             album["status"] = "failed"
             album["error"] = "download stalled"
             append_history(album, "stalled")
             save(queue_path, data)
-            return "failed"
+            print("   done: failed (stalled mid-transfer)")
+            return try_youtube_fallback(data, album, queue_path) or "failed"
 
         time.sleep(poll)
 
@@ -740,6 +952,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--limit", type=int, default=0, help="Max albums to search this run (0=all)")
     ap.add_argument("--delay", type=float, default=None, help="Override delay_sec between albums")
     ap.add_argument("--bootstrap-only", action="store_true", help="Parse todo + write JSON and exit")
+    ap.add_argument(
+        "--defer-low-avail",
+        action="store_true",
+        help="Requeue failed/stalled low-availability albums at end of queue",
+    )
+    ap.add_argument(
+        "--youtube-retry",
+        action="store_true",
+        help="Retry YouTube fallback for all Soulseek misses (ignores cooldown), then exit",
+    )
     args = ap.parse_args(argv)
 
     env = load_env(ENV_FILE)
@@ -752,10 +974,28 @@ def main(argv: list[str] | None = None) -> int:
     if args.delay is not None:
         data["config"]["delay_sec"] = args.delay
     marked = detect_completed_on_disk(data, DOWNLOADS)
+    if args.defer_low_avail:
+        moved = defer_low_availability(data)
+        print(f"deferred_low_avail={len(moved)}: {', '.join(moved[:12])}{'…' if len(moved) > 12 else ''}")
     save(args.queue, data)
     print(f"queue: {args.queue} albums={len(data['albums'])} marked_completed_on_disk={marked}")
 
     if args.bootstrap_only:
+        return 0
+
+    if args.youtube_retry:
+        for album in list(data["albums"]):
+            hist = {h.get("event") for h in (album.get("history") or [])}
+            deferred = bool(hist & {"deferred_zero_progress", "deferred_low_availability"})
+            if album.get("status") in ("needs_review", "failed") or (
+                album.get("status") == "pending" and deferred
+            ):
+                print(f"youtube retry: {album.get('album')}")
+                try_youtube_fallback(data, album, args.queue, force=True)
+        counts: dict[str, int] = {}
+        for a in data["albums"]:
+            counts[a.get("status") or "?"] = counts.get(a.get("status") or "?", 0) + 1
+        print("\nsummary:", counts)
         return 0
 
     api = Slskd(API_BASE, api_key)
@@ -766,31 +1006,27 @@ def main(argv: list[str] | None = None) -> int:
     resume_active(api, data, args.queue)
 
     # Finish any still-downloading album before starting new searches
-    for album in data["albums"]:
+    # (uses same auto-defer rules as a fresh download)
+    for album in list(data["albums"]):
         if album.get("status") == "downloading":
             print(f"resuming download watch: {album['album']}")
-            # wait loop only
-            cfg = data["config"]
-            while album.get("status") == "downloading":
-                transfers = match_album_transfers(album, api.downloads())
-                album["transfers"] = transfers
-                done, failed = transfers_terminal(transfers)
-                ddir = find_download_dir(album, DOWNLOADS)
-                if ddir:
-                    album["download_dir"] = ddir
-                save(args.queue, data)
-                if done and transfers:
-                    album["status"] = "failed" if failed else "completed"
-                    append_history(album, "completed" if not failed else "failed")
-                    save(args.queue, data)
-                    break
-                if ddir and not transfers:
-                    album["status"] = "completed"
-                    save(args.queue, data)
-                    break
-                time.sleep(float(cfg.get("poll_sec") or 15))
+            watch_download(api, data, album, args.queue)
+
+    # Soulseek misses already on disk: try public YouTube once each
+    if not args.dry_run:
+        for album in list(data["albums"]):
+            if youtube_already(album):
+                continue
+            hist = {h.get("event") for h in (album.get("history") or [])}
+            deferred = bool(hist & {"deferred_zero_progress", "deferred_low_availability"})
+            if album.get("status") in ("needs_review", "failed") or (
+                album.get("status") == "pending" and deferred
+            ):
+                print(f"youtube backfill: {album.get('album')}")
+                try_youtube_fallback(data, album, args.queue)
 
     searched = 0
+    # Re-read list each round so deferred albums (moved to end) are not skipped oddly
     for album in data["albums"]:
         if args.limit and searched >= args.limit:
             print(f"limit {args.limit} reached")
@@ -799,11 +1035,11 @@ def main(argv: list[str] | None = None) -> int:
             continue
         process_album(api, data, album, args.queue, dry_run=args.dry_run)
         searched += 1
-        # delay before next search
         if args.limit and searched >= args.limit:
             break
         delay = float(data["config"].get("delay_sec") or 45)
-        if delay > 0 and album.get("status") != "pending":
+        # Still delay after deferred (status back to pending) so we don't hammer searches
+        if delay > 0 and album.get("status") != "searching":
             print(f"   sleeping {delay:.0f}s before next album…")
             time.sleep(delay)
 
