@@ -3,14 +3,17 @@
   let seq = 0;
   const pending = new Map();
 
+  const VERSION = chrome.runtime.getManifest().version;
+
   function injectBridge() {
-    if (document.documentElement.dataset.ytmMetaBridge === "1") return;
+    if (document.documentElement.dataset.ytmMetaBridge === VERSION) return;
     const script = document.createElement("script");
     script.src = chrome.runtime.getURL("page/bridge.js");
+    script.dataset.version = VERSION;
     script.async = false;
     script.onload = () => script.remove();
     (document.head || document.documentElement).appendChild(script);
-    document.documentElement.dataset.ytmMetaBridge = "1";
+    document.documentElement.dataset.ytmMetaBridge = VERSION;
   }
 
   injectBridge();
@@ -32,7 +35,7 @@
     }
   });
 
-  function callPage(type, options = {}) {
+  function callPage(type, options = {}, timeoutMs = 10 * 60 * 1000) {
     return new Promise((resolve, reject) => {
       const requestId = `r${Date.now()}-${++seq}`;
       pending.set(requestId, { resolve, reject });
@@ -45,7 +48,7 @@
           pending.delete(requestId);
           reject(new Error("Timed out waiting for YouTube Music page bridge"));
         }
-      }, 10 * 60 * 1000);
+      }, timeoutMs);
     });
   }
 
@@ -53,12 +56,12 @@
     (async () => {
       injectBridge();
       if (message?.type === "ping") {
-        const res = await callPage("ping");
+        const res = await callPage("ping", {}, 15_000);
         sendResponse({ ok: true, page: res.page, href: res.href });
         return;
       }
       if (["export-library", "export-current", "export-queue", "export-uploads"].includes(message?.type)) {
-        await callPage("ping").catch(() => {});
+        await callPage("ping", {}, 15_000).catch(() => {});
         const res = await callPage(message.type, message.options || {});
         sendResponse(res);
         return;

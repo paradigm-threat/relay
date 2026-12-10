@@ -1,6 +1,8 @@
 (() => {
-  if (window.__YTM_META_BRIDGE__) return;
-  window.__YTM_META_BRIDGE__ = true;
+  // An extension reload leaves the previous bridge in the page; the newest one wins.
+  const VERSION = document.currentScript?.dataset.version || "dev";
+  if (window.__YTM_META_BRIDGE__ === VERSION) return;
+  window.__YTM_META_BRIDGE__ = VERSION;
 
   const CHANNEL = "ytm-meta-export";
 
@@ -848,7 +850,7 @@
   }
 
   window.addEventListener("message", async (event) => {
-    if (event.source !== window) return;
+    if (event.source !== window || window.__YTM_META_BRIDGE__ !== VERSION) return;
     const msg = event.data;
     if (!msg || msg.source !== CHANNEL || msg.direction !== "to-page") return;
     const requestId = msg.requestId;
@@ -878,6 +880,7 @@
         post("export-result", { requestId, ok: true, result });
         return;
       }
+      post("export-result", { requestId, ok: false, error: `Bridge ${VERSION} does not know "${msg.type}"` });
     } catch (err) {
       post("export-result", { requestId, ok: false, error: String(err.message || err) });
     }
