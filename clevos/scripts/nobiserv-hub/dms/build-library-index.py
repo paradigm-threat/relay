@@ -120,6 +120,9 @@ with open(OUT, "w", encoding="utf-8") as out:
             }
             if f.get("mirror_urls"):
                 row["mirror_urls"] = f["mirror_urls"]
+            if f.get("origin") == "ocremix" and row["path"]:
+                # ocremix-download.py copy, synced to Public/OCRemix; dms checks it exists first.
+                row["local_path"] = "OCRemix/" + row["path"].rsplit("/", 1)[-1]
             if row["path"]:
                 seen_paths.add(row["path"])
             out.write(json.dumps(row, ensure_ascii=False) + "\n")

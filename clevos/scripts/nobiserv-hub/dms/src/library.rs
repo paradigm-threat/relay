@@ -16,6 +16,8 @@ pub struct Track {
     pub duration_ms: u64,
     /// Public mirror URLs (availability "mirror"), tried in order.
     pub mirrors: Vec<String>,
+    /// Local copy of a mirror track under the music_files root (e.g. OCRemix/<file>.mp3).
+    pub local_path: String,
 }
 
 #[derive(Default)]
@@ -170,6 +172,7 @@ impl LibraryIndex {
                 playlists,
                 duration_ms: json_u64(line, "duration_ms"),
                 mirrors,
+                local_path: json_str(line, "local_path").unwrap_or_default(),
             };
             idx.insert(t);
         }
@@ -320,6 +323,7 @@ fn parse_meta(id: &str, path: &Path) -> Option<Track> {
         playlists: b.playlists,
         duration_ms: b.duration_ms,
         mirrors: Vec::new(),
+        local_path: String::new(),
     })
 }
 
@@ -421,7 +425,8 @@ pub fn is_playable(availability: &str) -> bool {
     matches!(availability, "local" | "bunny" | "mirror")
 }
 
-/// Resolve library track bytes: local music_files root, then public mirrors, else Bunny.
+/// Resolve library track bytes: local music_files root (path, then local_path for mirror
+/// tracks), then public mirrors, else Bunny.
 pub fn resolve_bytes(
     track: &Track,
     music_files: Option<&Path>,
@@ -430,6 +435,12 @@ pub fn resolve_bytes(
     if let Some(root) = music_files {
         if !track.path.is_empty() && track.availability != "mirror" {
             let p = root.join(&track.path);
+            if p.is_file() {
+                return Resolve::Local(p);
+            }
+        }
+        if !track.local_path.is_empty() {
+            let p = root.join(&track.local_path);
             if p.is_file() {
                 return Resolve::Local(p);
             }

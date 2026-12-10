@@ -3,6 +3,12 @@
 
 Remote name is the content sha256 plus the file extension. The thin repo
 keeps links only. Credentials stay in ~/.config/clevos/bunny-music.env.
+
+  upload-bunny.py            upload track bytes listed in data/*/meta.yaml
+  upload-bunny.py --catalog  publish catalog/browse.jsonl + playlists.json only
+
+Rows with availability "mirror", an origin, or an ocr_id (OC ReMix) are never
+uploaded; their local copies live in /media/ari/HD/OCRemix.
 """
 from __future__ import annotations
 
@@ -74,6 +80,11 @@ def main() -> int:
     host = env["BUNNY_STORAGE_REGION_HOST"]
     zone = env["BUNNY_STORAGE_ZONE"]
     password = env["BUNNY_STORAGE_PASSWORD"]
+    if "--catalog" in sys.argv[1:]:
+        for name in ("browse.jsonl", "playlists.json"):
+            put_file(host, zone, password, f"catalog/{name}", REPO / "catalog" / name)
+            print(f"published catalog/{name}", flush=True)
+        return 0
     done: set[str] = set()
     if LEDGER.exists():
         done = {line.strip() for line in LEDGER.read_text(encoding="utf-8").splitlines() if line.strip()}
@@ -83,6 +94,9 @@ def main() -> int:
     failed = 0
     for meta_path in sorted(DATA.glob("*/meta.yaml")):
         fields = parse_meta(meta_path)
+        # Public-mirror tracks (OC ReMix) are hosted locally and on their mirrors, never on Bunny.
+        if fields.get("availability") == "mirror" or fields.get("origin") or fields.get("ocr_id"):
+            continue
         digest = fields.get("content_sha256") or ""
         rel = fields.get("path") or ""
         if not digest or not rel:

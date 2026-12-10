@@ -9,6 +9,7 @@
 #   sync-music-to-nas.sh library      # Music/Library only
 #   sync-music-to-nas.sh albums       # loose album folders at Music/ root
 #   sync-music-to-nas.sh takeout      # YTM takeout uploads (large; slow)
+#   sync-music-to-nas.sh ocremix      # local OC ReMix copy (HD/OCRemix → Public/OCRemix), then dms index
 #   sync-music-to-nas.sh all          # library + albums + takeout
 #   sync-music-to-nas.sh dedupe       # remove known redundant NAS folders only
 #   sync-music-to-nas.sh dms-index    # rebuild + upload clevos-dms Library index, restart dms
@@ -119,6 +120,20 @@ sync_loose_albums() {
   log "loose albums done ($total dirs)"
 }
 
+# OC ReMix files from ocremix-download.py. clevos-dms serves Public/OCRemix/<file>
+# before falling back to the public mirrors. Never part of the Bunny upload.
+sync_ocremix() {
+  local src="$LOCAL_HD/OCRemix"
+  if [[ ! -d "$src" ]]; then
+    log "ocremix source missing: $src"
+    return 1
+  fi
+  log "ocremix $(find "$src" -name '*.mp3' | wc -l) files → $REMOTE_PUBLIC/OCRemix"
+  remote "mkdir -p '$REMOTE_PUBLIC/OCRemix'"
+  "${RSYNC[@]}" "$src/" "$HOST:$REMOTE_PUBLIC/OCRemix/"
+  log "ocremix done"
+}
+
 sync_takeout() {
   local src="$LOCAL_HD/Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music/music (library and uploads)"
   local dest_rel="Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music/music (library and uploads)"
@@ -209,6 +224,10 @@ case "$cmd" in
   takeout)
     sync_takeout
     ;;
+  ocremix)
+    sync_ocremix
+    refresh_dms_index
+    ;;
   library+albums|"")
     sync_library
     sync_loose_albums
@@ -220,6 +239,7 @@ case "$cmd" in
     sync_loose_albums
     dedupe_nas
     sync_takeout
+    sync_ocremix
     refresh_dms_index
     ;;
   *)
