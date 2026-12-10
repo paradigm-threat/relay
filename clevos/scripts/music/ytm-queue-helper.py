@@ -39,7 +39,9 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -59,7 +61,12 @@ BROWSE = REPO / "catalog/browse.jsonl"
 STATE_FILE = HOME / ".local/share/clevos/music/ytm-dl-queue.json"
 LOG = HOME / ".local/share/clevos/music/ytm-queue.log"
 UPLOADS_FILE = HOME / ".local/share/clevos/music/ytm-uploads.json"
-VERSION = "1.3.0"
+OEMBED_FILE = HOME / ".local/share/clevos/music/ytm-oembed.json"
+LOCAL_ROOTS = [HD / "Music", HD / "OCRemix"]
+LOCAL_SKIP_DIRS = {"slskd-incomplete", "ytm-metadata-export"}
+AUDIO_EXT = {".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".wma", ".aiff"}
+OCR_RE = re.compile(r"\bOC ?ReMix\b|\bOCR\d{5}\b|ocremix\.org|OverClocked ReMix", re.I)
+VERSION = "1.4.0"
 DEFAULT_PORT = 5041
 DEFAULT_CONFIG: dict[str, Any] = {
     "priority_playlists": ["Thumbs", "Casual"],
@@ -181,6 +188,92 @@ def catalog_playable(video_id: str) -> bool:
     return meta.exists() and read_meta(meta).get("availability") in PLAYABLE
 
 
+def is_ocremix(*texts: str) -> bool:
+    return any(OCR_RE.search(t or "") for t in texts)
+
+
+def norm(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text or "").lower().replace("_", " ")
+    text = re.sub(r"\[[\w-]{11}\]", " ", text)
+    text = re.sub(r"[(\[](official|lyrics?|audio|video|hd|hq|visuali[sz]er|remaster)[^)\]]*[)\]]", " ", text)
+    return " ".join(re.findall(r"\w+", text))
+
+
+def oembed(video_id: str) -> dict[str, str]:
+    """Public title/channel for a video id (no cookies, cached); {} when YouTube won't say."""
+    cache = json.loads(OEMBED_FILE.read_text(encoding="utf-8")) if OEMBED_FILE.exists() else {}
+    if video_id in cache:
+        return cache[video_id]
+    url = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(
+        f"https://www.youtube.com/watch?v={video_id}", safe="")
+    try:
+        with urllib.request.urlopen(url, timeout=15) as res:
+            data = json.loads(res.read())
+        row = {"title": data.get("title", ""), "author": data.get("author_name", "")}
+    except urllib.error.HTTPError as exc:
+        row = {} if exc.code >= 500 else {"title": "", "author": "", "http": exc.code}
+    except (OSError, ValueError):
+        return {}
+    if row:
+        cache[video_id] = row
+        OEMBED_FILE.write_text(json.dumps(cache), encoding="utf-8")
+    return row
+
+
+class LocalIndex:
+    """Normalized titles of everything we already have: files on the HD plus playable catalog rows."""
+
+    def __init__(self):
+        self.titles: dict[str, list[tuple[str, str]]] = {}  # title -> [(context, label)]
+        self.built = 0.0
+
+    def add(self, title: str, context: str, label: str) -> None:
+        t = norm(title)
+        if len(t) >= 3:
+            self.titles.setdefault(t, []).append((norm(context), label))
+
+    def build(self) -> None:
+        self.titles = {}
+        for root in LOCAL_ROOTS:
+            for dirpath, dirnames, files in os.walk(root):
+                dirnames[:] = [d for d in dirnames if d not in LOCAL_SKIP_DIRS]
+                rel = os.path.relpath(dirpath, HD)
+                for name in files:
+                    stem, ext = os.path.splitext(name)
+                    if ext.lower() not in AUDIO_EXT:
+                        continue
+                    label = f"{rel}/{name}"
+                    stem = re.sub(r"^\d{1,3}(?:[-.]\d{1,2})?[\s.\-_]+", "", stem)
+                    self.add(stem, label, label)
+                    if " - " in stem:
+                        self.add(stem.rsplit(" - ", 1)[1], label, label)
+        for meta in DATA.glob("*/meta.yaml"):
+            try:
+                m = read_meta(meta)
+            except (OSError, UnicodeDecodeError):
+                continue
+            if m.get("availability") in PLAYABLE and m.get("title"):
+                self.add(m["title"], f"{m.get('artist', '')} {m.get('album', '')}",
+                         f"catalog {meta.parent.name} ({m['availability']})")
+        self.built = time.time()
+        log(f"local index: {len(self.titles)} titles")
+
+    def match(self, item: dict, ignore: str = "") -> str | None:
+        """Where we already have this track, or None. `ignore` (a video id) drops hits on its own file."""
+        title, artist = item.get("title") or "", item.get("artist") or ""
+        if is_ocremix(title, item.get("album") or "", artist):
+            return "OC ReMix (never downloaded; the OCR archive/mirrors have it)"
+        hits = [h for h in self.titles.get(norm(title), []) if not (ignore and ignore in h[1])]
+        if not hits:
+            return None
+        a = norm(artist.split(",")[0].split(";")[0])
+        if a and not is_uploads_channel(artist):
+            hits = [h for h in hits if f" {a} " in f" {h[0]} "]
+        elif len(norm(title)) < 10:  # artist unknown: only trust distinctive titles
+            return None
+        return hits[0][1] if hits else None
+
+
 def write_cookie_jar(cookies: list[dict]) -> int:
     lines = ["# Netscape HTTP Cookie File", "# Written by ytm-queue-helper from the signed-in Chrome session."]
     n = 0
@@ -204,6 +297,7 @@ class Queue:
     def __init__(self):
         self.lock = threading.Lock()
         self.wake = threading.Event()
+        self.local = LocalIndex()
         self.current: dict | None = None
         self.current_since = 0.0
         self.heartbeat = time.time()
@@ -304,6 +398,9 @@ class Queue:
                 if catalog_playable(vid):
                     counts["skipped_playable"] += 1
                     continue
+                if self.local.match(t):
+                    counts["skipped_local"] = counts.get("skipped_local", 0) + 1
+                    continue
                 item = {
                     "videoId": vid,
                     "title": t.get("title") or "",
@@ -365,6 +462,24 @@ class Queue:
             self.save()
         log(f"uploads {counts}")
         return counts
+
+    def skip_local(self) -> int:
+        """Drop queued items we already have (by title; untitled ones are checked right before download)."""
+        n = 0
+        with self.lock:
+            for item in self.state["items"]:
+                if item["status"] != "queued":
+                    continue
+                self.fill_from_uploads(item)
+                have = self.local.match(item) if item["title"] else None
+                if have:
+                    item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
+                    n += 1
+            if n:
+                self.save()
+        if n:
+            log(f"skipped {n} queued tracks we already have")
+        return n
 
     def fill_from_uploads(self, item: dict) -> bool:
         up = self.uploads.get(item["videoId"])
@@ -552,6 +667,9 @@ class Queue:
                 log(f"config error, keeping previous settings: {exc}")
                 self.cfg_mtime = CONFIG.stat().st_mtime if CONFIG.exists() else 0
             self.maybe_publish()
+            if time.time() - self.local.built > 3600:
+                self.local.build()
+                self.skip_local()
             with self.lock:
                 wait = self._blocked_until() - time.time()
                 item = self.next_item()
@@ -559,15 +677,24 @@ class Queue:
                 self.wake.wait(timeout=min(max(wait, 5), 60) if item else 60)
                 self.wake.clear()
                 continue
-            if catalog_playable(item["videoId"]):
+            with self.lock:
+                self.fill_from_uploads(item)
+            probe = dict(item)
+            if not item["title"]:
+                info = oembed(item["videoId"])
+                time.sleep(1)
+                item["title"] = probe["title"] = info.get("title", "")
+                probe["artist"] = item["artist"] or info.get("author", "").removesuffix(" - Topic")
+            have = "already playable in the catalog" if catalog_playable(item["videoId"]) else self.local.match(probe)
+            if have:
                 with self.lock:
-                    item["status"], item["reason"] = "skipped", "already playable"
+                    item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
                     self.save()
+                log(f"skip {item['videoId']} {item['title'] or '?'}: {have}")
                 continue
             with self.lock:
                 item["status"] = "downloading"
                 item["attempts"] += 1
-                self.fill_from_uploads(item)
                 self.save()
                 self.current, self.current_since = item, time.time()
             known = bool(item["artist"] and item["title"])
@@ -594,7 +721,18 @@ class Queue:
                 self.current = None
                 self.heartbeat = time.time()
                 st = self.state
+                have = None
                 if res.get("ok") and Path(res.get("path", "")).is_file():
+                    have = self.local.match(
+                        {"title": info.get("title") or item["title"], "artist": info.get("artist") or item["artist"],
+                         "album": info.get("album") or item["album"]},
+                        ignore=item["videoId"],
+                    )
+                if have:
+                    Path(res["path"]).unlink()
+                    item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
+                    log(f"discarded {item['videoId']} {item['title']}: {have}")
+                elif res.get("ok") and Path(res.get("path", "")).is_file():
                     self.link(item, Path(res["path"]))
                     item["status"], item["path"] = "done", res["path"]
                     item["done_at"] = int(time.time())
