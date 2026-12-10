@@ -11,7 +11,7 @@ When a schedule has multiple `ct-playlist` children, the host picks one uniforml
   <ct-playlist title="Drone Zone" src="https://somafm.com/dronezone.pls"></ct-playlist>
 </ct-schedule>
 
-<ct-schedule at="09:06" action="play">
+<ct-schedule at="09:07" action="play">
   <ct-playlist title="Casual (library)" src="https://clevos-music.b-cdn.net/playlists/casual.m3u"></ct-playlist>
 </ct-schedule>
 
