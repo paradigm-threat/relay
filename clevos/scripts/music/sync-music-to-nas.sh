@@ -11,6 +11,7 @@
 #   sync-music-to-nas.sh takeout      # YTM takeout uploads (large; slow)
 #   sync-music-to-nas.sh all          # library + albums + takeout
 #   sync-music-to-nas.sh dedupe       # remove known redundant NAS folders only
+#   sync-music-to-nas.sh dms-index    # rebuild + upload clevos-dms Library index, restart dms
 #
 set -euo pipefail
 
@@ -154,6 +155,26 @@ sync_takeout() {
   log "takeout done"
 }
 
+# clevos-dms reads library-index.jsonl only at startup; rebuild with the curated
+# Library scanned in, upload, and restart dms so new albums appear under Library.
+refresh_dms_index() {
+  local builder tip tmp
+  builder="$(cd "$(dirname "$0")/../nobiserv-hub/dms" && pwd)/build-library-index.py"
+  tip="${CLEVOS_MUSIC_TIP:-$HOME/dev/relay/clevos-music}"
+  tmp="$(mktemp --suffix=.jsonl)"
+  if [[ ! -d "$tip/data" ]]; then
+    log "dms index: no catalog tip at $tip — skipped"
+    return 0
+  fi
+  log "dms index: rebuild (catalog + Music/Library)"
+  python3 "$builder" "$tip" --scan "$LOCAL_MUSIC/Library:Music/Library" --out "$tmp" | while read -r l; do log "dms index: $l"; done
+  scp -q -O "$tmp" "$HOST:clevos-hub/tips/clevos-music/library-index.jsonl.new"
+  rm -f "$tmp"
+  remote 'cd ~/clevos-hub && mv -f tips/clevos-music/library-index.jsonl.new tips/clevos-music/library-index.jsonl \
+    && { kill "$(cat state/dms.pid)" 2>/dev/null; sleep 2; bin/start-hub.sh >/dev/null 2>&1; bin/hubctl.sh status | grep dms; }' \
+    | while read -r l; do log "dms index: $l"; done
+}
+
 cmd="${1:-library+albums}"
 case "$cmd" in
   -h|--help) sed -n '1,20p' "$0"; exit 0 ;;
@@ -175,6 +196,10 @@ case "$cmd" in
     ;;
   library)
     sync_library
+    refresh_dms_index
+    ;;
+  dms-index)
+    refresh_dms_index
     ;;
   albums)
     sync_loose_albums
@@ -187,12 +212,14 @@ case "$cmd" in
     sync_library
     sync_loose_albums
     dedupe_nas
+    refresh_dms_index
     ;;
   all)
     sync_library
     sync_loose_albums
     dedupe_nas
     sync_takeout
+    refresh_dms_index
     ;;
   *)
     echo "unknown command: $cmd" >&2
