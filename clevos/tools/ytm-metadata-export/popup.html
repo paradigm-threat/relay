@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YTM Metadata Export</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>YTM Metadata Export</h1>
+      <p class="sub">Playlist / album / artist metadata only — no audio.</p>
+    </header>
+
+    <section class="status" id="statusBox">
+      <div id="pageInfo">Checking tab…</div>
+    </section>
+
+    <section class="options">
+      <label><input type="checkbox" id="liked" checked /> Include Liked Songs</label>
+      <label><input type="checkbox" id="libAlbums" checked /> Include library albums list</label>
+      <label><input type="checkbox" id="libArtists" checked /> Include library artists list</label>
+      <label><input type="checkbox" id="enrichAlbums" /> Deep-fetch every unique album</label>
+      <label><input type="checkbox" id="enrichArtists" /> Deep-fetch every unique artist</label>
+      <label><input type="checkbox" id="csv" checked /> Also download CSV (flat tracks)</label>
+      <p class="hint">Deep-fetch is slower but adds album year/tracks and artist bio/shelves.</p>
+    </section>
+
+    <section class="actions">
+      <button id="exportLibrary" class="primary">Export all my playlists</button>
+      <button id="exportCurrent">Export current page</button>
+    </section>
+
+    <section class="queue">
+      <h2>Download queue</h2>
+      <p class="hint">
+        Sends public tracks to the local ClevOS helper, which downloads them slowly (a few per
+        hour, daily cap) using this session's cookies. Your own uploads are skipped.
+      </p>
+      <div class="token-row">
+        <input type="password" id="helperToken" placeholder="Helper token (~/.config/clevos/ytm-helper.env)" />
+        <button id="saveToken">Save</button>
+      </div>
+      <div class="actions">
+        <button id="queueCurrent" class="primary">Queue this page</button>
+        <button id="queueLibrary">Queue all my playlists</button>
+      </div>
+      <div class="actions">
+        <button id="queuePause">Pause</button>
+        <button id="queueResume">Resume</button>
+      </div>
+      <div id="queueStatus" class="hint">Queue: not connected</div>
+    </section>
+
+    <pre id="log" class="log" hidden></pre>
+    <script src="popup.js"></script>
+  </body>
+</html>

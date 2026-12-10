@@ -1,0 +1,179 @@
+const $ = (id) => document.getElementById(id);
+const logEl = $("log");
+
+function log(line) {
+  logEl.hidden = false;
+  logEl.textContent += `${line}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function optionsFromForm() {
+  return {
+    includeLikedSongs: $("liked").checked,
+    includeLibraryAlbums: $("libAlbums").checked,
+    includeLibraryArtists: $("libArtists").checked,
+    enrichAlbums: $("enrichAlbums").checked,
+    enrichArtists: $("enrichArtists").checked,
+  };
+}
+
+async function activeYtmTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id || !tab.url?.startsWith("https://music.youtube.com/")) {
+    throw new Error("Open a music.youtube.com tab first (and sign in for library export).");
+  }
+  return tab;
+}
+
+function downloadText(filename, text, mime) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  return chrome.downloads.download({
+    url,
+    filename,
+    saveAs: true,
+  });
+}
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === "progress" && message.progress) {
+    const p = message.progress;
+    const bits = [p.phase];
+    if (p.title) bits.push(p.title);
+    if (p.current != null && p.total != null) bits.push(`${p.current}/${p.total}`);
+    if (p.tracks != null) bits.push(`${p.tracks} tracks`);
+    if (p.count != null) bits.push(`count ${p.count}`);
+    $("pageInfo").textContent = bits.join(" · ");
+  }
+});
+
+async function ping() {
+  const tab = await activeYtmTab();
+  const res = await chrome.tabs.sendMessage(tab.id, { type: "ping" });
+  if (!res?.ok) throw new Error(res?.error || "Bridge not responding — refresh the YTM tab");
+  $("pageInfo").innerHTML = `Connected<br/><span class="ok">${res.href}</span><br/>Page: <code>${res.page?.kind || "?"}${res.page?.id ? ` · ${res.page.id}` : ""}</code>`;
+  return tab;
+}
+
+async function runExport(type) {
+  $("exportLibrary").disabled = true;
+  $("exportCurrent").disabled = true;
+  logEl.hidden = false;
+  logEl.textContent = "";
+  try {
+    const tab = await ping();
+    log(`Starting ${type}…`);
+    const res = await chrome.tabs.sendMessage(tab.id, {
+      type,
+      options: optionsFromForm(),
+    });
+    if (!res?.ok) throw new Error(res?.error || "Export failed");
+
+    const { json, csv, filenameBase } = res.result;
+    log(`Done. playlists/tracks summary: ${JSON.stringify(json.summary || { tracks: json.tracksFlat?.length })}`);
+
+    await downloadText(`${filenameBase}.json`, JSON.stringify(json, null, 2), "application/json");
+    if ($("csv").checked && csv) {
+      await downloadText(`${filenameBase}.csv`, csv, "text/csv");
+    }
+    $("pageInfo").innerHTML = `<span class="ok">Export complete</span> — check your Downloads folder.`;
+  } catch (err) {
+    $("pageInfo").textContent = String(err.message || err);
+    log(`Error: ${err.message || err}`);
+  } finally {
+    $("exportLibrary").disabled = false;
+    $("exportCurrent").disabled = false;
+  }
+}
+
+$("exportLibrary").addEventListener("click", () => runExport("export-library"));
+$("exportCurrent").addEventListener("click", () => runExport("export-current"));
+
+async function toBackground(message) {
+  const res = await chrome.runtime.sendMessage(message);
+  if (!res?.ok) throw new Error(res?.error || "Queue helper not reachable");
+  return res;
+}
+
+function showQueueStatus(st) {
+  const c = st.counts || {};
+  const parts = [
+    `${c.queued || 0} queued`,
+    `${c.done || 0} done`,
+    `${c.failed || 0} failed`,
+    `${st.done_today || 0}/${st.daily_cap} today`,
+  ];
+  let state = "running";
+  if (st.paused) state = "paused";
+  else if ((st.backoff_until || 0) * 1000 > Date.now()) {
+    state = `backing off until ${new Date(st.backoff_until * 1000).toLocaleTimeString()} (${st.backoff_reason || "rate limit"})`;
+  } else if (st.next_at && st.next_at * 1000 > Date.now()) {
+    state = `next at ${new Date(st.next_at * 1000).toLocaleTimeString()}`;
+  }
+  const prio = (st.priority || []).length ? ` · priority: ${st.priority.join(" › ")}` : "";
+  if (!st.cookies_at) state = "waiting for cookies (save token)";
+  $("queueStatus").textContent = `Queue: ${parts.join(" · ")} — ${state}${prio}`;
+}
+
+async function refreshQueueStatus() {
+  try {
+    showQueueStatus((await toBackground({ type: "queue-status" })).status);
+  } catch (err) {
+    $("queueStatus").textContent = `Queue: ${err.message || err}`;
+  }
+}
+
+async function runQueue(scope) {
+  const buttons = ["queueCurrent", "queueLibrary"].map($);
+  buttons.forEach((b) => (b.disabled = true));
+  logEl.hidden = false;
+  logEl.textContent = "";
+  try {
+    const tab = await ping();
+    log(`Collecting tracks (${scope})…`);
+    const res = await chrome.tabs.sendMessage(tab.id, { type: "export-queue", options: { scope } });
+    if (!res?.ok) throw new Error(res?.error || "Export failed");
+    const { tracks, playlistCount } = res.result;
+    log(`Found ${tracks.length} tracks in ${playlistCount} list(s); sending to helper…`);
+    const { result } = await toBackground({ type: "queue-tracks", tracks });
+    log(
+      `Queued ${result.queued}; skipped ${result.skipped_upload} uploads, ` +
+        `${result.skipped_playable} already playable, ${result.already_queued} already queued.`
+    );
+    await refreshQueueStatus();
+  } catch (err) {
+    log(`Error: ${err.message || err}`);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
+$("saveToken").addEventListener("click", async () => {
+  try {
+    const res = await toBackground({ type: "queue-set-token", token: $("helperToken").value });
+    $("helperToken").value = "";
+    $("helperToken").placeholder = "Token saved";
+    log(`Helper connected; sent ${res.cookies} cookies.`);
+    await refreshQueueStatus();
+  } catch (err) {
+    $("queueStatus").textContent = `Queue: ${err.message || err}`;
+  }
+});
+$("queueCurrent").addEventListener("click", () => runQueue("current"));
+$("queueLibrary").addEventListener("click", () => runQueue("library"));
+$("queuePause").addEventListener("click", () =>
+  toBackground({ type: "queue-control", action: "pause" }).then(refreshQueueStatus, refreshQueueStatus)
+);
+$("queueResume").addEventListener("click", () =>
+  toBackground({ type: "queue-control", action: "resume" }).then(refreshQueueStatus, refreshQueueStatus)
+);
+
+chrome.storage.local.get("helperToken").then(({ helperToken }) => {
+  if (helperToken) {
+    $("helperToken").placeholder = "Token saved";
+    refreshQueueStatus();
+  }
+});
+
+ping().catch((err) => {
+  $("pageInfo").textContent = String(err.message || err);
+});

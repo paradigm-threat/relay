@@ -1,0 +1,92 @@
+// Relays the download queue to the local ClevOS helper (ytm-queue-helper.py) and keeps
+// its cookie jar fresh from this signed-in Chrome session.
+const HELPER = "http://127.0.0.1:5041";
+const COOKIE_DOMAINS = ["youtube.com", "google.com"];
+
+async function token() {
+  const { helperToken } = await chrome.storage.local.get("helperToken");
+  if (!helperToken) throw new Error("Set the helper token in the popup first");
+  return helperToken;
+}
+
+async function helper(path, body) {
+  const res = await fetch(`${HELPER}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "X-Clevos-Token": await token(), "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `helper ${res.status}`);
+  return data;
+}
+
+async function pushCookies() {
+  const cookies = [];
+  for (const domain of COOKIE_DOMAINS) {
+    for (const c of await chrome.cookies.getAll({ domain })) {
+      cookies.push({
+        domain: c.domain,
+        path: c.path,
+        secure: c.secure,
+        expirationDate: c.expirationDate || 0,
+        name: c.name,
+        value: c.value,
+      });
+    }
+  }
+  return helper("/cookies", { cookies });
+}
+
+async function refreshBadge() {
+  try {
+    const st = await helper("/status");
+    const queued = st.counts?.queued || 0;
+    const sleeping = st.paused || (st.backoff_until || 0) * 1000 > Date.now();
+    await chrome.action.setBadgeText({ text: sleeping ? "zz" : queued ? String(Math.min(queued, 999)) : "" });
+    await chrome.action.setBadgeBackgroundColor({ color: sleeping ? "#888" : "#c00" });
+  } catch {
+    await chrome.action.setBadgeText({ text: "" });
+  }
+}
+
+function ensureAlarms() {
+  chrome.alarms.create("cookies", { periodInMinutes: 360 });
+  chrome.alarms.create("status", { periodInMinutes: 1 });
+}
+
+chrome.runtime.onInstalled.addListener(ensureAlarms);
+chrome.runtime.onStartup.addListener(ensureAlarms);
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "cookies") pushCookies().catch(() => {});
+  if (alarm.name === "status") refreshBadge();
+});
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  (async () => {
+    switch (message?.type) {
+      case "queue-set-token":
+        await chrome.storage.local.set({ helperToken: message.token.trim() });
+        ensureAlarms();
+        sendResponse({ ok: true, cookies: (await pushCookies()).cookies });
+        return;
+      case "queue-tracks": {
+        await pushCookies();
+        const res = await helper("/enqueue", { tracks: message.tracks });
+        refreshBadge();
+        sendResponse({ ok: true, result: res });
+        return;
+      }
+      case "queue-control":
+        sendResponse({ ok: true, status: await helper(`/${message.action}`, {}) });
+        refreshBadge();
+        return;
+      case "queue-status":
+        sendResponse({ ok: true, status: await helper("/status") });
+        return;
+      default:
+        return; // not ours (e.g. export progress for the popup)
+    }
+  })().catch((err) => sendResponse({ ok: false, error: String(err.message || err) }));
+  return message?.type?.startsWith("queue-");
+});
