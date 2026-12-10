@@ -15,6 +15,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <!-- MeshSyncService: IRC tip_sync listener → HTTPS fetch of day.md + automation.json. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <!-- Weather: one-shot Approximate / COARSE only — never FINE or background. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
@@ -94,6 +96,12 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="clevos" android:host="surface" android:pathPrefix="/chat" />
       </intent-filter>
+      <!-- clevos://fleet?server=music-phone&foreground=ct-music (device-local fleet prefs) -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="clevos" android:host="fleet" />
+      </intent-filter>
     </activity>
 
     <!-- Shell: optional home (enabled in shell flavor merge) — not recommended until gate passes -->
@@ -139,7 +147,13 @@
       <intent-filter>
         <action android:name="net.clevertree.clevos.SCHEDULE_FIRE" />
         <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
       </intent-filter>
     </receiver>
+
+    <service
+        android:name=".MeshSyncService"
+        android:exported="false"
+        android:foregroundServiceType="dataSync" />
   </application>
 </manifest>

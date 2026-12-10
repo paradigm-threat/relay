@@ -27,7 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.content.Intent
+import androidx.compose.material3.OutlinedTextField
 import net.clevertree.clevos.BuildConfig
+import net.clevertree.clevos.FleetPrefs
+import net.clevertree.clevos.MeshSyncService
+import net.clevertree.clevos.ScheduleReconciler
 import net.clevertree.clevos.HomeRoleHelper
 import net.clevertree.clevos.HomeRoleSnapshot
 import net.clevertree.clevos.HomeRoleState
@@ -160,6 +165,39 @@ fun NativeSettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
+                }
+            }
+
+            Section("Fleet schedule") {
+                var serverId by remember { mutableStateOf(FleetPrefs.serverId(context)) }
+                var foreground by remember { mutableStateOf(FleetPrefs.foregroundComponent(context)) }
+                val lastSync = remember { ScheduleReconciler.store(context).lastStatus() }
+                OutlinedTextField(
+                    value = serverId,
+                    onValueChange = { serverId = it },
+                    label = { Text("Server id (fleet/servers.json)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SettingsRow("Save server id and sync now") {
+                    FleetPrefs.setServerId(context, serverId)
+                    serverId = FleetPrefs.serverId(context)
+                    context.stopService(Intent(context, MeshSyncService::class.java))
+                    MeshSyncService.start(context)
+                }
+                SettingsRow(
+                    if (foreground == FleetPrefs.FOREGROUND_MUSIC) {
+                        "Appliance: player stays in front (on)"
+                    } else {
+                        "Appliance: player stays in front (off)"
+                    }
+                ) {
+                    val next = if (foreground == FleetPrefs.FOREGROUND_MUSIC) "" else FleetPrefs.FOREGROUND_MUSIC
+                    FleetPrefs.setForegroundComponent(context, next)
+                    foreground = next
+                }
+                if (lastSync.isNotEmpty()) {
+                    Text("Last sync: $lastSync", style = MaterialTheme.typography.bodySmall)
                 }
             }
 

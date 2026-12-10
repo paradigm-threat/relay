@@ -18,6 +18,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -81,6 +82,14 @@ open class TipHostActivity : AppCompatActivity() {
     private val chromeBlockedMessage = mutableStateOf<String?>(null)
     private val siWebViewPref = mutableStateOf(false)
 
+    /** Appliance HOME: ShellHomeActivity brings the foreground component back on every resume. */
+    protected open val applianceHome: Boolean
+        get() = false
+    private val relaunchPending = mutableStateOf(false)
+    private val relaunchHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var escapedUntil = 0L
+    private val relaunchRunnable = Runnable { relaunchPlayer() }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,6 +129,11 @@ open class TipHostActivity : AppCompatActivity() {
 
         refreshQuizGate()
 
+        // Boot order: re-arm the alarm, catch up the live slot, then listen for fleet SYNC.
+        ScheduleClock.restore(this)
+        ScheduleClock.catchUp(this)
+        MeshSyncService.start(this)
+
         setContent {
             ClevosTheme {
                 var current by surface
@@ -131,6 +145,7 @@ open class TipHostActivity : AppCompatActivity() {
                 val blocked by chromeBlockedMessage
                 val tip by tipUrl
                 val siWv by siWebViewPref
+                val relaunching by relaunchPending
 
                 Box(
                     Modifier
@@ -254,6 +269,13 @@ open class TipHostActivity : AppCompatActivity() {
                         )
                     }
 
+                    if (relaunching) {
+                        PlayerRelaunchOverlay(
+                            onStay = { escapeAppliance() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
                     if (drawer) {
                         DeviceDrawerScreen(
                             repository = appsRepository,
@@ -335,7 +357,16 @@ open class TipHostActivity : AppCompatActivity() {
                 goHome()
                 val id = deep.getQueryParameter("id").orEmpty()
                 val block = DaySchedule.load(this).firstOrNull { it.id == id }
-                if (block != null) ExternalOpen.open(this, block.src)
+                if (block != null) {
+                    ScheduleClock.play(this, block, DaySchedule.lastEdge(block.at, System.currentTimeMillis()) ?: 0L)
+                }
+            }
+            deep != null && deep.scheme == "clevos" && deep.host == "fleet" -> {
+                goHome()
+                deep.getQueryParameter("server")?.let { FleetPrefs.setServerId(this, it) }
+                deep.getQueryParameter("foreground")?.let { FleetPrefs.setForegroundComponent(this, it) }
+                stopService(Intent(this, MeshSyncService::class.java))
+                MeshSyncService.start(this)
             }
             else -> goHome()
         }
@@ -365,11 +396,45 @@ open class TipHostActivity : AppCompatActivity() {
         if (QuizGateStatus.allowsShellChrome(quizGate.value)) {
             chromeBlockedMessage.value = null
         }
+        scheduleRelaunch()
     }
 
     override fun onPause() {
+        relaunchHandler.removeCallbacks(relaunchRunnable)
+        relaunchPending.value = false
         tipWebView?.onPause()
         super.onPause()
+    }
+
+    private fun scheduleRelaunch() {
+        if (!applianceHome) return
+        if (FleetPrefs.foregroundComponent(this) != FleetPrefs.FOREGROUND_MUSIC) return
+        if (System.currentTimeMillis() < escapedUntil) return
+        if (!ComponentLaunch.isInstalled(this)) return
+        relaunchPending.value = true
+        relaunchHandler.removeCallbacks(relaunchRunnable)
+        relaunchHandler.postDelayed(relaunchRunnable, RELAUNCH_DELAY_MS)
+    }
+
+    /** Long-press on the brief ClevOS screen: stay in the normal home for a while. */
+    private fun escapeAppliance() {
+        escapedUntil = System.currentTimeMillis() + ESCAPE_MS
+        relaunchHandler.removeCallbacks(relaunchRunnable)
+        relaunchPending.value = false
+    }
+
+    private fun relaunchPlayer() {
+        if (!relaunchPending.value) return
+        ComponentLaunch.probePlayer(this, 600) { alive ->
+            if (!relaunchPending.value) return@probePlayer
+            relaunchPending.value = false
+            val slot = if (alive) null else ScheduleClock.currentSlot(this)
+            if (slot != null) {
+                ComponentLaunch.open(this, ComponentLaunch.musicHref(slot.src))
+            } else {
+                ComponentLaunch.showPlayer(this)
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -386,6 +451,9 @@ open class TipHostActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val RELAUNCH_DELAY_MS = 1200L
+        private const val ESCAPE_MS = 10 * 60_000L
+
         fun joinUrl(base: String, path: String): String {
             if (path.isBlank() || path == "/") {
                 return if (base.endsWith("/")) base else "$base/"
@@ -497,7 +565,30 @@ private fun handleExternalNavigation(context: android.content.Context, uri: Uri)
 class StandaloneActivity : TipHostActivity()
 
 /** Optional HOME role (shell flavor enables via manifest merge). */
-class ShellHomeActivity : TipHostActivity()
+class ShellHomeActivity : TipHostActivity() {
+    override val applianceHome: Boolean
+        get() = true
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@androidx.compose.runtime.Composable
+private fun PlayerRelaunchOverlay(onStay: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .background(ClevosColors.slate)
+            .combinedClickable(onClick = {}, onLongClick = onStay),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            Text("Opening player…", style = MaterialTheme.typography.headlineSmall, color = ClevosColors.sky)
+            Text(
+                "Long-press to stay in ClevOS",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
 
 /** Chat-first entry surface → SI panel (native default / WebView alternate). */
 class ChatFirstActivity : TipHostActivity() {

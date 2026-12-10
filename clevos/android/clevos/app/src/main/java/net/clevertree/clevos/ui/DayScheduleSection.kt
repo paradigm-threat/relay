@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,20 +23,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import net.clevertree.clevos.ComponentLaunch
 import net.clevertree.clevos.DaySchedule
 import net.clevertree.clevos.ExternalOpen
 
 /**
  * Four day-desk rows (07:00 Ambient, 10:00 Casual, 19:00 Ambient, 23:00 Sleep).
- * Play leaves ClevOS for the external player. It does not embed a playlist.
+ * Play hands a native playlist to the ct-music component, else the external player.
  */
 @Composable
 fun DayScheduleSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    // Display only: ScheduleReconciler applies the fleet plan and owns registration.
     val blocks = remember { DaySchedule.load(context) }
-    LaunchedEffect(blocks) {
-        DaySchedule.register(context, blocks)
-    }
 
     Column(
         modifier
@@ -85,7 +83,14 @@ fun DayScheduleSection(modifier: Modifier = Modifier) {
                         .background(ClevosColors.panel)
                         .semantics { contentDescription = "Play ${block.title}" }
                         .focusable()
-                        .clickable { ExternalOpen.open(context, block.src) }
+                        .clickable {
+                            val native = block.pickNative()
+                            if (native != null && ComponentLaunch.isInstalled(context)) {
+                                ComponentLaunch.open(context, ComponentLaunch.musicHref(native.src))
+                            } else {
+                                ExternalOpen.open(context, block.src)
+                            }
+                        }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
                     color = ClevosColors.sky
