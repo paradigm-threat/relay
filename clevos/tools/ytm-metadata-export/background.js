@@ -58,8 +58,13 @@ function ensureAlarms() {
   chrome.alarms.create("status", { periodInMinutes: 1 });
 }
 
-chrome.runtime.onInstalled.addListener(ensureAlarms);
-chrome.runtime.onStartup.addListener(ensureAlarms);
+function startup() {
+  ensureAlarms();
+  pushCookies().catch(() => {});
+}
+
+chrome.runtime.onInstalled.addListener(startup);
+chrome.runtime.onStartup.addListener(startup);
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "cookies") pushCookies().catch(() => {});
@@ -70,8 +75,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   (async () => {
     switch (message?.type) {
       case "queue-set-token":
-        await chrome.storage.local.set({ helperToken: message.token.trim() });
+        if (message.token?.trim()) await chrome.storage.local.set({ helperToken: message.token.trim() });
         ensureAlarms();
+        sendResponse({ ok: true, cookies: (await pushCookies()).cookies });
+        return;
+      case "queue-push-cookies":
         sendResponse({ ok: true, cookies: (await pushCookies()).cookies });
         return;
       case "queue-tracks": {

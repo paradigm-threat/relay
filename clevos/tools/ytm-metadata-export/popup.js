@@ -49,7 +49,14 @@ chrome.runtime.onMessage.addListener((message) => {
 
 async function ping() {
   const tab = await activeYtmTab();
-  const res = await chrome.tabs.sendMessage(tab.id, { type: "ping" });
+  let res;
+  try {
+    res = await chrome.tabs.sendMessage(tab.id, { type: "ping" });
+  } catch {
+    // Tab predates the last extension reload: its content script is gone. Re-inject.
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
+    res = await chrome.tabs.sendMessage(tab.id, { type: "ping" });
+  }
   if (!res?.ok) throw new Error(res?.error || "Bridge not responding — refresh the YTM tab");
   $("pageInfo").innerHTML = `Connected<br/><span class="ok">${res.href}</span><br/>Page: <code>${res.page?.kind || "?"}${res.page?.id ? ` · ${res.page.id}` : ""}</code>`;
   return tab;
@@ -168,11 +175,19 @@ $("queueResume").addEventListener("click", () =>
   toBackground({ type: "queue-control", action: "resume" }).then(refreshQueueStatus, refreshQueueStatus)
 );
 
-chrome.storage.local.get("helperToken").then(({ helperToken }) => {
-  if (helperToken) {
-    $("helperToken").placeholder = "Token saved";
-    refreshQueueStatus();
+chrome.storage.local.get("helperToken").then(async ({ helperToken }) => {
+  if (!helperToken) return;
+  $("helperToken").placeholder = "Token saved (Save again = resend cookies)";
+  try {
+    const { status } = await toBackground({ type: "queue-status" });
+    if (!status.cookies_at) {
+      const res = await toBackground({ type: "queue-push-cookies" });
+      log(`Sent ${res.cookies} cookies to the helper.`);
+    }
+  } catch (err) {
+    log(`Cookie push failed: ${err.message || err}`);
   }
+  refreshQueueStatus();
 });
 
 ping().catch((err) => {
