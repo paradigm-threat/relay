@@ -166,7 +166,8 @@ refresh_dms_index() {
     log "dms index: no catalog tip at $tip — skipped"
     return 0
   fi
-  log "dms index: rebuild (catalog + Music/Library)"
+  log "dms index: rebuild (catalog browse + Music/Library)"
+  python3 "$(dirname "$0")/build-browse-index.py" --repo "$tip" | while read -r l; do log "dms index: $l"; done
   python3 "$builder" "$tip" --scan "$LOCAL_MUSIC/Library:Music/Library" --out "$tmp" | while read -r l; do log "dms index: $l"; done
   scp -q -O "$tmp" "$HOST:clevos-hub/tips/clevos-music/library-index.jsonl.new"
   rm -f "$tmp"

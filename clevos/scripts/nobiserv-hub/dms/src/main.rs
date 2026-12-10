@@ -9,7 +9,8 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, RwLock};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -1087,20 +1088,16 @@ fn serve_library(
     st: &State,
 ) -> std::io::Result<()> {
     let track_id = percent_decode(track_id);
-    let (resolve, bunny) = {
+    let resolve = {
         let lib = st.library.read().unwrap();
         let Some(track) = lib.tracks.get(&track_id) else {
             return respond_text(stream, 404, "text/plain", "unknown track");
         };
-        (
-            resolve_bytes(track, st.cfg.music_files.as_deref(), &lib.bunny_origin),
-            lib.bunny_origin.clone(),
-        )
+        resolve_bytes(track, st.cfg.music_files.as_deref(), &lib.bunny_origin)
     };
-    let _ = bunny;
     match resolve {
         Resolve::Local(p) => serve_file(stream, method, req, &p),
-        Resolve::Bunny(url) => proxy_bunny(stream, method, &url),
+        Resolve::Remote(urls) => proxy_remote(stream, method, req, &urls),
         Resolve::Missing => respond_text(stream, 404, "text/plain", "no bytes"),
     }
 }
@@ -1172,50 +1169,74 @@ fn serve_file(stream: &mut TcpStream, method: &str, req: &str, path: &Path) -> s
     Ok(())
 }
 
-fn proxy_bunny(stream: &mut TcpStream, method: &str, url: &str) -> std::io::Result<()> {
-    // Minimal HTTP/1.0 GET via std — use curl subprocess for QTS reliability with TLS
+/// (content length, content type) of remote audio, keyed by URL, so seeks skip the HEAD probe.
+fn remote_meta_cache() -> &'static Mutex<HashMap<String, (u64, String)>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, (u64, String)>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn probe_remote(url: &str) -> Option<(u64, String)> {
+    if let Some(hit) = remote_meta_cache().lock().unwrap().get(url) {
+        return Some(hit.clone());
+    }
+    let out = std::process::Command::new("curl")
+        .args(["-sIL", "--connect-timeout", "8", "--max-time", "15", url])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    // -L prints one header block per hop; only the final response matters.
+    let last = text.rsplit("HTTP/").next()?;
+    let status: u16 = last.split_whitespace().nth(1)?.parse().ok()?;
+    if status != 200 {
+        return None;
+    }
+    let header = |name: &str| {
+        last.lines().find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            k.trim().eq_ignore_ascii_case(name).then(|| v.trim().to_string())
+        })
+    };
+    let len: u64 = header("content-length")?.parse().ok()?;
+    let ctype = header("content-type").unwrap_or_else(|| "audio/mpeg".into());
+    if len == 0 || !(ctype.starts_with("audio/") || ctype == "application/octet-stream") {
+        return None;
+    }
+    let ctype = if ctype.starts_with("audio/") { ctype } else { "audio/mpeg".into() };
+    remote_meta_cache()
+        .lock()
+        .unwrap()
+        .insert(url.to_string(), (len, ctype.clone()));
+    Some((len, ctype))
+}
+
+/// Stream remote audio through curl (TLS on QTS), honouring the client's Range.
+fn proxy_remote(stream: &mut TcpStream, method: &str, req: &str, urls: &[String]) -> std::io::Result<()> {
+    let Some((url, total, ctype)) = urls
+        .iter()
+        .find_map(|u| probe_remote(u).map(|(len, ct)| (u.as_str(), len, ct)))
+    else {
+        return respond_text(stream, 502, "text/plain", "no mirror reachable");
+    };
+    let (status, start, end) = match parse_range(req, total) {
+        Some((a, b)) => (206, a, b),
+        None => (200, 0, total - 1),
+    };
+    let len = end - start + 1;
+    let extra = (status == 206).then(|| format!("Content-Range: bytes {start}-{end}/{total}\r\n"));
+    respond_headers(stream, status, &ctype, len, false, extra.as_deref())?;
     if method == "HEAD" {
-        // probe with curl -I
-        let out = std::process::Command::new("curl")
-            .args(["-sI", "-L", "--max-time", "30", url])
-            .output();
-        if let Ok(o) = out {
-            let headers = String::from_utf8_lossy(&o.stdout);
-            let len = headers
-                .lines()
-                .find(|l| l.to_ascii_lowercase().starts_with("content-length:"))
-                .and_then(|l| l.split(':').nth(1))
-                .and_then(|v| v.trim().parse().ok())
-                .unwrap_or(0);
-            let ctype = headers
-                .lines()
-                .find(|l| l.to_ascii_lowercase().starts_with("content-type:"))
-                .and_then(|l| l.split(':').nth(1))
-                .map(|v| v.trim().to_string())
-                .unwrap_or_else(|| "audio/mpeg".into());
-            return respond_headers(stream, 200, &ctype, len, false, None);
-        }
-        return respond_text(stream, 502, "text/plain", "bunny head failed");
+        return Ok(());
     }
-    let tmp = std::env::temp_dir().join(format!("clevos-dms-bunny-{}", std::process::id()));
-    let status = std::process::Command::new("curl")
-        .args(["-fsSL", "-L", "--max-time", "120", "-o"])
-        .arg(&tmp)
-        .arg(url)
-        .status();
-    match status {
-        Ok(s) if s.success() && tmp.is_file() => {
-            let data = fs::read(&tmp)?;
-            let _ = fs::remove_file(&tmp);
-            respond_headers(stream, 200, "audio/mpeg", data.len() as u64, false, None)?;
-            stream.write_all(&data)?;
-            Ok(())
-        }
-        _ => {
-            let _ = fs::remove_file(&tmp);
-            respond_text(stream, 502, "text/plain", "bunny fetch failed")
-        }
-    }
+    let mut child = std::process::Command::new("curl")
+        .args(["-sfL", "--connect-timeout", "8", "-r", &format!("{start}-{end}"), url])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()?;
+    let mut out = child.stdout.take().expect("piped stdout");
+    let copied = std::io::copy(&mut out, stream);
+    let _ = child.kill();
+    let _ = child.wait();
+    copied.map(|_| ())
 }
 
 /* ---------------- helpers ---------------- */

@@ -3,6 +3,10 @@
 
   build-library-index.py [TIP] [--scan LOCAL_DIR:NAS_REL_PREFIX ...]
 
+Rows come from TIP/catalog/browse.jsonl (run build-browse-index.py first): it
+already has playlist arrays with canonical names and mirror_urls for public
+mirror tracks (availability "mirror", e.g. OC ReMix).
+
 --scan adds audio files from a curated folder (e.g. Music/Library) that are not
 in the catalog tip. LOCAL_DIR must mirror NAS_REL_PREFIX under the DMS
 --music-files root so `path` resolves on the NAS.
@@ -22,7 +26,8 @@ args = ap.parse_args()
 
 TIP = args.tip
 OUT = args.out or os.path.join(TIP, "library-index.jsonl")
-DATA = os.path.join(TIP, "data")
+BROWSE = os.path.join(TIP, "catalog", "browse.jsonl")
+PLAYABLE = ("local", "bunny", "mirror")
 AUDIO_EXT = {".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wav"}
 YT_ID_SUFFIX = re.compile(r"\s*\[[A-Za-z0-9_-]{11}\]$")
 TRACK_NO_PREFIX = re.compile(r"^\d{1,3}(?:[-.]\d{1,3})?[\s.\-_]+")
@@ -33,25 +38,6 @@ if os.path.isfile(mirrors):
     for line in open(mirrors, "r", encoding="utf-8", errors="replace"):
         if line.strip().startswith("bunny:"):
             bunny = line.split(":", 1)[1].strip().strip("\"'")
-
-
-def unquote(s):
-    s = s.strip()
-    if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
-        return s[1:-1]
-    return s
-
-
-def parse_meta(path):
-    fields = {}
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or ":" not in line:
-                continue
-            k, v = line.split(":", 1)
-            fields[k.strip()] = unquote(v)
-    return fields
 
 
 def read_tags(path):
@@ -105,34 +91,39 @@ def scan_rows(local_dir, prefix, seen_paths):
             }
 
 
+if not os.path.isfile(BROWSE):
+    raise SystemExit("missing %s — run clevos/scripts/music/build-browse-index.py" % BROWSE)
+
 n = 0
 seen_paths = set()
 with open(OUT, "w", encoding="utf-8") as out:
     out.write(json.dumps({"_meta": True, "bunny": bunny}) + "\n")
-    for name in sorted(os.listdir(DATA)):
-        meta = os.path.join(DATA, name, "meta.yaml")
-        if not os.path.isfile(meta):
-            continue
-        f = parse_meta(meta)
-        if f.get("content_kind") == "video":
-            continue
-        avail = f.get("availability", "")
-        if avail not in ("local", "bunny"):
-            continue
-        pls = [p for p in f.get("playlists", "").split() if p]
-        row = {
-            "id": name,
-            "title": f.get("title") or name,
-            "artist": f.get("artist") or "",
-            "album": f.get("album") or "",
-            "path": f.get("path") or "",
-            "availability": avail,
-            "playlists": pls,
-            "duration_ms": int(f.get("duration_ms") or 0),
-        }
-        seen_paths.add(row["path"])
-        out.write(json.dumps(row, ensure_ascii=False) + "\n")
-        n += 1
+    with open(BROWSE, "r", encoding="utf-8") as src:
+        for line in src:
+            f = json.loads(line)
+            if f.get("_meta") or f.get("content_kind") == "video":
+                continue
+            avail = f.get("availability", "")
+            if avail not in PLAYABLE:
+                continue
+            if avail == "mirror" and not f.get("mirror_urls"):
+                continue
+            row = {
+                "id": f["id"],
+                "title": f.get("title") or f["id"],
+                "artist": f.get("artist") or "",
+                "album": f.get("album") or "",
+                "path": f.get("path") or "",
+                "availability": avail,
+                "playlists": f.get("playlists") or [],
+                "duration_ms": int(f.get("duration_ms") or 0),
+            }
+            if f.get("mirror_urls"):
+                row["mirror_urls"] = f["mirror_urls"]
+            if row["path"]:
+                seen_paths.add(row["path"])
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+            n += 1
     scanned = 0
     for spec in args.scan:
         local_dir, _, prefix = spec.partition(":")

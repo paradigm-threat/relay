@@ -14,6 +14,8 @@ pub struct Track {
     pub availability: String,
     pub playlists: Vec<String>,
     pub duration_ms: u64,
+    /// Public mirror URLs (availability "mirror"), tried in order.
+    pub mirrors: Vec<String>,
 }
 
 #[derive(Default)]
@@ -90,6 +92,7 @@ impl LibraryIndex {
             let id = ent.file_name().to_string_lossy().to_string();
             if let Some(t) = parse_meta(&id, &meta) {
                 if t.availability != "local" && t.availability != "bunny" {
+                    // mirror rows need mirrors.yaml origins; only the jsonl index carries their URLs
                     continue;
                 }
                 idx.insert(t);
@@ -149,7 +152,11 @@ impl LibraryIndex {
                 continue;
             }
             let availability = json_str(line, "availability").unwrap_or_default();
-            if availability != "local" && availability != "bunny" {
+            if !is_playable(&availability) {
+                continue;
+            }
+            let mirrors = json_str_array(line, "mirror_urls");
+            if availability == "mirror" && mirrors.is_empty() {
                 continue;
             }
             let playlists = json_str_array(line, "playlists");
@@ -162,6 +169,7 @@ impl LibraryIndex {
                 availability,
                 playlists,
                 duration_ms: json_u64(line, "duration_ms"),
+                mirrors,
             };
             idx.insert(t);
         }
@@ -287,7 +295,8 @@ fn parse_meta(id: &str, path: &Path) -> Option<Track> {
             "content_kind" => b.content_kind_is_video = v == "video",
             "playlists" => {
                 b.playlists = v
-                    .split_whitespace()
+                    .split('|')
+                    .map(|s| s.trim())
                     .filter(|s| !s.is_empty())
                     .map(|s| s.to_string())
                     .collect();
@@ -310,6 +319,7 @@ fn parse_meta(id: &str, path: &Path) -> Option<Track> {
         availability: b.availability,
         playlists: b.playlists,
         duration_ms: b.duration_ms,
+        mirrors: Vec::new(),
     })
 }
 
@@ -322,43 +332,48 @@ fn unquote(s: &str) -> String {
     }
 }
 
+/// Scan one JSON string literal starting at `bytes[0] == b'"'`; returns (value, bytes consumed).
+fn scan_json_string(bytes: &[u8]) -> Option<(String, usize)> {
+    // Accumulate raw bytes so multi-byte UTF-8 (ø, é, ＂) survives intact.
+    let mut out: Vec<u8> = Vec::new();
+    let mut j = 1;
+    while j < bytes.len() {
+        if bytes[j] == b'\\' && j + 1 < bytes.len() {
+            match bytes[j + 1] {
+                b'n' => out.push(b'\n'),
+                b't' => out.push(b'\t'),
+                b'r' => out.push(b'\r'),
+                b'u' if j + 5 < bytes.len() => {
+                    let hex = std::str::from_utf8(&bytes[j + 2..j + 6]).unwrap_or("");
+                    if let Some(c) = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32) {
+                        let mut tmp = [0u8; 4];
+                        out.extend_from_slice(c.encode_utf8(&mut tmp).as_bytes());
+                    }
+                    j += 6;
+                    continue;
+                }
+                other => out.push(other),
+            }
+            j += 2;
+            continue;
+        }
+        if bytes[j] == b'"' {
+            return Some((String::from_utf8_lossy(&out).into_owned(), j + 1));
+        }
+        out.push(bytes[j]);
+        j += 1;
+    }
+    None
+}
+
 fn json_str(line: &str, key: &str) -> Option<String> {
     let pat = format!("\"{key}\":");
     let i = line.find(&pat)?;
     let rest = line[i + pat.len()..].trim_start();
-    if rest.starts_with('"') {
-        // Accumulate raw bytes so multi-byte UTF-8 (ø, é, ＂) survives intact.
-        let mut out: Vec<u8> = Vec::new();
-        let bytes = rest.as_bytes();
-        let mut j = 1;
-        while j < bytes.len() {
-            if bytes[j] == b'\\' && j + 1 < bytes.len() {
-                match bytes[j + 1] {
-                    b'n' => out.push(b'\n'),
-                    b't' => out.push(b'\t'),
-                    b'r' => out.push(b'\r'),
-                    b'u' if j + 5 < bytes.len() => {
-                        let hex = std::str::from_utf8(&bytes[j + 2..j + 6]).unwrap_or("");
-                        if let Some(c) = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32) {
-                            let mut tmp = [0u8; 4];
-                            out.extend_from_slice(c.encode_utf8(&mut tmp).as_bytes());
-                        }
-                        j += 6;
-                        continue;
-                    }
-                    other => out.push(other),
-                }
-                j += 2;
-                continue;
-            }
-            if bytes[j] == b'"' {
-                return Some(String::from_utf8_lossy(&out).into_owned());
-            }
-            out.push(bytes[j]);
-            j += 1;
-        }
+    if !rest.starts_with('"') {
+        return None;
     }
-    None
+    scan_json_string(rest.as_bytes()).map(|(s, _)| s)
 }
 
 fn json_u64(line: &str, key: &str) -> u64 {
@@ -378,55 +393,79 @@ fn json_str_array(line: &str, key: &str) -> Vec<String> {
     let Some(i) = line.find(&pat) else {
         return Vec::new();
     };
-    let rest = line[i + pat.len()..].trim_start();
-    if !rest.starts_with('[') {
+    let rest = line[i + pat.len()..].trim_start().as_bytes();
+    if rest.first() != Some(&b'[') {
         return Vec::new();
     }
-    let end = rest.find(']').unwrap_or(1);
-    let inner = &rest[1..end];
-    inner
-        .split(',')
-        .filter_map(|p| {
-            let p = p.trim().trim_matches('"');
-            if p.is_empty() {
-                None
-            } else {
-                Some(p.to_string())
-            }
-        })
-        .collect()
+    let mut out = Vec::new();
+    let mut j = 1;
+    while j < rest.len() {
+        match rest[j] {
+            b']' => break,
+            b'"' => match scan_json_string(&rest[j..]) {
+                Some((s, used)) => {
+                    if !s.is_empty() {
+                        out.push(s);
+                    }
+                    j += used;
+                }
+                None => break,
+            },
+            _ => j += 1,
+        }
+    }
+    out
 }
 
-/// Resolve library track bytes: local music_files root, else bunny URL for proxy.
+pub fn is_playable(availability: &str) -> bool {
+    matches!(availability, "local" | "bunny" | "mirror")
+}
+
+/// Resolve library track bytes: local music_files root, then public mirrors, else Bunny.
 pub fn resolve_bytes(
     track: &Track,
     music_files: Option<&Path>,
     bunny_origin: &str,
 ) -> Resolve {
     if let Some(root) = music_files {
-        if !track.path.is_empty() {
+        if !track.path.is_empty() && track.availability != "mirror" {
             let p = root.join(&track.path);
             if p.is_file() {
                 return Resolve::Local(p);
             }
         }
     }
-    if !track.path.is_empty()
-        && (track.availability == "bunny" || track.availability == "local")
-    {
+    if !track.mirrors.is_empty() {
+        return Resolve::Remote(track.mirrors.clone());
+    }
+    if !track.path.is_empty() && (track.availability == "bunny" || track.availability == "local") {
         let url = format!(
             "{}/{}",
             bunny_origin.trim_end_matches('/'),
-            track.path.trim_start_matches('/')
+            encode_url_path(track.path.trim_start_matches('/'))
         );
-        return Resolve::Bunny(url);
+        return Resolve::Remote(vec![url]);
     }
     Resolve::Missing
 }
 
+fn encode_url_path(rel: &str) -> String {
+    let mut out = String::new();
+    for b in rel.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
 pub enum Resolve {
     Local(PathBuf),
-    Bunny(String),
+    /// Candidate URLs, tried in order until one serves audio.
+    Remote(Vec<String>),
     Missing,
 }
 
@@ -445,14 +484,25 @@ mod tests {
         let mut f = fs::File::create(td.join("meta.yaml")).unwrap();
         writeln!(
             f,
-            "title: \"Song\"\nartist: \"Art\"\nalbum: \"Alb\"\navailability: local\ncontent_kind: track\npath: a/b.mp3\nplaylists: Casual Ambient\n"
+            "title: \"Song\"\nartist: \"Art\"\nalbum: \"Alb\"\navailability: local\ncontent_kind: track\npath: a/b.mp3\nplaylists: \"Casual Ambient|Hurtin'\"\n"
         )
         .unwrap();
         let idx = LibraryIndex::load(&dir);
         assert_eq!(idx.tracks.len(), 1);
         assert!(idx.by_artist.contains_key("Art"));
-        assert!(idx.by_playlist.contains_key("Casual"));
+        assert!(idx.by_playlist.contains_key("Casual Ambient"));
+        assert!(idx.by_playlist.contains_key("Hurtin'"));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn json_array_keeps_commas_and_escapes() {
+        let line = r#"{"playlists": ["Ambient guitar, relaxing", "Hurtin'", "Say \"x\""], "mirror_urls": ["https://a/x%27s.mp3","https://b/x%27s.mp3"]}"#;
+        assert_eq!(
+            json_str_array(line, "playlists"),
+            vec!["Ambient guitar, relaxing", "Hurtin'", "Say \"x\""]
+        );
+        assert_eq!(json_str_array(line, "mirror_urls").len(), 2);
     }
 
     #[test]
