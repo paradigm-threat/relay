@@ -1,6 +1,7 @@
 package net.clevertree.clevos.ui
 
 import android.content.Context
+import net.clevertree.clevos.ComponentLaunch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -79,8 +80,15 @@ object TipCatalog {
         return allEntries ?: fallback
     }
 
-    fun workspace(context: Context? = null): List<TipApp> =
-        entries(context).filter { "app" in it.kinds }
+    /** Native music component (separate APK), opened via its deep link. */
+    private val music = TipApp(
+        "music", "Music", ComponentLaunch.MUSIC_HREF, kinds = listOf("app", "native-app"), tag = "ct-music",
+    )
+
+    fun workspace(context: Context? = null): List<TipApp> {
+        val apps = entries(context).filter { "app" in it.kinds }
+        return if (apps.any { it.id == music.id }) apps else apps + music
+    }
 
     fun hotseat(context: Context? = null): List<TipApp> {
         val apps = workspace(context)

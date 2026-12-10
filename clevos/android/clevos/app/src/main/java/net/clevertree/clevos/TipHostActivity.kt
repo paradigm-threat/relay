@@ -285,6 +285,10 @@ open class TipHostActivity : AppCompatActivity() {
             openShellSurface { showDrawer.value = true }
             return
         }
+        if (ComponentLaunch.isComponentHref(app.path)) {
+            ComponentLaunch.open(this, app.path)
+            return
+        }
         tipUrl.value = joinUrl(BuildConfig.CLEVOS_BASE_URL, app.path)
         surface.value = Surface.Tip
     }

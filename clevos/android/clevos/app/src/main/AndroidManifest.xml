@@ -46,6 +46,8 @@
       <action android:name="android.settings.MANAGE_DEFAULT_APPS_SETTINGS" />
     </intent>
     <package android:name="net.clevertree.quizgate" />
+    <!-- Native components APK (Music tile → clevertree://component/ct-music). -->
+    <package android:name="chat.clevertree.components" />
     <package android:name="com.google.android.apps.youtube.music" />
     <package android:name="com.google.android.youtube.tvmusic" />
     <package android:name="com.google.android.youtube" />
