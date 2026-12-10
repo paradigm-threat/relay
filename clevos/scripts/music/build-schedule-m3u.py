@@ -3,7 +3,7 @@
 
 Reads clevos-music catalog/browse.jsonl and writes
 hooks/client/playlists/{sleep,ambient,casual,christmas-library}.m3u with #EXT-RANDOM. Only
-natively playable rows (availability "local", Bunny URL) are listed. Each file
+natively playable rows are listed: "local" (Bunny URL) and "mirror" (OC ReMix public mirror URL). Each file
 ends with a SomaFM stream so a slot is never silent while the library is thin
 (the player queues streams after the finite tracks).
 
@@ -33,7 +33,7 @@ PLAYLISTS = REPO / "hooks/client/playlists"
 MISSING = REPO / "logs/schedule-missing.tsv"
 UPLOADER = Path(__file__).with_name("upload-bunny.py")
 DEFAULT_BUNNY = "https://clevos-music.b-cdn.net"
-PLAYABLE = ("local",)
+PLAYABLE = ("local", "mirror")
 
 # name -> (catalog playlist facet, SomaFM fallback title, stream URL); no stream = the list loops
 SLOTS = {
