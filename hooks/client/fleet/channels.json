@@ -1,0 +1,17 @@
+{
+  "schema": "clevos.fleet.channels.v1",
+  "channels": [
+    {
+      "name": "#clevos-global",
+      "tip_sync": true,
+      "reflect": true,
+      "notes": "Tip SYNC bus for allowlisted servers — channel traffic is SYNC + ERR only (no HELLO/ACK/info)"
+    },
+    {
+      "name": "#clevos-music",
+      "tip_sync": false,
+      "reflect": false,
+      "notes": "House radio announce (local Ergo on nobiserv)"
+    }
+  ]
+}
