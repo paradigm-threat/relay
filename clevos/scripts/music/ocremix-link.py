@@ -13,10 +13,17 @@ Pipeline (all steps cached under ~/.local/share/clevos/music/ocremix/):
   4. 2-byte Range probe per mirror; link if at least one serves audio.
   5. Rewrite meta.yaml in place (unknown keys and order preserved).
 
+--all-site walks every OCR number 1..max on ocremix.org instead: numbers no row
+carries as ocr_id are linked onto data/<jukebox youtube id>/ when that row exists,
+else created as data/<youtube id or ocr-OCRnnnnn>/; every mirror row with an
+ocr_id gets "OCRemixes (All)". Report: report-all-site.md.
+
 Examples:
   ocremix-link.py --dry-run --limit 20
   ocremix-link.py                     # full run, resumable
   ocremix-link.py --refresh-mirrors   # re-probe mirrors of linked rows
+  ocremix-link.py --all-site --dry-run --limit 50
+  ocremix-link.py --all-site          # max OCR number read from ocremix.org/remixes/
 """
 from __future__ import annotations
 
@@ -39,6 +46,7 @@ CACHE = Path.home() / ".local/share/clevos/music/ocremix"
 OEMBED_CACHE = CACHE / "oembed.jsonl"
 PAGES = CACHE / "pages"
 REPORT = CACHE / "report.md"
+REPORT_ALL = CACHE / "report-all-site.md"
 LOG = CACHE / "ocremix-link.log"
 
 DEFAULT_PLAYLISTS = ["OCRemixes (All)"]
@@ -239,6 +247,141 @@ def candidates(playlists: list[str]) -> list[dict]:
     return rows
 
 
+# ---------------------------------------------------------------- --all-site
+
+def latest_ocr() -> int:
+    code, body = http_get(
+        "https://ocremix.org/remixes/", headers={"Accept": "text/html,application/xhtml+xml"}
+    )
+    nums = [int(n) for n in re.findall(r"OCR(\d{5})", body.decode("utf-8", errors="replace"))]
+    if code != 200 or not nums:
+        raise SystemExit(f"could not read latest OCR number (HTTP {code}); pass --max")
+    return max(nums)
+
+
+def add_playlist(raw: str, name: str) -> str | None:
+    """New '|'-joined value, or None when `name` is already there."""
+    names = [p.strip() for p in unquote(raw or "").split("|") if p.strip()]
+    if name in names:
+        return None
+    return " | ".join(names + [name])
+
+
+def all_site(args: argparse.Namespace) -> int:
+    playlist = DEFAULT_PLAYLISTS[0]
+    top = args.max or latest_ocr()
+    log(f"all-site max=OCR{top:05d} dry_run={args.dry_run} cached_only={args.cached_only}")
+
+    by_ocr: dict[str, list[str]] = {}
+    stats = {"numbers": top, "already_present": 0, "linked_existing": 0, "created": 0,
+             "page_404": 0, "fetch_error": 0, "no_mirror_path": 0, "mirrors_dead": 0,
+             "uncached_skipped": 0, "playlist_added": 0}
+    problems: list[str] = []
+
+    for meta_path in sorted(DATA.glob("*/meta.yaml")):
+        pairs = read_meta(meta_path)
+        cur = {k: unquote(v) for k, v in pairs}
+        ocr = cur.get("ocr_id")
+        if not ocr:
+            continue
+        by_ocr.setdefault(ocr, []).append(meta_path.parent.name)
+        if cur.get("availability") != "mirror":
+            continue
+        pl = add_playlist(cur.get("playlists", ""), playlist)
+        if pl is not None:
+            stats["playlist_added"] += 1
+            if not args.dry_run:
+                write_meta(meta_path, pairs, {"playlists": pl})
+
+    missing = [f"OCR{n:05d}" for n in range(1, top + 1) if f"OCR{n:05d}" not in by_ocr]
+    stats["already_present"] = top - len(missing)
+    if args.limit:
+        missing = missing[: args.limit]
+    log(f"present={stats['already_present']} missing={len(missing)} playlist_added={stats['playlist_added']}")
+
+    for i, ocr in enumerate(missing, 1):
+        if args.cached_only and not (PAGES / f"{ocr}.html.gz").is_file() and not (PAGES / f"{ocr}.404").is_file():
+            stats["uncached_skipped"] += 1
+            continue
+        page = fetch_page(ocr, args.page_delay)
+        status = page.get("status")
+        if status != 200:
+            key = "page_404" if status == 404 else "fetch_error"
+            stats[key] += 1
+            problems.append(f"{key}: {ocr} HTTP {status}")
+            continue
+        if not page.get("path"):
+            stats["no_mirror_path"] += 1
+            problems.append(f"no_mirror_path: {ocr}")
+            continue
+        live = live_mirrors(page)
+        if not live:
+            stats["mirrors_dead"] += 1
+            problems.append(f"mirrors_dead: {ocr} {page['path']}")
+            continue
+
+        vid = page.get("youtube_id") or ""
+        mirror = {"availability": "mirror", "shelf": "matched", "source": "ocremix",
+                  "path": page["path"], "origin": "ocremix"}
+        existing = DATA / vid / "meta.yaml" if vid else None
+        pairs = read_meta(existing) if existing and existing.is_file() else None
+        cur = {k: unquote(v) for k, v in pairs} if pairs is not None else {}
+        if pairs is not None and cur.get("ocr_id") in ("", None, ocr):
+            updates: dict[str, str] = {"ocr_id": ocr}
+            if not cur.get("title") or cur.get("title") == vid:
+                updates["title"] = page.get("title") or ""
+            if not cur.get("artist") and page.get("artists"):
+                updates["artist"] = ", ".join(page["artists"])
+            if not cur.get("album") and page.get("game"):
+                updates["album"] = page["game"]
+            if not int(cur.get("duration_ms") or 0) and page.get("duration_ms"):
+                updates["duration_ms"] = page["duration_ms"]
+            if cur.get("availability") not in ("local", "bunny"):
+                updates.update(mirror)
+            pl = add_playlist(cur.get("playlists", ""), playlist)
+            if pl is not None:
+                updates["playlists"] = pl
+            meta_path, key = existing, "linked_existing"
+        else:
+            # A youtube-id dir that already carries another ocr_id stays untouched.
+            tid = vid if vid and pairs is None else f"ocr-{ocr}"
+            meta_path, key, pairs = DATA / tid / "meta.yaml", "created", []
+            updates = {
+                "title": page.get("title") or ocr,
+                "artist": ", ".join(page.get("artists") or []),
+                "album": page.get("game") or "",
+                "duration_ms": page.get("duration_ms") or 0,
+                "content_kind": "track",
+                **mirror,
+                "content_sha256": "",
+                "ipfs": "",
+                "youtube_id": vid,
+                "ocr_id": ocr,
+                "playlists": playlist,
+            }
+        stats[key] += 1
+        if not args.dry_run:
+            meta_path.parent.mkdir(parents=True, exist_ok=True)
+            write_meta(meta_path, pairs, updates)
+        if args.dry_run or i % 50 == 0:
+            log(f"[{i}/{len(missing)}] {key} {ocr} {meta_path.parent.name} live={len(live)} "
+                f"{page.get('game', '')} — {page.get('title', '')}")
+
+    log(("DRY " if args.dry_run else "") + "all-site summary " + " ".join(f"{k}={v}" for k, v in stats.items()))
+    if not args.dry_run:
+        REPORT_ALL.write_text(
+            "# OC ReMix full-site report\n\n"
+            + time.strftime("%Y-%m-%d %H:%M\n\n")
+            + f"Latest remix on ocremix.org: OCR{top:05d}\n\n"
+            + "".join(f"- {k}: {v}\n" for k, v in stats.items())
+            + "\n## Skipped\n\n"
+            + "".join(f"- {p}\n" for p in problems),
+            encoding="utf-8",
+        )
+        log(f"report: {REPORT_ALL}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--playlist", action="append", default=[], help="Extra playlist title to scan")
@@ -247,7 +390,12 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--page-delay", type=float, default=2.0, help="Seconds between ocremix.org requests")
     ap.add_argument("--refresh-mirrors", action="store_true", help="Re-probe rows already linked")
+    ap.add_argument("--all-site", action="store_true", help="Cover every OCR number on ocremix.org")
+    ap.add_argument("--max", type=int, default=0, help="--all-site: highest OCR number (default: read live)")
+    ap.add_argument("--cached-only", action="store_true", help="--all-site: never fetch uncached pages")
     args = ap.parse_args()
+    if args.all_site:
+        return all_site(args)
 
     playlists = DEFAULT_PLAYLISTS + args.playlist
     rows = candidates(playlists)
