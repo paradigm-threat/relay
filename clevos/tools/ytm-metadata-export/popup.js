@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const logEl = $("log");
+$("version").textContent = `v${chrome.runtime.getManifest().version}`;
 
 function log(line) {
   logEl.hidden = false;
@@ -111,7 +112,7 @@ function showQueueStatus(st) {
   }
   const prio = (st.priority || []).length ? ` · priority: ${st.priority.join(" › ")}` : "";
   if (!st.cookies_at) state = "waiting for cookies (save token)";
-  $("queueStatus").textContent = `Queue: ${parts.join(" · ")} — ${state}${prio}`;
+  $("queueStatus").textContent = `Queue (helper v${st.version || "?"}): ${parts.join(" · ")} — ${state}${prio}`;
 }
 
 async function refreshQueueStatus() {

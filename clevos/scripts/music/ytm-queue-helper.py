@@ -58,6 +58,7 @@ CONFIG = HOME / ".config/clevos/ytm-queue.json"
 BROWSE = REPO / "catalog/browse.jsonl"
 STATE_FILE = HOME / ".local/share/clevos/music/ytm-dl-queue.json"
 LOG = HOME / ".local/share/clevos/music/ytm-queue.log"
+VERSION = "1.1.0"
 DEFAULT_PORT = 5041
 DEFAULT_CONFIG: dict[str, Any] = {
     "priority_playlists": ["Thumbs", "Casual"],
@@ -316,6 +317,7 @@ class Queue:
             queued = sorted((i for i in st["items"] if i["status"] == "queued"),
                             key=lambda i: (self.rank(i), i["added_at"]))[:5]
             return {
+                "version": VERSION,
                 "counts": by,
                 "priority": prio,
                 "by_playlist": by_playlist,
@@ -579,7 +581,7 @@ def serve(port: int) -> int:
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(
         queue, env["YTM_HELPER_TOKEN"], env.get("YTM_EXTENSION_ORIGIN") or None))
     cfg = queue.cfg
-    log(f"listening on 127.0.0.1:{port} priority={cfg['priority_playlists']} cap={cfg['daily_cap']}/day "
+    log(f"v{VERSION} listening on 127.0.0.1:{port} priority={cfg['priority_playlists']} cap={cfg['daily_cap']}/day "
         f"gap={cfg['min_gap']}-{cfg['max_gap']}s")
     server.serve_forever()
     return 0
@@ -606,6 +608,7 @@ def coerce(value: str) -> Any:
 
 def print_status(st: dict) -> None:
     c = st["counts"]
+    print(f"helper v{st.get('version', '?')}")
     print(f"queue: {c.get('queued', 0)} queued, {c.get('done', 0)} done, {c.get('failed', 0)} failed, "
           f"{c.get('skipped', 0)} skipped; today {st['done_today']}/{st['daily_cap']}")
     for p, n in st.get("by_playlist", {}).items():
