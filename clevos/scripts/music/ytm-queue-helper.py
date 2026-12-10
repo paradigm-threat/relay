@@ -70,6 +70,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
 }
 
 UPLOAD_TYPE = "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+SIGNED_IN_COOKIES = {"SAPISID", "__Secure-3PAPISID", "LOGIN_INFO"}
 PLAYABLE = ("local", "bunny", "mirror")
 # yt-dlp errors that mean "YouTube is pushing back on us", not "this track is gone".
 BLOCKED_RE = re.compile(r"sign in to confirm|not a bot|http error 429|too many requests|http error 403", re.I)
@@ -547,7 +548,13 @@ def make_handler(queue: Queue, token: str, origin: str | None):
             if self.path == "/enqueue":
                 return self._send(200, queue.enqueue(body.get("tracks") or []))
             if self.path == "/cookies":
-                n = write_cookie_jar(body.get("cookies") or [])
+                cookies = body.get("cookies") or []
+                names = {c.get("name") for c in cookies if "youtube.com" in (c.get("domain") or "")}
+                if not names & SIGNED_IN_COOKIES:
+                    log(f"rejected cookie push: {len(cookies)} cookies, no YouTube sign-in cookie")
+                    return self._send(400, {"error": f"no signed-in YouTube cookies in {len(cookies)} sent; "
+                                                     "check the extension's site access"})
+                n = write_cookie_jar(cookies)
                 log(f"cookie jar refreshed ({n} cookies)")
                 queue.wake.set()
                 return self._send(200, {"ok": True, "cookies": n})

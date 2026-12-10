@@ -22,8 +22,12 @@ async function helper(path, body) {
 
 async function pushCookies() {
   const cookies = [];
+  const seen = new Set();
   for (const domain of COOKIE_DOMAINS) {
     for (const c of await chrome.cookies.getAll({ domain })) {
+      const key = `${c.domain}\t${c.path}\t${c.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       cookies.push({
         domain: c.domain,
         path: c.path,
