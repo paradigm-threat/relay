@@ -12,6 +12,7 @@ uploaded; their local copies live in /media/ari/HD/OCRemix.
 """
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -75,6 +76,22 @@ def put_file(host: str, zone: str, password: str, remote: str, src: Path) -> Non
         raise RuntimeError(detail[-1] if detail else f"curl {proc.returncode}")
 
 
+def purge_cdn(cdn_host: str, remote: str) -> str:
+    """Drop the pull zone's cached copy (30-day max-age), via the logged-in `bunny` CLI."""
+    bunny = shutil.which("bunny") or str(Path.home() / ".bunny/bin/bunny")
+    if not Path(bunny).exists():
+        return "purge skipped (bunny CLI not installed)"
+    url = quote(f"https://{cdn_host}/{remote}", safe="")
+    proc = subprocess.run(
+        [bunny, "api", "POST", f"/purge?url={url}&async=false"],
+        check=False, capture_output=True, text=True, timeout=120,
+    )
+    out = f"{proc.stdout}\n{proc.stderr}"
+    if proc.returncode != 0 or "Not logged in" in out:
+        return "purge FAILED (run `bunny login`); CDN may serve a stale copy"
+    return "purged"
+
+
 def main() -> int:
     env = load_env(ENV)
     host = env["BUNNY_STORAGE_REGION_HOST"]
@@ -83,7 +100,8 @@ def main() -> int:
     if "--catalog" in sys.argv[1:]:
         for name in ("browse.jsonl", "playlists.json"):
             put_file(host, zone, password, f"catalog/{name}", REPO / "catalog" / name)
-            print(f"published catalog/{name}", flush=True)
+            purge = purge_cdn(env["BUNNY_CDN_HOST"], f"catalog/{name}")
+            print(f"published catalog/{name} ({purge})", flush=True)
         return 0
     done: set[str] = set()
     if LEDGER.exists():
