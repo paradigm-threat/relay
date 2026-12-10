@@ -25,3 +25,6 @@ relay-client-desktop/fixtures/catalog/.git/
 clevos-music/
 clevos-music-data/
 relay-master-catalog/
+
+__pycache__/
+*.pyc
