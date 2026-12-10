@@ -59,7 +59,7 @@ BROWSE = REPO / "catalog/browse.jsonl"
 STATE_FILE = HOME / ".local/share/clevos/music/ytm-dl-queue.json"
 LOG = HOME / ".local/share/clevos/music/ytm-queue.log"
 UPLOADS_FILE = HOME / ".local/share/clevos/music/ytm-uploads.json"
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 DEFAULT_PORT = 5041
 DEFAULT_CONFIG: dict[str, Any] = {
     "priority_playlists": ["Thumbs", "Casual"],
@@ -204,6 +204,9 @@ class Queue:
     def __init__(self):
         self.lock = threading.Lock()
         self.wake = threading.Event()
+        self.current: dict | None = None
+        self.current_since = 0.0
+        self.heartbeat = time.time()
         self.cfg = load_config()
         self.cfg_mtime = CONFIG.stat().st_mtime
         self.state: dict[str, Any] = {
@@ -420,6 +423,46 @@ class Queue:
         log(f"refiled {item['videoId']} -> {new}")
         return True
 
+    def activity(self, queued: int, done_today: int) -> dict[str, Any]:
+        """One user-facing state: ok (working/waiting as planned), wait (deliberately idle), bad (stuck)."""
+        st, now = self.state, time.time()
+        if self.current:
+            secs = now - self.current_since
+            title = f"{self.current['artist'] or '?'} - {self.current['title'] or self.current['videoId']}"
+            if secs > 900:
+                return {"code": "stalled", "level": "bad", "label": "Stalled",
+                        "detail": f"download of {title} running {int(secs // 60)} min"}
+            return {"code": "downloading", "level": "ok", "label": "Downloading", "detail": title,
+                    "since": int(self.current_since)}
+        if now - self.heartbeat > 180:
+            return {"code": "stalled", "level": "bad", "label": "Stalled",
+                    "detail": f"worker silent for {int((now - self.heartbeat) // 60)} min; restart clevos-ytm-queue"}
+        if st["paused"]:
+            if st["strikes"] >= 3:
+                return {"code": "paused", "level": "bad", "label": "Paused by bot checks",
+                        "detail": f"{st['backoff_reason'][:120]} — press Resume after re-saving cookies"}
+            return {"code": "paused", "level": "wait", "label": "Paused", "detail": "press Resume"}
+        if not COOKIES.exists():
+            return {"code": "no_cookies", "level": "bad", "label": "No cookies", "detail": "save the token in the extension"}
+        if st["backoff_until"] > now:
+            return {"code": "backoff", "level": "bad", "label": "Backing off",
+                    "detail": f"strike {st['strikes']}: {st['backoff_reason'][:120]}", "until": int(st["backoff_until"])}
+        if not queued:
+            return {"code": "empty", "level": "ok", "label": "All caught up", "detail": "nothing queued"}
+        if done_today >= self.cfg["daily_cap"]:
+            tomorrow = datetime.combine(date.today(), datetime.min.time()).timestamp() + 86400
+            return {"code": "cap", "level": "wait", "label": "Daily cap reached",
+                    "detail": f"{done_today}/{self.cfg['daily_cap']} today", "until": int(tomorrow)}
+        if self.cfg["quiet_hours"]:
+            start, end = (int(x) for x in self.cfg["quiet_hours"].split("-"))
+            hour = datetime.now().hour
+            if (start <= hour < end) if start < end else (hour >= start or hour < end):
+                return {"code": "quiet", "level": "wait", "label": "Quiet hours", "detail": self.cfg["quiet_hours"]}
+        if st["next_at"] > now:
+            return {"code": "waiting", "level": "ok", "label": "Working", "detail": "next download",
+                    "until": int(st["next_at"])}
+        return {"code": "ready", "level": "ok", "label": "Working", "detail": "starting next download"}
+
     def status(self) -> dict[str, Any]:
         with self.lock:
             st = self.state
@@ -435,8 +478,15 @@ class Queue:
                         by_playlist[p][i["status"]] += 1
             queued = sorted((i for i in st["items"] if i["status"] == "queued"),
                             key=lambda i: (self.rank(i), i["added_at"]))[:5]
+            done_today = st["done_today"] if st["day"] == date.today().isoformat() else 0
+            finished = [i for i in st["items"] if i.get("done_at")]
+            last_done = max((i for i in finished if i["status"] == "done"), key=lambda i: i["done_at"], default=None)
+            last_fail = max((i for i in finished if i["status"] == "failed"), key=lambda i: i["done_at"], default=None)
             return {
                 "version": VERSION,
+                "activity": self.activity(by.get("queued", 0), done_today),
+                "last_done": last_done and {k: last_done.get(k) for k in ("title", "artist", "done_at")},
+                "last_fail": last_fail and {k: last_fail.get(k) for k in ("videoId", "title", "artist", "done_at", "reason")},
                 "counts": by,
                 "priority": prio,
                 "by_playlist": by_playlist,
@@ -446,7 +496,7 @@ class Queue:
                 "backoff_until": st["backoff_until"],
                 "backoff_reason": st["backoff_reason"],
                 "strikes": st["strikes"],
-                "done_today": st["done_today"] if st["day"] == date.today().isoformat() else 0,
+                "done_today": done_today,
                 "daily_cap": self.cfg["daily_cap"],
                 "next_at": st["next_at"],
                 "cookies_at": int(COOKIES.stat().st_mtime) if COOKIES.exists() else 0,
@@ -495,6 +545,7 @@ class Queue:
         node = shutil.which("node") or str(HOME / ".nvm/versions/node/v24.11.1/bin/node")
         js_runtime = f"node:{node}" if Path(node).exists() else None
         while True:
+            self.heartbeat = time.time()
             try:
                 self.reload_config()
             except (OSError, ValueError) as exc:
@@ -518,6 +569,7 @@ class Queue:
                 item["attempts"] += 1
                 self.fill_from_uploads(item)
                 self.save()
+                self.current, self.current_since = item, time.time()
             known = bool(item["artist"] and item["title"])
             if known:
                 artist = item["artist"].split(",")[0].split(";")[0].strip()
@@ -539,6 +591,8 @@ class Queue:
             if not item["duration_ms"] and info.get("duration"):
                 item["duration_ms"] = int(float(info["duration"]) * 1000)
             with self.lock:
+                self.current = None
+                self.heartbeat = time.time()
                 st = self.state
                 if res.get("ok") and Path(res.get("path", "")).is_file():
                     self.link(item, Path(res["path"]))
@@ -733,16 +787,14 @@ def print_status(st: dict) -> None:
     for p, n in st.get("by_playlist", {}).items():
         print(f"  {p}: {n['queued']} queued, {n['done']} done")
     now = time.time()
-    if st["paused"]:
-        print("state: PAUSED (resume with: ytm-queue-helper.py resume)")
-    elif st["backoff_until"] > now:
-        print(f"state: backing off until {datetime.fromtimestamp(st['backoff_until']):%H:%M} "
-              f"(strike {st['strikes']}): {st['backoff_reason'][:100]}")
-    elif not st["cookies_at"]:
-        print("state: waiting for cookies")
-    else:
-        nxt = f"next at {datetime.fromtimestamp(st['next_at']):%H:%M:%S}" if st["next_at"] > now else "ready"
-        print(f"state: running, {nxt}")
+    act = st["activity"]
+    until = f" until {datetime.fromtimestamp(act['until']):%a %H:%M:%S}" if act.get("until") else ""
+    print(f"state: {act['label'].upper()} — {act['detail']}{until}")
+    for key, word in (("last_done", "last done"), ("last_fail", "last failed")):
+        if st.get(key):
+            i = st[key]
+            print(f"{word}: {datetime.fromtimestamp(i['done_at']):%a %H:%M} {i['artist']} - {i['title']}"
+                  + (f" ({(i.get('reason') or '')[:80]})" if key == "last_fail" else ""))
     age = (now - st["cookies_at"]) / 3600 if st["cookies_at"] else None
     print("cookies: " + (f"{age:.1f} h old" if age is not None else "none yet (load the extension + save token)"))
     print(f"uploads with known artist: {st.get('uploads_known', 0)}")

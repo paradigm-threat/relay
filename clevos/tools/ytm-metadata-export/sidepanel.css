@@ -23,6 +23,72 @@ body {
   padding: 14px;
 }
 
+.qcard {
+  --lvl: var(--muted);
+  display: flex;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--lvl);
+  border-radius: 8px;
+}
+
+.qcard[data-level="ok"] { --lvl: var(--ok); }
+.qcard[data-level="wait"] { --lvl: #f5b942; }
+.qcard[data-level="bad"] { --lvl: var(--accent); }
+
+.qdot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--lvl);
+}
+
+.qcard[data-code="downloading"] .qdot {
+  animation: qpulse 1.2s ease-in-out infinite;
+}
+
+@keyframes qpulse {
+  50% { opacity: 0.25; }
+}
+
+.qbody {
+  flex: 1;
+  min-width: 0;
+}
+
+.qhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qlabel {
+  font-weight: 650;
+  color: var(--lvl);
+}
+
+.qwhen {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.qdetail,
+.qmeta {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.qmeta {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
 header h1 {
   margin: 0;
   font-size: 16px;

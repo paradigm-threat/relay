@@ -12,6 +12,15 @@
       <p class="sub">Playlist / album / artist metadata only — no audio.</p>
     </header>
 
+    <div id="queueCard" class="qcard" data-level="none" role="status" aria-live="polite">
+      <span class="qdot"></span>
+      <div class="qbody">
+        <div class="qhead"><span id="qLabel" class="qlabel">Download queue: connecting…</span><span id="qWhen" class="qwhen"></span></div>
+        <div id="qDetail" class="qdetail"></div>
+        <div id="qMeta" class="qmeta"></div>
+      </div>
+    </div>
+
     <section class="status" id="statusBox">
       <div id="pageInfo">Checking tab…</div>
     </section>

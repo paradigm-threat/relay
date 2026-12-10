@@ -72,11 +72,15 @@ async function refreshBadge() {
   try {
     const st = await helper("/status");
     const queued = st.counts?.queued || 0;
-    const sleeping = st.paused || (st.backoff_until || 0) * 1000 > Date.now();
-    await chrome.action.setBadgeText({ text: sleeping ? "zz" : queued ? String(Math.min(queued, 999)) : "" });
-    await chrome.action.setBadgeBackgroundColor({ color: sleeping ? "#888" : "#c00" });
+    const level = st.activity?.level || "ok";
+    const text = level === "bad" ? "!" : level === "wait" ? "zz" : queued ? String(Math.min(queued, 999)) : "";
+    await chrome.action.setBadgeText({ text });
+    await chrome.action.setBadgeBackgroundColor({ color: { bad: "#d93025", wait: "#b07d10", ok: "#1e8e3e" }[level] });
+    await chrome.action.setTitle({ title: `YTM Metadata Export — ${st.activity?.label || "queue"}` });
   } catch {
-    await chrome.action.setBadgeText({ text: "" });
+    await chrome.action.setBadgeText({ text: "!" });
+    await chrome.action.setBadgeBackgroundColor({ color: "#d93025" });
+    await chrome.action.setTitle({ title: "YTM Metadata Export — helper offline" });
   }
 }
 

@@ -102,7 +102,64 @@ async function toBackground(message) {
   return res;
 }
 
+let lastStatus = null; // { st, at } or { error, at }
+
+function ago(sec) {
+  const s = Math.max(0, Math.round(Date.now() / 1000 - sec));
+  if (s < 90) return `${s}s ago`;
+  if (s < 5400) return `${Math.round(s / 60)} min ago`;
+  return `${(s / 3600).toFixed(1)} h ago`;
+}
+
+function countdown(sec) {
+  return duration(sec - Date.now() / 1000);
+}
+
+function duration(secs) {
+  const s = Math.max(0, Math.round(secs));
+  if (s < 3600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
+
+function paintQueueCard() {
+  const card = $("queueCard");
+  if (!lastStatus) return;
+  if (lastStatus.error) {
+    const noToken = /token/i.test(lastStatus.error);
+    card.dataset.level = "bad";
+    card.dataset.code = "offline";
+    $("qLabel").textContent = noToken ? "Download queue not set up" : "Helper offline";
+    $("qWhen").textContent = "";
+    $("qDetail").textContent = lastStatus.error;
+    $("qMeta").textContent = noToken ? "" : "systemctl --user restart clevos-ytm-queue";
+    return;
+  }
+  const st = lastStatus.st;
+  const act = st.activity || { level: "none", label: "Update the helper (no activity info)", detail: "" };
+  card.dataset.level = act.level;
+  card.dataset.code = act.code || "";
+  $("qLabel").textContent = act.label;
+  let when = "";
+  if (act.since) when = `for ${duration(Date.now() / 1000 - act.since)}`;
+  else if (act.until) {
+    when = act.until - Date.now() / 1000 > 6 * 3600
+      ? `until ${new Date(act.until * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`
+      : `in ${countdown(act.until)}`;
+  }
+  $("qWhen").textContent = when;
+  $("qDetail").textContent = act.detail || "";
+  const meta = [];
+  if (st.last_done) meta.push(`Last download ${ago(st.last_done.done_at)}: ${st.last_done.title || "?"}`);
+  if (st.last_fail && (!st.last_done || st.last_fail.done_at > st.last_done.done_at)) {
+    meta.push(`Last failure ${ago(st.last_fail.done_at)}: ${(st.last_fail.reason || "").replace(/^ERROR: /, "").slice(0, 90)}`);
+  }
+  if (Date.now() - lastStatus.at > 45_000) meta.push(`(status ${ago(lastStatus.at / 1000)})`);
+  $("qMeta").textContent = meta.join(" · ");
+}
+
 function showQueueStatus(st) {
+  lastStatus = { st, at: Date.now() };
+  paintQueueCard();
   const c = st.counts || {};
   const parts = [
     `${c.queued || 0} queued`,
@@ -110,22 +167,16 @@ function showQueueStatus(st) {
     `${c.failed || 0} failed`,
     `${st.done_today || 0}/${st.daily_cap} today`,
   ];
-  let state = "running";
-  if (st.paused) state = "paused";
-  else if ((st.backoff_until || 0) * 1000 > Date.now()) {
-    state = `backing off until ${new Date(st.backoff_until * 1000).toLocaleTimeString()} (${st.backoff_reason || "rate limit"})`;
-  } else if (st.next_at && st.next_at * 1000 > Date.now()) {
-    state = `next at ${new Date(st.next_at * 1000).toLocaleTimeString()}`;
-  }
   const prio = (st.priority || []).length ? ` · priority: ${st.priority.join(" › ")}` : "";
-  if (!st.cookies_at) state = "waiting for cookies (save token)";
-  $("queueStatus").textContent = `Queue (helper v${st.version || "?"}): ${parts.join(" · ")} — ${state}${prio}`;
+  $("queueStatus").textContent = `Queue (helper v${st.version || "?"}): ${parts.join(" · ")}${prio}`;
 }
 
 async function refreshQueueStatus() {
   try {
     showQueueStatus((await toBackground({ type: "queue-status" })).status);
   } catch (err) {
+    lastStatus = { error: String(err.message || err), at: Date.now() };
+    paintQueueCard();
     $("queueStatus").textContent = `Queue: ${err.message || err}`;
   }
   const { uploadsSync: u } = await chrome.storage.local.get("uploadsSync");
@@ -202,7 +253,7 @@ $("syncUploads").addEventListener("click", async () => {
 });
 
 chrome.storage.local.get("helperToken").then(async ({ helperToken }) => {
-  if (!helperToken) return;
+  if (!helperToken) return refreshQueueStatus();
   $("helperToken").placeholder = "Token saved (Save again = resend cookies)";
   try {
     const { status } = await toBackground({ type: "queue-status" });
@@ -227,5 +278,6 @@ chrome.tabs.onActivated.addListener(reconnect);
 chrome.tabs.onUpdated.addListener((_tabId, info, tab) => {
   if (tab.active && (info.status === "complete" || info.url)) reconnect();
 });
-setInterval(refreshQueueStatus, 30_000);
+setInterval(refreshQueueStatus, 10_000);
+setInterval(paintQueueCard, 1_000);
 reconnect();
