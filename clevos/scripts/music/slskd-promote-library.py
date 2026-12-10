@@ -112,7 +112,8 @@ def rescan(api_key: str) -> dict[str, Any]:
         resp.read()
     shares: dict[str, Any] = {}
     # A full scan of the takeout library (~9k files) takes minutes on the HDD.
-    for _ in range(1200):
+    seen_scanning = False
+    for i in range(1200):
         req2 = urllib.request.Request(
             API_BASE + "/api/v0/application",
             headers={"X-API-Key": api_key, "Accept": "application/json"},
@@ -120,7 +121,9 @@ def rescan(api_key: str) -> dict[str, Any]:
         with urllib.request.urlopen(req2, timeout=60) as resp:
             app = json.loads(resp.read().decode())
         shares = app.get("shares") or {}
-        if shares.get("ready") and not shares.get("scanning"):
+        seen_scanning = seen_scanning or bool(shares.get("scanning"))
+        # The scan starts a moment after the PUT; "ready" before that is the old cache.
+        if shares.get("ready") and not shares.get("scanning") and (seen_scanning or i >= 20):
             stats = (app.get("user") or {}).get("statistics") or {}
             return {"shares": shares, "stats": stats}
         time.sleep(0.5)

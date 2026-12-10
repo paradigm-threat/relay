@@ -136,7 +136,7 @@ About 8,704 files in `music (library and uploads)/` (8,550 mp3, 139 flac, 1 m4a,
 
 `~/Music` is about 5 GB of albums (AKIRA, Donkey Kong Country Returns, Mannheim Steamroller, Numberblocks, Tori Amos, and the rest).
 
-Soulseek (slskd) seeds the whole collection: `~/Music` as `[Music]` and the Dec 3 takeout folder as `[YouTube Music Library]` (about 9,800 files). `slskd-downloads` and `slskd-incomplete` are excluded. After editing shares in `~/.config/slskd/slskd.yml`, run `slskd-promote-library.py --rescan-only`.
+Soulseek (slskd) seeds the whole collection: `~/Music` as `[Music]` the Dec 3 takeout folder as `[YouTube Music Library]`, and the local OC ReMix copy `/media/ari/HD/OCRemix` as `[OC ReMix]` (free to redistribute). `slskd-downloads` and `slskd-incomplete` are excluded. After editing shares in `~/.config/slskd/slskd.yml`, run `slskd-promote-library.py --rescan-only`.
 
 Match rules:
 
