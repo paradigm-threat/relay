@@ -1,0 +1,668 @@
+#!/usr/bin/env python3
+"""Slow, automatic YouTube Music download queue (cookies from the YTM Metadata Export extension).
+
+The queue is driven from here, not from the extension: ~/.config/clevos/ytm-queue.json
+(hot-reloaded) lists priority playlists, and the helper seeds itself with every
+YouTube-only catalog track in them, downloading strictly in playlist priority order.
+The Chrome extension only has to keep the signed-in cookie jar fresh (and can add
+extra tracks/pages ad hoc). One track at a time with yt-dlp (cookies + node JS
+runtime), random gap between downloads, daily cap, exponential backoff on bot checks.
+
+  ytm-queue-helper.py [serve] [--port 5041]       run the helper (systemd: clevos-ytm-queue)
+  ytm-queue-helper.py status                      queue counts, next up, backoff
+  ytm-queue-helper.py pause | resume | seed       control the running helper
+  ytm-queue-helper.py priority Thumbs Casual      set priority playlists (re-seeds)
+  ytm-queue-helper.py set daily_cap=80 quiet_hours=2-7 min_gap=90 max_gap=240 upload_bunny=false
+
+Files land in /media/ari/HD/Music/YouTube/<Artist>/<Album>/<Title> [id].mp3
+(excluded from Soulseek). Each download becomes `availability: local`,
+`source: youtube` on data/<videoId>/meta.yaml; once an hour, if anything new
+arrived, the browse index is rebuilt, audio + catalog go to Bunny and the NAS
+DLNA index is refreshed.
+
+Auth: every request needs `X-Clevos-Token` (YTM_HELPER_TOKEN in
+~/.config/clevos/ytm-helper.env, generated on first run). Browser requests must
+come from chrome-extension://… (exactly YTM_EXTENSION_ORIGIN when set); requests
+without an Origin header (this CLI, curl) are allowed with the token.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import os
+import random
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from datetime import date, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+HOME = Path.home()
+HERE = Path(__file__).resolve().parent
+REPO = Path("/home/ari/dev/relay/clevos-music")
+DATA = REPO / "data"
+HD = Path("/media/ari/HD")
+OUT_ROOT = HD / "Music/YouTube"
+ENV_FILE = HOME / ".config/clevos/ytm-helper.env"
+COOKIES = HOME / ".config/clevos/ytm-cookies.txt"
+CONFIG = HOME / ".config/clevos/ytm-queue.json"
+BROWSE = REPO / "catalog/browse.jsonl"
+STATE_FILE = HOME / ".local/share/clevos/music/ytm-dl-queue.json"
+LOG = HOME / ".local/share/clevos/music/ytm-queue.log"
+DEFAULT_PORT = 5041
+DEFAULT_CONFIG: dict[str, Any] = {
+    "priority_playlists": ["Thumbs", "Casual"],
+    "auto_seed": True,
+    "daily_cap": 120,
+    "min_gap": 90,
+    "max_gap": 240,
+    "quiet_hours": "",
+    "upload_bunny": True,
+}
+
+UPLOAD_TYPE = "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+PLAYABLE = ("local", "bunny", "mirror")
+# yt-dlp errors that mean "YouTube is pushing back on us", not "this track is gone".
+BLOCKED_RE = re.compile(r"sign in to confirm|not a bot|http error 429|too many requests|http error 403", re.I)
+ORDER = [
+    "title", "artist", "album", "duration_ms", "content_kind", "availability", "shelf", "source",
+    "path", "origin", "content_sha256", "ipfs", "youtube_id", "ocr_id", "playlists", "account_labels",
+]
+
+
+def load_fetch_module():
+    spec = importlib.util.spec_from_file_location("yt_public_fetch", HERE / "yt-public-fetch.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def log(msg: str) -> None:
+    line = f"{datetime.now().isoformat(timespec='seconds')} {msg}"
+    print(line, flush=True)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+def load_env() -> dict[str, str]:
+    env: dict[str, str] = {}
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip()
+    if not env.get("YTM_HELPER_TOKEN"):
+        env["YTM_HELPER_TOKEN"] = secrets.token_urlsafe(32)
+        ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with ENV_FILE.open("a", encoding="utf-8") as handle:
+            handle.write("# Paste YTM_HELPER_TOKEN into the extension popup. chmod 600. Do not commit.\n")
+            handle.write(f"YTM_HELPER_TOKEN={env['YTM_HELPER_TOKEN']}\n")
+        log(f"generated helper token in {ENV_FILE}")
+    ENV_FILE.chmod(0o600)
+    return env
+
+
+def load_config() -> dict[str, Any]:
+    cfg = dict(DEFAULT_CONFIG)
+    if CONFIG.exists():
+        cfg.update(json.loads(CONFIG.read_text(encoding="utf-8")))
+    else:
+        save_config(cfg)
+    return cfg
+
+
+def save_config(cfg: dict[str, Any]) -> None:
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CONFIG.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(CONFIG)
+
+
+def read_meta(path: Path) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        fields[key.strip()] = value
+    return fields
+
+
+def write_meta(path: Path, fields: dict[str, Any]) -> None:
+    keys = [k for k in ORDER if k in fields] + [k for k in fields if k not in ORDER]
+    lines = []
+    for k in keys:
+        v = fields[k]
+        if k == "duration_ms":
+            lines.append(f"{k}: {int(v or 0)}")
+        else:
+            lines.append(f'{k}: "' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def split_list(v: str) -> list[str]:
+    return [p.strip() for p in (v or "").split("|") if p.strip()]
+
+
+def catalog_playable(video_id: str) -> bool:
+    meta = DATA / video_id / "meta.yaml"
+    return meta.exists() and read_meta(meta).get("availability") in PLAYABLE
+
+
+def write_cookie_jar(cookies: list[dict]) -> int:
+    lines = ["# Netscape HTTP Cookie File", "# Written by ytm-queue-helper from the signed-in Chrome session."]
+    n = 0
+    for c in cookies:
+        domain = c.get("domain") or ""
+        if not domain or not c.get("name"):
+            continue
+        sub = "TRUE" if domain.startswith(".") else "FALSE"
+        secure = "TRUE" if c.get("secure") else "FALSE"
+        expires = int(c.get("expirationDate") or 0)
+        lines.append("\t".join([domain, sub, c.get("path") or "/", secure, str(expires), c["name"], c.get("value", "")]))
+        n += 1
+    tmp = COOKIES.with_suffix(".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    tmp.chmod(0o600)
+    tmp.replace(COOKIES)
+    return n
+
+
+class Queue:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.cfg = load_config()
+        self.cfg_mtime = CONFIG.stat().st_mtime
+        self.state: dict[str, Any] = {
+            "items": [], "paused": False, "backoff_until": 0, "strikes": 0, "backoff_reason": "",
+            "day": "", "done_today": 0, "next_at": 0, "pending_publish": False, "last_publish": 0,
+            "seed_day": "",
+        }
+        if STATE_FILE.exists():
+            self.state.update(json.loads(STATE_FILE.read_text(encoding="utf-8")))
+        for item in self.state["items"]:
+            if item["status"] == "downloading":
+                item["status"] = "queued"
+
+    def save(self) -> None:
+        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = STATE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.state, indent=1, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(STATE_FILE)
+
+    # ---- config / priority ----
+    def reload_config(self, force: bool = False) -> None:
+        mtime = CONFIG.stat().st_mtime if CONFIG.exists() else 0
+        changed = force or mtime != self.cfg_mtime
+        if changed:
+            old = self.cfg.get("priority_playlists")
+            self.cfg = load_config()
+            self.cfg_mtime = CONFIG.stat().st_mtime
+            log(f"config loaded: priority={self.cfg['priority_playlists']} cap={self.cfg['daily_cap']}/day "
+                f"gap={self.cfg['min_gap']}-{self.cfg['max_gap']}s quiet={self.cfg['quiet_hours'] or '-'}")
+            if old != self.cfg.get("priority_playlists"):
+                self.state["seed_day"] = ""
+        if self.cfg.get("auto_seed") and self.state.get("seed_day") != date.today().isoformat():
+            self.seed()
+
+    def seed(self) -> dict[str, int]:
+        """Queue every YouTube-only catalog track that is in a priority playlist."""
+        prio = set(self.cfg.get("priority_playlists") or [])
+        tracks = []
+        if prio and BROWSE.exists():
+            with BROWSE.open(encoding="utf-8") as handle:
+                for line in handle:
+                    row = json.loads(line)
+                    vid = row.get("youtube_id") or ""
+                    pls = row.get("playlists") or []
+                    if row.get("availability") != "youtube" or not vid or not prio.intersection(pls):
+                        continue
+                    tracks.append({
+                        "videoId": vid,
+                        "title": "" if row.get("title") == vid else row.get("title") or "",
+                        "artist": row.get("artist") or "",
+                        "album": row.get("album") or "",
+                        "duration_ms": row.get("duration_ms") or 0,
+                        "playlists": pls,
+                    })
+        counts = self.enqueue(tracks, quiet=True)
+        self.state["seed_day"] = date.today().isoformat()
+        with self.lock:
+            self.save()
+        log(f"seeded from catalog ({len(tracks)} youtube-only in {sorted(prio)}): {counts}")
+        return counts
+
+    def rank(self, item: dict) -> int:
+        prio = self.cfg.get("priority_playlists") or []
+        ranks = [prio.index(p) for p in item["playlists"] if p in prio]
+        return min(ranks) if ranks else len(prio)
+
+    def next_item(self) -> dict | None:
+        queued = [i for i in self.state["items"] if i["status"] == "queued"]
+        return min(queued, key=lambda i: (self.rank(i), i["added_at"]), default=None)
+
+    # ---- API ----
+    def enqueue(self, tracks: list[dict], quiet: bool = False) -> dict[str, int]:
+        counts = {"queued": 0, "skipped_upload": 0, "skipped_playable": 0, "already_queued": 0}
+        with self.lock:
+            index = {i["videoId"]: i for i in self.state["items"]}
+            for t in tracks:
+                vid = (t.get("videoId") or "").strip()
+                if not re.fullmatch(r"[\w-]{11}", vid):
+                    continue
+                playlists = [p for p in (t.get("playlists") or [t.get("playlist")]) if p]
+                if vid in index:
+                    item = index[vid]
+                    item["playlists"] = list(dict.fromkeys(item["playlists"] + playlists))
+                    if item["status"] == "failed" and t.get("retry"):
+                        item["status"] = "queued"
+                    counts["already_queued"] += 1
+                    continue
+                if t.get("videoType") == UPLOAD_TYPE:
+                    counts["skipped_upload"] += 1
+                    continue
+                if catalog_playable(vid):
+                    counts["skipped_playable"] += 1
+                    continue
+                item = {
+                    "videoId": vid,
+                    "title": t.get("title") or "",
+                    "artist": t.get("artist") or "",
+                    "album": t.get("album") or "",
+                    "duration_ms": int(t.get("duration_ms") or 0),
+                    "playlists": playlists,
+                    "status": "queued",
+                    "attempts": 0,
+                    "added_at": int(time.time()),
+                }
+                self.state["items"].append(item)
+                index[vid] = item
+                counts["queued"] += 1
+            self.save()
+        if not quiet:
+            log(f"enqueue {counts}")
+        self.wake.set()
+        return counts
+
+    def status(self) -> dict[str, Any]:
+        with self.lock:
+            st = self.state
+            by = {}
+            for i in st["items"]:
+                by[i["status"]] = by.get(i["status"], 0) + 1
+            recent = sorted((i for i in st["items"] if i.get("done_at")), key=lambda i: i["done_at"])[-10:]
+            prio = self.cfg.get("priority_playlists") or []
+            by_playlist = {p: {"queued": 0, "done": 0} for p in prio}
+            for i in st["items"]:
+                for p in set(i["playlists"]) & set(prio):
+                    if i["status"] in ("queued", "done"):
+                        by_playlist[p][i["status"]] += 1
+            queued = sorted((i for i in st["items"] if i["status"] == "queued"),
+                            key=lambda i: (self.rank(i), i["added_at"]))[:5]
+            return {
+                "counts": by,
+                "priority": prio,
+                "by_playlist": by_playlist,
+                "next_up": [{k: i.get(k) for k in ("videoId", "title", "artist")} for i in queued],
+                "config": self.cfg,
+                "paused": st["paused"],
+                "backoff_until": st["backoff_until"],
+                "backoff_reason": st["backoff_reason"],
+                "strikes": st["strikes"],
+                "done_today": st["done_today"] if st["day"] == date.today().isoformat() else 0,
+                "daily_cap": self.cfg["daily_cap"],
+                "next_at": st["next_at"],
+                "cookies_at": int(COOKIES.stat().st_mtime) if COOKIES.exists() else 0,
+                "pending_publish": st["pending_publish"],
+                "recent": [
+                    {k: i.get(k) for k in ("videoId", "title", "artist", "status", "reason")} for i in recent
+                ],
+            }
+
+    def set_paused(self, paused: bool) -> None:
+        with self.lock:
+            self.state["paused"] = paused
+            if not paused:
+                self.state["strikes"] = 0
+                self.state["backoff_until"] = 0
+                self.state["backoff_reason"] = ""
+            self.save()
+        log("paused" if paused else "resumed")
+        self.wake.set()
+
+    # ---- worker ----
+    def _blocked_until(self) -> float:
+        st = self.state
+        now = time.time()
+        if st["paused"]:
+            return now + 30
+        if not COOKIES.exists():  # anonymous requests just earn "not a bot" strikes
+            return now + 60
+        if st["backoff_until"] > now:
+            return st["backoff_until"]
+        if st["day"] != date.today().isoformat():
+            st["day"], st["done_today"] = date.today().isoformat(), 0
+        if st["done_today"] >= self.cfg["daily_cap"]:
+            tomorrow = datetime.combine(date.today(), datetime.min.time()).timestamp() + 86400
+            return tomorrow + random.uniform(0, 1800)
+        if self.cfg["quiet_hours"]:
+            start, end = (int(x) for x in self.cfg["quiet_hours"].split("-"))
+            hour = datetime.now().hour
+            if (start <= hour < end) if start < end else (hour >= start or hour < end):
+                return now + 600
+        return max(st["next_at"], now)
+
+    def run(self) -> None:
+        fetch = load_fetch_module()
+        node = shutil.which("node") or str(HOME / ".nvm/versions/node/v24.11.1/bin/node")
+        js_runtime = f"node:{node}" if Path(node).exists() else None
+        while True:
+            try:
+                self.reload_config()
+            except (OSError, ValueError) as exc:
+                log(f"config error, keeping previous settings: {exc}")
+                self.cfg_mtime = CONFIG.stat().st_mtime if CONFIG.exists() else 0
+            self.maybe_publish()
+            with self.lock:
+                wait = self._blocked_until() - time.time()
+                item = self.next_item()
+            if wait > 0 or item is None:
+                self.wake.wait(timeout=min(max(wait, 5), 60) if item else 60)
+                self.wake.clear()
+                continue
+            if catalog_playable(item["videoId"]):
+                with self.lock:
+                    item["status"], item["reason"] = "skipped", "already playable"
+                    self.save()
+                continue
+            with self.lock:
+                item["status"] = "downloading"
+                item["attempts"] += 1
+                self.save()
+            known = bool(item["artist"] and item["title"])
+            if known:
+                artist = item["artist"].split(",")[0].split(";")[0].strip()
+                dest = OUT_ROOT / fetch.slug_path(artist) / fetch.slug_path(item["album"] or "Singles")
+            else:  # catalog stub: let YouTube's own tags pick the folders and name
+                dest = OUT_ROOT
+            log(f"download {item['videoId']} {item['artist'] or '?'} - {item['title'] or '?'}")
+            res = fetch.yt_download(
+                item["videoId"], dest,
+                cookies_file=COOKIES if COOKIES.exists() else None,
+                js_runtime=js_runtime,
+                stem=item["title"] if known else None,
+                subdir=None if known else "%(artist,creator,uploader|Unknown)s/%(album|Singles)s",
+            )
+            info = res.get("info") or {}
+            for key in ("title", "artist", "album"):
+                if not item[key] and info.get(key):
+                    item[key] = info[key]
+            if not item["duration_ms"] and info.get("duration"):
+                item["duration_ms"] = int(float(info["duration"]) * 1000)
+            with self.lock:
+                st = self.state
+                if res.get("ok") and Path(res.get("path", "")).is_file():
+                    self.link(item, Path(res["path"]))
+                    item["status"], item["path"] = "done", res["path"]
+                    item["done_at"] = int(time.time())
+                    st["done_today"] += 1
+                    st["strikes"] = 0
+                    st["pending_publish"] = True
+                    log(f"done {item['videoId']} -> {res['path']}")
+                else:
+                    reason = res.get("reason") or "download failed"
+                    item["reason"] = reason
+                    if BLOCKED_RE.search(reason):
+                        item["status"] = "queued"
+                        st["strikes"] += 1
+                        delay = min(3600 * 2 ** (st["strikes"] - 1), 86400)
+                        st["backoff_until"] = time.time() + delay
+                        st["backoff_reason"] = reason[:200]
+                        if st["strikes"] >= 3:
+                            st["paused"] = True
+                        log(f"blocked ({reason[:120]}); strike {st['strikes']}, backoff {delay // 3600}h"
+                            + (", paused until resume" if st["paused"] else ""))
+                    else:
+                        item["status"] = "failed"
+                        item["done_at"] = int(time.time())
+                        log(f"failed {item['videoId']}: {reason[:160]}")
+                st["next_at"] = time.time() + random.uniform(self.cfg["min_gap"], self.cfg["max_gap"])
+                self.save()
+
+    def link(self, item: dict, path: Path) -> None:
+        meta_path = DATA / item["videoId"] / "meta.yaml"
+        fields: dict[str, Any] = read_meta(meta_path) if meta_path.exists() else {}
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        duration = item["duration_ms"]
+        try:
+            import mutagen
+
+            audio = mutagen.File(path)
+            if audio is not None and audio.info.length:
+                duration = int(audio.info.length * 1000)
+        except Exception:
+            pass
+        fields.update({
+            "title": fields.get("title") if fields.get("title") not in ("", item["videoId"]) else item["title"],
+            "artist": fields.get("artist") or item["artist"],
+            "album": fields.get("album") or item["album"],
+            "duration_ms": duration,
+            "content_kind": fields.get("content_kind") or "track",
+            "availability": "local",
+            "shelf": "matched",
+            "source": "youtube",
+            "path": str(path.relative_to(HD)),
+            "content_sha256": digest.hexdigest(),
+            "ipfs": fields.get("ipfs", ""),
+            "youtube_id": item["videoId"],
+            "playlists": " | ".join(dict.fromkeys(split_list(fields.get("playlists", "")) + item["playlists"])),
+        })
+        fields.setdefault("account_labels", "")
+        write_meta(meta_path, fields)
+
+    def maybe_publish(self) -> None:
+        with self.lock:
+            due = self.state["pending_publish"] and time.time() - self.state["last_publish"] >= 3600
+            if due:
+                self.state["pending_publish"] = False
+                self.state["last_publish"] = time.time()
+                self.save()
+        if not due:
+            return
+        steps = [["python3", str(HERE / "build-browse-index.py")]]
+        if self.cfg.get("upload_bunny", True):
+            steps.append(["python3", str(HERE / "upload-bunny.py")])
+        steps += [
+            ["python3", str(HERE / "upload-bunny.py"), "--catalog"],
+            [str(HERE / "sync-music-to-nas.sh"), "dms-index"],
+        ]
+        for cmd in steps:
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-1:] or [""]
+            log(f"publish {Path(cmd[1] if cmd[0] == 'python3' else cmd[0]).name} rc={proc.returncode} {tail[0][:160]}")
+
+
+def make_handler(queue: Queue, token: str, origin: str | None):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt: str, *args: Any) -> None:  # keep cookies/tokens out of logs
+            pass
+
+        def _send(self, code: int, body: Any) -> None:
+            data = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _authorized(self) -> bool:
+            # Web pages always send an Origin on cross-origin requests; only extensions and
+            # non-browser clients (CLI) may talk to us, and all of them need the token.
+            req_origin = self.headers.get("Origin") or ""
+            if req_origin:
+                if origin and req_origin != origin:
+                    return False
+                if not origin and not req_origin.startswith("chrome-extension://"):
+                    return False
+            return secrets.compare_digest(self.headers.get("X-Clevos-Token") or "", token)
+
+        def _body(self) -> dict:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 50 * 1024 * 1024:
+                raise ValueError("body too large")
+            return json.loads(self.rfile.read(n) or b"{}")
+
+        def do_GET(self) -> None:
+            if not self._authorized():
+                return self._send(403, {"error": "forbidden"})
+            if self.path == "/status":
+                return self._send(200, queue.status())
+            self._send(404, {"error": "not found"})
+
+        def do_POST(self) -> None:
+            if not self._authorized():
+                return self._send(403, {"error": "forbidden"})
+            try:
+                body = self._body()
+            except ValueError as exc:
+                return self._send(400, {"error": str(exc)})
+            if self.path == "/enqueue":
+                return self._send(200, queue.enqueue(body.get("tracks") or []))
+            if self.path == "/cookies":
+                n = write_cookie_jar(body.get("cookies") or [])
+                log(f"cookie jar refreshed ({n} cookies)")
+                queue.wake.set()
+                return self._send(200, {"ok": True, "cookies": n})
+            if self.path in ("/pause", "/resume"):
+                queue.set_paused(self.path == "/pause")
+                return self._send(200, queue.status())
+            if self.path == "/seed":
+                return self._send(200, queue.seed())
+            if self.path == "/reload":
+                queue.wake.set()
+                return self._send(200, {"ok": True})
+            self._send(404, {"error": "not found"})
+
+    return Handler
+
+
+def serve(port: int) -> int:
+    env = load_env()
+    OUT_ROOT.mkdir(parents=True, exist_ok=True)
+    queue = Queue()
+    threading.Thread(target=queue.run, daemon=True).start()
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(
+        queue, env["YTM_HELPER_TOKEN"], env.get("YTM_EXTENSION_ORIGIN") or None))
+    cfg = queue.cfg
+    log(f"listening on 127.0.0.1:{port} priority={cfg['priority_playlists']} cap={cfg['daily_cap']}/day "
+        f"gap={cfg['min_gap']}-{cfg['max_gap']}s")
+    server.serve_forever()
+    return 0
+
+
+def api(port: int, path: str, post: bool = False) -> dict:
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}",
+        data=b"{}" if post else None,
+        headers={"X-Clevos-Token": load_env()["YTM_HELPER_TOKEN"], "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=120) as res:
+        return json.loads(res.read())
+
+
+def coerce(value: str) -> Any:
+    if value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    try:
+        return float(value) if "." in value else int(value)
+    except ValueError:
+        return value
+
+
+def print_status(st: dict) -> None:
+    c = st["counts"]
+    print(f"queue: {c.get('queued', 0)} queued, {c.get('done', 0)} done, {c.get('failed', 0)} failed, "
+          f"{c.get('skipped', 0)} skipped; today {st['done_today']}/{st['daily_cap']}")
+    for p, n in st.get("by_playlist", {}).items():
+        print(f"  {p}: {n['queued']} queued, {n['done']} done")
+    now = time.time()
+    if st["paused"]:
+        print("state: PAUSED (resume with: ytm-queue-helper.py resume)")
+    elif st["backoff_until"] > now:
+        print(f"state: backing off until {datetime.fromtimestamp(st['backoff_until']):%H:%M} "
+              f"(strike {st['strikes']}): {st['backoff_reason'][:100]}")
+    elif not st["cookies_at"]:
+        print("state: waiting for cookies")
+    else:
+        nxt = f"next at {datetime.fromtimestamp(st['next_at']):%H:%M:%S}" if st["next_at"] > now else "ready"
+        print(f"state: running, {nxt}")
+    age = (now - st["cookies_at"]) / 3600 if st["cookies_at"] else None
+    print("cookies: " + (f"{age:.1f} h old" if age is not None else "none yet (load the extension + save token)"))
+    for i in st.get("next_up", []):
+        print(f"  next: {i['videoId']} {i['artist']} - {i['title']}")
+
+
+def ctl(argv: list[str], port: int) -> int:
+    cmd, rest = argv[0], argv[1:]
+    try:
+        if cmd in ("priority", "set"):
+            cfg = load_config()
+            if cmd == "priority":
+                cfg["priority_playlists"] = rest
+            else:
+                for kv in rest:
+                    k, _, v = kv.partition("=")
+                    if k not in DEFAULT_CONFIG or not _:
+                        raise SystemExit(f"unknown setting {kv!r}; keys: {', '.join(DEFAULT_CONFIG)}")
+                    cfg[k] = coerce(v)
+            save_config(cfg)
+            print(json.dumps(cfg, indent=2))
+            api(port, "/reload", post=True)
+            return 0
+        if cmd == "status":
+            print_status(api(port, "/status"))
+        elif cmd in ("pause", "resume"):
+            print_status(api(port, f"/{cmd}", post=True))
+        elif cmd == "seed":
+            print(api(port, "/seed", post=True))
+        return 0
+    except urllib.error.URLError as exc:
+        print(f"helper not reachable on 127.0.0.1:{port} ({exc}); systemctl --user status clevos-ytm-queue")
+        return 1
+
+
+def main() -> int:
+    argv = sys.argv[1:]
+    port = DEFAULT_PORT
+    if "--port" in argv:
+        i = argv.index("--port")
+        port = int(argv[i + 1])
+        del argv[i:i + 2]
+    if argv and argv[0] in ("status", "pause", "resume", "seed", "priority", "set"):
+        return ctl(argv, port)
+    if argv and argv[0] not in ("serve",):
+        print(__doc__)
+        return 2
+    return serve(port)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -192,31 +192,63 @@ def yt_probe(video_id: str) -> dict[str, Any]:
     }
 
 
-def _yt_dlp_download(cmd: list[str]) -> tuple[int, str]:
+def _yt_dlp_download(cmd: list[str]) -> tuple[int, str, str]:
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     except subprocess.TimeoutExpired:
-        return 1, "download timeout"
+        return 1, "download timeout", ""
     if proc.returncode == 0:
-        return 0, ""
+        return 0, "", proc.stdout or ""
     err = (proc.stderr or proc.stdout or "").strip().splitlines()
-    return proc.returncode, (err[-1] if err else "download failed")[:240]
+    return proc.returncode, (err[-1] if err else "download failed")[:240], ""
 
 
-def yt_download(video_id: str, dest_dir: Path) -> dict[str, Any]:
+# Printed after the mp3 is in place, so one request yields both the file and its tags.
+INFO_FIELDS = ("filepath", "title", "artist", "album", "duration")
+INFO_PRINT = "after_move:" + "\t".join([
+    "%(filepath)s", "%(track,title)s", "%(artist,creator,uploader)s", "%(album|)s", "%(duration|0)s",
+])
+
+
+def yt_download(
+    video_id: str,
+    dest_dir: Path,
+    *,
+    cookies_file: Path | None = None,
+    js_runtime: str | None = None,
+    stem: str | None = None,
+    subdir: str | None = None,
+) -> dict[str, Any]:
+    """Download one video's audio as mp3 into dest_dir.
+
+    cookies_file (Netscape jar from a signed-in session) and js_runtime (e.g.
+    "node") are tried first when given; `stem` replaces the YouTube title in
+    the filename (the "[id]" suffix is always kept so reruns can skip it).
+    `subdir` is a yt-dlp template under dest_dir (e.g. "%(artist)s/%(album)s")
+    for when the caller has no metadata. The result's "info" holds YouTube's
+    title/artist/album/duration for the downloaded file.
+    """
     dest_dir.mkdir(parents=True, exist_ok=True)
     # Note: Path.glob treats [] as a character class — match literally instead.
-    existing = [p for p in dest_dir.glob("*.mp3") if f"[{video_id}]" in p.name]
+    pattern = "**/*.mp3" if subdir else "*.mp3"
+    existing = [p for p in dest_dir.glob(pattern) if f"[{video_id}]" in p.name]
     if existing:
         return {"ok": True, "videoId": video_id, "path": str(existing[0]), "skipped": True}
     url = f"https://www.youtube.com/watch?v={video_id}"
-    outtmpl = str(dest_dir / "%(title).180B [%(id)s].%(ext)s")
+    name = (slug_path(stem)[:180] if stem else "%(track,title).180B") + " [%(id)s].%(ext)s"
+    outtmpl = str(dest_dir / subdir / name) if subdir else str(dest_dir / name)
+    runtime = ["--js-runtimes", js_runtime] if js_runtime else []
+    variants: list[list[str]] = []
+    if cookies_file:
+        variants.append(["-f", "ba/b", "--cookies", str(cookies_file), *runtime])
+    variants += [
+        ["-f", "ba/b", *runtime],
+        ["-f", "18/ba/b", "--extractor-args", "youtube:player_client=tv_embedded", *runtime],
+    ]
+    if not cookies_file:
+        variants.append(["-f", "ba/b", "--cookies-from-browser", "firefox"])
     attempts: list[list[str]] = []
-    for extra in (
-        ["-f", "ba/b"],
-        ["-f", "18/ba/b", "--extractor-args", "youtube:player_client=tv_embedded"],
-        ["-f", "ba/b", "--cookies-from-browser", "firefox"],
-    ):
+    for extra in variants:
         attempts.append(
             [
                 YT_DLP,
@@ -227,6 +259,8 @@ def yt_download(video_id: str, dest_dir: Path) -> dict[str, Any]:
                 "0",
                 "--no-warnings",
                 "--no-continue",
+                "--print",
+                INFO_PRINT,
                 *extra,
                 "-o",
                 outtmpl,
@@ -236,18 +270,20 @@ def yt_download(video_id: str, dest_dir: Path) -> dict[str, Any]:
         )
     last_err = "download failed"
     for cmd in attempts:
-        code, err = _yt_dlp_download(cmd)
+        code, err, out = _yt_dlp_download(cmd)
         if code == 0:
+            info: dict[str, str] = {}
+            for line in out.splitlines():
+                parts = line.split("\t")
+                if len(parts) == len(INFO_FIELDS) and parts[0].endswith(".mp3"):
+                    info = {k: ("" if v == "NA" else v) for k, v in zip(INFO_FIELDS, parts)}
             mp3s = sorted(
-                (p for p in dest_dir.glob("*.mp3") if f"[{video_id}]" in p.name),
+                (p for p in dest_dir.glob(pattern) if f"[{video_id}]" in p.name),
                 key=lambda p: p.stat().st_mtime,
                 reverse=True,
             )
-            return {
-                "ok": True,
-                "videoId": video_id,
-                "path": str(mp3s[0]) if mp3s else str(dest_dir),
-            }
+            path = info.get("filepath") or (str(mp3s[0]) if mp3s else str(dest_dir))
+            return {"ok": True, "videoId": video_id, "path": path, "info": info}
         last_err = err
         if "video unavailable" in err.casefold() or "private video" in err.casefold():
             break

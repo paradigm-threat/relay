@@ -109,6 +109,14 @@ A full local copy is kept too: `ocremix-download.py` saves every linked file to 
 
 `--all-site` fills "OCRemixes (All)" from the whole ocremix.org catalog (OCR00001 up to the newest number on `/remixes/`). An OCR number no row carries as `ocr_id` is linked onto `data/<jukebox youtube id>/` when that row exists, otherwise created as `data/<youtube id>/` or `data/ocr-OCRnnnnn/` (`source: ocremix`, `availability: mirror`). Every mirror row with an `ocr_id` gains the playlist. Removed (404) remixes and remixes with no live mirror are skipped and listed in `report-all-site.md`. `--cached-only` never fetches.
 
+### YouTube download queue
+
+`clevos/scripts/music/ytm-queue-helper.py` (systemd user unit `clevos-ytm-queue.service`, `127.0.0.1:5041`) slowly turns `availability: youtube` rows into local files. It is driven from the host, not from the browser. `~/.config/clevos/ytm-queue.json` is hot-reloaded, and its `priority_playlists` (default `Thumbs`, then `Casual`) are seeded from `catalog/browse.jsonl` once a day and whenever the list changes. Downloads go strictly in priority order, then in the order they were queued. Control it with `ytm-queue-helper.py status | pause | resume | seed | priority A B | set key=value` (`daily_cap`, `min_gap`, `max_gap`, `quiet_hours`, `upload_bunny`, `auto_seed`).
+
+The YTM Metadata Export extension (`clevos/tools/ytm-metadata-export`, v1.2) only pushes the signed-in Chrome cookies every 6 h (and can add extra pages ad hoc), so priorities never need an extension reload. The helper does nothing until a cookie jar exists. Defaults are one track at a time, 90–240 s apart, at most 120 a day. A "not a bot", 429, or 403 answer backs off 1 h, then 2 h, then pauses until `resume`. Uploads (`MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK`) and rows that are already playable are skipped.
+
+Files land in `/media/ari/HD/Music/YouTube/<Artist>/<Album>/<Title> [id].mp3`. Stub rows with no title take YouTube's own tags. This folder is excluded from the Soulseek shares. Each download writes `availability: local`, `shelf: matched`, `source: youtube` to `data/<videoId>/meta.yaml` and keeps its playlists. At most once an hour it rebuilds browse, uploads audio and catalog to Bunny, and refreshes the NAS DLNA index. State is in `~/.local/share/clevos/music/ytm-dl-queue.json`, and the log is `ytm-queue.log` next to it.
+
 ## Shelves
 
 Review buckets, separate from YouTube playlists. No automatic genre pass.
