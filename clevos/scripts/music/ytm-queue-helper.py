@@ -58,7 +58,8 @@ CONFIG = HOME / ".config/clevos/ytm-queue.json"
 BROWSE = REPO / "catalog/browse.jsonl"
 STATE_FILE = HOME / ".local/share/clevos/music/ytm-dl-queue.json"
 LOG = HOME / ".local/share/clevos/music/ytm-queue.log"
-VERSION = "1.1.0"
+UPLOADS_FILE = HOME / ".local/share/clevos/music/ytm-uploads.json"
+VERSION = "1.2.0"
 DEFAULT_PORT = 5041
 DEFAULT_CONFIG: dict[str, Any] = {
     "priority_playlists": ["Thumbs", "Casual"],
@@ -71,6 +72,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
 }
 
 UPLOAD_TYPE = "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+# YouTube's channel for songs a user uploaded to YT Music; the real artist only exists in the
+# user's Uploads library, which the extension sends to POST /uploads.
+UPLOADS_CHANNEL = "music library uploads"
 SIGNED_IN_COOKIES = {"SAPISID", "__Secure-3PAPISID", "LOGIN_INFO"}
 PLAYABLE = ("local", "bunny", "mirror")
 # yt-dlp errors that mean "YouTube is pushing back on us", not "this track is gone".
@@ -160,6 +164,18 @@ def split_list(v: str) -> list[str]:
     return [p.strip() for p in (v or "").split("|") if p.strip()]
 
 
+def is_uploads_channel(artist: str | None) -> bool:
+    return (artist or "").strip().lower() == UPLOADS_CHANNEL
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def catalog_playable(video_id: str) -> bool:
     meta = DATA / video_id / "meta.yaml"
     return meta.exists() and read_meta(meta).get("availability") in PLAYABLE
@@ -200,6 +216,10 @@ class Queue:
         for item in self.state["items"]:
             if item["status"] == "downloading":
                 item["status"] = "queued"
+        self.uploads: dict[str, dict[str, str]] = (
+            json.loads(UPLOADS_FILE.read_text(encoding="utf-8")) if UPLOADS_FILE.exists() else {}
+        )
+        self.fetch = load_fetch_module()
 
     def save(self) -> None:
         STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -301,6 +321,105 @@ class Queue:
         self.wake.set()
         return counts
 
+    def apply_uploads(self, tracks: list[dict]) -> dict[str, int]:
+        """Remember the real artist/album of the user's uploads; fix queued and downloaded ones."""
+        counts = {"received": 0, "with_artist": 0, "updated_queued": 0, "fixed_done": 0, "fix_failed": 0}
+        with self.lock:
+            for t in tracks:
+                vid = (t.get("videoId") or "").strip()
+                if not re.fullmatch(r"[\w-]{11}", vid):
+                    continue
+                counts["received"] += 1
+                artist = (t.get("artist") or "").strip()
+                if not artist or is_uploads_channel(artist):
+                    continue
+                counts["with_artist"] += 1
+                self.uploads[vid] = {
+                    "title": (t.get("title") or "").strip(),
+                    "artist": artist,
+                    "album": (t.get("album") or "").strip(),
+                }
+            UPLOADS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = UPLOADS_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.uploads, indent=1, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(UPLOADS_FILE)
+            for item in self.state["items"]:
+                up = self.uploads.get(item["videoId"])
+                if not up:
+                    continue
+                if item["status"] == "queued":
+                    if self.fill_from_uploads(item):
+                        counts["updated_queued"] += 1
+                elif item["status"] == "done":
+                    try:
+                        if self.refile(item, up):
+                            counts["fixed_done"] += 1
+                    except OSError as exc:
+                        counts["fix_failed"] += 1
+                        log(f"refile {item['videoId']} failed: {exc}")
+            if counts["fixed_done"]:
+                self.state["pending_publish"] = True
+            self.save()
+        log(f"uploads {counts}")
+        return counts
+
+    def fill_from_uploads(self, item: dict) -> bool:
+        up = self.uploads.get(item["videoId"])
+        if not up or (item["artist"] and not is_uploads_channel(item["artist"])):
+            return False
+        item["artist"] = up["artist"]
+        item["album"] = up["album"] or item["album"]
+        item["title"] = up["title"] or item["title"]
+        return True
+
+    def refile(self, item: dict, up: dict[str, str]) -> bool:
+        """Move a download filed under "Music Library Uploads" to Artist/Album, retag, relink."""
+        meta_path = DATA / item["videoId"] / "meta.yaml"
+        fields: dict[str, Any] = read_meta(meta_path) if meta_path.exists() else {}
+        if not is_uploads_channel(fields.get("artist")) or not fields.get("path"):
+            return False
+        old = HD / fields["path"]
+        if not old.is_file():
+            return False
+        title = up["title"] or fields.get("title") or item["title"]
+        first_artist = up["artist"].split(",")[0].split(";")[0].strip()
+        slug = self.fetch.slug_path
+        new = OUT_ROOT / slug(first_artist) / slug(up["album"] or "Singles") / (
+            f"{slug(title)[:180]} [{item['videoId']}]{old.suffix}"
+        )
+        new.parent.mkdir(parents=True, exist_ok=True)
+        if new != old:
+            shutil.move(str(old), str(new))
+            for parent in (old.parent, old.parent.parent):
+                try:
+                    parent.rmdir()  # only succeeds once the placeholder folders are empty
+                except OSError:
+                    break
+        try:
+            import mutagen
+
+            audio = mutagen.File(new, easy=True)
+            if audio is not None:
+                if audio.tags is None:
+                    audio.add_tags()
+                audio["title"], audio["artist"] = title, up["artist"]
+                if up["album"]:
+                    audio["album"] = up["album"]
+                audio.save()
+        except Exception as exc:  # tags are a nicety; the catalog row is what matters
+            log(f"retag {item['videoId']}: {exc}")
+        fields.update({
+            "title": title,
+            "artist": up["artist"],
+            "album": up["album"] or fields.get("album", ""),
+            "path": str(new.relative_to(HD)),
+            "content_sha256": sha256_file(new),
+        })
+        write_meta(meta_path, fields)
+        item.update({"title": title, "artist": up["artist"], "album": fields["album"], "path": str(new)})
+        log(f"refiled {item['videoId']} -> {new}")
+        return True
+
     def status(self) -> dict[str, Any]:
         with self.lock:
             st = self.state
@@ -332,6 +451,7 @@ class Queue:
                 "next_at": st["next_at"],
                 "cookies_at": int(COOKIES.stat().st_mtime) if COOKIES.exists() else 0,
                 "pending_publish": st["pending_publish"],
+                "uploads_known": len(self.uploads),
                 "recent": [
                     {k: i.get(k) for k in ("videoId", "title", "artist", "status", "reason")} for i in recent
                 ],
@@ -371,7 +491,7 @@ class Queue:
         return max(st["next_at"], now)
 
     def run(self) -> None:
-        fetch = load_fetch_module()
+        fetch = self.fetch
         node = shutil.which("node") or str(HOME / ".nvm/versions/node/v24.11.1/bin/node")
         js_runtime = f"node:{node}" if Path(node).exists() else None
         while True:
@@ -396,6 +516,7 @@ class Queue:
             with self.lock:
                 item["status"] = "downloading"
                 item["attempts"] += 1
+                self.fill_from_uploads(item)
                 self.save()
             known = bool(item["artist"] and item["title"])
             if known:
@@ -450,10 +571,6 @@ class Queue:
     def link(self, item: dict, path: Path) -> None:
         meta_path = DATA / item["videoId"] / "meta.yaml"
         fields: dict[str, Any] = read_meta(meta_path) if meta_path.exists() else {}
-        digest = hashlib.sha256()
-        with path.open("rb") as handle:
-            for chunk in iter(lambda: handle.read(1 << 20), b""):
-                digest.update(chunk)
         duration = item["duration_ms"]
         try:
             import mutagen
@@ -473,7 +590,7 @@ class Queue:
             "shelf": "matched",
             "source": "youtube",
             "path": str(path.relative_to(HD)),
-            "content_sha256": digest.hexdigest(),
+            "content_sha256": sha256_file(path),
             "ipfs": fields.get("ipfs", ""),
             "youtube_id": item["videoId"],
             "playlists": " | ".join(dict.fromkeys(split_list(fields.get("playlists", "")) + item["playlists"])),
@@ -549,6 +666,8 @@ def make_handler(queue: Queue, token: str, origin: str | None):
                 return self._send(400, {"error": str(exc)})
             if self.path == "/enqueue":
                 return self._send(200, queue.enqueue(body.get("tracks") or []))
+            if self.path == "/uploads":
+                return self._send(200, queue.apply_uploads(body.get("tracks") or []))
             if self.path == "/cookies":
                 cookies = body.get("cookies") or []
                 names = {c.get("name") for c in cookies if "youtube.com" in (c.get("domain") or "")}
@@ -626,6 +745,7 @@ def print_status(st: dict) -> None:
         print(f"state: running, {nxt}")
     age = (now - st["cookies_at"]) / 3600 if st["cookies_at"] else None
     print("cookies: " + (f"{age:.1f} h old" if age is not None else "none yet (load the extension + save token)"))
+    print(f"uploads with known artist: {st.get('uploads_known', 0)}")
     for i in st.get("next_up", []):
         print(f"  next: {i['videoId']} {i['artist']} - {i['title']}")
 

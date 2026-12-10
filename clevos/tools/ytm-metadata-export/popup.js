@@ -174,6 +174,25 @@ $("queuePause").addEventListener("click", () =>
 $("queueResume").addEventListener("click", () =>
   toBackground({ type: "queue-control", action: "resume" }).then(refreshQueueStatus, refreshQueueStatus)
 );
+$("syncUploads").addEventListener("click", async () => {
+  $("syncUploads").disabled = true;
+  logEl.hidden = false;
+  logEl.textContent = "";
+  try {
+    const tab = await ping();
+    log("Reading your uploads…");
+    const { result } = await toBackground({ type: "queue-sync-uploads", tabId: tab.id });
+    log(
+      `Uploads: ${result.received} songs (${result.with_artist} with an artist). ` +
+        `Fixed ${result.fixed_done} downloaded, updated ${result.updated_queued} queued.`
+    );
+    await refreshQueueStatus();
+  } catch (err) {
+    log(`Error: ${err.message || err}`);
+  } finally {
+    $("syncUploads").disabled = false;
+  }
+});
 
 chrome.storage.local.get("helperToken").then(async ({ helperToken }) => {
   if (!helperToken) return;

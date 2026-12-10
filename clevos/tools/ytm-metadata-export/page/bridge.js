@@ -105,11 +105,15 @@
     return parts.join(" ");
   }
 
-  async function innertube(endpoint, body, { continuation } = {}) {
+  async function innertube(endpoint, body, { continuation, ctoken } = {}) {
     const { apiKey, context, visitorData } = getConfig();
     const payload = { ...body, context };
     if (continuation) payload.continuation = continuation;
-    const url = `https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false&key=${apiKey}`;
+    // Older shelves page with nextContinuationData tokens, which go in the query string.
+    const paging = ctoken
+      ? `&ctoken=${encodeURIComponent(ctoken)}&continuation=${encodeURIComponent(ctoken)}&type=next`
+      : "";
+    const url = `https://music.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false&key=${apiKey}${paging}`;
     const authorization = await buildAuthorization();
     const headers = {
       "Content-Type": "application/json",
@@ -761,6 +765,49 @@
     };
   }
 
+  // The user's own uploads (Library > Uploads > Songs). On YouTube these videos belong to the
+  // placeholder "Music Library Uploads" channel, so this list is the only place their real
+  // artist / album live. Columns: title, artist, album; duration in the fixed column.
+  async function getUploads(onProgress) {
+    const parse = (data) => {
+      const out = [];
+      for (const { musicResponsiveListItemRenderer: r } of findAll(data, (o) => o.musicResponsiveListItemRenderer)) {
+        const t = parseTrackItem(r);
+        if (!t?.videoId) continue;
+        const col = (i) =>
+          runsText(r.flexColumns?.[i]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs).trim();
+        out.push({
+          videoId: t.videoId,
+          title: t.title,
+          artist: col(1),
+          album: col(2),
+          duration_ms: (t.durationSeconds || 0) * 1000,
+        });
+      }
+      return out;
+    };
+    const nextToken = (data) => {
+      const cmd = extractContinuation(data);
+      if (cmd) return { continuation: cmd };
+      const old = findFirst(data, (o) => o.nextContinuationData)?.nextContinuationData?.continuation;
+      return old ? { ctoken: old } : null;
+    };
+    let data = await innertube("browse", { browseId: "FEmusic_library_privately_owned_tracks" });
+    const byId = new Map(parse(data).map((t) => [t.videoId, t]));
+    let next = nextToken(data);
+    let pages = 1;
+    while (next && pages < 400) {
+      onProgress?.({ phase: "uploads", pages, tracks: byId.size });
+      data = await innertube("browse", {}, next);
+      for (const t of parse(data)) byId.set(t.videoId, t);
+      next = nextToken(data);
+      pages += 1;
+      await sleep(150);
+    }
+    onProgress?.({ phase: "uploads", pages, tracks: byId.size });
+    return { tracks: [...byId.values()], pages };
+  }
+
   // Lean track list for the local download queue: one row per videoId with every
   // playlist it appears in. scope "library" walks all playlists (+ Liked Songs),
   // "current" the open playlist/album/artist page.
@@ -823,6 +870,11 @@
       }
       if (msg.type === "export-queue") {
         const result = await exportForQueue(msg.options?.scope);
+        post("export-result", { requestId, ok: true, result });
+        return;
+      }
+      if (msg.type === "export-uploads") {
+        const result = await getUploads((p) => post("progress", { progress: p }));
         post("export-result", { requestId, ok: true, result });
         return;
       }

@@ -57,7 +57,7 @@
         sendResponse({ ok: true, page: res.page, href: res.href });
         return;
       }
-      if (["export-library", "export-current", "export-queue"].includes(message?.type)) {
+      if (["export-library", "export-current", "export-queue", "export-uploads"].includes(message?.type)) {
         await callPage("ping").catch(() => {});
         const res = await callPage(message.type, message.options || {});
         sendResponse(res);

@@ -41,6 +41,31 @@ async function pushCookies() {
   return helper("/cookies", { cookies });
 }
 
+async function askTab(tabId, message) {
+  try {
+    return await chrome.tabs.sendMessage(tabId, message);
+  } catch {
+    // Tab predates the last extension reload: its content script is gone. Re-inject.
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+    return chrome.tabs.sendMessage(tabId, message);
+  }
+}
+
+// Real artist/album for the user's own uploads (YouTube only knows them as
+// "Music Library Uploads"); the helper files queued and past downloads with them.
+async function syncUploads(tabId) {
+  if (!tabId) {
+    const [tab] = await chrome.tabs.query({ url: "https://music.youtube.com/*" });
+    if (!tab?.id) throw new Error("Open a music.youtube.com tab to sync upload info");
+    tabId = tab.id;
+  }
+  const res = await askTab(tabId, { type: "export-uploads" });
+  if (!res?.ok) throw new Error(res?.error || "Uploads export failed");
+  const result = await helper("/uploads", { tracks: res.result.tracks });
+  await chrome.storage.local.set({ uploadsSync: { at: Date.now(), ...result } });
+  return result;
+}
+
 async function refreshBadge() {
   try {
     const st = await helper("/status");
@@ -56,6 +81,7 @@ async function refreshBadge() {
 function ensureAlarms() {
   chrome.alarms.create("cookies", { periodInMinutes: 360 });
   chrome.alarms.create("status", { periodInMinutes: 1 });
+  chrome.alarms.create("uploads", { delayInMinutes: 1, periodInMinutes: 360 });
 }
 
 function startup() {
@@ -69,6 +95,7 @@ chrome.runtime.onStartup.addListener(startup);
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "cookies") pushCookies().catch(() => {});
   if (alarm.name === "status") refreshBadge();
+  if (alarm.name === "uploads") syncUploads().catch(() => {});
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -95,6 +122,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return;
       case "queue-status":
         sendResponse({ ok: true, status: await helper("/status") });
+        return;
+      case "queue-sync-uploads":
+        sendResponse({ ok: true, result: await syncUploads(message.tabId) });
         return;
       default:
         return; // not ours (e.g. export progress for the popup)
