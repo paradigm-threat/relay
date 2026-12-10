@@ -43,6 +43,12 @@ class MeshProtocolTest {
     }
 
     @Test
+    fun readsServerTimeTag() {
+        assertEquals(1796860800000L, MeshProtocol.tagTimeMs(sync("pub1")))
+        assertEquals(null, MeshProtocol.tagTimeMs(sync(null)))
+    }
+
+    @Test
     fun errLineFollowsChannelConvention() {
         assertEquals(
             "ERR repo=clevos-home reason=day_fetch_failed node=music-phone sha=0123456789ab via=sync",

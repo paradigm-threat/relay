@@ -182,8 +182,7 @@ fun NativeSettingsScreen(
                 SettingsRow("Save server id and sync now") {
                     FleetPrefs.setServerId(context, serverId)
                     serverId = FleetPrefs.serverId(context)
-                    context.stopService(Intent(context, MeshSyncService::class.java))
-                    MeshSyncService.start(context)
+                    MeshSyncService.reconnect(context)
                 }
                 SettingsRow(
                     if (foreground == FleetPrefs.FOREGROUND_MUSIC) {

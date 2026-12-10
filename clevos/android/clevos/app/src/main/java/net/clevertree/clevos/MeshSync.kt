@@ -88,6 +88,18 @@ object MeshProtocol {
         }
     }
 
+    /** Server-time tag in ms, or null. Join replays history with past timestamps. */
+    fun tagTimeMs(line: String): Long? {
+        if (!line.startsWith("@")) return null
+        val tags = line.substring(1, line.indexOf(' ').takeIf { it > 0 } ?: return null)
+        val t = tags.split(';').firstOrNull { it.startsWith("time=") }?.substringAfter('=') ?: return null
+        return try {
+            java.time.Instant.parse(t).toEpochMilli()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** IRC-safe single token (no spaces), same as sync_fetch.token. */
     fun token(s: String, n: Int = 80): String {
         val t = s.trim().replace(Regex("\\s+"), "_").replace(Regex("[^\\w.\\-:/@+]"), "")
@@ -109,6 +121,7 @@ object MeshProtocol {
 class MeshSyncService : Service() {
     @Volatile private var running = false
     @Volatile private var socket: java.net.Socket? = null
+    @Volatile private var reconnectRequested = false
     private var thread: Thread? = null
     private val worker = Executors.newSingleThreadExecutor()
     private var lastSha = ""
@@ -117,6 +130,14 @@ class MeshSyncService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForegroundCompat()
+        if (intent?.action == ACTION_RECONNECT) {
+            // Prefs changed: drop the session; the loop reloads config and reconnects.
+            reconnectRequested = true
+            try {
+                socket?.close()
+            } catch (_: Exception) {
+            }
+        }
         if (!running) {
             running = true
             thread = Thread({ loop() }, "clevos-mesh-sync").also { it.start() }
@@ -211,6 +232,11 @@ class MeshSyncService : Service() {
                 Log.w(TAG, "irc session ended: ${e.message}")
             }
             if (!running) break
+            if (reconnectRequested) {
+                reconnectRequested = false
+                backoff = 5_000L
+                continue
+            }
             sleep(backoff)
             backoff = (backoff * 2).coerceAtMost(5 * 60_000L)
         }
@@ -232,6 +258,8 @@ class MeshSyncService : Service() {
             val out = s.getOutputStream()
             val reader = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
             var nick = ("cv-" + server).take(28)
+            // Replayed history is covered by the reconnect resync below.
+            val sessionStart = System.currentTimeMillis() - 5_000
             send(out, "CAP REQ :message-tags account-tag server-time")
             send(out, "CAP END")
             send(out, "NICK $nick")
@@ -256,6 +284,7 @@ class MeshSyncService : Service() {
                         // Anti-entropy for SYNCs missed while disconnected.
                         reconcile("", "reconnect", out, cfg.channels)
                     }
+                    (MeshProtocol.tagTimeMs(line) ?: Long.MAX_VALUE) < sessionStart -> Unit
                     else -> when (val ev = MeshProtocol.parse(line, cfg.channels)) {
                         is MeshEvent.Sync -> {
                             if (ev.via == "manifest" && ev.sha == lastSha) continue
@@ -277,7 +306,9 @@ class MeshSyncService : Service() {
     private fun reconcile(sha: String, via: String, out: OutputStream?, channels: List<String>) {
         worker.execute {
             val decision = ScheduleReconciler.syncNow(applicationContext, sha)
-            if (via == "start" || via == "reconnect") ScheduleClock.catchUp(applicationContext)
+            if (via == "start" || via == "reconnect" || decision is ReconcileDecision.Apply) {
+                ScheduleClock.catchUp(applicationContext)
+            }
             if (decision is ReconcileDecision.KeepLastGood && out != null) {
                 postErr(out, channels, "clevos-home", decision.reason, sha, via)
             }
@@ -310,8 +341,13 @@ class MeshSyncService : Service() {
         private const val CHANNEL = "clevos_sync"
         private const val NOTIFICATION_ID = 4410
 
-        fun start(context: Context) {
-            val intent = Intent(context, MeshSyncService::class.java)
+        private const val ACTION_RECONNECT = "net.clevertree.clevos.MESH_RECONNECT"
+
+        /** Re-read fleet prefs and config, then resync. */
+        fun reconnect(context: Context) = start(context, ACTION_RECONNECT)
+
+        fun start(context: Context, action: String? = null) {
+            val intent = Intent(context, MeshSyncService::class.java).setAction(action)
             try {
                 if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
             } catch (e: Exception) {

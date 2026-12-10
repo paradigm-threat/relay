@@ -365,8 +365,7 @@ open class TipHostActivity : AppCompatActivity() {
                 goHome()
                 deep.getQueryParameter("server")?.let { FleetPrefs.setServerId(this, it) }
                 deep.getQueryParameter("foreground")?.let { FleetPrefs.setForegroundComponent(this, it) }
-                stopService(Intent(this, MeshSyncService::class.java))
-                MeshSyncService.start(this)
+                MeshSyncService.reconnect(this)
             }
             else -> goHome()
         }
@@ -451,7 +450,7 @@ open class TipHostActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val RELAUNCH_DELAY_MS = 1200L
+        private const val RELAUNCH_DELAY_MS = 1800L
         private const val ESCAPE_MS = 10 * 60_000L
 
         fun joinUrl(base: String, path: String): String {
