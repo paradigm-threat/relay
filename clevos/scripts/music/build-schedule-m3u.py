@@ -7,6 +7,9 @@ natively playable rows (availability "local", Bunny URL) are listed. Each file
 ends with a SomaFM stream so a slot is never silent while the library is thin
 (the player queues streams after the finite tracks).
 
+Also writes somafm.m3u: every SomaFM channel in order (Groove Salad first, then by
+listeners), so a player's next/prev changes station.
+
 Also writes logs/schedule-missing.tsv: YouTube-only rows still to mirror.
 
   build-schedule-m3u.py            write the M3Us + missing report
@@ -43,6 +46,34 @@ SLOTS = {
     "casual": ("Casual", "SomaFM Groove Salad", "https://ice2.somafm.com/groovesalad-128-mp3"),
     "christmas-library": ("Christmas", None, None),
 }
+
+SOMAFM_CHANNELS = "https://somafm.com/channels.json"
+SOMAFM_FIRST = "groovesalad"
+
+
+def build_somafm() -> tuple[list[str], int]:
+    """Every SomaFM channel as a stream entry, in order (no shuffle) so next/prev changes station.
+
+    Groove Salad first (the casual slot's default), then by current listeners.
+    """
+    with urllib.request.urlopen(SOMAFM_CHANNELS, timeout=60) as resp:
+        channels = json.load(resp)["channels"]
+    channels.sort(key=lambda c: (c["id"] != SOMAFM_FIRST, -int(c.get("listeners") or 0)))
+    lines = ["#EXTM3U"]
+    for c in channels:
+        pls = next((p["url"] for p in c.get("playlists", []) if p.get("format") == "mp3"), None)
+        stream = None
+        if pls:
+            with urllib.request.urlopen(pls, timeout=30) as resp:
+                for line in resp.read().decode("utf-8", "replace").splitlines():
+                    if line.lower().startswith("file1="):
+                        stream = line.split("=", 1)[1].strip()
+                        break
+        if not stream:
+            continue
+        lines.append(f"#EXTINF:-1,SomaFM: {c['title']} ({c.get('genre', '').replace('|', ', ')})")
+        lines.append(stream)
+    return lines, (len(lines) - 1) // 2
 
 
 def load_rows(source: str) -> tuple[list[dict], str]:
@@ -125,6 +156,8 @@ def main() -> int:
     args = ap.parse_args()
     rows, bunny = load_rows(args.catalog)
     files, missing, counts = build(rows, bunny)
+    files["somafm"], n_soma = build_somafm()
+    print(f"somafm: {n_soma} channels")
     PLAYLISTS.mkdir(parents=True, exist_ok=True)
     for name, lines in files.items():
         (PLAYLISTS / f"{name}.m3u").write_text("\n".join(lines) + "\n", encoding="utf-8")

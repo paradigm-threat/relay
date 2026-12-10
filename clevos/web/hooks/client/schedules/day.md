@@ -14,7 +14,7 @@ When a schedule has multiple `ct-playlist` children, the host picks one uniforml
 <ct-schedule at="10:00" action="play" pick="random">
   <ct-playlist title="Casual (library)" src="https://clevos-music.b-cdn.net/playlists/casual.m3u"></ct-playlist>
   <ct-playlist title="Casual" src="https://music.youtube.com/playlist?list=PLdYCrt6hIRKaZUFPKC7JHDRRH0FcALzPe"></ct-playlist>
-  <ct-playlist title="Groove Salad" src="https://somafm.com/groovesalad.pls"></ct-playlist>
+  <ct-playlist title="SomaFM (all channels)" src="https://clevos-music.b-cdn.net/playlists/somafm.m3u"></ct-playlist>
 </ct-schedule>
 
 <ct-schedule at="19:00" action="play" pick="random">

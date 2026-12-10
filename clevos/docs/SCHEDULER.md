@@ -96,13 +96,15 @@ Named playlists from the Dec 3 takeout (exact title, not Casual2 or the DKC casu
 | Local time | Pool |
 |------------|------|
 | 07:00 | Ambient library M3U **or** Ambient YT **or** SomaFM Deep Space One **or** Drone Zone |
-| 10:00 | Casual library M3U **or** Casual YT **or** SomaFM Groove Salad |
+| 10:00 | Casual library M3U **or** Casual YT **or** SomaFM all-channels M3U (starts on Groove Salad; next/prev changes station) |
 | 19:00 | Ambient library M3U **or** Ambient YT **or** Deep Space One **or** Drone Zone |
 | 23:00 | Sleep library M3U, Sleep YT |
 
 ### Native-playable children
 
 Native nodes (Android ClevOS, NobiServ broadcast) filter children to natively playable sources (CDN `.m3u`, `.pls`, stream URLs; never YouTube) **before** `pick`. Web/YouTube hosts keep their behavior. The CDN child is listed first so a web fire that plays every child still ends on the YouTube/SomaFM child.
+
+`playlists/somafm.m3u` (same script) lists every SomaFM channel as a stream entry, Groove Salad first and then by listeners, unshuffled, so next/prev on a player walks the stations.
 
 The library M3Us (`https://clevos-music.b-cdn.net/playlists/{sleep,ambient,casual}.m3u`) are built by `scripts/music/build-schedule-m3u.py` from the clevos-music catalog: `local` rows only, `#EXT-RANDOM`, and a trailing SomaFM stream (Drone Zone / Deep Space One / Groove Salad) so a slot is never silent while the library is thin. `logs/schedule-missing.tsv` lists YouTube-only rows still to mirror. Re-run with `--publish` after mirroring audio; clients need no change.
 
