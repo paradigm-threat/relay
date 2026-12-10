@@ -204,5 +204,31 @@
     "embed": { "defaultSize": "m" },
     "platforms": ["web", "android", "tv"],
     "hotseat": false
+  },
+  {
+    "id": "music",
+    "title": "Music",
+    "subtitle": "clevos-music library player",
+    "kinds": ["app", "native", "native-app", "widget", "ce"],
+    "href": "clevertree://component/ct-music",
+    "external": true,
+    "tag": "ct-music",
+    "schema": "ct-music.schema.json",
+    "native": "clevertree-music",
+    "nativeHref": "clevertree://component/ct-music",
+    "platforms": ["windows", "macos", "linux", "android"]
+  },
+  {
+    "id": "chat-native",
+    "title": "Chat",
+    "subtitle": "IRC room + SI panel (native)",
+    "kinds": ["app", "native", "native-app", "widget"],
+    "href": "clevertree://component/ct-chat",
+    "external": true,
+    "tag": "clevertree-room",
+    "schema": "ct-chat.schema.json",
+    "native": "clevertree-chat",
+    "nativeHref": "clevertree://component/ct-chat",
+    "platforms": ["windows", "macos", "linux", "android"]
   }
 ]

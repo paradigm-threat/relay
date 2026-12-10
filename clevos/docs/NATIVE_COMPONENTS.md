@@ -114,6 +114,15 @@ Inbox uses the same contract (`id: "inbox"`, `href: "/inbox/"`, `native: "clevos
 **Ubuntu Device apps:** `clevos-host-bridge` (`127.0.0.1:8765`) + `clevos-host-bridge.js` sets `clevosHost.launchNative` for `.desktop` ids (`native:desktop:…`) — [`PROFILE_C_UBUNTU.md`](PROFILE_C_UBUNTU.md).  
 **Desktop file:** [`../scripts/clevos-notepad.desktop`](../scripts/clevos-notepad.desktop).
 
+## clevertree-components (Music, Chat)
+
+Native components built outside this repo in [clevertree-components](https://github.com/paradigm-threat/clevertree-components): `clevertree-music` and `clevertree-chat` for Windows, macOS and Linux, plus the Android APK and AARs. Catalog entries `music` and `chat-native` (`kinds` include `native-app`; `href` = `nativeHref` = `clevertree://component/<tag>`, `external: true`) are copied from that repo's `schemas/components.json`. Keep all the copies identical: `web/`, `tips/clevos-home/` (`tips/clevos-shell` is a symlink to it) and `android/clevos/app/src/main/assets/`.
+
+| Host | How it gets the components |
+|------|----------------------------|
+| Desktop | The clevos desktop repo pins a release in `components.version.json`. Its installers verify sha256 and register `clevertree://`. Here: `scripts/install-native-components.sh`, which delegates to a sibling `../clevos` checkout or its latest release. Details: clevos `docs/NATIVE_COMPONENTS.md` |
+| Android | Side-by-side APK `chat.clevertree.components`, opened by `ComponentLaunch` via `clevertree://component/<id>`. Install the pinned APK with clevos `scripts/android/fetch-clevertree-components.sh --adb-install`. A bundled flavor would consume the pinned Maven zip (`--maven`); see the clevos doc |
+
 ## Video policy
 
 Movies / fan-edits stay on **native** platform players. See [`../tips/clevos-home/MOVIES.md`](../tips/clevos-home/MOVIES.md).
