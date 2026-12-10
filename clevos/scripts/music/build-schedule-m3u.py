@@ -32,7 +32,7 @@ UPLOADER = Path(__file__).with_name("upload-bunny.py")
 DEFAULT_BUNNY = "https://clevos-music.b-cdn.net"
 PLAYABLE = ("local",)
 
-# name -> (catalog playlist facet, SomaFM fallback title, stream URL)
+# name -> (catalog playlist facet, SomaFM fallback title, stream URL); no stream = the list loops
 SLOTS = {
     "sleep": ("Sleep", "SomaFM Drone Zone", "https://ice2.somafm.com/dronezone-128-mp3"),
     "ambient": (
@@ -41,7 +41,7 @@ SLOTS = {
         "https://ice2.somafm.com/deepspaceone-128-mp3",
     ),
     "casual": ("Casual", "SomaFM Groove Salad", "https://ice2.somafm.com/groovesalad-128-mp3"),
-    "christmas-library": ("Christmas", "SomaFM Christmas Lounge", "https://ice2.somafm.com/christmas-128-mp3"),
+    "christmas-library": ("Christmas", None, None),
 }
 
 
@@ -90,8 +90,9 @@ def build(rows: list[dict], bunny: str) -> tuple[dict[str, list[str]], list[str]
             secs = int((row.get("duration_ms") or 0) / 1000)
             lines.append(f"#EXTINF:{secs if secs > 0 else -1},{label(row)}")
             lines.append(track_url(row, bunny))
-        lines.append(f"#EXTINF:-1,{soma_title}")
-        lines.append(soma_url)
+        if soma_url:
+            lines.append(f"#EXTINF:-1,{soma_title}")
+            lines.append(soma_url)
         files[name] = lines
         counts[name] = (len(playable), len(tagged))
         for row in tagged:
@@ -113,7 +114,8 @@ def publish(names: list[str]) -> None:
             f"playlists/{name}.m3u",
             PLAYLISTS / f"{name}.m3u",
         )
-        print(f"published playlists/{name}.m3u", flush=True)
+        purge = mod.purge_cdn(env["BUNNY_CDN_HOST"], f"playlists/{name}.m3u")
+        print(f"published playlists/{name}.m3u ({purge})", flush=True)
 
 
 def main() -> int:
