@@ -14,3 +14,5 @@ android/clevos/app/build/
 
 # Rust build dirs
 native/clevos-inbox/target/
+scripts/nobiserv-hub/dms/target/
+scripts/nobiserv-hub/blobd/target/
