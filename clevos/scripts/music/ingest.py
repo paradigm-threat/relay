@@ -75,9 +75,38 @@ def yaml_quote(value: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def read_meta(path: str) -> dict:
+    fields = {}
+    if not os.path.isfile(path):
+        return fields
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if ":" not in line:
+                continue
+            key, value = line.split(":", 1)
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] == '"':
+                value = value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+            fields[key.strip()] = value
+    return fields
+
+
+# Set by other tools (ocremix-link.py); an ingest without a file must not undo them.
+MIRROR_KEYS = ("availability", "shelf", "source", "path", "origin")
+
+
 def write_meta(track_id: str, fields: dict) -> None:
     folder = os.path.join(DATA, track_id)
     os.makedirs(folder, exist_ok=True)
+    meta_path = os.path.join(folder, "meta.yaml")
+    old = read_meta(meta_path)
+    fields = dict(fields)
+    if old.get("availability") == "mirror" and fields.get("availability") not in ("local", "bunny"):
+        for key in MIRROR_KEYS:
+            fields[key] = old.get(key, "")
+        for key in ("title", "artist", "album", "duration_ms"):
+            if not fields.get(key) and old.get(key):
+                fields[key] = old[key]
     order = [
         "title",
         "artist",
@@ -88,20 +117,30 @@ def write_meta(track_id: str, fields: dict) -> None:
         "shelf",
         "source",
         "path",
+        "origin",
         "content_sha256",
         "ipfs",
         "youtube_id",
+        "ocr_id",
         "playlists",
         "account_labels",
     ]
+    for key, val in old.items():
+        if key not in fields and (key not in order or key == "ocr_id"):
+            fields[key] = val
     lines = []
     for key in order:
         val = fields.get(key, "")
+        if key in ("origin", "ocr_id") and not val:
+            continue
         if key == "duration_ms":
             lines.append(f"{key}: {int(val or 0)}")
         else:
             lines.append(f"{key}: {yaml_quote(str(val or ''))}")
-    with open(os.path.join(folder, "meta.yaml"), "w", encoding="utf-8") as handle:
+    for key, val in fields.items():
+        if key not in order:
+            lines.append(f"{key}: {yaml_quote(str(val or ''))}")
+    with open(meta_path, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
 
 

@@ -23,7 +23,10 @@ def parse_meta(path: Path) -> dict[str, str]:
         if ":" not in line:
             continue
         key, value = line.split(":", 1)
-        fields[key.strip()] = value.strip().strip('"')
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        fields[key.strip()] = value
     return fields
 
 
@@ -38,11 +41,16 @@ def write_meta(path: Path, fields: dict[str, str]) -> None:
         "shelf",
         "source",
         "path",
+        "origin",
         "content_sha256",
         "ipfs",
         "youtube_id",
+        "ocr_id",
         "playlists",
+        "account_labels",
     ]
+    # Keys this script does not know about (added by other tools) are kept, after the known ones.
+    order += [k for k in fields if k not in order]
     lines = []
     for key in order:
         if key not in fields:

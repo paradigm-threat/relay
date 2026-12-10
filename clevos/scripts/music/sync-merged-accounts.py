@@ -38,12 +38,16 @@ META_ORDER = [
     "shelf",
     "source",
     "path",
+    "origin",
     "content_sha256",
     "ipfs",
     "youtube_id",
+    "ocr_id",
     "playlists",
     "account_labels",
 ]
+# Written only when set, so plain rows keep the original 15-key shape.
+OPTIONAL_KEYS = {"origin", "ocr_id"}
 
 
 def yaml_quote(value: str) -> str:
@@ -61,19 +65,28 @@ def parse_meta(path: Path) -> dict[str, str]:
         if ":" not in line:
             continue
         key, value = line.split(":", 1)
-        fields[key.strip()] = value.strip().strip('"')
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        fields[key.strip()] = value
     return fields
 
 
 def write_meta(track_id: str, fields: dict) -> None:
+    """Known keys in META_ORDER, then any other keys (e.g. added by other tools) kept as-is."""
     folder = DATA / track_id
     folder.mkdir(parents=True, exist_ok=True)
     lines = []
     for key in META_ORDER:
         val = fields.get(key, "")
+        if key in OPTIONAL_KEYS and not val:
+            continue
         if key == "duration_ms":
             lines.append(f"{key}: {int(val or 0)}")
         else:
+            lines.append(f"{key}: {yaml_quote(str(val or ''))}")
+    for key, val in fields.items():
+        if key not in META_ORDER:
             lines.append(f"{key}: {yaml_quote(str(val or ''))}")
     (folder / "meta.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

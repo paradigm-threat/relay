@@ -27,6 +27,26 @@ def load_bunny_origin(repo: Path) -> str:
     return "https://clevos-music.b-cdn.net"
 
 
+def load_mirror_origins(repo: Path) -> dict[str, list[str]]:
+    """List-valued keys in mirrors.yaml (`ocremix:` then `  - https://host`) are public mirror sets."""
+    origins: dict[str, list[str]] = {}
+    mirrors = repo / "mirrors.yaml"
+    if not mirrors.is_file():
+        return origins
+    current = None
+    for line in mirrors.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if not line.startswith((" ", "\t")):
+            key, _, value = line.partition(":")
+            current = key.strip() if not value.strip() else None
+            if current:
+                origins[current] = []
+        elif current and line.strip().startswith("- "):
+            origins[current].append(line.strip()[2:].strip().strip("\"'").rstrip("/"))
+    return origins
+
+
 def parse_meta(path: Path) -> dict[str, str]:
     fields: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -34,7 +54,10 @@ def parse_meta(path: Path) -> dict[str, str]:
         if not line or line.startswith("#") or ":" not in line:
             continue
         key, value = line.split(":", 1)
-        fields[key.strip()] = value.strip().strip('"').strip("'")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] == '"':
+            value = value[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        fields[key.strip()] = value
     return fields
 
 
@@ -80,34 +103,50 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     bunny = load_bunny_origin(repo)
+    mirror_origins = load_mirror_origins(repo)
     ledger = load_ledger()
     pl_counts: Counter[str] = Counter()
     n = 0
     playable = 0
+    mirrored = 0
+
+    metas = [
+        (child.name, parse_meta(child / "meta.yaml"))
+        for child in sorted(data.iterdir())
+        if child.is_dir() and (child / "meta.yaml").is_file()
+    ]
+    # Older ingests dropped a trailing apostrophe ("Hurtin" vs YTM "Hurtin'"); merge onto the YTM title.
+    all_names = {p for _, f in metas for p in split_playlists(f.get("playlists") or "")}
+    canonical = {
+        n.rstrip("'"): n for n in all_names if n.endswith("'") and len(n.rstrip("'")) >= 2
+    }
+
+    def canon(name: str) -> str:
+        return canonical.get(name.rstrip("'"), name)
 
     browse_path = out_dir / "browse.jsonl"
     with browse_path.open("w", encoding="utf-8") as out:
         out.write(json.dumps({"_meta": True, "bunny": bunny, "v": 1}) + "\n")
-        for child in sorted(data.iterdir()):
-            if not child.is_dir():
-                continue
-            meta = child / "meta.yaml"
-            if not meta.is_file():
-                continue
-            f = parse_meta(meta)
+        for name, f in metas:
             if f.get("content_kind") == "video":
                 continue
-            name = child.name
             rel = f.get("path") or ""
             yt = f.get("youtube_id") or ""
             if not yt and re.fullmatch(r"[\w-]{11}", name):
                 yt = name
-            pls = split_playlists(f.get("playlists") or "")
+            pls = list(dict.fromkeys(canon(p) for p in split_playlists(f.get("playlists") or "")))
             for p in pls:
                 pl_counts[p] += 1
             account_labels = split_playlists(f.get("account_labels") or "")
             url = ""
-            if rel and (rel in ledger or rel.startswith("Music/")):
+            mirror_urls: list[str] = []
+            origin = f.get("origin") or ""
+            if rel and f.get("availability") == "mirror" and mirror_origins.get(origin):
+                mirror_urls = [bunny_url(host, rel) for host in mirror_origins[origin]]
+                url = mirror_urls[0]
+                playable += 1
+                mirrored += 1
+            elif rel and (rel in ledger or rel.startswith("Music/")):
                 url = bunny_url(bunny, rel)
                 playable += 1
             try:
@@ -128,20 +167,27 @@ def main() -> int:
                 "content_kind": f.get("content_kind") or "track",
                 "url": url,
             }
+            if mirror_urls:
+                row["origin"] = origin
+                row["mirror_urls"] = mirror_urls
+            if f.get("ocr_id"):
+                row["ocr_id"] = f["ocr_id"]
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
             n += 1
 
     facets = [
         {"name": name, "count": count}
         for name, count in pl_counts.most_common()
-        if count >= 2 and len(name) >= 2
+        if len(name) >= 2
     ]
     (out_dir / "playlists.json").write_text(
         json.dumps({"v": 1, "bunny": bunny, "playlists": facets}, ensure_ascii=False, indent=2)
         + "\n",
         encoding="utf-8",
     )
-    print(f"wrote {browse_path} tracks={n} playable_url={playable} facets={len(facets)}")
+    print(
+        f"wrote {browse_path} tracks={n} playable_url={playable} mirror={mirrored} facets={len(facets)}"
+    )
     return 0
 
 

@@ -52,7 +52,7 @@ def local_youtube_ids(repo: Path) -> set[str]:
                 yt = line.split(":", 1)[1].strip().strip('"')
             elif line.startswith("availability:"):
                 avail = line.split(":", 1)[1].strip().strip('"')
-        if yt and avail in ("local", "bunny"):
+        if yt and avail in ("local", "bunny", "mirror"):
             out.add(yt)
     return out
 
@@ -131,7 +131,7 @@ def main() -> int:
         "# Album todo — complete the local collection",
         "",
         "Built from `ytm-metadata-export/library/merged` "
-        f"(labels={','.join(labels)}). Local = catalog availability local|bunny.",
+        f"(labels={','.join(labels)}). Local = catalog availability local|bunny|mirror.",
         "",
         "## Priority order",
         "",
