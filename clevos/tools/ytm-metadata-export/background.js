@@ -71,6 +71,17 @@ async function syncUploads(tabId) {
 async function refreshBadge() {
   try {
     const st = await helper("/status");
+    const { helperWasDown } = await chrome.storage.local.get("helperWasDown");
+    if (helperWasDown) {
+      await chrome.storage.local.set({ helperWasDown: false });
+      pushCookies().catch(() => {});
+      const { uploadsSync } = await chrome.storage.local.get("uploadsSync");
+      if (uploadsSync?.error) {
+        syncUploads().catch((err) =>
+          chrome.storage.local.set({ uploadsSync: { at: Date.now(), error: String(err.message || err) } })
+        );
+      }
+    }
     const queued = st.counts?.queued || 0;
     const level = st.activity?.level || "ok";
     const text = level === "bad" ? "!" : level === "wait" ? "zz" : queued ? String(Math.min(queued, 999)) : "";
@@ -78,6 +89,7 @@ async function refreshBadge() {
     await chrome.action.setBadgeBackgroundColor({ color: { bad: "#d93025", wait: "#b07d10", ok: "#1e8e3e" }[level] });
     await chrome.action.setTitle({ title: `YTM Metadata Export — ${st.activity?.label || "queue"}` });
   } catch {
+    await chrome.storage.local.set({ helperWasDown: true });
     await chrome.action.setBadgeText({ text: "!" });
     await chrome.action.setBadgeBackgroundColor({ color: "#d93025" });
     await chrome.action.setTitle({ title: "YTM Metadata Export — helper offline" });
@@ -92,6 +104,7 @@ function ensureAlarms() {
 
 function startup() {
   ensureAlarms();
+  chrome.storage.local.set({ helperWasDown: true });
   pushCookies().catch(() => {});
 }
 
