@@ -47,6 +47,11 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
     mkdir -p "$WEB/assets/clevertree-room"
     cp -a "$ROOT/tips/clevos-home/assets/clevertree-room/." "$WEB/assets/clevertree-room/"
   fi
+  # Clevertree theme packs, styles and fonts (published by clevertree-components build_themes.py)
+  if [[ -d "$ROOT/tips/clevos-home/assets/themes" ]]; then
+    mkdir -p "$WEB/assets/themes"
+    cp -a "$ROOT/tips/clevos-home/assets/themes/." "$WEB/assets/themes/"
+  fi
   # Inbox WASM package (clevos-inbox element)
   if [[ -d "$ROOT/tips/clevos-home/assets/inbox-wasm" ]]; then
     mkdir -p "$WEB/assets/inbox-wasm"
