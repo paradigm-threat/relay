@@ -105,6 +105,8 @@ Every OS and app callback carries `track_id` plus the mirror fields from the QUE
 
 `clevos/scripts/music/ocremix-link.py` links YouTube rows that are OC ReMix uploads (the "OCRemixes (All)" playlist by default) to the public mirrors. It reads the OCR number from the oEmbed title, fetches `https://ocremix.org/remix/OCRnnnnn` politely (cached under `~/.local/share/clevos/music/ocremix/`), takes the mirror filename and metadata from the page, range-probes the mirrors, and writes `availability: mirror`, `origin: ocremix`, `path`, `ocr_id`. Rows that already have our own bytes only gain `ocr_id`. `--dry-run`, `--limit N`, and `report.md` cover review.
 
+`--all-site` fills "OCRemixes (All)" from the whole ocremix.org catalog (OCR00001 up to the newest number on `/remixes/`). An OCR number no row carries as `ocr_id` is linked onto `data/<jukebox youtube id>/` when that row exists, otherwise created as `data/<youtube id>/` or `data/ocr-OCRnnnnn/` (`source: ocremix`, `availability: mirror`). Every mirror row with an `ocr_id` gains the playlist. Removed (404) remixes and remixes with no live mirror are skipped and listed in `report-all-site.md`. `--cached-only` never fetches.
+
 ## Shelves
 
 Review buckets, separate from YouTube playlists. No automatic genre pass.
@@ -131,6 +133,8 @@ Canonical audio is the **Ari, 2026-12-03** takeout:
 About 8,704 files in `music (library and uploads)/` (8,550 mp3, 139 flac, 1 m4a, 1 ogg, 11 with no extension), plus `videos/` (indexed as `content_kind: video`). The October extract is a second copy of the same uploads. It is a duplicate-source note, not a second library.
 
 `~/Music` is about 5 GB of albums (AKIRA, Donkey Kong Country Returns, Mannheim Steamroller, Numberblocks, Tori Amos, and the rest).
+
+Soulseek (slskd) seeds the whole collection: `~/Music` as `[Music]` and the Dec 3 takeout folder as `[YouTube Music Library]` (about 9,800 files). `slskd-downloads` and `slskd-incomplete` are excluded. After editing shares in `~/.config/slskd/slskd.yml`, run `slskd-promote-library.py --rescan-only`.
 
 Match rules:
 

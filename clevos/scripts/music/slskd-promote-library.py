@@ -8,6 +8,8 @@ completed album-queue items into:
 
 …then triggers an slskd share rescan so they seed on Soulseek.
 
+  slskd-promote-library.py --rescan-only   rescan shares (e.g. after editing slskd.yml)
+
 Creds: ~/.config/clevos/slskd.env (SLSKD_API_KEY).
 Queue: ~/.local/share/clevos/music/album-queue.json
 """
@@ -109,7 +111,8 @@ def rescan(api_key: str) -> dict[str, Any]:
     with urllib.request.urlopen(req, timeout=120) as resp:
         resp.read()
     shares: dict[str, Any] = {}
-    for _ in range(60):
+    # A full scan of the takeout library (~9k files) takes minutes on the HDD.
+    for _ in range(1200):
         req2 = urllib.request.Request(
             API_BASE + "/api/v0/application",
             headers={"X-API-Key": api_key, "Accept": "application/json"},
@@ -130,6 +133,8 @@ def main() -> int:
     if not api_key:
         print("missing SLSKD_API_KEY in", ENV_FILE, file=sys.stderr)
         return 2
+    if "--rescan-only" in sys.argv[1:]:
+        return report_rescan(api_key)
     if not QUEUE.is_file():
         print("missing queue", QUEUE, file=sys.stderr)
         return 2
@@ -139,6 +144,10 @@ def main() -> int:
     print(f"promoted {len(moved)} album(s) → {LIBRARY}")
     for m in moved:
         print(f"  + {m['artist']} — {m['album']} ({m['audio']} audio)")
+    return report_rescan(api_key)
+
+
+def report_rescan(api_key: str) -> int:
     try:
         out = rescan(api_key)
     except urllib.error.URLError as e:
