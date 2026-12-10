@@ -69,4 +69,11 @@
       window.clevosTheme.toggle()
     }
   })
+
+  // Clevertree theme packs + styles (data-ct-theme / data-ct-style); pickers in [data-ct-theme-picker].
+  if (!window.ClevertreeThemes) {
+    var packs = document.createElement('script')
+    packs.src = '/assets/themes/registry.js'
+    document.head.appendChild(packs)
+  }
 })()
