@@ -11,8 +11,13 @@ runtime), random gap between downloads, daily cap, exponential backoff on bot ch
   ytm-queue-helper.py [serve] [--port 5041]       run the helper (systemd: clevos-ytm-queue)
   ytm-queue-helper.py status                      queue counts, next up, backoff
   ytm-queue-helper.py pause | resume | seed       control the running helper
-  ytm-queue-helper.py priority Thumbs Casual      set priority playlists (re-seeds)
-  ytm-queue-helper.py set daily_cap=80 quiet_hours=2-7 min_gap=90 max_gap=240 upload_bunny=false
+  ytm-queue-helper.py priority Thumbs Casual 'Ambient|Ambient guitar…'   priority slots (re-seeds)
+  ytm-queue-helper.py set daily_cap=80 quiet_hours=2-7 min_gap=90 max_gap=240 upload_bunny=false seed_rest=true
+
+Failures are split up: "locked" (YouTube says unavailable but oEmbed still answers: a
+region/licence lock) goes to the Soulseek album finder as a single track; "gone"
+(deleted, terminated account, someone else's private video) is never retried. A
+background oEmbed sweep (one request per 0.6 s) pre-marks gone items in the backlog.
 
 Files land in /media/ari/HD/Music/YouTube/<Artist>/<Album>/<Title> [id].mp3
 (excluded from Soulseek). Each download becomes `availability: local`,
@@ -44,7 +49,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -71,11 +76,21 @@ LOCAL_ROOTS = [HD / "Music", HD / "OCRemix"]
 LOCAL_SKIP_DIRS = {"slskd-incomplete", "ytm-metadata-export"}
 AUDIO_EXT = {".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".wma", ".aiff"}
 OCR_RE = re.compile(r"\bOC ?ReMix\b|\bOCR\d{5}\b|ocremix\.org|OverClocked ReMix", re.I)
-VERSION = "1.5.1"
+ALBUM_QUEUE = HOME / ".local/share/clevos/music/album-queue.json"
+ALBUM_INBOX = HOME / ".local/share/clevos/music/album-queue-inbox.jsonl"
+FINDER_PID = HOME / ".local/share/clevos/music/album-finder.pid"
+VERSION = "1.5.2"
 PUBLISH_MAX_SECS = 7200
 DEFAULT_PORT = 5041
+SWEEP_GAP = 0.6  # seconds between oEmbed checks of the backlog
 DEFAULT_CONFIG: dict[str, Any] = {
-    "priority_playlists": ["Thumbs", "Casual"],
+    # Download order; a nested list is one slot of equal rank. With seed_rest, every other
+    # playlist follows (most YouTube-only rows first), then rows in no playlist.
+    "priority_playlists": [
+        "Thumbs", "Casual", ["Ambient guitar textures, relaxing, meditative, inspiring.", "Ambient"],
+        "Sleep", "Calm", "Christmas", "Biking", "Favorites", "VGM", "Capcombing",
+    ],
+    "seed_rest": True,
     "auto_seed": True,
     "daily_cap": 120,
     "min_gap": 90,
@@ -92,6 +107,10 @@ SIGNED_IN_COOKIES = {"SAPISID", "__Secure-3PAPISID", "LOGIN_INFO"}
 PLAYABLE = ("local", "bunny", "mirror")
 # yt-dlp errors that mean "YouTube is pushing back on us", not "this track is gone".
 BLOCKED_RE = re.compile(r"sign in to confirm|not a bot|http error 429|too many requests|http error 403", re.I)
+# ...and errors that mean it is gone for good, or only gone for us (region/licence lock).
+GONE_RE = re.compile(r"account associated with this video has been terminated|video has been removed", re.I)
+PRIVATE_RE = re.compile(r"\bprivate video\b", re.I)
+UNAVAILABLE_RE = re.compile(r"video unavailable|not available", re.I)
 ORDER = [
     "title", "artist", "album", "duration_ms", "content_kind", "availability", "shelf", "source",
     "path", "origin", "content_sha256", "ipfs", "youtube_id", "ocr_id", "playlists", "account_labels",
@@ -210,20 +229,143 @@ def oembed(video_id: str) -> dict[str, str]:
     cache = json.loads(OEMBED_FILE.read_text(encoding="utf-8")) if OEMBED_FILE.exists() else {}
     if video_id in cache:
         return cache[video_id]
+    row = oembed_fetch(video_id)
+    if row:
+        cache[video_id] = row
+        OEMBED_FILE.write_text(json.dumps(cache), encoding="utf-8")
+    return row
+
+
+def oembed_fetch(video_id: str) -> dict[str, Any]:
+    """Uncached oEmbed lookup: {title, author} on 200, {title: "", author: "", http: code} on 4xx, {} otherwise."""
     url = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(
         f"https://www.youtube.com/watch?v={video_id}", safe="")
     try:
         with urllib.request.urlopen(url, timeout=15) as res:
             data = json.loads(res.read())
-        row = {"title": data.get("title", ""), "author": data.get("author_name", "")}
+        return {"title": data.get("title", ""), "author": data.get("author_name", "")}
     except urllib.error.HTTPError as exc:
-        row = {} if exc.code >= 500 else {"title": "", "author": "", "http": exc.code}
+        return {} if exc.code >= 500 else {"title": "", "author": "", "http": exc.code}
     except (OSError, ValueError):
         return {}
-    if row:
-        cache[video_id] = row
-        OEMBED_FILE.write_text(json.dumps(cache), encoding="utf-8")
-    return row
+
+
+def oembed_code(row: dict[str, Any]) -> int | None:
+    return row.get("http", 200) if row else None
+
+
+def classify_failure(reason: str, row: dict[str, Any], own_upload: bool) -> str:
+    """What a non-bot-check yt-dlp failure means: "gone", "locked" (region/licence; oEmbed still
+    answers), "private" (oEmbed 403: someone's private upload) or plain "failed" (worth a look)."""
+    if GONE_RE.search(reason):
+        return "gone"
+    if PRIVATE_RE.search(reason):
+        return "failed" if own_upload else "gone"  # our own uploads download with the cookies
+    if UNAVAILABLE_RE.search(reason):
+        code = oembed_code(row)
+        if code == 200:
+            return "locked"
+        if code in (401, 404):
+            return "gone"
+        if code == 403:
+            return "failed" if own_upload else "gone"
+    return "failed"
+
+
+def topic_artist(author: str) -> str:
+    return (author or "").strip().removesuffix(" - Topic").strip()
+
+
+def soulseek_entry(item: dict[str, Any], row: dict[str, Any], reason: str = "") -> dict[str, Any] | None:
+    """An album-queue.json entry (slskd-album-finder schema, kind "track") for a locked video."""
+    title = item.get("title") or row.get("title") or ""
+    artist = topic_artist(row.get("author", "")) or ("" if is_uploads_channel(item.get("artist")) else item.get("artist") or "")
+    if not title:
+        return None
+    primary = re.split(r",|&|/|;", artist)[0].strip() if artist else ""
+    return {
+        "id": f"ytm-{item['videoId']}",
+        "todo_num": 0,
+        "artist": artist,
+        "album": item.get("album") or "",
+        "priority": "ytm-locked",
+        "todo_tracks": [title],
+        "status": "pending",
+        "query": f"{primary} {title}".strip(),
+        "chosen": None,
+        "candidates": [],
+        "transfers": [],
+        "download_dir": None,
+        "error": None,
+        "history": [{"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "event": "parsed",
+                     "source": "ytm-queue-helper", "reason": reason[:160]}],
+        "kind": "track",
+        "title": title,
+        "youtube_id": item["videoId"],
+    }
+
+
+def load_finder():
+    spec = importlib.util.spec_from_file_location("slskd_album_finder", HERE / "slskd-album-finder.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def finder_running() -> bool:
+    try:
+        pid = int(FINDER_PID.read_text().strip())
+        return b"slskd-album-finder" in Path(f"/proc/{pid}/cmdline").read_bytes()
+    except (OSError, ValueError):
+        return False
+
+
+def route_to_soulseek(entries: list[dict[str, Any]]) -> int:
+    """Hand tracks to the Soulseek album finder: via its inbox, merged right away when it is idle
+    (a running finder rewrites album-queue.json from memory and merges the inbox itself)."""
+    if not entries:
+        return 0
+    ALBUM_INBOX.parent.mkdir(parents=True, exist_ok=True)
+    with ALBUM_INBOX.open("a", encoding="utf-8") as handle:
+        handle.write("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries))
+    if not finder_running():
+        finder = load_finder()
+        data = json.loads(ALBUM_QUEUE.read_text(encoding="utf-8")) if ALBUM_QUEUE.exists() else {"albums": []}
+        if finder.merge_inbox(data, ALBUM_INBOX):
+            finder.atomic_write_json(ALBUM_QUEUE, data)
+    return len(entries)
+
+
+def priority_slots(cfg: dict[str, Any]) -> list[list[str]]:
+    slots = []
+    for p in cfg.get("priority_playlists") or []:
+        names = [p] if isinstance(p, str) else [x for x in p if x]
+        if names:
+            slots.append(names)
+    return slots
+
+
+def slot_label(slot: list[str]) -> str:
+    return min(slot, key=len)
+
+
+def playlist_ranks(slots: list[list[str]], sizes: dict[str, int], rest: bool = True) -> dict[str, int]:
+    """Playlist -> rank: priority slots in order, then (with rest) the others, biggest first."""
+    ranks: dict[str, int] = {}
+    for n, slot in enumerate(slots):
+        for p in slot:
+            ranks.setdefault(p, n)
+    if rest:
+        others = sorted((p for p in sizes if p not in ranks), key=lambda p: (-sizes[p], p))
+        for n, p in enumerate(others, start=len(slots)):
+            ranks[p] = n
+    return ranks
+
+
+def priority_display(slots: list[list[str]], rest: bool, shown: int = 5) -> list[str]:
+    labels = [slot_label(s) for s in slots]
+    out = labels[:shown] + ([f"+{len(labels) - shown} more"] if len(labels) > shown else [])
+    return out + (["rest by size"] if rest else [])
 
 
 class LocalIndex:
@@ -324,6 +466,7 @@ class Queue:
             json.loads(UPLOADS_FILE.read_text(encoding="utf-8")) if UPLOADS_FILE.exists() else {}
         )
         self.fetch = load_fetch_module()
+        self._ranks: dict[str, int] | None = None
 
     def save(self) -> None:
         STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -343,20 +486,32 @@ class Queue:
                 f"gap={self.cfg['min_gap']}-{self.cfg['max_gap']}s quiet={self.cfg['quiet_hours'] or '-'}")
             if old != self.cfg.get("priority_playlists"):
                 self.state["seed_day"] = ""
-        if self.cfg.get("auto_seed") and self.state.get("seed_day") != date.today().isoformat():
+            self._ranks = None
+        if self.cfg.get("auto_seed") and (self.state.get("seed_day") != date.today().isoformat()
+                                          or self.state.get("seed_key") != self.seed_key()):
             self.seed()
 
+    def seed_key(self) -> str:
+        return json.dumps([self.cfg.get("priority_playlists"), bool(self.cfg.get("seed_rest"))])
+
     def seed(self) -> dict[str, int]:
-        """Queue every YouTube-only catalog track that is in a priority playlist."""
-        prio = set(self.cfg.get("priority_playlists") or [])
+        """Queue every YouTube-only catalog track in a priority playlist (all of them with seed_rest)."""
+        slots = priority_slots(self.cfg)
+        prio = {p for slot in slots for p in slot}
+        rest = bool(self.cfg.get("seed_rest"))
         tracks = []
-        if prio and BROWSE.exists():
+        sizes: dict[str, int] = {}
+        if (prio or rest) and BROWSE.exists():
             with BROWSE.open(encoding="utf-8") as handle:
                 for line in handle:
                     row = json.loads(line)
                     vid = row.get("youtube_id") or ""
                     pls = row.get("playlists") or []
-                    if row.get("availability") != "youtube" or not vid or not prio.intersection(pls):
+                    if row.get("availability") != "youtube" or not vid:
+                        continue
+                    for p in pls:
+                        sizes[p] = sizes.get(p, 0) + 1
+                    if not rest and not prio.intersection(pls):
                         continue
                     tracks.append({
                         "videoId": vid,
@@ -366,17 +521,31 @@ class Queue:
                         "duration_ms": row.get("duration_ms") or 0,
                         "playlists": pls,
                     })
+        with self.lock:
+            self.state["playlist_sizes"] = sizes
+            self._ranks = None
         counts = self.enqueue(tracks, quiet=True)
         self.state["seed_day"] = date.today().isoformat()
+        self.state["seed_key"] = self.seed_key()
         with self.lock:
             self.save()
-        log(f"seeded from catalog ({len(tracks)} youtube-only in {sorted(prio)}): {counts}")
+        scope = "all playlists" if rest else sorted(prio)
+        log(f"seeded from catalog ({len(tracks)} youtube-only, {scope}): {counts}")
         return counts
 
+    def ranks(self) -> dict[str, int]:
+        if self._ranks is None:
+            self._ranks = playlist_ranks(priority_slots(self.cfg), self.state.get("playlist_sizes") or {},
+                                         rest=bool(self.cfg.get("seed_rest")))
+        return self._ranks
+
     def rank(self, item: dict) -> int:
-        prio = self.cfg.get("priority_playlists") or []
-        ranks = [prio.index(p) for p in item["playlists"] if p in prio]
-        return min(ranks) if ranks else len(prio)
+        """Lower downloads first; rows in no playlist come last."""
+        table = self.ranks()
+        if not item["playlists"]:
+            return len(table) + 1
+        ranks = [table[p] for p in item["playlists"] if p in table]
+        return min(ranks) if ranks else len(table)
 
     def next_item(self) -> dict | None:
         queued = [i for i in self.state["items"] if i["status"] == "queued"]
@@ -399,7 +568,7 @@ class Queue:
                         item["status"] = "queued"
                     counts["already_queued"] += 1
                     continue
-                if t.get("videoType") == UPLOAD_TYPE:
+                if t.get("videoType") == UPLOAD_TYPE or vid in self.uploads or is_uploads_channel(t.get("artist")):
                     counts["skipped_upload"] += 1
                     continue
                 if catalog_playable(vid):
@@ -478,7 +647,7 @@ class Queue:
                 if item["status"] != "queued":
                     continue
                 self.fill_from_uploads(item)
-                have = self.local.match(item) if item["title"] else None
+                have = self.local.match(self.probe_of(item)) if item["title"] else None
                 if have:
                     item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
                     n += 1
@@ -598,12 +767,20 @@ class Queue:
             for i in st["items"]:
                 by[i["status"]] = by.get(i["status"], 0) + 1
             recent = sorted((i for i in st["items"] if i.get("done_at")), key=lambda i: i["done_at"])[-10:]
-            prio = self.cfg.get("priority_playlists") or []
-            by_playlist = {p: {"queued": 0, "done": 0} for p in prio}
+            slots = priority_slots(self.cfg)
+            by_playlist = {slot_label(s): {"queued": 0, "done": 0} for s in slots}
             for i in st["items"]:
-                for p in set(i["playlists"]) & set(prio):
-                    if i["status"] in ("queued", "done"):
-                        by_playlist[p][i["status"]] += 1
+                if i["status"] not in ("queued", "done"):
+                    continue
+                for s in slots:
+                    if set(i["playlists"]) & set(s):
+                        by_playlist[slot_label(s)][i["status"]] += 1
+            sweep = {"checked": 0, "left": 0}
+            for i in st["items"]:
+                if "oembed" in i:
+                    sweep["checked"] += 1
+                elif i["status"] == "queued":
+                    sweep["left"] += 1
             queued = sorted((i for i in st["items"] if i["status"] == "queued"),
                             key=lambda i: (self.rank(i), i["added_at"]))[:5]
             done_today = st["done_today"] if st["day"] == date.today().isoformat() else 0
@@ -616,8 +793,10 @@ class Queue:
                 "last_done": last_done and {k: last_done.get(k) for k in ("title", "artist", "done_at")},
                 "last_fail": last_fail and {k: last_fail.get(k) for k in ("videoId", "title", "artist", "done_at", "reason")},
                 "counts": by,
-                "priority": prio,
+                "priority": priority_display(slots, bool(self.cfg.get("seed_rest"))),
+                "priority_slots": slots,
                 "by_playlist": by_playlist,
+                "sweep": sweep,
                 "next_up": [{k: i.get(k) for k in ("videoId", "title", "artist")} for i in queued],
                 "config": self.cfg,
                 "paused": st["paused"],
@@ -692,6 +871,8 @@ class Queue:
         fetch = self.fetch
         node = shutil.which("node") or str(HOME / ".nvm/versions/node/v24.11.1/bin/node")
         js_runtime = f"node:{node}" if Path(node).exists() else None
+        self.reclassify()
+        self.route_locked()
         while True:
             self.heartbeat = time.time()
             try:
@@ -716,12 +897,12 @@ class Queue:
                 continue
             with self.lock:
                 self.fill_from_uploads(item)
-            probe = dict(item)
+            probe = self.probe_of(item)
             if not item["title"]:
                 info = oembed(item["videoId"])
                 time.sleep(1)
                 item["title"] = probe["title"] = info.get("title", "")
-                probe["artist"] = item["artist"] or info.get("author", "").removesuffix(" - Topic")
+                probe["artist"] = item["artist"] or topic_artist(info.get("author", ""))
             have = "already playable in the catalog" if catalog_playable(item["videoId"]) else self.local.match(probe)
             if have:
                 with self.lock:
@@ -755,6 +936,12 @@ class Queue:
                     item[key] = info[key]
             if not item["duration_ms"] and info.get("duration"):
                 item["duration_ms"] = int(float(info["duration"]) * 1000)
+            verdict, row = "failed", {}
+            reason = res.get("reason") or "download failed"
+            if not res.get("ok") and not BLOCKED_RE.search(reason):
+                if UNAVAILABLE_RE.search(reason) and not GONE_RE.search(reason):
+                    row = oembed(item["videoId"])
+                verdict = classify_failure(reason, row, self.is_own_upload(item))
             with self.lock:
                 self.current = None
                 self.heartbeat = time.time()
@@ -779,7 +966,6 @@ class Queue:
                     st["pending_publish"] = True
                     log(f"done {item['videoId']} -> {res['path']}")
                 else:
-                    reason = res.get("reason") or "download failed"
                     item["reason"] = reason
                     if BLOCKED_RE.search(reason):
                         item["status"] = "queued"
@@ -792,11 +978,136 @@ class Queue:
                         log(f"blocked ({reason[:120]}); strike {st['strikes']}, backoff {delay // 3600}h"
                             + (", paused until resume" if st["paused"] else ""))
                     else:
-                        item["status"] = "failed"
                         item["done_at"] = int(time.time())
-                        log(f"failed {item['videoId']}: {reason[:160]}")
+                        self.settle(item, verdict, row)
+                        log(f"{item['status']} {item['videoId']}: {reason[:160]}")
                 st["next_at"] = time.time() + random.uniform(self.cfg["min_gap"], self.cfg["max_gap"])
                 self.save()
+            self.route_locked()
+
+    @staticmethod
+    def probe_of(item: dict) -> dict:
+        """The item as the local-library matcher should see it (oEmbed channel as artist when unknown)."""
+        probe = dict(item)
+        if not probe.get("artist") and topic_artist(item.get("oembed_author", "")):
+            probe["artist"] = topic_artist(item["oembed_author"])
+        return probe
+
+    def is_own_upload(self, item: dict) -> bool:
+        return item["videoId"] in self.uploads or is_uploads_channel(item.get("artist"))
+
+    def settle(self, item: dict, verdict: str, row: dict[str, Any]) -> None:
+        """Record a final verdict (caller holds the lock). Locked ones wait for route_locked()."""
+        item["status"] = verdict
+        if row:
+            item["oembed"] = oembed_code(row)
+            item["title"] = item.get("title") or row.get("title", "")
+            if row.get("author"):
+                item["oembed_author"] = row["author"]
+        if verdict == "gone":
+            item["reason"] = f"gone: {item.get('reason') or 'oEmbed ' + str(item.get('oembed'))}"[:300]
+
+    def route_locked(self) -> int:
+        """Send locked items not yet routed to the Soulseek album finder (never back to YouTube)."""
+        with self.lock:
+            todo = [i for i in self.state["items"] if i["status"] == "locked" and not i.get("soulseek")]
+        for i in todo:
+            if not i.get("title") or not i.get("oembed_author"):
+                row = oembed(i["videoId"])  # cached since the failure was classified
+                with self.lock:
+                    i["title"] = i.get("title") or row.get("title", "")
+                    i["oembed_author"] = i.get("oembed_author") or row.get("author", "")
+        with self.lock:
+            entries = []
+            for i in todo:
+                row = {"title": i.get("title") or "", "author": i.get("oembed_author") or ""}
+                entry = soulseek_entry(i, row, i.get("reason") or "")
+                if entry:
+                    entries.append((i, entry))
+        if not entries:
+            return 0
+        try:
+            route_to_soulseek([e for _, e in entries])
+        except (OSError, ValueError) as exc:
+            log(f"soulseek routing failed (will retry): {exc}")
+            return 0
+        with self.lock:
+            for i, e in entries:
+                i["soulseek"] = e["id"]
+            self.save()
+        log(f"routed {len(entries)} locked tracks to the Soulseek album finder")
+        return len(entries)
+
+    def reclassify(self) -> dict[str, int]:
+        """One pass over old failures: requeue path bugs, split the rest into locked/gone/failed."""
+        counts = {"requeued": 0, "locked": 0, "gone": 0}
+        with self.lock:
+            failed = [i for i in self.state["items"] if i["status"] == "failed"]
+        for item in failed:
+            reason = item.get("reason") or ""
+            if "Invalid argument" in reason or "Unable to create directory" in reason:
+                with self.lock:
+                    item["status"] = "queued"
+                    item.pop("done_at", None)
+                    counts["requeued"] += 1
+                continue
+            if not (UNAVAILABLE_RE.search(reason) or GONE_RE.search(reason) or PRIVATE_RE.search(reason)):
+                continue
+            row = oembed(item["videoId"]) if UNAVAILABLE_RE.search(reason) and not GONE_RE.search(reason) else {}
+            verdict = classify_failure(reason, row, self.is_own_upload(item))
+            if verdict in counts:
+                with self.lock:
+                    self.settle(item, verdict, row)
+                    counts[verdict] += 1
+        with self.lock:
+            self.save()
+        if any(counts.values()):
+            log(f"reclassified old failures: {counts}")
+        return counts
+
+    def sweep(self) -> None:
+        """Background, resumable oEmbed pass over queued items: pre-mark gone ones (404), skip
+        private ones (403), and give untitled stubs a title before download. 401 is left to
+        yt-dlp: it can also mean "embedding disabled" on a public video."""
+        checked = 0
+        while True:
+            with self.lock:
+                todo = sorted((i for i in self.state["items"] if i["status"] == "queued" and "oembed" not in i),
+                              key=lambda i: (self.rank(i), i["added_at"]))
+            if not todo:
+                if checked:
+                    with self.lock:
+                        self.save()
+                    log(f"oEmbed sweep: done ({checked} checked)")
+                    checked = 0
+                time.sleep(600)
+                continue
+            for item in todo:
+                row = oembed_fetch(item["videoId"])
+                code = oembed_code(row)
+                if code is None:  # network trouble or 5xx: try again later
+                    time.sleep(60)
+                    break
+                with self.lock:
+                    if item["status"] != "queued":
+                        continue
+                    item["oembed"] = code
+                    if code == 200:
+                        item["title"] = item["title"] or row.get("title", "")
+                        item["oembed_author"] = row.get("author", "")
+                    elif code == 404:  # deleted / account terminated
+                        item["reason"] = "oEmbed 404"
+                        self.settle(item, "gone", {})
+                        item["done_at"] = int(time.time())
+                    elif code == 403:  # private: in practice our own YT Music uploads
+                        item["status"] = "skipped"
+                        item["reason"] = "private video (oEmbed 403): own upload or someone else's private video"
+                    checked += 1
+                    if checked % 25 == 0:
+                        self.save()
+                    if checked % 500 == 0:
+                        log(f"oEmbed sweep: {checked} checked")
+                time.sleep(SWEEP_GAP)
 
     def link(self, item: dict, path: Path) -> None:
         meta_path = DATA / item["videoId"] / "meta.yaml"
@@ -932,6 +1243,7 @@ def serve(port: int) -> int:
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
     queue = Queue()
     threading.Thread(target=queue.run, daemon=True).start()
+    threading.Thread(target=queue.sweep, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(
         queue, env["YTM_HELPER_TOKEN"], env.get("YTM_EXTENSION_ORIGIN") or None))
     cfg = queue.cfg
@@ -964,7 +1276,11 @@ def print_status(st: dict) -> None:
     c = st["counts"]
     print(f"helper v{st.get('version', '?')}")
     print(f"queue: {c.get('queued', 0)} queued, {c.get('done', 0)} done, {c.get('failed', 0)} failed, "
-          f"{c.get('skipped', 0)} skipped; today {st['done_today']}/{st['daily_cap']}")
+          f"{c.get('skipped', 0)} skipped; gone {c.get('gone', 0)} · locked {c.get('locked', 0)}; "
+          f"today {st['done_today']}/{st['daily_cap']}")
+    print("priority: " + " › ".join(st.get("priority") or []))
+    if st.get("sweep"):
+        print(f"oEmbed sweep: {st['sweep']['checked']} checked, {st['sweep']['left']} left")
     for p, n in st.get("by_playlist", {}).items():
         print(f"  {p}: {n['queued']} queued, {n['done']} done")
     now = time.time()
@@ -989,7 +1305,7 @@ def ctl(argv: list[str], port: int) -> int:
         if cmd in ("priority", "set"):
             cfg = load_config()
             if cmd == "priority":
-                cfg["priority_playlists"] = rest
+                cfg["priority_playlists"] = [p.split("|") if "|" in p else p for p in rest]
             else:
                 for kv in rest:
                     k, _, v = kv.partition("=")
