@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 HOME = Path.home()
 TODO_MD = HOME / ".local/share/clevos/music/album-todo.md"
 QUEUE_JSON = HOME / ".local/share/clevos/music/album-queue.json"
+INBOX_JSONL = HOME / ".local/share/clevos/music/album-queue-inbox.jsonl"
 ENV_FILE = HOME / ".config/clevos/slskd.env"
 DOWNLOADS = Path("/media/ari/HD/Music/slskd-downloads")
 API_BASE = "http://127.0.0.1:5030"
@@ -177,6 +178,33 @@ def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
     tmp.replace(path)
 
 
+def is_track(album: dict[str, Any]) -> bool:
+    """A single wanted track (kind "track"), e.g. a region-locked YouTube video."""
+    return album.get("kind") == "track"
+
+
+def merge_inbox(data: dict[str, Any], inbox: Path = INBOX_JSONL) -> int:
+    """Append entries other tools dropped in the inbox (one JSON object per line); consumes it."""
+    if not inbox.is_file():
+        return 0
+    taken = inbox.with_suffix(".merging")
+    inbox.replace(taken)  # writers append to a fresh inbox from here on
+    have = {a.get("id") for a in data.get("albums", [])}
+    added = 0
+    for line in taken.read_text(encoding="utf-8").splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or not entry.get("id") or entry["id"] in have:
+            continue
+        data.setdefault("albums", []).append(entry)
+        have.add(entry["id"])
+        added += 1
+    taken.unlink()
+    return added
+
+
 def load_or_bootstrap(queue_path: Path, todo_path: Path) -> dict[str, Any]:
     parsed = parse_todo(todo_path)
     if queue_path.is_file():
@@ -205,6 +233,8 @@ def load_or_bootstrap(queue_path: Path, todo_path: Path) -> dict[str, Any]:
                 albums.append(old)
             else:
                 albums.append(a)
+        # Single tracks routed in by ytm-queue-helper are not in the todo; keep them.
+        albums += [a for a in data.get("albums", []) if is_track(a) and id(a) not in used_old]
         data["albums"] = albums
         data.setdefault("config", dict(DEFAULT_CONFIG))
         for k, v in DEFAULT_CONFIG.items():
@@ -274,7 +304,7 @@ def detect_completed_on_disk(data: dict[str, Any], downloads: Path) -> int:
     dirs = [p for p in downloads.iterdir() if p.is_dir()]
     marked = 0
     for album in data["albums"]:
-        if album.get("status") == "completed":
+        if album.get("status") == "completed" or is_track(album):
             continue
         name = album["album"].casefold()
         hit = None
@@ -488,7 +518,8 @@ def score_folder(album: dict[str, Any], folder: dict[str, Any], prefer_flac: boo
 
     files = folder["files"]
     n = len(files)
-    todo_n = len(album.get("todo_tracks") or [])
+    # A track can sit in any album folder; only an album cares about the track count.
+    todo_n = 0 if is_track(album) else len(album.get("todo_tracks") or [])
     overlap = track_overlap(album.get("todo_tracks") or [], files)
     score += overlap * 10
 
@@ -520,6 +551,15 @@ def score_folder(album: dict[str, Any], folder: dict[str, Any], prefer_flac: boo
     folder["_score"] = score
     folder["_overlap"] = overlap
     return score
+
+
+def track_files(album: dict[str, Any], files: list[dict[str, Any]], prefer_flac: bool) -> list[dict[str, Any]]:
+    """The one file in a folder that is the wanted track (best format, then largest)."""
+    title = (album.get("todo_tracks") or [album.get("title") or ""])[0]
+    hits = [f for f in files if track_overlap([title], [f]) >= 1]
+    hits.sort(key=lambda f: (prefer_flac and basename(f["filename"]).casefold().endswith(".flac"),
+                             f.get("size") or 0), reverse=True)
+    return hits[:1]
 
 
 def pick_folder(
@@ -622,14 +662,15 @@ def transfers_terminal(transfers: list[dict[str, Any]]) -> tuple[bool, bool]:
 def find_download_dir(album: dict[str, Any], downloads: Path) -> str | None:
     if not downloads.is_dir():
         return None
-    name = album["album"].casefold()
+    # A track's album name says nothing about which download folder holds it.
+    name = "" if is_track(album) else album["album"].casefold()
     chosen_folder = ((album.get("chosen") or {}).get("folder") or "").replace("\\", "/")
     leaf = chosen_folder.split("/")[-1].casefold() if chosen_folder else ""
     for d in downloads.iterdir():
         if not d.is_dir():
             continue
         dn = d.name.casefold()
-        if name in dn or (leaf and leaf in dn):
+        if (name and name in dn) or (leaf and leaf in dn):
             audio = [f for f in d.rglob("*") if f.is_file() and f.suffix.casefold() in AUDIO_EXT]
             if audio:
                 return str(d)
@@ -687,6 +728,8 @@ def try_youtube_fallback(
     data: dict[str, Any], album: dict[str, Any], queue_path: Path, *, force: bool = False
 ) -> str | None:
     """Public YouTube download when Soulseek missed or stalled. Returns 'completed' if files saved."""
+    if is_track(album):  # routed here because YouTube won't serve it
+        return None
     if not force and youtube_already(album):
         return None
     title = album.get("album") or ""
@@ -785,6 +828,8 @@ def process_album(
         return try_youtube_fallback(data, album, queue_path) or "needs_review"
 
     audio_files = [f for f in best["files"] if is_audio(f["filename"])]
+    if is_track(album):
+        audio_files = track_files(album, audio_files, bool(cfg["prefer_flac"]))
     album["chosen"] = {
         "user": best["user"],
         "folder": best["folder"],
@@ -971,6 +1016,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     data = load_or_bootstrap(args.queue, args.todo)
+    inboxed = merge_inbox(data)
     if args.delay is not None:
         data["config"]["delay_sec"] = args.delay
     marked = detect_completed_on_disk(data, DOWNLOADS)
@@ -978,7 +1024,7 @@ def main(argv: list[str] | None = None) -> int:
         moved = defer_low_availability(data)
         print(f"deferred_low_avail={len(moved)}: {', '.join(moved[:12])}{'…' if len(moved) > 12 else ''}")
     save(args.queue, data)
-    print(f"queue: {args.queue} albums={len(data['albums'])} marked_completed_on_disk={marked}")
+    print(f"queue: {args.queue} albums={len(data['albums'])} marked_completed_on_disk={marked} inbox={inboxed}")
 
     if args.bootstrap_only:
         return 0
@@ -1028,6 +1074,8 @@ def main(argv: list[str] | None = None) -> int:
     searched = 0
     # Re-read list each round so deferred albums (moved to end) are not skipped oddly
     for album in data["albums"]:
+        if merge_inbox(data):  # tracks routed in while we run land at the end of this list
+            save(args.queue, data)
         if args.limit and searched >= args.limit:
             print(f"limit {args.limit} reached")
             break

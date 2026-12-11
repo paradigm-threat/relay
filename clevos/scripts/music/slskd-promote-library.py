@@ -78,6 +78,20 @@ def promote(queue: dict[str, Any]) -> list[dict[str, Any]]:
         artist = primary_artist(album.get("artist") or "")
         title = album.get("album") or src.name
         dest = LIBRARY / safe_name(artist) / safe_name(title)
+        if dest.exists() and album.get("kind") == "track":
+            # A single track joins the album folder we already have.
+            for f in [p for p in src.rglob("*") if p.is_file() and p.suffix.lower() in AUDIO_EXT]:
+                if not (dest / f.name).exists():
+                    shutil.move(str(f), str(dest / f.name))
+            try:
+                src.rmdir()  # only when nothing else was downloaded alongside it
+            except OSError:
+                pass
+            album["download_dir"] = str(dest)
+            album["library_path"] = str(dest)
+            album.setdefault("history", []).append({"event": "promoted_to_library", "path": str(dest)})
+            moved.append({"artist": artist, "album": title, "dest": str(dest), "audio": audio_count(dest)})
+            continue
         if dest.exists():
             album["download_dir"] = str(dest)
             album["library_path"] = str(dest)
