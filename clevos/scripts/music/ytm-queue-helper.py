@@ -39,6 +39,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -47,6 +48,8 @@ from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+from proc_watchdog import duration_cap, run_watched
 
 HOME = Path.home()
 HERE = Path(__file__).resolve().parent
@@ -68,7 +71,8 @@ LOCAL_ROOTS = [HD / "Music", HD / "OCRemix"]
 LOCAL_SKIP_DIRS = {"slskd-incomplete", "ytm-metadata-export"}
 AUDIO_EXT = {".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".wma", ".aiff"}
 OCR_RE = re.compile(r"\bOC ?ReMix\b|\bOCR\d{5}\b|ocremix\.org|OverClocked ReMix", re.I)
-VERSION = "1.5.0"
+VERSION = "1.5.1"
+PUBLISH_MAX_SECS = 7200
 DEFAULT_PORT = 5041
 DEFAULT_CONFIG: dict[str, Any] = {
     "priority_playlists": ["Thumbs", "Casual"],
@@ -302,6 +306,7 @@ class Queue:
         self.local = LocalIndex()
         self.current: dict | None = None
         self.current_since = 0.0
+        self.busy: tuple[str, float] | None = None  # (what, since) for long non-download work
         self.heartbeat = time.time()
         self.cfg = load_config()
         self.cfg_mtime = CONFIG.stat().st_mtime
@@ -546,11 +551,17 @@ class Queue:
         if self.current:
             secs = now - self.current_since
             title = f"{self.current['artist'] or '?'} - {self.current['title'] or self.current['videoId']}"
-            if secs > 900:
+            if secs > self.download_cap(self.current) + 120:  # the download watchdog should have fired
                 return {"code": "stalled", "level": "bad", "label": "Stalled",
-                        "detail": f"download of {title} running {int(secs // 60)} min"}
+                        "detail": f"download of {title} running {int(secs // 60)} min; restart clevos-ytm-queue"}
             return {"code": "downloading", "level": "ok", "label": "Downloading", "detail": title,
                     "since": int(self.current_since)}
+        if self.busy:
+            what, since = self.busy
+            if now - since < PUBLISH_MAX_SECS + 120:
+                return {"code": "busy", "level": "ok", "label": "Working", "detail": what, "since": int(since)}
+            return {"code": "stalled", "level": "bad", "label": "Stalled",
+                    "detail": f"{what} running {int((now - since) // 60)} min; restart clevos-ytm-queue"}
         if now - self.heartbeat > 180:
             return {"code": "stalled", "level": "bad", "label": "Stalled",
                     "detail": f"worker silent for {int((now - self.heartbeat) // 60)} min; restart clevos-ytm-queue"}
@@ -657,7 +668,27 @@ class Queue:
                 return now + 600
         return max(st["next_at"], now)
 
+    def download_cap(self, item: dict) -> float:
+        return duration_cap((item.get("duration_ms") or 0) / 1000)
+
     def run(self) -> None:
+        """Worker loop; an unexpected error fails the current track instead of killing the thread."""
+        while True:
+            try:
+                self._run()
+            except Exception as exc:
+                log(f"worker error: {exc!r}\n{traceback.format_exc().rstrip()}")
+                with self.lock:
+                    item, self.current, self.busy = self.current, None, None
+                    if item is not None:
+                        item["status"], item["reason"] = "failed", f"helper error: {exc!r}"[:300]
+                        item["done_at"] = int(time.time())
+                        log(f"failed {item['videoId']}: helper error")
+                    self.state["next_at"] = time.time() + self.cfg["min_gap"]
+                    self.save()
+                time.sleep(5)
+
+    def _run(self) -> None:
         fetch = self.fetch
         node = shutil.which("node") or str(HOME / ".nvm/versions/node/v24.11.1/bin/node")
         js_runtime = f"node:{node}" if Path(node).exists() else None
@@ -670,8 +701,12 @@ class Queue:
                 self.cfg_mtime = CONFIG.stat().st_mtime if CONFIG.exists() else 0
             self.maybe_publish()
             if time.time() - self.local.built > 3600:
-                self.local.build()
-                self.skip_local()
+                self.busy = ("indexing local library", time.time())
+                try:
+                    self.local.build()
+                    self.skip_local()
+                finally:
+                    self.busy, self.heartbeat = None, time.time()
             with self.lock:
                 wait = self._blocked_until() - time.time()
                 item = self.next_item()
@@ -712,6 +747,7 @@ class Queue:
                 js_runtime=js_runtime,
                 stem=item["title"] if known else None,
                 subdir=None if known else f"%(artist,creator,uploader|{UNKNOWN_ARTIST})s/%(album|{UNKNOWN_ALBUM})s",
+                max_secs=self.download_cap(item),
             )
             info = res.get("info") or {}
             for key in ("title", "artist", "album"):
@@ -809,9 +845,14 @@ class Queue:
             [str(HERE / "sync-music-to-nas.sh"), "dms-index"],
         ]
         for cmd in steps:
-            proc = subprocess.run(cmd, capture_output=True, text=True)
-            tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-1:] or [""]
-            log(f"publish {Path(cmd[1] if cmd[0] == 'python3' else cmd[0]).name} rc={proc.returncode} {tail[0][:160]}")
+            name = Path(cmd[1] if cmd[0] == "python3" else cmd[0]).name
+            self.busy = (f"publishing: {name}", time.time())
+            try:
+                rc, out, err, timed_out = run_watched(cmd, max_secs=PUBLISH_MAX_SECS, stall_secs=1800)
+            finally:
+                self.busy, self.heartbeat = None, time.time()
+            tail = [timed_out] if timed_out else (out or err or "").strip().splitlines()[-1:] or [""]
+            log(f"publish {name} rc={rc} {tail[0][:160]}")
 
 
 def make_handler(queue: Queue, token: str, origin: str | None):

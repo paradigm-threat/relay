@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -33,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from proc_watchdog import run_watched  # noqa: E402
 from audio_ext import MEDIA_EXT, fix_ext  # noqa: E402
 
 HOME = Path.home()
@@ -57,8 +59,9 @@ def log(msg: str) -> None:
 
 
 def slug_path(text: str) -> str:
-    s = SAFE.sub("", text or "").strip() or "Unknown"
-    return s[:120]
+    # The HD is NTFS (fuseblk): names ending in "." or " " fail with EINVAL.
+    s = SAFE.sub("", text or "").strip()[:120].rstrip(". ")
+    return s or "Unknown"
 
 
 def load_tracks() -> list[dict[str, Any]]:
@@ -195,15 +198,20 @@ def yt_probe(video_id: str) -> dict[str, Any]:
     }
 
 
-def _yt_dlp_download(cmd: list[str]) -> tuple[int, str, str]:
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-    except subprocess.TimeoutExpired:
-        return 1, "download timeout", ""
-    if proc.returncode == 0:
-        return 0, "", proc.stdout or ""
-    err = (proc.stderr or proc.stdout or "").strip().splitlines()
-    return proc.returncode, (err[-1] if err else "download failed")[:240], ""
+# yt-dlp prints a progress line every few hundred ms while bytes flow; ffmpeg's mp3
+# encode of even an hour of audio finishes well inside this.
+STALL_SECS = 240
+
+
+def _yt_dlp_download(cmd: list[str], *, max_secs: float = 600, progress_files=lambda: ()) -> tuple[int, str, str]:
+    code, stdout, stderr, timed_out = run_watched(
+        cmd, max_secs=max_secs, stall_secs=STALL_SECS, progress_files=progress_files)
+    if timed_out:
+        return code, timed_out, ""
+    if code == 0:
+        return 0, "", stdout
+    err = [ln for ln in (stderr or stdout or "").strip().splitlines() if not ln.startswith("[download]")]
+    return code, (err[-1] if err else "download failed")[:240], ""
 
 
 # Printed after the mp3 is in place, so one request yields both the file and its tags.
@@ -221,8 +229,12 @@ def yt_download(
     js_runtime: str | None = None,
     stem: str | None = None,
     subdir: str | None = None,
+    max_secs: float = 1200,
 ) -> dict[str, Any]:
     """Download one video's audio as mp3 into dest_dir.
+
+    `max_secs` bounds all attempts together; each attempt is also killed after
+    STALL_SECS without any output or file growth.
 
     cookies_file (Netscape jar from a signed-in session) and js_runtime (e.g.
     "node") are tried first when given; `stem` replaces the YouTube title in
@@ -262,6 +274,8 @@ def yt_download(
                 "0",
                 "--no-warnings",
                 "--no-continue",
+                "--newline",
+                "--progress",
                 "--print",
                 INFO_PRINT,
                 *extra,
@@ -271,9 +285,20 @@ def yt_download(
                 url,
             ]
         )
+
+    def partials() -> list[Path]:
+        try:
+            return [Path(e.path) for e in os.scandir(dest_dir) if f"[{video_id}]" in e.name]
+        except OSError:
+            return []
+
+    deadline = time.monotonic() + max_secs
     last_err = "download failed"
     for cmd in attempts:
-        code, err, out = _yt_dlp_download(cmd)
+        left = deadline - time.monotonic()
+        if left < 30:
+            break
+        code, err, out = _yt_dlp_download(cmd, max_secs=left, progress_files=partials)
         if code == 0:
             info: dict[str, str] = {}
             for line in out.splitlines():
@@ -293,6 +318,11 @@ def yt_download(
                     info["filepath"] = path
             return {"ok": True, "videoId": video_id, "path": path, "info": info}
         last_err = err
+        if err.startswith("timeout"):
+            # A kill mid-ffmpeg leaves a truncated .mp3 that the "existing" check would accept.
+            for p in dest_dir.glob("**/*" if subdir else "*"):
+                if f"[{video_id}]" in p.name and p.is_file():
+                    p.unlink(missing_ok=True)
         if "video unavailable" in err.casefold() or "private video" in err.casefold():
             break
     return {"ok": False, "reason": last_err, "videoId": video_id}
