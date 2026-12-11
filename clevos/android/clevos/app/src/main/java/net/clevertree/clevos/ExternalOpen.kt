@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
+import java.net.URI
 import java.util.Locale
 
 /**
@@ -28,7 +29,7 @@ object ExternalOpen {
     }
 
     fun open(context: Context, raw: String): Boolean {
-        val uri = unwrap(raw) ?: return false
+        val uri = unwrap(raw)?.let { Uri.parse(autoplayUrl(it.toString())) } ?: return false
         val pkg = preferredPackage(context, uri)
         if (pkg != null) {
             val targeted = Intent(Intent.ACTION_VIEW, uri).apply {
@@ -57,6 +58,27 @@ object ExternalOpen {
         if (host != "music.youtube.com" && !host.endsWith(".music.youtube.com")) return false
         val path = uri.path?.lowercase(Locale.US).orEmpty()
         return path.contains("playlist") || !uri.getQueryParameter("list").isNullOrEmpty()
+    }
+
+    /**
+     * YouTube / YouTube Music `/playlist?list=ID` opens the list page and waits
+     * for a tap (no media session exists yet, so a later media key has nothing
+     * to resume). `/watch?list=ID` starts the first track. Other URLs pass through.
+     */
+    fun autoplayUrl(url: String): String {
+        val uri = try {
+            URI(url.trim())
+        } catch (_: Exception) {
+            return url
+        }
+        val host = uri.host?.lowercase(Locale.US) ?: return url
+        val youtube = host == "youtube.com" || host.endsWith(".youtube.com")
+        if (!youtube || uri.path?.trimEnd('/')?.lowercase(Locale.US) != "/playlist") return url
+        val query = uri.rawQuery.orEmpty()
+        val hasList = query.split('&').any { it.startsWith("list=") && it.length > "list=".length }
+        if (!hasList) return url
+        val fragment = uri.rawFragment?.let { "#$it" }.orEmpty()
+        return "${uri.scheme}://${uri.rawAuthority}/watch?$query$fragment"
     }
 
     private fun unwrap(raw: String): Uri? {

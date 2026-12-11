@@ -45,8 +45,8 @@ android {
         applicationId = "net.clevertree.clevos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.3.2"
         resValue("string", "app_name", "ClevOS")
         buildConfigField("String", "CLEVOS_BASE_URL", "\"$clevosBaseUrl\"")
         buildConfigField("String", "CLEVOS_ENTRY_PATH", "\"/\"")
