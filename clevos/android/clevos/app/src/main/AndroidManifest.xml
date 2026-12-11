@@ -54,6 +54,7 @@
     <package android:name="com.google.android.youtube.tvmusic" />
     <package android:name="com.google.android.youtube" />
     <package android:name="com.google.android.youtube.tv" />
+    <package android:name="com.amazon.firetv.youtube" />
     <intent>
       <action android:name="android.intent.action.VIEW" />
       <category android:name="android.intent.category.BROWSABLE" />

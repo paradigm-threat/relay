@@ -102,7 +102,7 @@ object ExternalOpen {
         return Uri.parse(s)
     }
 
-    private fun installed(context: Context, packageName: String): Boolean {
+    fun installed(context: Context, packageName: String): Boolean {
         return try {
             if (Build.VERSION.SDK_INT >= 33) {
                 context.packageManager.getPackageInfo(

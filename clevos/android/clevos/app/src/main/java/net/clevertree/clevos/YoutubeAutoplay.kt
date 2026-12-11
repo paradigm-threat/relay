@@ -31,11 +31,15 @@ class MediaNotificationListener : NotificationListenerService()
 object YoutubeAutoplay {
     private const val TAG = "ClevosYtAutoplay"
 
+    const val FIRE_TV = "com.amazon.firetv.youtube"
+
+    /** Not `com.google.android.youtube.tvunplugged` (YouTube TV live channels): play() there starts live TV. */
     val PACKAGES = setOf(
         "com.google.android.youtube",
         "com.google.android.apps.youtube.music",
         "com.google.android.youtube.tv",
         ExternalOpen.TV_MUSIC,
+        FIRE_TV,
     )
 
     /** A waking TV took ~18 s to start on its own; give it that before giving up. */
@@ -79,11 +83,16 @@ object YoutubeAutoplay {
         return Decision.Play(idle.pkg)
     }
 
-    /** Packages to send the fallback MEDIA_PLAY button to. */
-    fun fallbackTargets(launchedPkg: String?, television: Boolean): List<String> {
+    /** Installed packages to send the fallback MEDIA_PLAY button to. */
+    fun fallbackTargets(launchedPkg: String?, television: Boolean, installed: Set<String>): List<String> {
         val pkg = launchedPkg?.takeIf { it in PACKAGES }
-            ?: if (television) ExternalOpen.TV_MUSIC else "com.google.android.apps.youtube.music"
-        return if (pkg == ExternalOpen.TV_MUSIC) listOf(pkg, "com.google.android.youtube.tv") else listOf(pkg)
+        val candidates = when {
+            pkg == ExternalOpen.TV_MUSIC -> listOf(pkg, "com.google.android.youtube.tv")
+            pkg != null -> listOf(pkg)
+            television -> listOf(ExternalOpen.TV_MUSIC, "com.google.android.youtube.tv", FIRE_TV)
+            else -> listOf("com.google.android.apps.youtube.music")
+        }
+        return candidates.filter { it in installed }
     }
 
     /** True for a YouTube / YouTube Music `watch` URL that carries a playlist. */
@@ -180,7 +189,10 @@ object YoutubeAutoplay {
             Log.i(TAG, "fallback: audio already playing")
             return
         }
-        for (pkg in fallbackTargets(launchedPkg, ExternalOpen.isTelevision(context))) {
+        val installed = PACKAGES.filter { ExternalOpen.installed(context, it) }.toSet()
+        val targets = fallbackTargets(launchedPkg, ExternalOpen.isTelevision(context), installed)
+        if (targets.isEmpty()) Log.w(TAG, "fallback: no YouTube app installed to send MEDIA_PLAY to")
+        for (pkg in targets) {
             for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
                 val button = Intent(Intent.ACTION_MEDIA_BUTTON)
                     .setPackage(pkg)

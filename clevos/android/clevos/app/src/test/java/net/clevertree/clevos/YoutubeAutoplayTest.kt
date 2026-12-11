@@ -58,11 +58,28 @@ class YoutubeAutoplayTest {
 
     @Test
     fun fallbackTargetsCoverTvHandoff() {
-        assertEquals(listOf(ExternalOpen.TV_MUSIC, ytTv), YoutubeAutoplay.fallbackTargets(ExternalOpen.TV_MUSIC, true))
-        assertEquals(listOf(ExternalOpen.TV_MUSIC, ytTv), YoutubeAutoplay.fallbackTargets(null, true))
-        assertEquals(listOf(ytm), YoutubeAutoplay.fallbackTargets(null, false))
-        assertEquals(listOf(ytm), YoutubeAutoplay.fallbackTargets("com.android.chrome", false))
-        assertEquals(listOf("com.google.android.youtube"), YoutubeAutoplay.fallbackTargets("com.google.android.youtube", false))
+        val googleTv = setOf(ExternalOpen.TV_MUSIC, ytTv, "com.google.android.youtube.tvunplugged")
+        val all = YoutubeAutoplay.PACKAGES
+        assertEquals(listOf(ExternalOpen.TV_MUSIC, ytTv), YoutubeAutoplay.fallbackTargets(ExternalOpen.TV_MUSIC, true, googleTv))
+        assertEquals(listOf(ExternalOpen.TV_MUSIC, ytTv), YoutubeAutoplay.fallbackTargets(null, true, googleTv))
+        assertEquals(listOf(ytm), YoutubeAutoplay.fallbackTargets(null, false, all))
+        assertEquals(listOf(ytm), YoutubeAutoplay.fallbackTargets("com.android.chrome", false, all))
+        assertEquals(listOf("com.google.android.youtube"), YoutubeAutoplay.fallbackTargets("com.google.android.youtube", false, all))
+    }
+
+    @Test
+    fun fireTvYoutubeIsWatchedAndTargeted() {
+        val fire = YoutubeAutoplay.FIRE_TV
+        assertEquals(Decision.Playing(fire), decide(listOf(Session(fire, playing)), 2_000, 0, -1))
+        assertEquals(Decision.Play(fire), decide(listOf(Session(fire, paused)), 5_000, 0, -1))
+        assertEquals(listOf(fire), YoutubeAutoplay.fallbackTargets(null, true, setOf(fire)))
+        assertEquals(emptyList<String>(), YoutubeAutoplay.fallbackTargets(null, true, emptySet()))
+    }
+
+    @Test
+    fun youtubeTvLiveServiceIsIgnored() {
+        val unplugged = "com.google.android.youtube.tvunplugged"
+        assertEquals(Decision.Wait, decide(listOf(Session(unplugged, paused)), 10_000, 0, -1))
     }
 
     @Test
