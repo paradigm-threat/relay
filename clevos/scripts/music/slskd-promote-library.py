@@ -26,6 +26,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from audio_ext import fix_tree  # noqa: E402
+
 MUSIC = Path("/media/ari/HD/Music")
 DOWNLOADS = MUSIC / "slskd-downloads"
 LIBRARY = MUSIC / "Library"
@@ -81,6 +84,8 @@ def promote(queue: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), str(dest))
+        for old, new in fix_tree(dest):
+            print(f"  ext {old.name} -> {new.name}")
         album["download_dir"] = str(dest)
         album["library_path"] = str(dest)
         album.setdefault("history", []).append(

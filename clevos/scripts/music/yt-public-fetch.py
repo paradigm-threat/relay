@@ -32,6 +32,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from audio_ext import MEDIA_EXT, fix_ext  # noqa: E402
+
 HOME = Path.home()
 MERGED = Path("/media/ari/HD/Music/ytm-metadata-export/library/merged")
 QUEUE = HOME / ".local/share/clevos/music/album-queue.json"
@@ -275,14 +278,19 @@ def yt_download(
             info: dict[str, str] = {}
             for line in out.splitlines():
                 parts = line.split("\t")
-                if len(parts) == len(INFO_FIELDS) and parts[0].endswith(".mp3"):
+                if len(parts) == len(INFO_FIELDS) and Path(parts[0]).suffix.lower() in MEDIA_EXT:
                     info = {k: ("" if v == "NA" else v) for k, v in zip(INFO_FIELDS, parts)}
-            mp3s = sorted(
+            got = sorted(
                 (p for p in dest_dir.glob(pattern) if f"[{video_id}]" in p.name),
                 key=lambda p: p.stat().st_mtime,
                 reverse=True,
             )
-            path = info.get("filepath") or (str(mp3s[0]) if mp3s else str(dest_dir))
+            path = info.get("filepath") or (str(got[0]) if got else str(dest_dir))
+            if Path(path).is_file():
+                # Players, the DMS and Bunny go by the extension, so it must match the bytes.
+                path = str(fix_ext(path))
+                if info:
+                    info["filepath"] = path
             return {"ok": True, "videoId": video_id, "path": path, "info": info}
         last_err = err
         if "video unavailable" in err.casefold() or "private video" in err.casefold():
