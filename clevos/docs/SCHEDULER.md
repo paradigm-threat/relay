@@ -106,7 +106,7 @@ Native nodes (Android ClevOS, NobiServ broadcast) filter children to natively pl
 
 `playlists/somafm.m3u` (same script) lists every SomaFM channel as a stream entry, Groove Salad first and then by listeners, unshuffled, so next/prev on a player walks the stations.
 
-The library M3Us (`https://clevos-music.b-cdn.net/playlists/{sleep,ambient,casual}.m3u`) are built by `scripts/music/build-schedule-m3u.py` from the clevos-music catalog: `local` rows only, `#EXT-RANDOM`, and a trailing SomaFM stream (Drone Zone / Deep Space One / Groove Salad) so a slot is never silent while the library is thin. `logs/schedule-missing.tsv` lists YouTube-only rows still to mirror. Re-run with `--publish` after mirroring audio; clients need no change.
+The library M3Us (`https://clevos-music.b-cdn.net/playlists/{sleep,ambient,casual}.m3u`) are built by `scripts/music/build-schedule-m3u.py` from the clevos-music catalog: `local` rows only, `#EXT-RANDOM`, and a trailing SomaFM stream (Drone Zone / Deep Space One / Groove Salad) so a slot is never silent while the library is thin. A slot listed in the script's `CROSSFADE` map also gets `#EXT-CROSSFADE:<seconds>`; the players crossfade its tracks by that much (nested playlists inherit it; `#EXT-CROSSFADE:0` turns it off), and each player's Fade button can instead crossfade every song by its own seconds. `logs/schedule-missing.tsv` lists YouTube-only rows still to mirror. Re-run with `--publish` after mirroring audio; clients need no change.
 
 ### Changing the schedule remotely
 

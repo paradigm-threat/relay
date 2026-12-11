@@ -2,7 +2,8 @@
 """Build the day-schedule M3Us (sleep / ambient / casual / christmas-library) from the music catalog.
 
 Reads clevos-music catalog/browse.jsonl and writes
-hooks/client/playlists/{sleep,ambient,casual,christmas-library}.m3u with #EXT-RANDOM. Only
+hooks/client/playlists/{sleep,ambient,casual,christmas-library}.m3u with #EXT-RANDOM (and
+#EXT-CROSSFADE:<seconds> for slots in CROSSFADE). Only
 natively playable rows are listed: "local" (Bunny URL) and "mirror" (OC ReMix public mirror URL). Each file
 ends with a SomaFM stream so a slot is never silent while the library is thin
 (the player queues streams after the finite tracks).
@@ -46,6 +47,10 @@ SLOTS = {
     "casual": ("Casual", "SomaFM Groove Salad", "https://ice2.somafm.com/groovesalad-128-mp3"),
     "christmas-library": ("Christmas", None, None),
 }
+
+# name -> seconds to crossfade between tracks (#EXT-CROSSFADE); unlisted or 0 = off. Players can
+# still crossfade every song with their own Fade button.
+CROSSFADE: dict[str, int] = {}
 
 SOMAFM_CHANNELS = "https://somafm.com/channels.json"
 SOMAFM_FIRST = "groovesalad"
@@ -117,6 +122,8 @@ def build(rows: list[dict], bunny: str) -> tuple[dict[str, list[str]], list[str]
         playable = [r for r in tagged if r.get("availability") in PLAYABLE and (r.get("url") or r.get("path"))]
         playable.sort(key=lambda r: (r.get("artist") or "", r.get("album") or "", r.get("path") or ""))
         lines = ["#EXTM3U", "#EXT-RANDOM"]
+        if CROSSFADE.get(name):
+            lines.append(f"#EXT-CROSSFADE:{CROSSFADE[name]}")
         for row in playable:
             secs = int((row.get("duration_ms") or 0) / 1000)
             lines.append(f"#EXTINF:{secs if secs > 0 else -1},{label(row)}")
