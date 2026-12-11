@@ -16,6 +16,22 @@ from urllib.parse import quote
 REPO = Path("/home/ari/dev/relay/clevos-music")
 MIRRORS = REPO / "mirrors.yaml"
 LEDGER = Path.home() / ".local/share/clevos/music/bunny-uploaded.txt"
+# Words from analyze-audio.py (catalog/audio-features.jsonl), copied onto rows for filtering.
+AUDIO_WORDS = ("beat", "bass", "vocals", "energy", "ambient_fit")
+
+
+def load_audio_words(catalog: Path) -> dict[str, dict[str, str]]:
+    path = catalog / "audio-features.jsonl"
+    out: dict[str, dict[str, str]] = {}
+    if not path.is_file():
+        return out
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                rec = json.loads(line)
+                words = rec.get("words") or {}
+                out[rec["id"]] = {k: words[k] for k in AUDIO_WORDS if words.get(k)}
+    return out
 
 
 def load_bunny_origin(repo: Path) -> str:
@@ -287,6 +303,7 @@ def main() -> int:
         return canonical.get(name.rstrip("'"), name)
 
     tag_cache = load_tag_cache(metas, args.media_root)
+    audio_words = load_audio_words(repo / "catalog")
     genre_counts: Counter[str] = Counter()
     artist_counts: Counter[str] = Counter()
     tagged = 0
@@ -352,6 +369,7 @@ def main() -> int:
                 row["mirror_urls"] = mirror_urls
             if f.get("ocr_id"):
                 row["ocr_id"] = f["ocr_id"]
+            row.update(audio_words.get(name, {}))
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
             n += 1
 

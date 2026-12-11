@@ -1,0 +1,10 @@
+[Unit]
+Description=Try a library audio analysis batch every 30 min (the script exits unless idle or 01-07)
+
+[Timer]
+OnCalendar=*:00/30
+RandomizedDelaySec=120
+Persistent=false
+
+[Install]
+WantedBy=timers.target

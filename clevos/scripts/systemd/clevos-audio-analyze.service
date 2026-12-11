@@ -1,0 +1,14 @@
+[Unit]
+Description=ClevOS library audio analysis batch (beat/bass/vocals/ambient_fit), only while idle or 01-07
+ConditionPathIsMountPoint=/media/ari/HD
+
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+Environment=PATH=/home/ari/.local/bin:/home/ari/.bunny/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HF_HUB_DISABLE_PROGRESS_BARS=1 TRANSFORMERS_VERBOSITY=error
+ExecStart=/home/ari/.local/share/clevos/music/audio-venv/bin/python /home/ari/dev/relay/clevos/scripts/music/analyze-audio.py --batch --gate --budget 50m
+StandardOutput=append:/home/ari/.local/state/clevos/analyze-audio.log
+StandardError=append:/home/ari/.local/state/clevos/analyze-audio.log
+TimeoutStartSec=2h
