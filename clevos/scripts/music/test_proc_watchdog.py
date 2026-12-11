@@ -74,6 +74,41 @@ class CapsTest(unittest.TestCase):
         self.assertEqual(slug("Vol. 2"), "Vol. 2")
         self.assertFalse(slug("a" * 119 + " .x").endswith((" ", ".")))
 
+    def test_slug_path_is_ntfs_safe_for_every_component(self):
+        slug = load_fetch().slug_path
+        self.assertEqual(slug("The Man Behind C."), "The Man Behind C")
+        self.assertEqual(slug("Trailing space "), "Trailing space")
+        self.assertEqual(slug("CON"), "CON_")
+        self.assertEqual(slug("nul.txt"), "nul_.txt")
+        self.assertEqual(slug("Console"), "Console")
+        self.assertEqual(slug('a<b>c:d"e/f\\g|h?i*j'), "abcdefghij")
+
+    def test_ntfs_name_keeps_unicode_and_replaces_invalid_chars(self):
+        name = load_fetch().ntfs_name
+        self.assertEqual(name("AC/DC: Live?"), "AC DC  Live")
+        self.assertEqual(name("Björk ⧸ Sigur Rós."), "Björk ⧸ Sigur Rós")
+        self.assertEqual(name("com1"), "com1_")
+        self.assertEqual(name("..."), "Unknown")
+
+    def test_yt_dlp_metadata_rewrite_matches_ntfs_rules(self):
+        """The --replace-in-metadata triples yt-dlp applies before it builds folder names."""
+        import re
+
+        args = load_fetch().NTFS_META_ARGS
+        triples = [args[i + 2:i + 4] for i in range(0, len(args), 4)]
+
+        def apply(value: str) -> str:
+            for pattern, repl in triples:
+                value = re.sub(pattern, repl, value)
+            return value
+
+        self.assertEqual(apply("The Man Behind C."), "The Man Behind C")
+        self.assertEqual(apply("Vol. 2 . "), "Vol. 2")
+        self.assertEqual(apply("..."), "_")
+        self.assertEqual(apply("aux"), "aux_")
+        self.assertEqual(apply("Fugue in do"), "Fugue in do")
+        self.assertTrue(all(a == "--replace-in-metadata" for a in args[0::4]))
+
 
 if __name__ == "__main__":
     unittest.main()

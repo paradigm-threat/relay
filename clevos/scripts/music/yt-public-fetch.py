@@ -58,10 +58,25 @@ def log(msg: str) -> None:
         f.write(line + "\n")
 
 
+NTFS_RESERVED = re.compile(r"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])((?:\..*)?)$", re.I)
+# Fields yt-dlp may put in an output path; rewritten before the filename is built.
+PATH_FIELDS = "artist,creator,uploader,album,track,title"
+NTFS_META_ARGS = [
+    "--replace-in-metadata", PATH_FIELDS, r"^[\s.]+$", "_",
+    "--replace-in-metadata", PATH_FIELDS, r"[\s.]+$", "",
+    "--replace-in-metadata", PATH_FIELDS, r"(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])((?:\..*)?)$", r"\1_\2",
+]
+
+
+def ntfs_name(text: str) -> str:
+    """One path component the HD (NTFS via fuseblk) accepts: EINVAL on trailing "."/" ",
+    reserved device names, control characters and <>:"/\\|?*."""
+    s = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', " ", text or "").strip().rstrip(". ")
+    return NTFS_RESERVED.sub(r"\1_\2", s) or "Unknown"
+
+
 def slug_path(text: str) -> str:
-    # The HD is NTFS (fuseblk): names ending in "." or " " fail with EINVAL.
-    s = SAFE.sub("", text or "").strip()[:120].rstrip(". ")
-    return s or "Unknown"
+    return ntfs_name(SAFE.sub("", text or "").strip()[:120])
 
 
 def load_tracks() -> list[dict[str, Any]]:
@@ -278,6 +293,7 @@ def yt_download(
                 "--progress",
                 "--print",
                 INFO_PRINT,
+                *NTFS_META_ARGS,
                 *extra,
                 "-o",
                 outtmpl,
