@@ -51,7 +51,8 @@ object YoutubeAutoplay {
     const val MAX_PLAYS = 3
     const val FALLBACK_MS = 8_000L
 
-    data class Session(val pkg: String, val state: Int)
+    /** [fresh] = the state was updated after the handoff (Fire TV keeps a stale PLAYING at speed 0). */
+    data class Session(val pkg: String, val state: Int, val fresh: Boolean = true)
 
     sealed class Decision {
         object Wait : Decision()
@@ -66,7 +67,7 @@ object YoutubeAutoplay {
      */
     fun decide(sessions: List<Session>, elapsedMs: Long, plays: Int, lastPlayMs: Long): Decision {
         val yt = sessions.filter { it.pkg in PACKAGES }
-        yt.firstOrNull { it.state == PlaybackState.STATE_PLAYING }?.let { return Decision.Playing(it.pkg) }
+        yt.firstOrNull { it.state == PlaybackState.STATE_PLAYING && it.fresh }?.let { return Decision.Playing(it.pkg) }
         if (elapsedMs >= TIMEOUT_MS) {
             return Decision.GiveUp(if (yt.isEmpty()) "no YouTube session" else "not playing after $plays play()")
         }
@@ -157,7 +158,10 @@ object YoutubeAutoplay {
                     fallback(app, launchedPkg)
                     return
                 }
-                val sessions = controllers.map { Session(it.packageName, it.playbackState?.state ?: PlaybackState.STATE_NONE) }
+                val sessions = controllers.map {
+                    val ps = it.playbackState
+                    Session(it.packageName, ps?.state ?: PlaybackState.STATE_NONE, (ps?.lastPositionUpdateTime ?: 0L) >= started)
+                }
                 when (val d = decide(sessions, elapsed, plays, lastPlay)) {
                     is Decision.Playing -> Log.i(TAG, "playing in ${d.pkg} after ${elapsed}ms, $plays play()")
                     is Decision.GiveUp -> Log.w(TAG, "gave up after ${elapsed}ms: ${d.reason}")

@@ -77,6 +77,15 @@ class YoutubeAutoplayTest {
     }
 
     @Test
+    fun stalePlayingSessionIsNotTrusted() {
+        val fire = YoutubeAutoplay.FIRE_TV
+        val stale = listOf(Session(fire, playing, fresh = false))
+        assertEquals(Decision.Wait, decide(stale, 2_000, 0, -1))
+        assertEquals(Decision.Play(fire), decide(stale, 5_000, 0, -1))
+        assertEquals(Decision.Playing(fire), decide(listOf(Session(fire, playing, fresh = true)), 6_000, 1, 5_000))
+    }
+
+    @Test
     fun youtubeTvLiveServiceIsIgnored() {
         val unplugged = "com.google.android.youtube.tvunplugged"
         assertEquals(Decision.Wait, decide(listOf(Session(unplugged, paused)), 10_000, 0, -1))

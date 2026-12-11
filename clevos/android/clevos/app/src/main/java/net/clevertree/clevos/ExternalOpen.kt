@@ -14,9 +14,8 @@ import java.util.Locale
  * Hands a playlist URL to another app. The WebView must not load `intent:`
  * or other non-http schemes; those become ACTION_VIEW here.
  *
- * YouTube Music TV (`com.google.android.youtube.tvmusic`) is preferred on TV.
- * `com.google.android.apps.youtube.music` is used when that package is installed.
- * Otherwise the system resolver handles the https URL (Chrome on a tablet is fine).
+ * YouTube playlists are pinned to an installed YouTube app ([pickPackage]).
+ * Other https URLs go to the system resolver (Chrome on a tablet is fine).
  */
 object ExternalOpen {
     const val TV_MUSIC = "com.google.android.youtube.tvmusic"
@@ -50,19 +49,39 @@ object ExternalOpen {
         return true
     }
 
-    /** Package to pin for a YouTube Music playlist, or null to use the resolver. */
+    /** Package to pin for a YouTube / YouTube Music playlist, or null to use the resolver. */
     fun preferredPackage(context: Context, uri: Uri): String? {
-        if (!isMusicPlaylist(uri)) return null
-        if (isTelevision(context) && installed(context, TV_MUSIC)) return TV_MUSIC
-        if (installed(context, PHONE_MUSIC)) return PHONE_MUSIC
-        return null
+        val installed = PLAYLIST_APPS.filter { installed(context, it) }.toSet()
+        return pickPackage(uri.toString(), isTelevision(context), installed)
     }
 
-    fun isMusicPlaylist(uri: Uri): Boolean {
-        val host = uri.host?.lowercase(Locale.US) ?: return false
-        if (host != "music.youtube.com" && !host.endsWith(".music.youtube.com")) return false
+    private const val YOUTUBE = "com.google.android.youtube"
+    private const val YOUTUBE_TV = "com.google.android.youtube.tv"
+    private val PLAYLIST_APPS = listOf(TV_MUSIC, PHONE_MUSIC, YOUTUBE, YOUTUBE_TV, YoutubeAutoplay.FIRE_TV)
+
+    /**
+     * The resolver is not used for YouTube playlists: on TVs a browser also claims
+     * youtube.com links, so it stops on an "Open with" chooser and nothing plays.
+     */
+    fun pickPackage(url: String, television: Boolean, installed: Set<String>): String? {
+        val uri = try {
+            URI(url.trim())
+        } catch (_: Exception) {
+            return null
+        }
+        val host = uri.host?.lowercase(Locale.US) ?: return null
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return null
         val path = uri.path?.lowercase(Locale.US).orEmpty()
-        return path.contains("playlist") || !uri.getQueryParameter("list").isNullOrEmpty()
+        val hasList = uri.rawQuery.orEmpty().split('&').any { it.startsWith("list=") && it.length > "list=".length }
+        if (!path.contains("playlist") && !hasList) return null
+        val music = host == "music.youtube.com" || host.endsWith(".music.youtube.com")
+        val order = when {
+            television && music -> listOf(TV_MUSIC, YOUTUBE_TV, YoutubeAutoplay.FIRE_TV)
+            television -> listOf(YOUTUBE_TV, YoutubeAutoplay.FIRE_TV)
+            music -> listOf(PHONE_MUSIC, YOUTUBE)
+            else -> listOf(YOUTUBE)
+        }
+        return order.firstOrNull { it in installed }
     }
 
     /**
