@@ -36,13 +36,18 @@ object ExternalOpen {
                 setPackage(pkg)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            if (start(context, targeted)) return true
+            if (start(context, targeted)) {
+                YoutubeAutoplay.watch(context, uri.toString(), pkg)
+                return true
+            }
         }
         val view = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        return start(context, view)
+        if (!start(context, view)) return false
+        YoutubeAutoplay.watch(context, uri.toString(), null)
+        return true
     }
 
     /** Package to pin for a YouTube Music playlist, or null to use the resolver. */

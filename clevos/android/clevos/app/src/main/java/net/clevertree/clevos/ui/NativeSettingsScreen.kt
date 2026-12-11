@@ -38,6 +38,7 @@ import net.clevertree.clevos.HomeRoleSnapshot
 import net.clevertree.clevos.HomeRoleState
 import net.clevertree.clevos.QuizGateStatus
 import net.clevertree.clevos.RendererPrefs
+import net.clevertree.clevos.YoutubeAutoplay
 
 @Composable
 fun NativeSettingsScreen(
@@ -52,6 +53,8 @@ fun NativeSettingsScreen(
     var siRenderer by remember { mutableStateOf(RendererPrefs.siRenderer(context)) }
     var videoPlayer by remember { mutableStateOf(RendererPrefs.videoPlayer(context)) }
     var mapEnabled by remember { mutableStateOf(RendererPrefs.mapEnabled(context)) }
+    var ytAccess by remember { mutableStateOf(YoutubeAutoplay.hasAccess(context)) }
+    var ytNoScreen by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
@@ -62,6 +65,7 @@ fun NativeSettingsScreen(
                 siRenderer = RendererPrefs.siRenderer(context)
                 videoPlayer = RendererPrefs.videoPlayer(context)
                 mapEnabled = RendererPrefs.mapEnabled(context)
+                ytAccess = YoutubeAutoplay.hasAccess(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -224,6 +228,32 @@ fun NativeSettingsScreen(
             Section("Display & notifications") {
                 SettingsRow("Display settings") { HomeRoleHelper.openDisplaySettings(context) }
                 SettingsRow("clevos notifications") { HomeRoleHelper.openAppNotificationSettings(context) }
+                SettingsRow(
+                    if (ytAccess) {
+                        "YouTube autoplay: notification access granted"
+                    } else {
+                        "YouTube autoplay: grant notification access"
+                    }
+                ) {
+                    ytNoScreen = !YoutubeAutoplay.openAccessSettings(context)
+                }
+                Text(
+                    if (ytAccess) {
+                        "After a YouTube playlist opens, clevos checks its player and presses play if it stalled."
+                    } else {
+                        "Without access clevos only sends one play button to YouTube if nothing is playing after 8 s."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (ytNoScreen) {
+                    Text(
+                        "This device has no notification-access screen. Grant it over adb: " +
+                            "cmd notification allow_listener ${YoutubeAutoplay.listenerComponent(context).flattenToString()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
 
             Section("Developer") {
