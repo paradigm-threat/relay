@@ -6,12 +6,15 @@ keeps links only. Credentials stay in ~/.config/clevos/bunny-music.env.
 
   upload-bunny.py            upload track bytes listed in data/*/meta.yaml
   upload-bunny.py --catalog  publish catalog/browse.jsonl + playlists.json only
+  upload-bunny.py --index F  upload "local" rows of a clevos-dms library index
+                             (covers --scan folder rows that have no meta.yaml)
 
 Rows with availability "mirror", an origin, or an ocr_id (OC ReMix) are never
 uploaded; their local copies live in /media/ari/HD/OCRemix.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -92,6 +95,28 @@ def purge_cdn(cdn_host: str, remote: str) -> str:
     return "purged"
 
 
+def track_paths(argv: list[str]):
+    """Catalog-relative paths whose bytes belong on Bunny."""
+    if "--index" in argv:
+        index = Path(argv[argv.index("--index") + 1])
+        for line in index.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            # Mirror rows (OC ReMix) stay on their public mirrors.
+            if row.get("availability") == "local" and row.get("path"):
+                yield row["path"]
+        return
+    for meta_path in sorted(DATA.glob("*/meta.yaml")):
+        fields = parse_meta(meta_path)
+        # Public-mirror tracks (OC ReMix) are hosted locally and on their mirrors, never on Bunny.
+        if fields.get("availability") == "mirror" or fields.get("origin") or fields.get("ocr_id"):
+            continue
+        rel = fields.get("path") or ""
+        if fields.get("content_sha256") and rel:
+            yield rel
+
+
 def main() -> int:
     env = load_env(ENV)
     host = env["BUNNY_STORAGE_REGION_HOST"]
@@ -110,15 +135,7 @@ def main() -> int:
     uploaded = 0
     skipped = 0
     failed = 0
-    for meta_path in sorted(DATA.glob("*/meta.yaml")):
-        fields = parse_meta(meta_path)
-        # Public-mirror tracks (OC ReMix) are hosted locally and on their mirrors, never on Bunny.
-        if fields.get("availability") == "mirror" or fields.get("origin") or fields.get("ocr_id"):
-            continue
-        digest = fields.get("content_sha256") or ""
-        rel = fields.get("path") or ""
-        if not digest or not rel:
-            continue
+    for rel in track_paths(sys.argv[1:]):
         # Ledger is the catalog path. The pull zone URL is origin + "/" + path.
         if rel in done:
             skipped += 1

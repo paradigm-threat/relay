@@ -184,6 +184,8 @@ refresh_dms_index() {
   log "dms index: rebuild (catalog browse + Music/Library)"
   python3 "$(dirname "$0")/build-browse-index.py" --repo "$tip" | while read -r l; do log "dms index: $l"; done
   python3 "$builder" "$tip" --scan "$LOCAL_MUSIC/Library:Music/Library" --out "$tmp" | while read -r l; do log "dms index: $l"; done
+  # Scanned Library rows have no meta.yaml; push their bytes so the DMS Bunny fallback can serve them.
+  python3 "$(dirname "$0")/upload-bunny.py" --index "$tmp" | while read -r l; do log "dms index: bunny $l"; done || true
   scp -q -O "$tmp" "$HOST:clevos-hub/tips/clevos-music/library-index.jsonl.new"
   rm -f "$tmp"
   remote 'cd ~/clevos-hub && mv -f tips/clevos-music/library-index.jsonl.new tips/clevos-music/library-index.jsonl \
