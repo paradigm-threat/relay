@@ -14,7 +14,7 @@ import java.util.Locale
  * Hands a playlist URL to another app. The WebView must not load `intent:`
  * or other non-http schemes; those become ACTION_VIEW here.
  *
- * YouTube playlists are pinned to an installed YouTube app ([pickPackage]).
+ * YouTube playlists are routed to an installed YouTube Music / YouTube app ([route]).
  * Other https URLs go to the system resolver (Chrome on a tablet is fine).
  */
 object ExternalOpen {
@@ -28,8 +28,11 @@ object ExternalOpen {
     }
 
     fun open(context: Context, raw: String): Boolean {
-        val uri = unwrap(raw)?.let { Uri.parse(autoplayUrl(it.toString())) } ?: return false
-        val pkg = preferredPackage(context, uri)
+        val source = unwrap(raw) ?: return false
+        val installed = PLAYLIST_APPS.filter { installed(context, it) }.toSet()
+        val route = route(source.toString(), isTelevision(context), installed)
+        val uri = Uri.parse(route.url)
+        val pkg = route.pkg
         if (pkg != null) {
             val targeted = Intent(Intent.ACTION_VIEW, uri).apply {
                 setPackage(pkg)
@@ -49,39 +52,44 @@ object ExternalOpen {
         return true
     }
 
-    /** Package to pin for a YouTube / YouTube Music playlist, or null to use the resolver. */
-    fun preferredPackage(context: Context, uri: Uri): String? {
-        val installed = PLAYLIST_APPS.filter { installed(context, it) }.toSet()
-        return pickPackage(uri.toString(), isTelevision(context), installed)
-    }
-
     private const val YOUTUBE = "com.google.android.youtube"
     private const val YOUTUBE_TV = "com.google.android.youtube.tv"
     private val PLAYLIST_APPS = listOf(TV_MUSIC, PHONE_MUSIC, YOUTUBE, YOUTUBE_TV, YoutubeAutoplay.FIRE_TV)
 
+    /** What to open: [url] in [pkg], or the system resolver when [pkg] is null. */
+    data class Route(val url: String, val pkg: String?)
+
     /**
-     * The resolver is not used for YouTube playlists: on TVs a browser also claims
-     * youtube.com links, so it stops on an "Open with" chooser and nothing plays.
+     * YouTube / YouTube Music playlists open as `watch?list=` (`list`, `v`, `index` kept).
+     *
+     * Phone: `music.youtube.com` in YouTube Music, else `www.youtube.com` in YouTube.
+     * TV: `www.youtube.com` in YouTube TV, else Fire TV YouTube. YouTube Music for TV is
+     * last: it drops the playlist and opens YouTube TV's music home
+     * (`/topic/music?launch=menu`), where a home-row preview plays instead.
+     * The resolver is never used for playlists: on TVs a browser also claims youtube.com
+     * links, so it stops on an "Open with" chooser. Everything else passes through.
      */
-    fun pickPackage(url: String, television: Boolean, installed: Set<String>): String? {
+    fun route(url: String, television: Boolean, installed: Set<String>): Route {
         val uri = try {
             URI(url.trim())
         } catch (_: Exception) {
-            return null
+            return Route(url, null)
         }
-        val host = uri.host?.lowercase(Locale.US) ?: return null
-        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return null
-        val path = uri.path?.lowercase(Locale.US).orEmpty()
-        val hasList = uri.rawQuery.orEmpty().split('&').any { it.startsWith("list=") && it.length > "list=".length }
-        if (!path.contains("playlist") && !hasList) return null
-        val music = host == "music.youtube.com" || host.endsWith(".music.youtube.com")
-        val order = when {
-            television && music -> listOf(TV_MUSIC, YOUTUBE_TV, YoutubeAutoplay.FIRE_TV)
-            television -> listOf(YOUTUBE_TV, YoutubeAutoplay.FIRE_TV)
-            music -> listOf(PHONE_MUSIC, YOUTUBE)
-            else -> listOf(YOUTUBE)
+        val host = uri.host?.lowercase(Locale.US) ?: return Route(url, null)
+        if (host != "youtube.com" && !host.endsWith(".youtube.com")) return Route(url, null)
+        val path = uri.path?.trimEnd('/')?.lowercase(Locale.US).orEmpty()
+        if (path != "/playlist" && path != "/watch") return Route(url, null)
+        val params = uri.rawQuery.orEmpty().split('&').filter { it.isNotEmpty() }
+        if (params.none { it.startsWith("list=") && it.length > "list=".length }) return Route(url, null)
+        val query = params.filter { p -> listOf("list=", "v=", "index=").any { p.startsWith(it) } }.joinToString("&")
+        val order = if (television) {
+            listOf(YOUTUBE_TV, YoutubeAutoplay.FIRE_TV, TV_MUSIC, PHONE_MUSIC)
+        } else {
+            listOf(PHONE_MUSIC, YOUTUBE)
         }
-        return order.firstOrNull { it in installed }
+        val app = order.firstOrNull { it in installed }
+        val target = if (app == PHONE_MUSIC || app == TV_MUSIC) "music.youtube.com" else "www.youtube.com"
+        return Route("https://$target/watch?$query", app)
     }
 
     /**
