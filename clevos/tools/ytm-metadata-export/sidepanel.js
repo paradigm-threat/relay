@@ -165,6 +165,7 @@ function showQueueStatus(st) {
     `${c.queued || 0} queued`,
     `${c.done || 0} done`,
     `${c.failed || 0} failed`,
+    `gone ${c.gone || 0} · locked ${c.locked || 0}`,
     `${st.done_today || 0}/${st.daily_cap} today`,
   ];
   const prio = (st.priority || []).length ? ` · priority: ${st.priority.join(" › ")}` : "";
