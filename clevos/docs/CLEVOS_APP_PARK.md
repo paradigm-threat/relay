@@ -1,4 +1,6 @@
-# Parking clevos (Relay park on pub1 + Vercel mirror)
+# Parking clevos (Relay park on pub1)
+
+**One deployment:** the Relay park on Linode pub1. There is no Vercel deploy — the old `clevos` Vercel project is paused; do not redeploy it.
 
 **Goal:** Full Profile C shell at a stable public URL. Brand apex **https://clevos.app/** on Linode DNS → pub1; canary park **https://clevos.relaygateway.net/**.
 
@@ -9,8 +11,6 @@
 | **Apex (Linode DNS → pub1)** | **https://clevos.app/** | Linode Domains `3798914` A `@` → `172.234.148.70`; park TLS `CN=clevos.app` (catalog `c61f710`) |
 | **Relay park (canary)** | **https://clevos.relaygateway.net/** | `CNAME clevos` → `fleet.relaygateway.net` → pub1 `172.234.148.70` |
 | Node tip vhost | https://clevos-home.pub1.relaygateway.net/ | Wildcard `*.pub1` → pub1 (no DNS or `domains[]` change needed) |
-| Vercel static mirror | https://clevos-five.vercel.app | Project **clevos** / team `clevertrees-projects` (static `web/`, does not run the client hook) |
-
 Verified 2026-12-05: launcher renders on the park (header, five app tiles, dock). TLS is Let's Encrypt `CN=clevos.relaygateway.net` (expires 2027-03-05). Unknown Hosts are still refused at TLS.
 
 UX kit SVGs/tokens are mirrored under [`../tips/clevos-home/assets/ux-kit/`](../tips/clevos-home/assets/ux-kit/) (full kit including PNG mockups/wallpapers also in [`../web/assets/ux-kit/`](../web/assets/ux-kit/)). Shell SPA chrome (`clevos-wm.js` / CSS) and app hosts (`/console/`, `/si-chat/`, `/notepad/`, `/finder/`, `/settings/`, `/apps/`) live in the tip; the WM mounts them as in-document components (no app iframes). **Tip republish is required** before park serves the SPA shell + mounts. Finder roadmap (menus → search → IPFS hosted list): [`FINDER.md`](FINDER.md) · [`FINDER_SEARCH.md`](FINDER_SEARCH.md) — park picks up each pass only after tip republish.
@@ -99,19 +99,11 @@ To enable the standard "push pub1 first" flow from [`CATALOG_AGENTS.md`](../../r
 
 ## CleverScript runtime gotchas (hit during the canary)
 
-The browser embed (`relay_runtime_bg.wasm`, served from `relay-web-assets`) differs from desktop/Vercel:
+The browser embed (`relay_runtime_bg.wasm`, served from `relay-web-assets`) differs from desktop:
 
 - **`Date.now()` traps the WASM runtime** (`relay-runtime/src/run_state.rs` `now_ms()` uses `std::time::SystemTime`, unimplemented on `wasm32-unknown-unknown` → `RuntimeError: unreachable`). The tip clock now renders only if the host provides `globalThis.clevosClock`. Runtime fix: gate `now_ms()` on `#[cfg(target_arch = "wasm32")]` to `js_sys::Date::now()` (js-sys is already a wasm32 dependency), then rebuild and publish `relay-web-assets`.
 - **Missing properties throw** (`Property 'x' not found`), including on `globalThis`. Use the `has()` / `field()` helpers in `get.jsx`.
 - **`!!expr` is rejected** by the parser in some positions (`return !!x` → `Unexpected token ... Bang`). Use `if`/ternary.
-
-## Vercel static redeploy (parallel mirror)
-
-```bash
-cd /home/ari/dev/relay/clevos
-./scripts/sync-web.sh
-cd web && vercel --prod --yes --scope clevertrees-projects
-```
 
 ## Local
 

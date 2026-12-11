@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy tip sources into web/ for local serve + Vercel deploy.
+# Copy tip sources into web/ for local serve (production is the tip on the pub1 park).
 # UX kit assets live under web/assets/ux-kit/ (do not wipe).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -138,7 +138,4 @@ if [[ ! -d "$WEB/assets/ux-kit/tokens" ]]; then
   echo "warn: missing web/assets/ux-kit (unpack clevos-ux-kit.zip)" >&2
 fi
 
-if [[ ! -f "$WEB/vercel.json" ]]; then
-  printf '%s\n' '{' '  "cleanUrls": true,' '  "trailingSlash": true' '}' >"$WEB/vercel.json"
-fi
 echo "Synced tips + stubs → web/"

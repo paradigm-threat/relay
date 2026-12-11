@@ -34,7 +34,7 @@ if [[ -d "$SRC/si" ]]; then
   cp -a "$SRC/si/." "$DST/si/"
 fi
 
-# Mirror into web/ for local serve + Vercel
+# Mirror into web/ for local serve
 WEB_DST="$ROOT/web/assets/clevertree-room"
 mkdir -p "$WEB_DST"
 cp -a "$DST/." "$WEB_DST/"

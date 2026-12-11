@@ -15,6 +15,5 @@
   ],
   "clientHook": "hooks/client/get.jsx",
   "production_url": "https://clevos.app",
-  "vercel_mirror_url": "https://clevos-five.vercel.app",
-  "notes": "Mirror of relay-master catalog/repos/clevos-home.json (c61f710) plus local-only production_url/vercel_mirror_url/notes. Node vhost https://clevos-home.pub1.relaygateway.net/ needs no domains[] entry. Apex DNS on Linode Domains 3798914 → pub1. Tip: clevos/tips/clevos-home (git subtree split -> GitLab)."
+  "notes": "Mirror of relay-master catalog/repos/clevos-home.json (c61f710) plus local-only production_url/notes. Node vhost https://clevos-home.pub1.relaygateway.net/ needs no domains[] entry. Apex DNS on Linode Domains 3798914 \u2192 pub1. Tip: clevos/tips/clevos-home (git subtree split -> GitLab)."
 }

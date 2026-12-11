@@ -53,7 +53,7 @@ clevos local server running
   Home (icons):  http://127.0.0.1:${PORT}/
   Notepad:       http://127.0.0.1:${PORT}/notepad/
   Movies:        https://flashbackrepository.org/  (fan-edits)
-  Production:    https://clevos-five.vercel.app/  (clevos.app DNS pending)
+  Production:    https://clevos.app/  (Relay park on pub1)
 
 Open fullscreen:
   export RELAY_WEB_URL=http://127.0.0.1:${PORT}/

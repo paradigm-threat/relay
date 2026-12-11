@@ -69,7 +69,7 @@ Profile C — clevos web fullscreen (default client-hook shell)
      RELAY_WEB_URL=http://127.0.0.1:8090/ $ROOT/scripts/install-web-launcher.sh
      RELAY_WEB_URL=http://127.0.0.1:8090/ gtk-launch clevos-web-fullscreen
 
-6. Production: https://clevos-five.vercel.app/ (clevos.app DNS pending)
+6. Production: https://clevos.app/ (Relay park on pub1)
    Deploy root: $ROOT/web/
    Shell tip: $ROOT/tips/clevos-home (hooks/client/get.jsx)
    Movies: fan-edits → https://flashbackrepository.org/
