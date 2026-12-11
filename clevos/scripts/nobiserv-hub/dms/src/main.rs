@@ -1175,6 +1175,31 @@ fn remote_meta_cache() -> &'static Mutex<HashMap<String, (u64, String)>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Mirror hosts that recently failed to connect or timed out, so later tracks skip them.
+fn dead_hosts() -> &'static Mutex<HashMap<String, Instant>> {
+    static DEAD: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
+    DEAD.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+const DEAD_HOST_TTL: Duration = Duration::from_secs(600);
+
+fn url_host(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    rest.split('/').next().unwrap_or(rest)
+}
+
+fn host_is_dead(url: &str) -> bool {
+    let mut dead = dead_hosts().lock().unwrap();
+    match dead.get(url_host(url)) {
+        Some(at) if at.elapsed() < DEAD_HOST_TTL => true,
+        Some(_) => {
+            dead.remove(url_host(url));
+            false
+        }
+        None => false,
+    }
+}
+
 fn probe_remote(url: &str) -> Option<(u64, String)> {
     if let Some(hit) = remote_meta_cache().lock().unwrap().get(url) {
         return Some(hit.clone());
@@ -1183,6 +1208,12 @@ fn probe_remote(url: &str) -> Option<(u64, String)> {
         .args(["-sIL", "--connect-timeout", "8", "--max-time", "15", url])
         .output()
         .ok()?;
+    // curl: 6 resolve, 7 connect, 28 timeout, 35 TLS — the host is down, not just this file.
+    if matches!(out.status.code(), Some(6 | 7 | 28 | 35)) {
+        eprintln!("clevos-dms: mirror host down {}", url_host(url));
+        dead_hosts().lock().unwrap().insert(url_host(url).to_string(), Instant::now());
+        return None;
+    }
     let text = String::from_utf8_lossy(&out.stdout);
     // -L prints one header block per hop; only the final response matters.
     let last = text.rsplit("HTTP/").next()?;
@@ -1211,8 +1242,10 @@ fn probe_remote(url: &str) -> Option<(u64, String)> {
 
 /// Stream remote audio through curl (TLS on QTS), honouring the client's Range.
 fn proxy_remote(stream: &mut TcpStream, method: &str, req: &str, urls: &[String]) -> std::io::Result<()> {
-    let Some((url, total, ctype)) = urls
-        .iter()
+    let live: Vec<&String> = urls.iter().filter(|u| !host_is_dead(u)).collect();
+    let candidates = if live.is_empty() { urls.iter().collect() } else { live };
+    let Some((url, total, ctype)) = candidates
+        .into_iter()
         .find_map(|u| probe_remote(u).map(|(len, ct)| (u.as_str(), len, ct)))
     else {
         return respond_text(stream, 502, "text/plain", "no mirror reachable");
