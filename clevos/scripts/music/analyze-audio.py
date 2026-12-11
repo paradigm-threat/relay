@@ -35,6 +35,7 @@ REPO = Path("/home/ari/dev/relay/clevos-music")
 BROWSE = REPO / "catalog/browse.jsonl"
 FEATURES = REPO / "catalog/audio-features.jsonl"
 REPORT = REPO / "logs/ambient-review.tsv"
+CASUAL_REPORT = REPO / "logs/casual-review.tsv"
 STATE = Path.home() / ".local/state/clevos"
 LOCK = STATE / "analyze-audio.lock"
 PRIORITY = ["Ambient guitar textures, relaxing, meditative, inspiring.", "Ambient", "Calm", "Sleep"]
@@ -149,7 +150,40 @@ def write_report(rows: list[dict], recs: dict[str, dict]) -> tuple[dict, dict]:
     header = ("ambient_fit\treason\tbeat\tbass\tvocals\tenergy\ttempo\tsteady_frac\tdrums_frac"
               "\tvocals_frac\tspeech_frac\tloud_db\tartist\ttitle\tid\tpath")
     REPORT.write_text(header + "\n" + "".join(t[2] + "\n" for t in lines), encoding="utf-8")
+    write_casual_report(rows, recs)
     return totals, amb
+
+
+def write_casual_report(rows: list[dict], recs: dict[str, dict]) -> dict:
+    """Casual tracks that sound like ambient background music, most ambient first."""
+    counts: dict[str, int] = {}
+    lines = []
+    for row in rows:
+        rec = recs.get(row["id"])
+        if not rec or "Casual" not in (row.get("playlists") or []):
+            continue
+        words = rec["words"]
+        cf = words.get("casual_fit", "fit")
+        counts[cf] = counts.get(cf, 0) + 1
+        if cf != "too_ambient":
+            continue
+        st, ast = rec["stats"], rec["ast"]
+        also = ",".join(p for p in ("Ambient", "Calm", "Sleep") if p in (row.get("playlists") or [])
+                        or (p == "Ambient" and set(row.get("playlists") or []) & AMBIENT))
+        lines.append((
+            words.get("casual_confidence") != "high", af.misfit_score(rec) - af._frac(ast, "ambient"),
+            "\t".join([
+                words.get("casual_confidence", ""), words.get("casual_reason", ""), words["ambient_fit"],
+                words["beat"], words["bass"], words["energy"], f"{st.get('tempo', 0):.0f}",
+                f"{st.get('loud_db_p50', 0):.1f}", f"{af._frac(ast, 'ambient'):.2f}", also,
+                row.get("artist") or "", row.get("title") or "", row["id"], row["path"],
+            ]),
+        ))
+    lines.sort(key=lambda t: (t[0], t[1]))
+    header = ("confidence\treason\tambient_fit\tbeat\tbass\tenergy\ttempo\tloud_db\tambient_frac"
+              "\talready_on\tartist\ttitle\tid\tpath")
+    CASUAL_REPORT.write_text(header + "\n" + "".join(t[2] + "\n" for t in lines), encoding="utf-8")
+    return counts
 
 
 def publish_and_commit(n_new: int, n_done: int, n_total: int, publish: bool, commit: bool) -> None:

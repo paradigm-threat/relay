@@ -101,7 +101,26 @@ class Words(unittest.TestCase):
     def test_calm_instrumental_fits(self):
         self.assertEqual(af.derive_words(calm_stats(), {}),
                          {"beat": "none", "bass": "soft", "vocals": "instrumental", "energy": "calm",
-                          "ambient_fit": "fit", "reason": ""})
+                          "ambient_fit": "fit", "reason": "", "casual_fit": "too_ambient",
+                          "casual_confidence": "high", "casual_reason": "no beat, calm, instrumental"})
+
+    def test_casual_fit(self):
+        def cf(stats, a=None):
+            return af.derive_words(stats, a or {})
+        # Slow light percussion is still background music, but less certain.
+        w = cf(calm_stats(steady_frac=0.12, tempo=80))
+        self.assertEqual((w["casual_fit"], w["casual_confidence"]), ("too_ambient", "medium"))
+        self.assertIn("light, slow percussion", w["casual_reason"])
+        # Anything with a real beat, vocals, a pulsing bass or energy belongs in Casual.
+        self.assertEqual(cf(calm_stats(steady_frac=0.12, tempo=120))["casual_fit"], "fit")
+        self.assertEqual(cf(calm_stats(), ast(drums=0.6))["casual_fit"], "fit")
+        self.assertEqual(cf(calm_stats(), ast(vocals=0.5))["casual_fit"], "fit")
+        self.assertEqual(cf(calm_stats(low_ratio_p50=0.3, bass_pulse_p50=0.6))["casual_fit"], "fit")
+        loud_pulse = calm_stats(loud_db_p50=-10, pulse_p50=0.6, perc_ratio_p50=0.2, steady_frac=0.12, tempo=90)
+        self.assertEqual(cf(loud_pulse)["casual_fit"], "fit")
+        # AudioSet's ambient/new-age labels are mentioned when present.
+        self.assertIn("ambient/new-age in 50%", cf(calm_stats(), ast(ambient=0.5))["casual_reason"])
+        self.assertEqual(af.derive_words({"blocks": 0}, {})["casual_fit"], "fit")
 
     def test_light_percussion_is_allowed_but_flagged_borderline(self):
         w = af.derive_words(calm_stats(steady_frac=0.12), {})

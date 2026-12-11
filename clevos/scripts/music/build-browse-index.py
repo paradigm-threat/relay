@@ -17,7 +17,7 @@ REPO = Path("/home/ari/dev/relay/clevos-music")
 MIRRORS = REPO / "mirrors.yaml"
 LEDGER = Path.home() / ".local/share/clevos/music/bunny-uploaded.txt"
 # Words from analyze-audio.py (catalog/audio-features.jsonl), copied onto rows for filtering.
-AUDIO_WORDS = ("beat", "bass", "vocals", "energy", "ambient_fit")
+AUDIO_WORDS = ("beat", "bass", "vocals", "energy", "ambient_fit", "casual_fit")
 
 
 def load_audio_words(catalog: Path) -> dict[str, dict[str, str]]:

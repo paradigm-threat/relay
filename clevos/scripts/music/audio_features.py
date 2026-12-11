@@ -57,7 +57,7 @@ CALM_DB, HIGH_DB, HIGH_PERC = -22.0, -14.0, 0.15
 LIGHT_BEAT_BPM = 100.0
 BORDER_DRUMS, BORDER_STEADY, BORDER_VOCALS = 0.20, 0.10, 0.08
 
-WORD_KEYS = ("beat", "bass", "vocals", "energy", "ambient_fit")
+WORD_KEYS = ("beat", "bass", "vocals", "energy", "ambient_fit", "casual_fit")
 TAG_PREFIX = "CT_"
 
 
@@ -267,7 +267,8 @@ def derive_words(stats: dict, ast: dict) -> dict:
     """beat/bass/vocals/energy/ambient_fit plus a short human reason, from stored stats only."""
     if not stats.get("blocks"):
         return {"beat": "none", "bass": "none", "vocals": "instrumental", "energy": "calm",
-                "ambient_fit": "borderline", "reason": "silent or unreadable"}
+                "ambient_fit": "borderline", "reason": "silent or unreadable",
+                "casual_fit": "fit", "casual_confidence": "", "casual_reason": "silent or unreadable"}
     steady = stats.get("steady_frac", 0.0)
     tempo = stats.get("tempo", 0.0)
     perc = stats.get("perc_ratio_p50", 0.0)
@@ -334,8 +335,33 @@ def derive_words(stats: dict, ast: dict) -> dict:
     if energy == "high":
         border.append("high energy")
     fit = "unfit" if unfit else "borderline" if border else "fit"
-    return {"beat": beat, "bass": bass, "vocals": vocals, "energy": energy,
-            "ambient_fit": fit, "reason": "; ".join(unfit + border)}
+    words = {"beat": beat, "bass": bass, "vocals": vocals, "energy": energy,
+             "ambient_fit": fit, "reason": "; ".join(unfit + border)}
+    words.update(casual_fit(words, stats, ast))
+    return words
+
+
+def casual_fit(words: dict, stats: dict, ast: dict) -> dict:
+    """too_ambient when a track is calm background music: no beat (or light and slow), calm,
+    instrumental, no pulsing bass. Such tracks sit better in the Ambient slot than in Casual."""
+    beat, tempo = words["beat"], stats.get("tempo", 0.0)
+    slow_light = beat == "light" and tempo < LIGHT_BEAT_BPM
+    if not (
+        (beat == "none" or slow_light)
+        and words["energy"] == "calm"
+        and words["vocals"] == "instrumental"
+        and words["bass"] != "rhythmic"
+    ):
+        return {"casual_fit": "fit", "casual_confidence": "", "casual_reason": ""}
+    parts = ["no beat" if beat == "none" else f"only light, slow percussion (~{tempo:.0f} bpm)",
+             "calm", "instrumental"]
+    amb = _frac(ast, "ambient")
+    if amb:
+        parts.append(f"sounds ambient/new-age in {amb:.0%} of track")
+    high = (beat == "none" and words["ambient_fit"] == "fit"
+            and stats.get("loud_db_p50", 0.0) < CALM_DB and _frac(ast, "vocals") < BORDER_VOCALS)
+    return {"casual_fit": "too_ambient", "casual_confidence": "high" if high else "medium",
+            "casual_reason": ", ".join(parts)}
 
 
 def misfit_score(rec: dict) -> float:
