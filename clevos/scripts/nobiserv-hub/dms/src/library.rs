@@ -133,17 +133,9 @@ impl LibraryIndex {
                 continue;
             }
             if line.contains("\"_meta\"") {
-                if let Some(i) = line.find("\"bunny\"") {
-                    let rest = &line[i..];
-                    if let Some(start) = rest.find(':') {
-                        let v = rest[start + 1..]
-                            .trim()
-                            .trim_matches(',')
-                            .trim()
-                            .trim_matches('"');
-                        if !v.is_empty() && v.starts_with("http") {
-                            idx.bunny_origin = v.trim_end_matches('/').to_string();
-                        }
+                if let Some(v) = json_str(line, "bunny") {
+                    if v.starts_with("http") {
+                        idx.bunny_origin = v.trim_end_matches('/').to_string();
                     }
                 }
                 continue;
@@ -521,5 +513,23 @@ mod tests {
         let line = r#"{"artist": "Bjørn Lynne", "title": "Say \"hi\" \u00e9"}"#;
         assert_eq!(json_str(line, "artist").as_deref(), Some("Bjørn Lynne"));
         assert_eq!(json_str(line, "title").as_deref(), Some("Say \"hi\" é"));
+    }
+
+    #[test]
+    fn jsonl_meta_bunny_as_last_key() {
+        let path = std::env::temp_dir().join("clevos-dms-meta-test.jsonl");
+        fs::write(
+            &path,
+            "{\"_meta\": true, \"bunny\": \"https://cdn.example/\"}\n\
+             {\"id\": \"t1\", \"title\": \"T\", \"path\": \"Music/a b.mp3\", \"availability\": \"local\"}\n",
+        )
+        .unwrap();
+        let idx = LibraryIndex::load_jsonl(&path);
+        let _ = fs::remove_file(&path);
+        assert_eq!(idx.bunny_origin, "https://cdn.example");
+        match resolve_bytes(&idx.tracks["t1"], None, &idx.bunny_origin) {
+            Resolve::Remote(urls) => assert_eq!(urls, ["https://cdn.example/Music/a%20b.mp3"]),
+            _ => panic!("expected remote"),
+        }
     }
 }
