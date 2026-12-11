@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build the day-schedule M3Us (sleep / ambient / casual / christmas-library) from the music catalog.
+"""Build the day-schedule M3Us (sleep / ambient / casual / christmas-library / biking) from the music catalog.
 
 Reads clevos-music catalog/browse.jsonl and writes
-hooks/client/playlists/{sleep,ambient,casual,christmas-library}.m3u with #EXT-RANDOM (and
+hooks/client/playlists/{sleep,ambient,casual,christmas-library,biking}.m3u with #EXT-RANDOM (and
 #EXT-CROSSFADE:<seconds> for slots in CROSSFADE). Only
 natively playable rows are listed: "local" (Bunny URL) and "mirror" (OC ReMix public mirror URL). Each file
 ends with a SomaFM stream so a slot is never silent while the library is thin
@@ -46,6 +46,7 @@ SLOTS = {
     ),
     "casual": ("Casual", "SomaFM Groove Salad", "https://ice2.somafm.com/groovesalad-128-mp3"),
     "christmas-library": ("Christmas", None, None),
+    "biking": ("Biking", "SomaFM Beat Blender", "https://ice2.somafm.com/beatblender-128-mp3"),
 }
 
 # name -> seconds to crossfade between tracks (#EXT-CROSSFADE); unlisted or 0 = off. Players can

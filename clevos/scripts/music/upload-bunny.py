@@ -5,7 +5,7 @@ Remote name is the content sha256 plus the file extension. The thin repo
 keeps links only. Credentials stay in ~/.config/clevos/bunny-music.env.
 
   upload-bunny.py            upload track bytes listed in data/*/meta.yaml
-  upload-bunny.py --catalog  publish catalog/browse.jsonl + playlists.json only
+  upload-bunny.py --catalog  publish catalog/browse.jsonl + playlists.json + featured.json only
   upload-bunny.py --index F  upload "local" rows of a clevos-dms library index
                              (covers --scan folder rows that have no meta.yaml)
 
@@ -123,7 +123,7 @@ def main() -> int:
     zone = env["BUNNY_STORAGE_ZONE"]
     password = env["BUNNY_STORAGE_PASSWORD"]
     if "--catalog" in sys.argv[1:]:
-        for name in ("browse.jsonl", "playlists.json"):
+        for name in ("browse.jsonl", "playlists.json", "featured.json"):
             put_file(host, zone, password, f"catalog/{name}", REPO / "catalog" / name)
             purge = purge_cdn(env["BUNNY_CDN_HOST"], f"catalog/{name}")
             print(f"published catalog/{name} ({purge})", flush=True)
