@@ -205,7 +205,8 @@ def publish_and_commit(n_new: int, n_done: int, n_total: int, publish: bool, com
         subprocess.run(["git", "-C", str(REPO), "add", "--", *files], check=True)
         staged = subprocess.run(["git", "-C", str(REPO), "diff", "--cached", "--quiet", "--", *files])
         if staged.returncode:
-            msg = f"chore(catalog): audio features batch ({n_new} tracks, {n_done}/{n_total} done)"
+            msg = (f"chore(catalog): audio features batch ({n_new} tracks, {n_done}/{n_total} done)" if n_new
+                   else f"chore(catalog): rederive audio feature words ({n_done}/{n_total} done)")
             subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-m", msg, "--", *files], check=True)
             log(f"committed: {msg}")
 
@@ -252,6 +253,9 @@ def main() -> int:
         save_features(recs)
         totals, amb = write_report(rows, recs)
         log(f"rederived {len(recs)}; all {totals}; ambient {amb}; report {REPORT}")
+        if args.batch:
+            done = sum(1 for r in rows if r["id"] in recs)
+            publish_and_commit(0, done, len(rows), not args.no_publish, not args.no_commit)
         return 0
 
     playlists = [p.strip() for p in args.playlists.split(",")] if args.playlists else None
