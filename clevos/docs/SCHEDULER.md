@@ -95,10 +95,12 @@ Named playlists from the Dec 3 takeout (exact title, not Casual2 or the DKC casu
 
 | Local time | Pool |
 |------------|------|
-| 07:00 | Ambient library M3U **or** Ambient YT **or** SomaFM Deep Space One **or** Drone Zone |
-| 10:00 | Casual library M3U **or** Casual YT **or** SomaFM all-channels M3U (starts on Groove Salad; next/prev changes station) |
+| 10:00 | Ambient library M3U **or** Ambient YT **or** SomaFM Deep Space One **or** Drone Zone |
+| 13:00 | Casual library M3U **or** Casual YT **or** SomaFM all-channels M3U (starts on Groove Salad; next/prev changes station) |
 | 19:00 | Ambient library M3U **or** Ambient YT **or** Deep Space One **or** Drone Zone |
 | 23:00 | Sleep library M3U, Sleep YT |
+
+Sleep (from 23:00) continues through the morning until Ambient at 10:00.
 
 ### Native-playable children
 

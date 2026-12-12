@@ -28,7 +28,7 @@ import net.clevertree.clevos.DaySchedule
 import net.clevertree.clevos.ExternalOpen
 
 /**
- * Four day-desk rows (07:00 Ambient, 10:00 Casual, 19:00 Ambient, 23:00 Sleep).
+ * Four day-desk rows (10:00 Ambient, 13:00 Casual, 19:00 Ambient, 23:00 Sleep).
  * Play hands a native playlist to the ct-music component, else the external player.
  */
 @Composable

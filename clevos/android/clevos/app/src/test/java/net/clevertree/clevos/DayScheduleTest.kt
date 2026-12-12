@@ -20,11 +20,11 @@ class DayScheduleTest {
     @Test
     fun parsesAllPlaylistChildrenAndPick() {
         val blocks = DaySchedule.parse(dayMd)
-        assertEquals(listOf("07:00", "10:00", "19:00", "23:00"), blocks.map { it.at })
+        assertEquals(listOf("10:00", "13:00", "19:00", "23:00"), blocks.map { it.at })
         assertEquals("random", blocks[0].pick)
         assertEquals("first", blocks[3].pick)
         assertTrue(blocks[0].playlists.size >= 3)
-        assertEquals("day-0700", blocks[0].id)
+        assertEquals("day-1000", blocks[0].id)
     }
 
     @Test
@@ -59,6 +59,8 @@ class DayScheduleTest {
         cal.set(Calendar.HOUR_OF_DAY, 12)
         cal.set(Calendar.MINUTE, 0)
         assertEquals("10:00", DaySchedule.currentBlock(blocks, cal.timeInMillis)!!.first.at)
+        cal.set(Calendar.HOUR_OF_DAY, 14)
+        assertEquals("13:00", DaySchedule.currentBlock(blocks, cal.timeInMillis)!!.first.at)
         cal.set(Calendar.HOUR_OF_DAY, 3)
         val (block, edge) = DaySchedule.currentBlock(blocks, cal.timeInMillis)!!
         assertEquals("23:00", block.at)

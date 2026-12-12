@@ -50,7 +50,7 @@ Home tip files (shared with Win/Linux/Android):
 | `hooks/client/fleet/servers.json` | allowlist + hub Ergo |
 | `hooks/client/fleet/channels.json` | `#clevos-global` tip_sync (`SYNC` + `ERR` only) |
 | `hooks/client/fleet/automation.json` | nobiserv=`broadcast`, others=`local` |
-| `hooks/client/schedules/day.md` | 07/10/19/23 + SomaFM pools |
+| `hooks/client/schedules/day.md` | 10/13/19/23 + SomaFM pools |
 
 pub1 publishes → IRC `SYNC` → `sync_fetch.py` ff-fetch → `schedule_apply.py` → `house_radio.py` RTP `239.255.77.90:5011`.
 
