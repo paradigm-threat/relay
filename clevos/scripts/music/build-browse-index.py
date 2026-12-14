@@ -13,24 +13,77 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
 
+import music_ids
+
 REPO = Path("/home/ari/dev/relay/clevos-music")
 MIRRORS = REPO / "mirrors.yaml"
 LEDGER = Path.home() / ".local/share/clevos/music/bunny-uploaded.txt"
 # Words from analyze-audio.py (catalog/audio-features.jsonl), copied onto rows for filtering.
 AUDIO_WORDS = ("beat", "bass", "vocals", "energy", "ambient_fit", "casual_fit")
+AUDIO_NUMBERS = ("loudness_gain_db", "lufs_i", "true_peak_dbtp", "tuning_a4", "tuning_conf")
+AUDIO_TEXT = ("tuning_class",)
 
 
-def load_audio_words(catalog: Path) -> dict[str, dict[str, str]]:
-    path = catalog / "audio-features.jsonl"
-    out: dict[str, dict[str, str]] = {}
+def _audio_words_from_file(path: Path, out: dict[str, dict]) -> None:
+    if not path.is_file():
+        return
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            words = rec.get("words") or {}
+            row = {k: words[k] for k in AUDIO_WORDS if words.get(k)}
+            for k in AUDIO_NUMBERS:
+                if rec.get(k) is not None:
+                    row[k] = rec[k]
+            for k in AUDIO_TEXT:
+                if rec.get(k):
+                    row[k] = rec[k]
+            if "tuning_poor" in rec:
+                row["tuning_poor"] = bool(rec["tuning_poor"])
+            if row and rec.get("id"):
+                out[rec["id"]] = row
+
+
+def load_audio_words(catalog: Path) -> dict[str, dict]:
+    """Merge main library features with the OCR/mirror sidecar and OCR repo (later wins)."""
+    out: dict[str, dict] = {}
+    _audio_words_from_file(catalog / "audio-features.jsonl", out)
+    _audio_words_from_file(catalog / "audio-features-ocremix.jsonl", out)
+    ocr_feats = Path("/home/ari/dev/relay/clevos-ocremix/catalog/audio-features.jsonl")
+    if ocr_feats.resolve() != (catalog / "audio-features.jsonl").resolve():
+        _audio_words_from_file(ocr_feats, out)
+    return out
+
+
+def load_tuning_features(catalog: Path) -> dict[str, dict]:
+    """Fields from ct-music-tuning → Track.extra (tuning_a4 / class / poor / conf)."""
+    path = catalog / "tuning-features.jsonl"
+    out: dict[str, dict] = {}
     if not path.is_file():
         return out
     with path.open(encoding="utf-8") as fh:
         for line in fh:
-            if line.strip():
-                rec = json.loads(line)
-                words = rec.get("words") or {}
-                out[rec["id"]] = {k: words[k] for k in AUDIO_WORDS if words.get(k)}
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            tid = rec.get("id")
+            if not tid:
+                continue
+            row: dict = {}
+            if rec.get("estimated_a4_hz") is not None:
+                row["tuning_a4"] = float(rec["estimated_a4_hz"])
+            if rec.get("class"):
+                row["tuning_class"] = str(rec["class"])
+            if "poor_candidate" in rec:
+                row["tuning_poor"] = bool(rec["poor_candidate"])
+            if rec.get("confidence") is not None:
+                row["tuning_conf"] = float(rec["confidence"])
+            if rec.get("method"):
+                row["tuning_method"] = str(rec["method"])
+            if row:
+                out[tid] = row
     return out
 
 
@@ -304,6 +357,7 @@ def main() -> int:
 
     tag_cache = load_tag_cache(metas, args.media_root)
     audio_words = load_audio_words(repo / "catalog")
+    tuning_feats = load_tuning_features(repo / "catalog")
     genre_counts: Counter[str] = Counter()
     artist_counts: Counter[str] = Counter()
     tagged = 0
@@ -362,6 +416,11 @@ def main() -> int:
                 "url": url,
                 "genres": genres,
             }
+            # Permanent id: `id` above stays the storage key; `pid` + `ref` are the permanent address.
+            pid = music_ids.parse_id_text("id: " + str(f.get("id") or ""))
+            if pid:
+                row["pid"] = pid
+                row["ref"] = music_ids.make_ref(repo.resolve().name, pid)
             if album_artist and album_artist != artist:
                 row["album_artist"] = album_artist
             if mirror_urls:
@@ -370,6 +429,9 @@ def main() -> int:
             if f.get("ocr_id"):
                 row["ocr_id"] = f["ocr_id"]
             row.update(audio_words.get(name, {}))
+            # Sidecar fills tuning fields the audio-features record does not have yet.
+            for key, val in tuning_feats.get(name, {}).items():
+                row.setdefault(key, val)
             out.write(json.dumps(row, ensure_ascii=False) + "\n")
             n += 1
 

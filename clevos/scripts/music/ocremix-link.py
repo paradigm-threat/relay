@@ -31,6 +31,7 @@ import argparse
 import concurrent.futures as cf
 import html
 import json
+import os
 import re
 import sys
 import time
@@ -39,7 +40,22 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-REPO = Path("/home/ari/dev/relay/clevos-music")
+import music_ids  # noqa: E402
+
+MAIN_REPO = Path("/home/ari/dev/relay/clevos-music")
+OCR_REPO = Path(os.environ.get("CLEVOS_OCREMIX_REPO", "/home/ari/dev/relay/clevos-ocremix"))
+
+
+def resolve_repo(explicit: Path | None = None) -> Path:
+    """Prefer clevos-ocremix once it holds tracks; otherwise the main catalog (pre-cutover)."""
+    if explicit is not None:
+        return explicit
+    if any((OCR_REPO / "data").glob("*/meta.yaml")):
+        return OCR_REPO
+    return MAIN_REPO
+
+
+REPO = resolve_repo()
 DATA = REPO / "data"
 BROWSE = REPO / "catalog" / "browse.jsonl"
 CACHE = Path.home() / ".local/share/clevos/music/ocremix"
@@ -104,7 +120,7 @@ def write_meta(path: Path, pairs: list[tuple[str, str]], updates: dict[str, str]
         idx = keys.index(anchor) + 1 if anchor in keys else len(out)
         out.insert(idx, (k, raw))
         keys.insert(idx, k)
-    path.write_text("".join(f"{k}: {v}\n" for k, v in out), encoding="utf-8")
+    music_ids.write_meta_text(path, "".join(f"{k}: {v}\n" for k, v in out))
 
 
 # ---------------------------------------------------------------- HTTP
@@ -393,7 +409,13 @@ def main() -> int:
     ap.add_argument("--all-site", action="store_true", help="Cover every OCR number on ocremix.org")
     ap.add_argument("--max", type=int, default=0, help="--all-site: highest OCR number (default: read live)")
     ap.add_argument("--cached-only", action="store_true", help="--all-site: never fetch uncached pages")
+    ap.add_argument("--repo", type=Path, default=None, help="catalog tip (default: clevos-ocremix if populated)")
     args = ap.parse_args()
+    global REPO, DATA, BROWSE
+    REPO = resolve_repo(args.repo)
+    DATA = REPO / "data"
+    BROWSE = REPO / "catalog" / "browse.jsonl"
+    log(f"repo={REPO}")
     if args.all_site:
         return all_site(args)
 

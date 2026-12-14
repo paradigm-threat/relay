@@ -17,16 +17,29 @@ Re-runnable: finished files are skipped, partial ones resume from .part.
 from __future__ import annotations
 
 import argparse
+import os
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import quote
 
-REPO = Path("/home/ari/dev/relay/clevos-music")
+MAIN_REPO = Path("/home/ari/dev/relay/clevos-music")
+OCR_REPO = Path(os.environ.get("CLEVOS_OCREMIX_REPO", "/home/ari/dev/relay/clevos-ocremix"))
 DEST = Path("/media/ari/HD/OCRemix")
 LOG = Path.home() / ".local/share/clevos/music/ocremix/download.log"
 UA = "clevos-music-linker/1.0 (personal library; polite crawl)"
+
+
+def resolve_repo(explicit: Path | None = None) -> Path:
+    if explicit is not None:
+        return explicit
+    if any((OCR_REPO / "data").glob("*/meta.yaml")):
+        return OCR_REPO
+    return MAIN_REPO
+
+
+REPO = resolve_repo()
 
 
 def read_meta(path: Path) -> dict[str, str]:
@@ -98,7 +111,12 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--delay", type=float, default=0.5, help="Pause between downloads (seconds)")
+    ap.add_argument("--repo", type=Path, default=None, help="catalog tip (default: clevos-ocremix if populated)")
     args = ap.parse_args()
+
+    global REPO
+    REPO = resolve_repo(args.repo)
+    log(f"repo={REPO}")
 
     hosts = mirror_origins()
     if not hosts:

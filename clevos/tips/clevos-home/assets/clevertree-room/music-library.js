@@ -267,6 +267,33 @@
     });
   }
 
+  /* Permanent address <repo>:<id> (e.g. clevos-music:42). `id` on a row is the storage key; the
+     permanent number is `pid`, the address is `ref`. A row merged from another repo keeps the loser's
+     address in `alt_refs`. */
+  var REF_RE = /^([a-z0-9][a-z0-9-]*):([1-9][0-9]*)$/;
+
+  function parseRef(ref) {
+    var m = REF_RE.exec(str(ref).trim());
+    return m ? { repo: m[1], id: parseInt(m[2], 10) } : null;
+  }
+
+  function refsOf(t) {
+    var out = [];
+    if (t && t.ref) out.push(t.ref);
+    ((t && t.alt_refs) || []).forEach(function (r) {
+      out.push(r);
+    });
+    return out;
+  }
+
+  function byRef(rows, ref) {
+    if (!parseRef(ref)) return null;
+    for (var i = 0; i < rows.length; i++) {
+      if (refsOf(rows[i]).indexOf(ref) >= 0) return rows[i];
+    }
+    return null;
+  }
+
   function byPlaylist(rows, p) {
     return rows.filter(function (t) {
       return ((t && t.playlists) || []).indexOf(p) >= 0;
@@ -307,6 +334,9 @@
     byArtist: byArtist,
     byAlbum: byAlbum,
     byPlaylist: byPlaylist,
+    parseRef: parseRef,
+    refsOf: refsOf,
+    byRef: byRef,
     applyPath: applyPath,
   };
 

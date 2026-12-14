@@ -20,6 +20,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import music_ids
+
 try:
     from mutagen import File as mutagen_file
 except ImportError:
@@ -140,8 +142,7 @@ def write_meta(track_id: str, fields: dict) -> None:
     for key, val in fields.items():
         if key not in order:
             lines.append(f"{key}: {yaml_quote(str(val or ''))}")
-    with open(meta_path, "w", encoding="utf-8") as handle:
-        handle.write("\n".join(lines) + "\n")
+    music_ids.write_meta_text(meta_path, "\n".join(lines) + "\n")
 
 
 def sha256_file(path: str) -> str:
@@ -395,6 +396,7 @@ def main() -> int:
     extensionless = 0
     matched_takeout_music = 0
     records = 0
+    enqueued_analysis = 0
 
     for index, (full, rel, source) in enumerate(files, start=1):
         if index % 500 == 0:
@@ -485,6 +487,7 @@ def main() -> int:
             matched_takeout_music += 1
         seen_sha.setdefault(digest, track_id)
         rel_posix = rel.replace(os.sep, "/")
+        old_meta = read_meta(os.path.join(DATA, track_id, "meta.yaml"))
         write_meta(
             track_id,
             {
@@ -504,6 +507,10 @@ def main() -> int:
                 "account_labels": account_labels,
             },
         )
+        if old_meta.get("content_sha256") != digest or old_meta.get("path") != rel_posix:
+            import analyze_queue
+            analyze_queue.enqueue_id(track_id)
+            enqueued_analysis += 1
         records += 1
         shelf_counts[shelf] += 1
         src_key = "music" if source == "music" else "takeout"
@@ -591,6 +598,10 @@ def main() -> int:
     os.makedirs(os.path.dirname(STATS), exist_ok=True)
     with open(STATS, "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines))
+    if enqueued_analysis:
+        import analyze_queue
+        analyze_queue.kick_pending()
+        print(f"queued {enqueued_analysis} tracks for analysis", flush=True)
     print(f"wrote {records} records -> {DATA}", flush=True)
     print(f"stats -> {STATS}", flush=True)
     return 0

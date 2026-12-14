@@ -26,6 +26,8 @@ import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import music_ids  # noqa: E402
+
 REPO = Path("/home/ari/dev/relay/clevos-music")
 DATA = REPO / "data"
 LINKS = Path.home() / ".local/share/clevos/music/upload-links.jsonl"
@@ -57,7 +59,7 @@ def write_meta(path: Path, fields: dict[str, str]) -> None:
             lines.append(f"{k}: {v or 0}")
         else:
             lines.append(f'{k}: "' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"')
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    music_ids.write_meta_text(path, "\n".join(lines) + "\n")
 
 
 def norm(s: str) -> str:

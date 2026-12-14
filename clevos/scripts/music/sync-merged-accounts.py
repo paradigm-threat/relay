@@ -15,6 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import music_ids  # noqa: E402
+
 from merged_ytm import (  # noqa: E402
     MERGED,
     format_labels,
@@ -88,7 +90,7 @@ def write_meta(track_id: str, fields: dict) -> None:
     for key, val in fields.items():
         if key not in META_ORDER:
             lines.append(f"{key}: {yaml_quote(str(val or ''))}")
-    (folder / "meta.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    music_ids.write_meta_text(folder / "meta.yaml", "\n".join(lines) + "\n")
 
 
 def artists_str(track: dict) -> str:

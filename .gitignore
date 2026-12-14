@@ -24,6 +24,8 @@ relay-client-desktop/fixtures/catalog/.git/
 # local music checkouts (separate repos)
 clevos-music/
 clevos-music-data/
+clevos-ocremix/
+clevos-music-taste/
 relay-master-catalog/
 
 __pycache__/

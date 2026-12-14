@@ -7,7 +7,7 @@ The personal library used by Clever Tree products (ClevOS and the same tip on we
 
 ## Source of truth
 
-The catalog is the git repo **`clevos-music`** at `/home/ari/dev/relay/clevos-music` (SSD). It is text only. Mesh nodes mirror that repo as a bare clone. They do not mirror the audio.
+The personal library catalog is the git repo **`clevos-music`** at `/home/ari/dev/relay/clevos-music` (SSD). OverClocked ReMix metadata is a second thin tip **`clevos-ocremix`** at `/home/ari/dev/relay/clevos-ocremix`. Both are text only. Mesh nodes mirror those repos as bare clones. They do not mirror the audio. Published `browse.jsonl` on Bunny is the merge of both (see OC ReMix below).
 
 On commit, the Relay gateway reads `data/**/meta.yaml` and `search.yaml` and rebuilds SQLite (`RELAY_SEARCH_DB` or `{repo}/.relay_search.db`). QUERY and MCP only read that store. CleverScript does not open SQLite:
 
@@ -103,11 +103,15 @@ Every OS and app callback carries `track_id` plus the mirror fields from the QUE
 
 ### OC ReMix
 
-`clevos/scripts/music/ocremix-link.py` links YouTube rows that are OC ReMix uploads (the "OCRemixes (All)" playlist by default) to the public mirrors. It reads the OCR number from the oEmbed title, fetches `https://ocremix.org/remix/OCRnnnnn` politely (cached under `~/.local/share/clevos/music/ocremix/`), takes the mirror filename and metadata from the page, range-probes the mirrors, and writes `availability: mirror`, `origin: ocremix`, `path`, `ocr_id`. Rows that already have our own bytes only gain `ocr_id`. `--dry-run`, `--limit N`, and `report.md` cover review.
+OCR metadata lives in its own thin tip **`clevos-ocremix`** (`/home/ari/dev/relay/clevos-ocremix`), not in `clevos-music`, so ~5k remix rows do not flood the main catalog git history. Audio still never goes in git.
+
+`clevos/scripts/music/ocremix-link.py` (and `ocremix-download.py`) default to `clevos-ocremix` once that repo has `data/*/meta.yaml`; override with `--repo` or `CLEVOS_OCREMIX_REPO`. Linking YouTube OCR uploads (playlist "OCRemixes (All)" by default) reads the OCR number from the oEmbed title, fetches `https://ocremix.org/remix/OCRnnnnn` politely (cached under `~/.local/share/clevos/music/ocremix/`), range-probes the mirrors, and writes `availability: mirror`, `origin: ocremix`, `path`, `ocr_id`. `--dry-run`, `--limit N`, and `report.md` cover review.
 
 A full local copy is kept too: `ocremix-download.py` saves every linked file to `/media/ari/HD/OCRemix/<File>.mp3` (outside `~/Music`, so ingest never turns them into `local` rows), and `sync-music-to-nas.sh ocremix` copies it to `Public/OCRemix` on NobiServ. The browse/NAS index gives each OC ReMix row `local_path: OCRemix/<File>.mp3`; `clevos-dms` serves that file when present and falls back to the mirrors. The catalog row stays `availability: mirror`. OC ReMix files are never uploaded to Bunny: `upload-bunny.py` skips any row with `availability: mirror`, an `origin`, or an `ocr_id`.
 
 `--all-site` fills "OCRemixes (All)" from the whole ocremix.org catalog (OCR00001 up to the newest number on `/remixes/`). An OCR number no row carries as `ocr_id` is linked onto `data/<jukebox youtube id>/` when that row exists, otherwise created as `data/<youtube id>/` or `data/ocr-OCRnnnnn/` (`source: ocremix`, `availability: mirror`). Every mirror row with an `ocr_id` gains the playlist. Removed (404) remixes and remixes with no live mirror are skipped and listed in `report-all-site.md`. `--cached-only` never fetches.
+
+**Publish merge.** `merge-browse.py` builds browse for both tips and writes one combined `clevos-music/catalog/browse.jsonl` (+ facet union in `playlists.json`) for Bunny. Main wins on id clash. Schedule M3Us already mix absolute OCR mirror URLs with Bunny library URLs, so playlist cross-linking does not need a second catalog URL in the players. Analysis of OCR uses `analyze-audio.py --include-mirror` (reads `/media/ari/HD/OCRemix` when present) and writes `catalog/audio-features-ocremix.jsonl` (moved to `clevos-ocremix/catalog/audio-features.jsonl` at cutover).
 
 ### YouTube download queue
 
@@ -159,6 +163,18 @@ Match rules:
 - Extensionless files land in `unidentified` or `weak-tags`. They are not given a guessed folder.
 
 Files stay put until a reviewed dry-run proposes `Artist/Album/nn - Title.ext` and ID3 writes. The dry-run is not applied in the first organize pass.
+
+## Permanent song refs and taste
+
+Every track has a permanent numeric `id` (first line of `meta.yaml`), unique per repo. A song is addressed as `<repo>:<id>` (`clevos-music:1204`). Directory names under `data/` stay opaque storage keys and may change; the id does not.
+
+- `catalog/next_id` holds the next unused number. Ids are never reused. The pre-commit/pre-receive hook rejects a track without an id, an id at or above `next_id`, and duplicate ids in one commit.
+- `clevos-ocremix` also has `catalog/id_source: ocr_id`. A remix gets the number the site uses (`OCR00776` is 776) when that number is unused, and the site's gaps stay gaps. Rows without a site number get fresh ids above the highest site number.
+- Local writers go through `scripts/music/music_ids.py` (`write_meta_text`), which takes a file lock on `catalog/next_id.lock`. `assign-ids.py` backfills and `assign-ids.py --verify` checks. The gateway tool `add_track` (MCP, needs the write token) allocates the same way, so run only one writer at a time.
+- `catalog/browse.jsonl` rows keep `id` as the storage key (existing clients rely on it) and add `pid` (the permanent number) and `ref`. After a merge, a row that lost an id clash lists the other repo's refs in `alt_refs`. `music-library.js` exposes `browse.parseRef`, `refsOf` and `byRef`.
+- `scripts/music/track-ref.py <repo>:<id>` resolves a ref.
+
+Taste (public playlists, thumbs, stars, reviews, The Filter profile) lives in the thin tip **`clevos-music-taste`**, keyed by those refs. See its README. Writes go through the gateway MCP and are limited to one commit per user per hour. Planned UI is in [`MUSIC_FUTURE_PLANS.md`](MUSIC_FUTURE_PLANS.md).
 
 ## Search and stats
 

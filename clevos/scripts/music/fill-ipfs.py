@@ -10,6 +10,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import music_ids  # noqa: E402
+
 REPO = Path("/home/ari/dev/relay/clevos-music")
 DATA = REPO / "data"
 MIRRORS = REPO / "mirrors.yaml"
@@ -61,7 +63,7 @@ def write_meta(path: Path, fields: dict[str, str]) -> None:
         else:
             escaped = str(value).replace("\\", "\\\\").replace('"', '\\"')
             lines.append(f'{key}: "{escaped}"')
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    music_ids.write_meta_text(path, "\n".join(lines) + "\n")
 
 
 def main() -> int:

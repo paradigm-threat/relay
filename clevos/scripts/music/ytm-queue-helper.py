@@ -54,6 +54,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import music_ids
 from proc_watchdog import duration_cap, run_watched
 
 HOME = Path.home()
@@ -188,8 +189,7 @@ def write_meta(path: Path, fields: dict[str, Any]) -> None:
             lines.append(f"{k}: {int(v or 0)}")
         else:
             lines.append(f'{k}: "' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"')
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    music_ids.write_meta_text(path, "\n".join(lines) + "\n")
 
 
 def split_list(v: str) -> list[str]:
@@ -1138,6 +1138,9 @@ class Queue:
         })
         fields.setdefault("account_labels", "")
         write_meta(meta_path, fields)
+        import analyze_queue
+        analyze_queue.enqueue_id(item["videoId"])
+        analyze_queue.kick_pending()
 
     def maybe_publish(self) -> None:
         with self.lock:
@@ -1148,6 +1151,12 @@ class Queue:
                 self.save()
         if not due:
             return
+        # Scan tracks added since the last publish so browse rows carry words, tuning, and gain.
+        subprocess.run(
+            [str(Path.home() / ".local/share/clevos/music/audio-venv/bin/python"),
+             str(HERE / "analyze-audio.py"), "--pending", "--budget", "15m", "--no-publish", "--no-commit"],
+            check=False,
+        )
         steps = [["python3", str(HERE / "build-browse-index.py")]]
         if self.cfg.get("upload_bunny", True):
             steps.append(["python3", str(HERE / "upload-bunny.py")])
