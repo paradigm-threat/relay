@@ -37,8 +37,20 @@ DEFAULT_BUNNY = "https://clevos-music.b-cdn.net"
 PLAYABLE = ("local", "mirror")
 
 # name -> (catalog playlist facet, SomaFM fallback title, stream URL); no stream = the list loops
+# Sleep is locked to the six Powerthoughts “432 Hz Miracle Sleep” locals — never a SomaFM
+# fallback (streams were randomly winning overnight and replacing the album).
+SLEEP_ONLY_IDS = frozenset(
+    {
+        "YCJV-dKj_W8",
+        "ZjSA9XMIZvs",
+        "9pkiNbJ2OWA",
+        "IJAF5uzYiFs",
+        "cjzp_BBIQKk",
+        "DxvQXOF3x7U",
+    }
+)
 SLOTS = {
-    "sleep": ("Sleep", "SomaFM Drone Zone", "https://ice2.somafm.com/dronezone-128-mp3"),
+    "sleep": ("Sleep", None, None),
     "ambient": (
         "Ambient guitar textures, relaxing, meditative, inspiring.",
         "SomaFM Deep Space One",
@@ -114,13 +126,77 @@ def label(row: dict) -> str:
     return text.replace("\n", " ").strip()
 
 
-def build(rows: list[dict], bunny: str) -> tuple[dict[str, list[str]], list[str], dict[str, tuple[int, int]]]:
+def _load_features_file(src: Path, out: dict[str, dict]) -> None:
+    if not src.is_file():
+        return
+    for line in src.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        if rec.get("id"):
+            out[rec["id"]] = rec
+
+
+def load_features(path: Path | None = None) -> dict[str, dict]:
+    """id → audio-features record (words + loudness). Merges OCR sidecar / OCR repo."""
+    out: dict[str, dict] = {}
+    if path is not None:
+        _load_features_file(path, out)
+        return out
+    _load_features_file(REPO / "catalog/audio-features.jsonl", out)
+    _load_features_file(REPO / "catalog/audio-features-ocremix.jsonl", out)
+    ocr = Path("/home/ari/dev/relay/clevos-ocremix/catalog/audio-features.jsonl")
+    _load_features_file(ocr, out)
+    return out
+
+
+def allow_slot(slot: str, words: dict | None) -> bool:
+    """YTM membership is the candidate pool. Unscanned tracks stay until the first analysis."""
+    if not words:
+        return True
+    if slot == "ambient":
+        return words.get("ambient_fit") == "fit"
+    if slot == "casual":
+        return words.get("casual_fit") != "too_ambient"
+    return True
+
+
+def promote_to_ambient(words: dict | None) -> bool:
+    """Casual tracks that measure as calm background join Ambient once the scan says fit."""
+    if not words:
+        return False
+    return words.get("casual_fit") == "too_ambient" and words.get("ambient_fit") == "fit"
+
+
+def build(rows: list[dict], bunny: str, features: dict[str, dict] | None = None) -> tuple[dict[str, list[str]], list[str], dict[str, tuple[int, int]]]:
+    features = features if features is not None else load_features()
     files: dict[str, list[str]] = {}
     missing: list[str] = []
     counts: dict[str, tuple[int, int]] = {}
+    casual_facet = SLOTS["casual"][0]
     for name, (facet, soma_title, soma_url) in SLOTS.items():
         tagged = [r for r in rows if facet in (r.get("playlists") or [])]
+        if name == "sleep":
+            tagged = [
+                r
+                for r in tagged
+                if (r.get("youtube_id") or r.get("id") or "") in SLEEP_ONLY_IDS
+                or (r.get("id") or "") in SLEEP_ONLY_IDS
+            ]
         playable = [r for r in tagged if r.get("availability") in PLAYABLE and (r.get("url") or r.get("path"))]
+        if name in ("ambient", "casual"):
+            playable = [r for r in playable if allow_slot(name, (features.get(r["id"]) or {}).get("words"))]
+        if name == "ambient":
+            have = {r["id"] for r in playable}
+            for row in rows:
+                if row["id"] in have:
+                    continue
+                if casual_facet not in (row.get("playlists") or []):
+                    continue
+                if row.get("availability") not in PLAYABLE or not (row.get("url") or row.get("path")):
+                    continue
+                if promote_to_ambient((features.get(row["id"]) or {}).get("words")):
+                    playable.append(row)
         playable.sort(key=lambda r: (r.get("artist") or "", r.get("album") or "", r.get("path") or ""))
         lines = ["#EXTM3U", "#EXT-RANDOM"]
         if CROSSFADE.get(name):
@@ -128,6 +204,9 @@ def build(rows: list[dict], bunny: str) -> tuple[dict[str, list[str]], list[str]
         for row in playable:
             secs = int((row.get("duration_ms") or 0) / 1000)
             lines.append(f"#EXTINF:{secs if secs > 0 else -1},{label(row)}")
+            gain = (features.get(row["id"]) or {}).get("loudness_gain_db")
+            if isinstance(gain, (int, float)):
+                lines.append(f"#EXT-LOUDNESS:{float(gain):.2f}")
             lines.append(track_url(row, bunny))
         if soma_url:
             lines.append(f"#EXTINF:-1,{soma_title}")

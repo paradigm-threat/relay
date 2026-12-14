@@ -182,7 +182,12 @@ refresh_dms_index() {
     return 0
   fi
   log "dms index: rebuild (catalog browse + Music/Library)"
-  python3 "$(dirname "$0")/build-browse-index.py" --repo "$tip" | while read -r l; do log "dms index: $l"; done
+  ocr_tip="${CLEVOS_OCREMIX_TIP:-$HOME/dev/relay/clevos-ocremix}"
+  if [[ -d "$ocr_tip/data" ]] && compgen -G "$ocr_tip/data/*/meta.yaml" >/dev/null; then
+    python3 "$(dirname "$0")/merge-browse.py" --main "$tip" --ocr "$ocr_tip" | while read -r l; do log "dms index: $l"; done
+  else
+    python3 "$(dirname "$0")/build-browse-index.py" --repo "$tip" | while read -r l; do log "dms index: $l"; done
+  fi
   python3 "$builder" "$tip" --scan "$LOCAL_MUSIC/Library:Music/Library" --out "$tmp" | while read -r l; do log "dms index: $l"; done
   # Scanned Library rows have no meta.yaml; push their bytes so the DMS Bunny fallback can serve them.
   python3 "$(dirname "$0")/upload-bunny.py" --index "$tmp" | while read -r l; do log "dms index: bunny $l"; done || true

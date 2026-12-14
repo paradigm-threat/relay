@@ -13,7 +13,19 @@ from pathlib import Path
 
 import numpy as np
 
-ANALYSIS_VERSION = 3
+# Decoded stats (librosa / AST). Word-only retunes bump WORDS_VERSION instead.
+SIGNAL_VERSION = 3
+WORDS_VERSION = 4
+# Loudness gain formula only (recomputed from stored lufs_i / true_peak_dbtp).
+LOUDNESS_VERSION = 2
+ANALYSIS_VERSION = SIGNAL_VERSION
+# Match toward this integrated level. Prefer turning hot masters down; boosts are capped
+# and never used without a measured true peak plus safety margin (clipping is worse than quiet).
+TARGET_LUFS = -16.0
+MAX_BOOST_DB = 3.0
+# Leave true-peak headroom under digital full scale after gain (decoder / resample / crossfade).
+PEAK_CEILING_DBTP = -3.0
+PEAK_SAFETY_DB = 2.0
 SR = 16000
 BLOCK_S = 30
 CHUNK_S = 10
@@ -56,6 +68,10 @@ SPEECH_FRAC = 0.20
 CALM_DB, HIGH_DB, HIGH_PERC = -22.0, -14.0, 0.15
 LIGHT_BEAT_BPM = 100.0
 BORDER_DRUMS, BORDER_STEADY, BORDER_VOCALS = 0.20, 0.10, 0.08
+# Orchestral / battle cues often miss the drum-kit AudioSet labels and a metronomic pulse.
+# Dense onsets together with a percussive share are still a beat (King Crab Battle).
+BUSY_ONSET = 3.5
+BUSY_PERC = 0.18
 
 WORD_KEYS = ("beat", "bass", "vocals", "energy", "ambient_fit", "casual_fit")
 TAG_PREFIX = "CT_"
@@ -272,13 +288,15 @@ def derive_words(stats: dict, ast: dict) -> dict:
     steady = stats.get("steady_frac", 0.0)
     tempo = stats.get("tempo", 0.0)
     perc = stats.get("perc_ratio_p50", 0.0)
+    onset = stats.get("onset_rate_p50", 0.0)
     drums = _frac(ast, "drums")
+    busy = onset >= BUSY_ONSET and perc >= BUSY_PERC
 
-    if steady < BEAT_NONE_STEADY and drums < BEAT_NONE_DRUMS:
+    if steady < BEAT_NONE_STEADY and drums < BEAT_NONE_DRUMS and not busy:
         beat = "none"
     elif steady >= BEAT_DRIVING_STEADY and tempo >= BEAT_DRIVING_BPM and perc >= BEAT_DRIVING_PERC:
         beat = "driving"
-    elif steady >= BEAT_STEADY_STEADY or drums >= BEAT_STEADY_DRUMS:
+    elif steady >= BEAT_STEADY_STEADY or drums >= BEAT_STEADY_DRUMS or busy:
         beat = "steady"
     else:
         beat = "light"
@@ -317,7 +335,10 @@ def derive_words(stats: dict, ast: dict) -> dict:
     unfit: list[str] = []
     border: list[str] = []
     if beat in ("steady", "driving"):
-        unfit.append(f"{beat} beat ~{tempo:.0f} bpm in {max(steady, drums):.0%} of track")
+        if busy and steady < BEAT_STEADY_STEADY and drums < BEAT_STEADY_DRUMS:
+            unfit.append(f"busy attacks (~{onset:.0f}/s, percussion {perc:.0%})")
+        else:
+            unfit.append(f"{beat} beat ~{tempo:.0f} bpm in {max(steady, drums):.0%} of track")
     elif beat == "light":
         if tempo >= LIGHT_BEAT_BPM and steady >= BORDER_STEADY:
             border.append(f"light beat ~{tempo:.0f} bpm")
@@ -453,6 +474,79 @@ def gate_open(hour: int, idle_ms: int | None, load1: float, hd_mounted: bool) ->
     if idle_ms is not None and idle_ms >= IDLE_MIN_MS:
         return True, f"idle {idle_ms // 60000} min"
     return False, "user active" if idle_ms is not None else "idle time unknown"
+
+
+def loudness_gain_db(lufs_i: float | None, true_peak_dbtp: float | None) -> float:
+    """Safe playback gain toward TARGET_LUFS.
+
+    Cuts are unlimited (hot masters come down). Boosts are optional and conservative:
+    never without a measured true peak, never past MAX_BOOST_DB, and never past the
+    headroom under PEAK_CEILING_DBTP minus PEAK_SAFETY_DB. Missing loudness → 0 dB.
+    """
+    if lufs_i is None:
+        return 0.0
+    gain = TARGET_LUFS - float(lufs_i)
+    if gain <= 0:
+        return round(gain, 2)
+    # Quiet track: only boost when peak headroom is known and comfortable.
+    if true_peak_dbtp is None:
+        return 0.0
+    headroom = PEAK_CEILING_DBTP - float(true_peak_dbtp) - PEAK_SAFETY_DB
+    if headroom <= 0:
+        return 0.0
+    return round(min(gain, MAX_BOOST_DB, headroom), 2)
+
+
+def apply_loudness_fields(rec: dict) -> bool:
+    """Recompute loudness_gain_db from stored lufs/peak. True when the row changed."""
+    if rec.get("lufs_i") is None:
+        return False
+    gain = loudness_gain_db(rec.get("lufs_i"), rec.get("true_peak_dbtp"))
+    changed = rec.get("loudness_gain_db") != gain or rec.get("loudness_v") != LOUDNESS_VERSION
+    if changed:
+        rec["loudness_gain_db"] = gain
+        rec["loudness_v"] = LOUDNESS_VERSION
+    return changed
+
+
+def parse_ebur128(stderr: str) -> tuple[float | None, float | None]:
+    """Integrated LUFS and true-peak dBTP from ffmpeg's ebur128 summary."""
+    lufs = peak = None
+    summary = False
+    for line in stderr.splitlines():
+        if "Summary:" in line:
+            summary = True
+            continue
+        if not summary:
+            continue
+        s = line.strip()
+        if s.startswith("I:"):
+            try:
+                lufs = float(s.split()[1])
+            except (IndexError, ValueError):
+                pass
+        elif s.startswith("Peak:"):
+            try:
+                peak = float(s.split()[1])
+            except (IndexError, ValueError):
+                pass
+    return lufs, peak
+
+
+def measure_loudness(path: Path | str) -> dict:
+    """ffmpeg ebur128 integrated loudness. Empty dict when ffmpeg cannot read the file."""
+    proc = subprocess.run(
+        ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
+        capture_output=True, text=True, errors="replace", check=False,
+    )
+    lufs, peak = parse_ebur128(proc.stderr or "")
+    if lufs is None:
+        return {}
+    return {
+        "lufs_i": round(lufs, 2),
+        "true_peak_dbtp": None if peak is None else round(peak, 2),
+        "loudness_gain_db": loudness_gain_db(lufs, peak),
+    }
 
 
 def desktop_idle_ms() -> int | None:

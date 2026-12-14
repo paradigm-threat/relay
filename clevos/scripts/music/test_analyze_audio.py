@@ -155,6 +155,22 @@ class Words(unittest.TestCase):
         w = af.derive_words(calm_stats(low_ratio_p50=0.3, bass_pulse_p50=0.6), ast(drums=0.6))
         self.assertEqual(w["ambient_fit"], "unfit")
 
+    def test_king_crab_battle_is_not_ambient(self):
+        """Estradasphere — King Crab Battle: orchestra, no drum-kit lock, dense attacks.
+
+        Stored stats from catalog/audio-features.jsonl (NVKo6AiKAIk). The old scan called
+        this too_ambient / borderline because AudioSet never locked onto a drum kit.
+        """
+        stats = {
+            "blocks": 17, "steady_frac": 0.0588, "tempo": 98.7,
+            "perc_ratio_p50": 0.2062, "low_ratio_p50": 0.4331, "bass_pulse_p50": 0.1648,
+            "loud_db_p50": -10.933, "onset_rate_p50": 3.6, "pulse_p50": 0.2557,
+        }
+        ast = {"drums": {"best": [0.001, 0.009, 0.047, 0.077, 0.004]}}
+        w = af.derive_words(stats, ast)
+        self.assertEqual(w["ambient_fit"], "unfit", w["reason"])
+        self.assertNotEqual(w["casual_fit"], "too_ambient")
+
     def test_loud_drone_is_calm(self):
         w = af.derive_words(calm_stats(loud_db_p50=-11, pulse_p50=0.07, perc_ratio_p50=0.02), {})
         self.assertEqual((w["energy"], w["ambient_fit"]), ("calm", "fit"))
@@ -171,6 +187,80 @@ class Words(unittest.TestCase):
         calm = {"stats": calm_stats(), "ast": {}}
         loud = {"stats": calm_stats(steady_frac=0.9, loud_db_p50=-10), "ast": ast(vocals=0.8)}
         self.assertGreater(af.misfit_score(loud), af.misfit_score(calm))
+
+
+class Loudness(unittest.TestCase):
+    def test_gain_toward_target(self):
+        # Desired +6, but max boost is 3 and headroom under -3/−2 safety from peak -10 is 5 → 3.
+        self.assertEqual(af.loudness_gain_db(-22.0, -10.0), af.MAX_BOOST_DB)
+        # Peak -6 → headroom (-3 - -6 - 2) = 1 dB only.
+        self.assertEqual(af.loudness_gain_db(-22.0, -6.0), 1.0)
+        # Already near full scale: never boost, even if integrated loudness is low.
+        self.assertEqual(af.loudness_gain_db(-30.0, -0.2), 0.0)
+        self.assertEqual(af.loudness_gain_db(-30.0, -4.0), 0.0)  # headroom after safety is ≤ 0
+        # No measured peak → never boost (safe default).
+        self.assertEqual(af.loudness_gain_db(-40.0, None), 0.0)
+        # Hot masters come down; the peak ceiling does not undo a cut.
+        self.assertEqual(af.loudness_gain_db(-10.0, -0.1), -6.0)
+        self.assertEqual(af.loudness_gain_db(None, None), 0.0)
+
+    def test_parse_ebur128_summary(self):
+        sample = """
+[Parsed_ebur128_0 @ 0x1] Summary:
+  Integrated loudness:
+    I:         -20.5 LUFS
+    Threshold: -30.6 LUFS
+  True peak:
+    Peak:       -1.4 dBFS
+"""
+        self.assertEqual(af.parse_ebur128(sample), (-20.5, -1.4))
+
+
+class Queue(unittest.TestCase):
+    def test_tiers(self):
+        import analyze_queue as aq
+        self.assertEqual(aq.work_tier(None, pending=True, changed=False, signal_v=3), 0)
+        self.assertEqual(aq.work_tier(None, pending=False, changed=False, signal_v=3), 1)
+        self.assertEqual(aq.work_tier({"v": 2}, pending=False, changed=False, signal_v=3), 2)
+        self.assertEqual(aq.work_tier({"signal_v": 3}, pending=False, changed=True, signal_v=3), 2)
+        self.assertEqual(aq.work_tier({"signal_v": 3, "lufs_i": -18}, pending=False, changed=False, signal_v=3), 3)
+        fresh = {"signal_v": 3, "lufs_i": -16.0, "tuning_class": "440", "analyzed_at": "2020-01-01"}
+        self.assertEqual(aq.work_tier(fresh, pending=False, changed=False, signal_v=3), 4)
+
+
+class ScheduleGate(unittest.TestCase):
+    def test_ambient_drops_unfit_and_keeps_unscanned(self):
+        import importlib.util
+        path = Path(__file__).with_name("build-schedule-m3u.py")
+        spec = importlib.util.spec_from_file_location("sched", path)
+        sched = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sched)
+        rows = [
+            {"id": "fit", "playlists": ["Ambient guitar textures, relaxing, meditative, inspiring."],
+             "availability": "local", "url": "https://cdn/fit.mp3", "artist": "A", "album": "", "path": "a", "duration_ms": 1000},
+            {"id": "crab", "playlists": ["Casual"],
+             "availability": "local", "url": "https://cdn/crab.mp3", "artist": "E", "album": "", "path": "c", "duration_ms": 1000, "title": "King Crab Battle"},
+            {"id": "new", "playlists": ["Ambient guitar textures, relaxing, meditative, inspiring."],
+             "availability": "local", "url": "https://cdn/new.mp3", "artist": "N", "album": "", "path": "n", "duration_ms": 1000},
+            {"id": "pad", "playlists": ["Casual"],
+             "availability": "local", "url": "https://cdn/pad.mp3", "artist": "P", "album": "", "path": "p", "duration_ms": 1000},
+        ]
+        features = {
+            "fit": {"words": {"ambient_fit": "fit", "casual_fit": "too_ambient"}, "loudness_gain_db": -2.5},
+            "crab": {"words": {"ambient_fit": "unfit", "casual_fit": "fit"}},
+            "pad": {"words": {"ambient_fit": "fit", "casual_fit": "too_ambient"}, "loudness_gain_db": 1.0},
+        }
+        files, _, counts = sched.build(rows, "https://cdn", features)
+        ambient = "\n".join(files["ambient"])
+        casual = "\n".join(files["casual"])
+        self.assertIn("fit.mp3", ambient)
+        self.assertIn("new.mp3", ambient)
+        self.assertIn("pad.mp3", ambient)
+        self.assertNotIn("crab.mp3", ambient)
+        self.assertIn("crab.mp3", casual)
+        self.assertNotIn("pad.mp3", casual)
+        self.assertIn("#EXT-LOUDNESS:-2.50", ambient)
+        self.assertEqual(counts["ambient"][0], 3)
 
 
 class Scheduling(unittest.TestCase):

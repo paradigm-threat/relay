@@ -166,7 +166,31 @@ def main() -> int:
     print(f"promoted {len(moved)} album(s) → {LIBRARY}")
     for m in moved:
         print(f"  + {m['artist']} — {m['album']} ({m['audio']} audio)")
+    enqueue_promoted(moved)
     return report_rescan(api_key)
+
+
+def enqueue_promoted(moved: list[dict[str, Any]]) -> None:
+    """Queue new library files for the shared analysis pass (id is resolved once browse knows the path)."""
+    import analyze_queue
+
+    hd = Path("/media/ari/HD")
+    n = 0
+    for item in moved:
+        dest = Path(item["dest"])
+        if not dest.is_dir():
+            continue
+        for f in dest.rglob("*"):
+            if f.is_file() and f.suffix.lower() in AUDIO_EXT:
+                try:
+                    rel = f.relative_to(hd).as_posix()
+                except ValueError:
+                    continue
+                analyze_queue.enqueue_path(rel)
+                n += 1
+    if n:
+        analyze_queue.kick_pending()
+        print(f"queued {n} file(s) for analysis")
 
 
 def report_rescan(api_key: str) -> int:

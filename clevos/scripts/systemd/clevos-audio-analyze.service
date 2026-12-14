@@ -1,5 +1,5 @@
 [Unit]
-Description=ClevOS library audio analysis batch (beat/bass/vocals/ambient_fit), only while idle or 01-07
+Description=ClevOS library analysis (ambient/casual, 432 Hz, loudness), only while idle or 01-07
 ConditionPathIsMountPoint=/media/ari/HD
 
 [Service]

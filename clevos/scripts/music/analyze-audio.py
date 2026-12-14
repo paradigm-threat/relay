@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Analyze local library tracks for beat / bass / vocals / energy / ambient_fit, a batch at a time.
+"""Analyze every local library track: ambient/casual words, 432 Hz tuning, loudness gain.
 
-Results go to clevos-music catalog/audio-features.jsonl (keyed by catalog id). Tracks on the
-Ambient/Calm/Sleep playlists go first, then the rest shortest first. A track is re-analyzed only
-when its size, mtime or the analysis version changes.
+Results go to clevos-music catalog/audio-features.jsonl (keyed by catalog id). New files are
+queued by ingest and the downloaders (`--pending`, no idle gate). The timer walks pending, then
+never-analyzed, then version/file changes, then tracks missing loudness or tuning, then the
+oldest analysis so the library is revisited. Words and loudness_gain_db are refreshed from
+stored stats when WORDS_VERSION / LOUDNESS_VERSION change, without decoding again.
 
-  analyze-audio.py --batch --budget 50m --gate   timer mode: only while idle or 01-07, then
-                                                 rebuild browse.jsonl, publish catalog, one local commit
-  analyze-audio.py --playlists Ambient --limit 20 --no-publish --no-commit   manual runs
-  analyze-audio.py --rederive                     recompute words + report from stored stats only
+  analyze-audio.py --batch --budget 50m --gate   timer: idle or 01-07, then browse + schedule M3Us
+  analyze-audio.py --pending --budget 15m        drain ids added since the last ingest/download
+  analyze-audio.py --rederive                     recompute words + loudness gains from stored stats
   analyze-audio.py --write-tags                   also write CT_* tags into the audio files
 
 Runs in ~/.local/share/clevos/music/audio-venv (librosa, transformers, torch CPU, mutagen).
@@ -27,6 +28,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import analyze_queue as aq  # noqa: E402
 import audio_features as af  # noqa: E402
 
 HD = Path("/media/ari/HD")
@@ -34,11 +36,15 @@ OCREMIX = HD / "OCRemix"
 REPO = Path("/home/ari/dev/relay/clevos-music")
 BROWSE = REPO / "catalog/browse.jsonl"
 FEATURES = REPO / "catalog/audio-features.jsonl"
+# Mirror/OCR runs write here so they can proceed without contending with the main library lock.
+FEATURES_MIRROR = REPO / "catalog/audio-features-ocremix.jsonl"
 REPORT = REPO / "logs/ambient-review.tsv"
 CASUAL_REPORT = REPO / "logs/casual-review.tsv"
 STATE = Path.home() / ".local/state/clevos"
 LOCK = STATE / "analyze-audio.lock"
-PRIORITY = ["Ambient guitar textures, relaxing, meditative, inspiring.", "Ambient", "Calm", "Sleep"]
+LOCK_MIRROR = STATE / "analyze-audio-mirror.lock"
+COMPONENTS = Path("/home/ari/dev/clevertree-components")
+TUNING_SIDECAR = REPO / "catalog/tuning-features.jsonl"
 AMBIENT = {"Ambient guitar textures, relaxing, meditative, inspiring.", "Ambient"}
 SAVE_EVERY = 10
 
@@ -85,17 +91,27 @@ def save_features(recs: dict[str, dict]) -> None:
     tmp.replace(FEATURES)
 
 
-def order(rows: list[dict], playlists: list[str] | None) -> list[dict]:
-    rank = {name: i for i, name in enumerate(playlists or PRIORITY)}
-
-    def key(row: dict):
-        hits = [rank[p] for p in row.get("playlists") or [] if p in rank]
-        return (min(hits) if hits else len(rank), row.get("duration_ms") or 0, row["id"])
-
-    rows = sorted(rows, key=key)
+def order(rows: list[dict], recs: dict[str, dict], pending_ids: list[str], playlists: list[str] | None) -> list[dict]:
+    """Pending, never analyzed, stale signal, missing loudness/tuning, then oldest analyzed_at."""
+    pending = set(pending_ids)
     if playlists:
         rows = [r for r in rows if set(r.get("playlists") or []) & set(playlists)]
-    return rows
+
+    def key(row: dict):
+        rec = recs.get(row["id"])
+        changed = False
+        if rec and row.get("availability") != "mirror":
+            try:
+                st = (HD / row["path"]).stat()
+            except OSError:
+                st = None
+            if st is not None:
+                changed = rec.get("size") != st.st_size or rec.get("mtime") != int(st.st_mtime) or rec.get("path") != row["path"]
+        tier = aq.work_tier(rec, pending=row["id"] in pending, changed=changed, signal_v=af.SIGNAL_VERSION)
+        analyzed = (rec or {}).get("analyzed_at") or ""
+        return (tier, analyzed, row.get("duration_ms") or 0, row["id"])
+
+    return sorted(rows, key=key)
 
 
 def mirror_source(row: dict) -> Path | str | None:
@@ -109,14 +125,56 @@ def mirror_source(row: dict) -> Path | str | None:
     return None
 
 
-def stale(row: dict, rec: dict | None, st: os.stat_result) -> bool:
-    return (
-        rec is None
-        or rec.get("v") != af.ANALYSIS_VERSION
-        or rec.get("size") != st.st_size
-        or rec.get("mtime") != int(st.st_mtime)
-        or rec.get("path") != row["path"]
+def signal_stale(row: dict, rec: dict | None, st: os.stat_result | None) -> bool:
+    if rec is None:
+        return True
+    if rec.get("signal_v", rec.get("v")) != af.SIGNAL_VERSION:
+        return True
+    if rec.get("lufs_i") is None or not rec.get("tuning_class"):
+        return True
+    if st is None:
+        return rec.get("path") != row["path"]
+    return rec.get("size") != st.st_size or rec.get("mtime") != int(st.st_mtime) or rec.get("path") != row["path"]
+
+
+def tuning_bin() -> Path | None:
+    for p in (COMPONENTS / "target/release/ct-music-tuning", COMPONENTS / "target/debug/ct-music-tuning"):
+        if p.is_file():
+            return p
+    return None
+
+
+def analyze_tuning(path: Path | str, track_id: str) -> dict:
+    """ct-music-tuning stdout → tuning_* fields. Empty when the binary is missing or the file fails."""
+    bin_path = tuning_bin()
+    if bin_path is None:
+        return {}
+    proc = subprocess.run(
+        [str(bin_path), "analyze", str(path), "--id", track_id, "--sidecar", str(TUNING_SIDECAR)],
+        capture_output=True, text=True, check=False,
     )
+    line = next((ln for ln in (proc.stdout or "").splitlines() if ln.startswith(track_id + "\t")), "")
+    if not line:
+        return {}
+    # id, path, A4=.., class=.., conf=.., poor=..
+    parts = line.split("\t")
+    out: dict = {}
+    for part in parts:
+        if part.startswith("A4="):
+            try:
+                out["tuning_a4"] = round(float(part[3:]), 2)
+            except ValueError:
+                pass
+        elif part.startswith("class="):
+            out["tuning_class"] = part[6:]
+        elif part.startswith("conf="):
+            try:
+                out["tuning_conf"] = round(float(part[5:]), 3)
+            except ValueError:
+                pass
+        elif part.startswith("poor="):
+            out["tuning_poor"] = part[5:].lower() == "true"
+    return out
 
 
 def write_report(rows: list[dict], recs: dict[str, dict]) -> tuple[dict, dict]:
@@ -187,8 +245,21 @@ def write_casual_report(rows: list[dict], recs: dict[str, dict]) -> dict:
 
 
 def publish_and_commit(n_new: int, n_done: int, n_total: int, publish: bool, commit: bool) -> None:
-    subprocess.run(["python3", str(HERE / "build-browse-index.py")], check=True,
-                   stdout=subprocess.DEVNULL)
+    ocr_repo = Path("/home/ari/dev/relay/clevos-ocremix")
+    # After cutover, OCR features live in the OCR tip; keep the sidecar in sync for merge.
+    if FEATURES == FEATURES_MIRROR and FEATURES.is_file() and any((ocr_repo / "data").glob("*/meta.yaml")):
+        dest = ocr_repo / "catalog" / "audio-features.jsonl"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(FEATURES.read_bytes())
+    if any((ocr_repo / "data").glob("*/meta.yaml")):
+        subprocess.run(["python3", str(HERE / "merge-browse.py")], check=True)
+    else:
+        subprocess.run(["python3", str(HERE / "build-browse-index.py")], check=True,
+                       stdout=subprocess.DEVNULL)
+    sched = ["python3", str(HERE / "build-schedule-m3u.py")]
+    if publish:
+        sched.append("--publish")
+    subprocess.run(sched, check=False)
     if publish:
         subprocess.run(["python3", str(HERE / "upload-bunny.py"), "--catalog"], check=False)
         code = (
@@ -213,7 +284,8 @@ def publish_and_commit(n_new: int, n_done: int, n_total: int, publish: bool, com
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--batch", action="store_true", help="publish + commit at the end (timer mode)")
+    ap.add_argument("--batch", action="store_true", help="rebuild browse + schedule M3Us, publish + commit")
+    ap.add_argument("--pending", action="store_true", help="only ids queued by ingest/download (no idle gate)")
     ap.add_argument("--budget", default="50m", help="stop starting new tracks after this long (e.g. 50m, 2h)")
     ap.add_argument("--gate", action="store_true", help="only run while idle / at night; re-checked per track")
     ap.add_argument("--playlists", help="comma-separated playlist names to restrict to")
@@ -223,12 +295,21 @@ def main() -> int:
     ap.add_argument("--write-tags", action="store_true", help="write CT_* tags into the audio files")
     ap.add_argument("--include-mirror", action="store_true",
                     help="also analyze OC ReMix mirror rows by streaming their public URL")
+    ap.add_argument("--features", type=Path, default=None,
+                    help="audio-features.jsonl path (default: catalog file, or *-ocremix.jsonl with --include-mirror)")
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--no-commit", action="store_true")
     args = ap.parse_args()
 
+    global FEATURES
+    if args.features:
+        FEATURES = args.features
+    elif args.include_mirror:
+        FEATURES = FEATURES_MIRROR
+
     STATE.mkdir(parents=True, exist_ok=True)
-    lock = LOCK.open("w")
+    lock_path = LOCK_MIRROR if args.include_mirror else LOCK
+    lock = lock_path.open("w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -247,10 +328,25 @@ def main() -> int:
 
     rows = load_rows()
     recs = load_features()
-    if args.rederive:
-        for rec in recs.values():
-            rec["words"] = af.derive_words(rec["stats"], rec["ast"])
+    rederived = 0
+    loudness_fixed = 0
+    for rec in recs.values():
+        if args.rederive or rec.get("words_v") != af.WORDS_VERSION:
+            rec["words"] = af.derive_words(rec.get("stats") or {}, rec.get("ast") or {})
+            rec["words_v"] = af.WORDS_VERSION
+            rederived += 1
+        if args.rederive or rec.get("loudness_v") != af.LOUDNESS_VERSION:
+            if af.apply_loudness_fields(rec):
+                loudness_fixed += 1
+            elif rec.get("lufs_i") is not None:
+                rec["loudness_v"] = af.LOUDNESS_VERSION
+    if rederived or loudness_fixed:
         save_features(recs)
+        if rederived:
+            log(f"refreshed words on {rederived} tracks (words_v {af.WORDS_VERSION})")
+        if loudness_fixed:
+            log(f"refreshed loudness gains on {loudness_fixed} tracks (loudness_v {af.LOUDNESS_VERSION})")
+    if args.rederive:
         totals, amb = write_report(rows, recs)
         log(f"rederived {len(recs)}; all {totals}; ambient {amb}; report {REPORT}")
         if args.batch:
@@ -258,21 +354,28 @@ def main() -> int:
             publish_and_commit(0, done, len(rows), not args.no_publish, not args.no_commit)
         return 0
 
+    pending_ids, unresolved_paths = aq.resolve_pending(rows)
+    if args.pending and not pending_ids:
+        log("pending queue empty")
+        aq.save_pending([], unresolved_paths)
+        return 0
     playlists = [p.strip() for p in args.playlists.split(",")] if args.playlists else None
-    queue = order(rows, playlists)
+    if playlists and "Ambient" in playlists:
+        # Long YTM facet name contains commas; expand the short alias.
+        playlists = sorted(set(playlists) | AMBIENT)
+    queue = order(rows, recs, pending_ids if not playlists else [], playlists)
+    pending_set = set(pending_ids)
     budget = parse_budget(args.budget)
     started = time.monotonic()
     scorer = None
     new = 0
+    done_ids: set[str] = set()
     for row in queue:
+        if args.pending and row["id"] not in pending_set:
+            continue
         mirror = row.get("availability") == "mirror"
         if mirror:
-            # Streamed from the public mirror; no local bytes, so only path + version mark it fresh.
             if not args.include_mirror:
-                continue
-            rec = recs.get(row["id"])
-            if (rec and rec.get("v") == af.ANALYSIS_VERSION and rec.get("path") == row["path"]
-                    and (rec.get("stats") or {}).get("blocks")):
                 continue
             src, st = mirror_source(row), None
             if src is None:
@@ -284,8 +387,9 @@ def main() -> int:
                 st = src.stat()
             except OSError:
                 continue
-            if not stale(row, recs.get(row["id"]), st):
-                continue
+        # Fresh rows sit at the back of the queue and are revisited oldest-first.
+        # Skip only when this run is draining pending and the row is not pending
+        # (handled above). A current signal is still decoded once it reaches the front.
         if time.monotonic() - started >= budget:
             log("budget used up")
             break
@@ -294,33 +398,63 @@ def main() -> int:
             if not ok:
                 log(f"gate closed ({why}); stopping")
                 break
-        if scorer is None:
-            scorer = af.AstScorer.load(args.threads)
+        rec = recs.get(row["id"])
+        changed = bool(st and rec and (
+            rec.get("size") != st.st_size or rec.get("mtime") != int(st.st_mtime) or rec.get("path") != row["path"]
+        ))
+        have_signal = bool(rec and (rec.get("stats") or {}).get("blocks")
+                           and rec.get("signal_v", rec.get("v")) == af.SIGNAL_VERSION and not changed)
+        # A current decode only needs loudness + tuning filled in. A full revisit re-decodes.
+        revisit = have_signal and rec.get("lufs_i") is not None and rec.get("tuning_class") and row["id"] not in pending_set
         t0 = time.monotonic()
-        try:
-            res = af.analyze_file(src, scorer)
-        except Exception as exc:  # one bad file must not end the batch
-            log(f"fail {row['path']}: {exc}")
-            continue
-        if not res["stats"].get("blocks"):
-            log(f"fail {row['path']}: no audio decoded")
-            continue
-        words = af.derive_words(res["stats"], res["ast"])
-        if args.write_tags and not mirror:
+        if have_signal and not revisit:
+            res = {"duration_s": rec.get("duration_s"), "stats": rec["stats"], "ast": rec.get("ast") or {}}
+            words = rec.get("words") or af.derive_words(res["stats"], res["ast"])
+            tuning = rec.get("tuning_class") and {"tuning_a4": rec.get("tuning_a4"), "tuning_class": rec.get("tuning_class"),
+                                                  "tuning_conf": rec.get("tuning_conf"), "tuning_poor": rec.get("tuning_poor")} or analyze_tuning(src, row["id"])
+            loud = {"lufs_i": rec.get("lufs_i"), "true_peak_dbtp": rec.get("true_peak_dbtp"),
+                    "loudness_gain_db": rec.get("loudness_gain_db")} if rec.get("lufs_i") is not None else af.measure_loudness(src)
+        else:
+            if scorer is None:
+                scorer = af.AstScorer.load(args.threads)
             try:
-                af.write_tags(src, words)
-                st = src.stat()
-            except Exception as exc:
-                log(f"tag write failed {row['path']}: {exc}")
+                res = af.analyze_file(src, scorer)
+            except Exception as exc:  # one bad file must not end the batch
+                log(f"fail {row['path']}: {exc}")
+                continue
+            if not res["stats"].get("blocks"):
+                log(f"fail {row['path']}: no audio decoded")
+                continue
+            words = af.derive_words(res["stats"], res["ast"])
+            if args.write_tags and not mirror:
+                try:
+                    af.write_tags(src, words)
+                    st = src.stat()
+                except Exception as exc:
+                    log(f"tag write failed {row['path']}: {exc}")
+            tuning = analyze_tuning(src, row["id"])
+            loud = af.measure_loudness(src)
+        if not loud:
+            log(f"fail {row['path']}: no loudness")
+            loud = {}
         recs[row["id"]] = {
             "id": row["id"], "path": row["path"],
             "size": st.st_size if st else None, "mtime": int(st.st_mtime) if st else None,
-            "v": af.ANALYSIS_VERSION, "analyzed_at": datetime.now().isoformat(timespec="seconds"),
-            **res, "words": words,
+            "v": af.SIGNAL_VERSION, "signal_v": af.SIGNAL_VERSION, "words_v": af.WORDS_VERSION,
+            "loudness_v": af.LOUDNESS_VERSION if loud.get("lufs_i") is not None else None,
+            "analyzed_at": datetime.now().isoformat(timespec="seconds"),
+            **{k: rec[k] for k in ("duration_s",) if rec and "duration_s" not in res},
+            **res, "words": words, **{k: v for k, v in tuning.items() if v is not None}, **loud,
         }
+        done_ids.add(row["id"])
         new += 1
-        log(f"{new:4d} {time.monotonic() - t0:5.1f}s {res['duration_s'] / 60:5.1f}m "
+        gain = loud.get("loudness_gain_db")
+        gain_s = f" {gain:+.1f}dB" if gain is not None else ""
+        tune = tuning.get("tuning_class") or "-"
+        dur_m = (res.get("duration_s") or 0) / 60
+        log(f"{new:4d} {time.monotonic() - t0:5.1f}s {dur_m:5.1f}m "
             f"{words['ambient_fit']:10s} {words['beat']}/{words['bass']}/{words['vocals']} "
+            f"tune={tune}{gain_s} "
             f"{row.get('artist') or ''} - {row.get('title') or ''}  [{words['reason']}]")
         if new % SAVE_EVERY == 0:
             save_features(recs)
@@ -329,10 +463,12 @@ def main() -> int:
 
     if new:
         save_features(recs)
+    left = [i for i in pending_ids if i not in done_ids]
+    aq.save_pending(left, unresolved_paths)
     totals, amb = write_report(rows, recs)
     done = sum(1 for r in rows if r["id"] in recs)
     log(f"analyzed {new} this run; {done}/{len(rows)} local+mirror tracks done; all {totals}; ambient {amb}")
-    if new and args.batch:
+    if (new or rederived) and args.batch:
         publish_and_commit(new, done, len(rows), not args.no_publish, not args.no_commit)
     return 0
 
