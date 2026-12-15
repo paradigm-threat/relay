@@ -7,7 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import android.view.KeyEvent
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 
 /**
  * Native components (clevertree-components) are separate APKs. ClevOS opens them with the
@@ -21,6 +23,8 @@ object ComponentLaunch {
     const val MUSIC_ACTIVITY = "chat.clevertree.components.music.MusicActivity"
     private const val MUSIC_SERVICE = "chat.clevertree.components.music.MusicPlaybackService"
     private const val ACTION_PLAY = "chat.clevertree.components.music.PLAY"
+    private const val ACTION_RESUME = "chat.clevertree.components.music.RESUME"
+    private const val ACTION_STOP = "chat.clevertree.components.music.STOP"
 
     fun isComponentHref(path: String): Boolean = path.startsWith("$SCHEME://component/")
 
@@ -132,5 +136,48 @@ object ComponentLaunch {
         true
     } catch (_: Exception) {
         false
+    }
+
+    /**
+     * Resume the persisted music queue without replacing it. Cold-starts the service if needed.
+     * Empty saved queue → no-op (service still starts).
+     */
+    fun resume(context: Context): Boolean =
+        startMusicService(context, Intent(ACTION_RESUME).setClassName(COMPONENTS_PACKAGE, MUSIC_SERVICE))
+
+    /** Pause; keep the queue (PLAY_TARGET STOP). */
+    fun stop(context: Context): Boolean =
+        startMusicService(context, Intent(ACTION_STOP).setClassName(COMPONENTS_PACKAGE, MUSIC_SERVICE))
+
+    /**
+     * Play/pause via MediaSession. Cold-starts the service; Media3 [onPlaybackResumption]
+     * restores the saved queue when nothing is loaded. Prefer [resume] for an explicit Play.
+     */
+    fun toggle(context: Context): Boolean = mediaButton(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+
+    fun previous(context: Context): Boolean = mediaButton(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+
+    fun next(context: Context): Boolean = mediaButton(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+
+    private fun mediaButton(context: Context, keyCode: Int): Boolean {
+        val intent = Intent(Intent.ACTION_MEDIA_BUTTON)
+            .setClassName(COMPONENTS_PACKAGE, MUSIC_SERVICE)
+            .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        return startMusicService(context, intent)
+    }
+
+    private fun startMusicService(context: Context, intent: Intent): Boolean {
+        if (!isInstalled(context)) {
+            Toast.makeText(context, "Clevertree components are not installed", Toast.LENGTH_LONG).show()
+            return false
+        }
+        return try {
+            ContextCompat.startForegroundService(context, intent)
+            true
+        } catch (e: Exception) {
+            Log.w("ClevosMusic", "music service refused (${e.javaClass.simpleName}): ${intent.action}")
+            // Visible HOME can still open the player; RESUME via activity start of service is blocked.
+            showPlayer(context)
+        }
     }
 }

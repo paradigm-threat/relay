@@ -17,7 +17,9 @@ assert any(i.get("action")=="quit" for i in d["items"])
 assert any("Inbox" in (i.get("label") or "") for i in d["items"])
 fleet=any((i.get("label") or "").startswith("Fleet") for i in d["items"])
 assert fleet, "expected Fleet lines from ops snapshot"
-print("hook ok items=%s unread=%s tooltip=%r" % (len(d["items"]), d.get("inbox_unread"), d.get("tooltip")))
+music=set(i.get("action") for i in d["items"] if (i.get("action") or "").startswith("music_"))
+assert music >= {"music_prev","music_toggle","music_next","music_open"}, music
+print("hook ok items=%s unread=%s tooltip=%r music=%s" % (len(d["items"]), d.get("inbox_unread"), d.get("tooltip"), sorted(music)))
 PY
 
 echo "== ops API =="

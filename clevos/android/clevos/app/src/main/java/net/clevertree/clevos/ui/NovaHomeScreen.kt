@@ -88,6 +88,8 @@ fun NovaHomeScreen(
             }
 
             Spacer(Modifier.height(12.dp))
+            MusicTransportBar(Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(12.dp))
             DayScheduleSection(
                 Modifier.padding(horizontal = 16.dp)
             )

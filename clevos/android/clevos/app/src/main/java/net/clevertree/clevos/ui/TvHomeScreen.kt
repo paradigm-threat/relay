@@ -83,6 +83,8 @@ fun TvHomeScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+        MusicTransportBar()
+        Spacer(Modifier.height(16.dp))
         DayScheduleSection()
 
         Spacer(Modifier.height(28.dp))

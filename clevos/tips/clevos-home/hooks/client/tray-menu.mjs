@@ -256,6 +256,12 @@ export async function buildMenu() {
     sep(),
     open('Mesh log (#relay)', '/?open=chat&channel=%23relay'),
     sep(),
+    label('Music'),
+    { label: 'Previous', action: 'music_prev' },
+    { label: 'Play/Pause', action: 'music_toggle' },
+    { label: 'Next', action: 'music_next' },
+    { label: 'Open Music', action: 'music_open' },
+    sep(),
     { label: 'Quit', action: 'quit' },
   ];
 

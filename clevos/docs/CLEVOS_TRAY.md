@@ -34,6 +34,10 @@ Hardening:
 - Hook timeout kills hung `node` refreshes.
 - Smoke: [`scripts/smoke-clevos-tray.sh`](../scripts/smoke-clevos-tray.sh)
 
+## Music controls
+
+Hook items with `action` `music_prev` / `music_toggle` / `music_next` / `music_open` dispatch via MPRIS (`playerctl` targeting `clevertree-music`). If the player is not running, the tray starts `clevertree-music` (which resumes its persisted queue) and retries the command once.
+
 ## Quit
 
 Tray **Quit** stops `clevos-tray.service` (does not stop the ops API).

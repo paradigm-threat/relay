@@ -427,10 +427,11 @@ open class TipHostActivity : AppCompatActivity() {
         ComponentLaunch.probePlayer(this, 600) { alive ->
             if (!relaunchPending.value) return@probePlayer
             relaunchPending.value = false
-            val slot = if (alive) null else ScheduleClock.currentSlot(this)
-            if (slot != null) {
-                ComponentLaunch.open(this, ComponentLaunch.musicHref(slot.src))
+            if (alive) {
+                ComponentLaunch.showPlayer(this)
             } else {
+                // Resume the saved queue; do not replace it with the schedule slot M3U.
+                ComponentLaunch.resume(this)
                 ComponentLaunch.showPlayer(this)
             }
         }
