@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Rebuild Flashback lobby album M3Us from clevos-music catalog tags.
 
-Writes hooks/client/playlists/{public-domain,christmas}.m3u with absolute
-Bunny URLs (mirrors.yaml bunny + path). Master lobby.m3u and somafm.m3u are
-maintained beside them; this script only regenerates the two album lists.
+Writes hooks/client/playlists/public-domain.m3u (Flashback Classical) and
+refreshes lobby.m3u nesting absolute Bunny URLs. Christmas is owned by
+build-schedule-m3u.py from the YTM takeout `Christmas` facet → christmas.m3u
+(do not rebuild Christmas here).
 
 Tags:
   Flashback Classical → public-domain.m3u
-  Flashback Christmas → christmas.m3u
 """
 from __future__ import annotations
 
@@ -36,23 +36,6 @@ CLASSICAL_ORDER = [
     "13-handel-water-music-hornpipe",
 ]
 
-# Path substrings in TRACKLIST bridge order.
-CHRISTMAS_ORDER = [
-    "Carol_Of_The_Bells",
-    "Veni_Veni",
-    "Away In A Manger",
-    "Joy to the World",
-    "Still,_Still,_Still",
-    "Hallelujah (From 'The Messiah')",
-    "Do You Hear What I Hear",
-    "Lo_How_A_Rose",
-    "Traditions_Of_Christmas",
-    "Good King Wenceslas",
-    "We Three Kings",
-    "Fum, Fum, Fum",
-    "Auld Lang Syne",
-]
-
 
 def load_bunny_origin() -> str:
     for line in MIRRORS.read_text(encoding="utf-8").splitlines():
@@ -74,7 +57,6 @@ def parse_meta(path: Path) -> dict[str, str]:
 def has_playlist(fields: dict[str, str], name: str) -> bool:
     raw = fields.get("playlists") or ""
     parts = [p.strip() for p in re.split(r"\s*\|\s*", raw) if p.strip()]
-    # also allow space-separated single tokens without pipes for short tags
     if name in parts:
         return True
     return name in raw.split()
@@ -108,7 +90,6 @@ def order_rows(rows: list[dict[str, str]], keys: list[str]) -> list[dict[str, st
         if found:
             ordered.append(found)
             remaining.remove(found)
-    # append any extras tagged but not in the fixed order
     ordered.extend(remaining)
     return ordered
 
@@ -126,66 +107,41 @@ def write_album_m3u(path: Path, rows: list[dict[str, str]], bunny: str) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def ensure_master_and_somafm(bunny: str) -> None:
+def ensure_somafm_stub() -> None:
     PLAYLISTS.mkdir(parents=True, exist_ok=True)
-    lobby = PLAYLISTS / "lobby.m3u"
-    if not lobby.is_file():
-        lobby.write_text(
-            "\n".join(
-                [
-                    "#EXTM3U",
-                    "#EXT-RANDOM",
-                    '#EXTINF:-1 type="playlist",Public domain',
-                    f"{bunny.rstrip('/')}/playlists/public-domain.m3u",
-                    '#EXTINF:-1 type="playlist",Christmas',
-                    f"{bunny.rstrip('/')}/playlists/christmas.m3u",
-                    '#EXTINF:-1 type="playlist",SomaFM',
-                    f"{bunny.rstrip('/')}/playlists/somafm.m3u",
-                    "",
-                ]
-            ),
-            encoding="utf-8",
-        )
     somafm = PLAYLISTS / "somafm.m3u"
-    if not somafm.is_file():
-        somafm.write_text(
-            "\n".join(
-                [
-                    "#EXTM3U",
-                    "#EXT-RANDOM",
-                    "#EXTINF:-1,Deep Space One",
-                    "https://ice2.somafm.com/deepspaceone-128-mp3",
-                    "#EXTINF:-1,Secret Agent",
-                    "https://ice2.somafm.com/secretagent-128-mp3",
-                    "#EXTINF:-1,Christmas Lounge",
-                    "https://ice2.somafm.com/christmas-128-mp3",
-                    "#EXTINF:-1,Illinois Street Lounge",
-                    "https://ice2.somafm.com/illstreet-128-mp3",
-                    "#EXTINF:-1,Groove Salad",
-                    "https://ice2.somafm.com/groovesalad-128-mp3",
-                    "#EXTINF:-1,Groove Salad 2",
-                    "https://ice2.somafm.com/groovesalad2-128-mp3",
-                    "#EXTINF:-1,Groove Salad Classic",
-                    "https://ice2.somafm.com/gsclassic-128-mp3",
-                    "#EXTINF:-1,Suburbs of Goa",
-                    "https://ice2.somafm.com/suburbsofgoa-128-mp3",
-                    "",
-                ]
-            ),
-            encoding="utf-8",
-        )
+    if somafm.is_file():
+        return
+    somafm.write_text(
+        "\n".join(
+            [
+                "#EXTM3U",
+                "#EXT-RANDOM",
+                "#EXTINF:-1,Deep Space One",
+                "https://ice2.somafm.com/deepspaceone-128-mp3",
+                "#EXTINF:-1,Secret Agent",
+                "https://ice2.somafm.com/secretagent-128-mp3",
+                "#EXTINF:-1,Christmas Lounge",
+                "https://ice2.somafm.com/christmas-128-mp3",
+                "#EXTINF:-1,Illinois Street Lounge",
+                "https://ice2.somafm.com/illstreet-128-mp3",
+                "#EXTINF:-1,Groove Salad",
+                "https://ice2.somafm.com/groovesalad-128-mp3",
+                "#EXTINF:-1,Groove Salad 2",
+                "https://ice2.somafm.com/groovesalad2-128-mp3",
+                "#EXTINF:-1,Groove Salad Classic",
+                "https://ice2.somafm.com/gsclassic-128-mp3",
+                "#EXTINF:-1,Suburbs of Goa",
+                "https://ice2.somafm.com/suburbsofgoa-128-mp3",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.parse_args()
-    bunny = load_bunny_origin()
-    ensure_master_and_somafm(bunny)
-    classical = order_rows(collect("Flashback Classical"), CLASSICAL_ORDER)
-    christmas = order_rows(collect("Flashback Christmas"), CHRISTMAS_ORDER)
-    write_album_m3u(PLAYLISTS / "public-domain.m3u", classical, bunny)
-    write_album_m3u(PLAYLISTS / "christmas.m3u", christmas, bunny)
-    # Always refresh lobby.m3u absolute child URLs
+def write_lobby(bunny: str) -> None:
+    PLAYLISTS.mkdir(parents=True, exist_ok=True)
     (PLAYLISTS / "lobby.m3u").write_text(
         "\n".join(
             [
@@ -202,7 +158,17 @@ def main() -> int:
         ),
         encoding="utf-8",
     )
-    print(f"classical={len(classical)} christmas={len(christmas)} bunny={bunny}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.parse_args()
+    bunny = load_bunny_origin()
+    ensure_somafm_stub()
+    classical = order_rows(collect("Flashback Classical"), CLASSICAL_ORDER)
+    write_album_m3u(PLAYLISTS / "public-domain.m3u", classical, bunny)
+    write_lobby(bunny)
+    print(f"classical={len(classical)} christmas=deferred-to-schedule bunny={bunny}")
     return 0
 
 

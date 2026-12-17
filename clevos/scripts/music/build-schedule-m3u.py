@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Build the day-schedule M3Us (sleep / ambient / casual / christmas-library / biking) from the music catalog.
+"""Build the day-schedule M3Us (sleep / ambient / casual / christmas / biking) from the music catalog.
 
 Reads clevos-music catalog/browse.jsonl and writes
-hooks/client/playlists/{sleep,ambient,casual,christmas-library,biking}.m3u with #EXT-RANDOM (and
+hooks/client/playlists/{sleep,ambient,casual,christmas,biking}.m3u with #EXT-RANDOM (and
 #EXT-CROSSFADE:<seconds> for slots in CROSSFADE). Only
 natively playable rows are listed: "local" (Bunny URL) and "mirror" (OC ReMix public mirror URL). Each file
 ends with a SomaFM stream so a slot is never silent while the library is thin
 (the player queues streams after the finite tracks).
+
+Christmas is the YTM takeout `Christmas` facet (canonical house Christmas). Also writes a
+one-release redirect stub christmas-library.m3u that nests christmas.m3u.
 
 Also writes somafm.m3u: every SomaFM channel in order (Groove Salad first, then by
 listeners), so a player's next/prev changes station.
@@ -14,7 +17,7 @@ listeners), so a player's next/prev changes station.
 Also writes logs/schedule-missing.tsv: YouTube-only rows still to mirror.
 
   build-schedule-m3u.py            write the M3Us + missing report
-  build-schedule-m3u.py --publish  also PUT the three M3Us to Bunny playlists/
+  build-schedule-m3u.py --publish  also PUT the M3Us to Bunny playlists/
 
 Re-run both after mirroring audio; the CDN files grow and clients need no change.
 """
@@ -57,7 +60,7 @@ SLOTS = {
         "https://ice2.somafm.com/deepspaceone-128-mp3",
     ),
     "casual": ("Casual", "SomaFM Groove Salad", "https://ice2.somafm.com/groovesalad-128-mp3"),
-    "christmas-library": ("Christmas", None, None),
+    "christmas": ("Christmas", None, None),
     "biking": ("Biking", "SomaFM Beat Blender", "https://ice2.somafm.com/beatblender-128-mp3"),
 }
 
@@ -184,6 +187,10 @@ def build(rows: list[dict], bunny: str, features: dict[str, dict] | None = None)
                 or (r.get("id") or "") in SLEEP_ONLY_IDS
             ]
         playable = [r for r in tagged if r.get("availability") in PLAYABLE and (r.get("url") or r.get("path"))]
+        # YTM thumbs-down (2026-12-17): keep out of house Christmas.
+        if name == "christmas":
+            ban = {"o tannenbaum", "traditions of christmas", "good king wenceslas"}
+            playable = [r for r in playable if (r.get("title") or "").strip().lower() not in ban]
         if name in ("ambient", "casual"):
             playable = [r for r in playable if allow_slot(name, (features.get(r["id"]) or {}).get("words"))]
         if name == "ambient":
@@ -248,13 +255,23 @@ def main() -> int:
     PLAYLISTS.mkdir(parents=True, exist_ok=True)
     for name, lines in files.items():
         (PLAYLISTS / f"{name}.m3u").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # One-release alias for old christmas-library CDN clients.
+    stub = [
+        "#EXTM3U",
+        "#EXT-RANDOM",
+        "# Stub — SoT is playlists/christmas.m3u (YTM Christmas).",
+        '#EXTINF:-1 type="playlist",Christmas',
+        f"{bunny.rstrip('/')}/playlists/christmas.m3u",
+        "",
+    ]
+    (PLAYLISTS / "christmas-library.m3u").write_text("\n".join(stub), encoding="utf-8")
     MISSING.parent.mkdir(parents=True, exist_ok=True)
     MISSING.write_text("slot\tfacet\tyoutube_id\tlabel\n" + "\n".join(missing) + "\n", encoding="utf-8")
     for name, (playable, total) in counts.items():
         print(f"{name}: {playable} playable / {total} tagged, {total - playable} youtube-only")
     print(f"missing report: {MISSING}")
     if args.publish:
-        publish(list(files))
+        publish(list(files) + ["christmas-library"])
     return 0
 
 
