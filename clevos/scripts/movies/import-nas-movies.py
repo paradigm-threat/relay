@@ -22,6 +22,10 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote
 
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import movies_paths as mp  # noqa: E402
+
 REPO = Path("/home/ari/dev/relay/clevos-movies")
 DATA = REPO / "data"
 CATALOG = REPO / "catalog"
@@ -29,13 +33,6 @@ NEXT_ID = CATALOG / "next_id"
 PLAYLISTS_JSON = CATALOG / "playlists.json"
 M3U_FALLBACK = Path("/media/ari/HD/Videos/Movies/Playlists/All Movies.m3u")
 PLAYLIST_GEN = Path("/media/ari/HD/Videos/Movies/Playlists/generate_movie_playlists.py")
-LOCAL_VIDEOS = Path("/media/ari/HD/Videos")
-
-NAS_CANDIDATES = [
-    Path("/run/user/1000/gvfs/smb-share:server=nobiserv.local,share=public/Videos"),
-    Path("/mnt/nobiserv-public/Videos"),
-    Path("/mnt/nobiserv/Public/Videos"),
-]
 
 META_ORDER = (
     "id",
@@ -43,6 +40,7 @@ META_ORDER = (
     "year",
     "content_kind",
     "availability",
+    "origin",
     "shelf",
     "source",
     "library",
@@ -69,7 +67,10 @@ def load_playlist_gen():
 
 
 def find_nas_root() -> Path | None:
-    for p in NAS_CANDIDATES:
+    """Prefer live mounts listed in tip mirrors.yaml (local_mounts / on_nas)."""
+    origins = mp.load_list_origins(REPO / "mirrors.yaml")
+    candidates = [Path(p) for p in origins.get("local_mounts", []) + origins.get("on_nas", [])]
+    for p in candidates:
         if p.is_dir() and (p / "General Movies").is_dir():
             return p
     return None
@@ -131,12 +132,8 @@ def next_id_value(existing: dict[str, int]) -> int:
 
 
 def availability_for(relpath: str) -> str:
-    local = LOCAL_VIDEOS / relpath
-    if local.is_file():
-        return "local"
-    # Also check Movies/ mirror layout on HD
-    alt = Path("/media/ari/HD/Videos/Movies") / Path(relpath).name
-    if alt.is_file():
+    # Canonical bytes live on NAS Public/Videos. "local" only when a tip mount sees the file.
+    if mp.first_existing_local(REPO, relpath) is not None:
         return "local"
     return "mirror"
 
@@ -259,6 +256,8 @@ def write_catalog(movies: list[dict], *, dry_run: bool) -> dict:
             "year": int(year) if year else 0,
             "content_kind": "movie",
             "availability": availability_for(rel),
+            # Join with mirrors.yaml `nas:` list (hosts never stored on the row).
+            "origin": "nas",
             "shelf": "nas",
             "source": "nas",
             "library": rec.get("library") or "",

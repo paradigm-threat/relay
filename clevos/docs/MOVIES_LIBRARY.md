@@ -26,13 +26,27 @@ Same set as `Videos/Movies/Playlists/generate_movie_playlists.py`:
 
 Normalized title + year (`norm_key`); largest file wins. Re-import updates existing metas in place (stable storage keys).
 
-## Paths
+## Paths (stored wisely)
+
+| Where | What |
+|-------|------|
+| **`meta.path`** | Relative under **Public/Videos** only — never a host, never `smb://` |
+| **`meta.origin`** | Always `nas` → pick the host list from `mirrors.yaml` |
+| **`mirrors.yaml`** | All reachable bases: `nas:` (SMB), `windows:` (UNC), `on_nas:`, `local_mounts:` |
+
+Resolve at read time (do not bake hosts into git rows):
+
+```bash
+python3 clevos/scripts/movies/movies_paths.py smb "General Movies/Die Hard …/….mp4"
+python3 clevos/scripts/movies/movies_paths.py existing "General Movies/…"
+```
 
 | Item | Path |
 |------|------|
 | Tip checkout | `/home/ari/dev/relay/clevos-movies` |
-| NAS root | `smb://nobiserv.local/public/Videos` (GVFS or CIFS) |
+| Canonical SMB (prefer IP) | `smb://10.0.0.109/Public/Videos/<path>` |
 | Import script | `clevos/scripts/movies/import-nas-movies.py` |
+| Path helper | `clevos/scripts/movies/movies_paths.py` |
 | M3U fallback | `/media/ari/HD/Videos/Movies/Playlists/All Movies.m3u` |
 
 ## meta.yaml
@@ -44,12 +58,13 @@ id: 1
 title: "Die Hard"
 year: 1988
 content_kind: movie
-availability: mirror   # or local when the file exists under /media/ari/HD/Videos
+availability: mirror   # local when a mirrors.yaml mount can see the file
+origin: nas
 shelf: nas
 source: nas
 library: "General Movies"
 collection: "…"
-path: "General Movies/…/….mp4"   # relative to Videos/
+path: "General Movies/…/….mp4"   # relative to Public/Videos
 playlists: "General Movies|Action"
 bytes: 1234567890
 ```
