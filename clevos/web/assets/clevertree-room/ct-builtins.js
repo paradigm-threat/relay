@@ -98,6 +98,7 @@
 
   var CT_TAGS = [
     "ct-carousel",
+    "ct-day-feature",
     "ct-video",
     "ct-playlist",
     "ct-music",
@@ -144,7 +145,7 @@
   };
   // One regex for open, self-closing and close tags (group 1 = "/" for close).
   var CT_TAG_RE =
-    /<(\/?)(ct-carousel|ct-video|ct-playlist|ct-music|ct-affirm|ct-channel|ct-health|ct-mail|ct-mcp-auth|ct-map|ct-weather)\b((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/gi;
+    /<(\/?)(ct-carousel|ct-day-feature|ct-video|ct-playlist|ct-music|ct-affirm|ct-channel|ct-health|ct-mail|ct-mcp-auth|ct-map|ct-weather)\b((?:[^<>"']|"[^"]*"|'[^']*')*?)(\/?)>/gi;
   // ct-affirm is the only container tag: its children are normal (escaped)
   // markdown plus other allowlisted ct-* tags. Depth is capped.
   var AFFIRM_MAX_DEPTH = 3;
@@ -426,9 +427,24 @@
   /* Custom elements (browser only)                                     */
   /* ------------------------------------------------------------------ */
 
-  var STYLE_ID = "ct-builtins-style-v16";
+  var STYLE_ID = "ct-builtins-style-v17";
   var CSS =
-    "ct-carousel,ct-video,ct-playlist,ct-music{display:block;margin:14px 0}" +
+    "ct-carousel,ct-day-feature,ct-video,ct-playlist,ct-music{display:block;margin:14px 0}" +
+    "ct-day-feature .ct-day-status{font-size:13px;color:var(--muted,#52645c);line-height:1.4}" +
+    "ct-day-feature .ct-day-card{" +
+    "display:flex;gap:16px;align-items:flex-start;text-align:left;width:100%;" +
+    "padding:10px;margin:0;border:1px solid var(--line,#d9ded6);border-radius:10px;" +
+    "background:color-mix(in srgb,currentColor 4%,transparent);color:inherit;cursor:pointer}" +
+    "ct-day-feature .ct-day-card:hover{outline:2px solid var(--green,#225744);outline-offset:1px}" +
+    "ct-day-feature .ct-day-poster{width:120px;flex:none;aspect-ratio:2/3;object-fit:cover;" +
+    "border-radius:6px;background:color-mix(in srgb,currentColor 12%,transparent);" +
+    "border:1px solid var(--line,#d9ded6);display:block}" +
+    "ct-day-feature .ct-day-meta{display:flex;flex-direction:column;gap:6px;min-width:0;padding-top:4px}" +
+    "ct-day-feature .ct-day-label{font-size:11px;font-weight:700;letter-spacing:0.04em;" +
+    "text-transform:uppercase;color:var(--muted,#52645c)}" +
+    "ct-day-feature .ct-day-title{font-size:15px;font-weight:800;line-height:1.3}" +
+    "ct-day-feature .ct-day-year{font-size:12px;color:var(--muted,#52645c)}" +
+    "ct-day-feature .ct-day-hint{font-size:12px;color:var(--muted,#52645c)}" +
     "ct-music .ct-music-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}" +
     "ct-music .ct-music-bar .ct-transport{display:flex;align-items:center;gap:2px}" +
     "ct-music .ct-music-bar button.ct-btn.ct-icon{" +
@@ -1822,6 +1838,141 @@
         }
       }
       customElements.define("ct-carousel", CtCarousel);
+    }
+
+    /* ---------- ct-day-feature (calendar MM-DD pick; not music ct-schedule) ---------- */
+    var dayFeatureAutoOpened = Object.create(null);
+    function localMmDd(d) {
+      d = d || new Date();
+      var m = d.getMonth() + 1;
+      var day = d.getDate();
+      return (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+    }
+    if (!customElements.get("ct-day-feature")) {
+      class CtDayFeature extends HTMLElement {
+        static get observedAttributes() {
+          return ["src", "open"];
+        }
+        connectedCallback() {
+          if (!this._loaded) this._load();
+        }
+        attributeChangedCallback(name, oldV, newV) {
+          if (oldV === newV) return;
+          if ((name === "src" || name === "open") && this.isConnected) {
+            this._loaded = false;
+            this._load();
+          }
+        }
+        _load() {
+          var self = this;
+          var raw = this.getAttribute("src") || "/hooks/client/si/calendar.json";
+          var url = resolveUrl(raw, this);
+          this._loaded = true;
+          this.innerHTML = '<span class="ct-day-status">Loading…</span>';
+          fetchJson(url).then(
+            function (data) {
+              if ((self.getAttribute("src") || "/hooks/client/si/calendar.json") !== raw) return;
+              self._render(data, url);
+            },
+            function () {
+              self.innerHTML = '<span class="ct-day-status"></span>';
+              self.firstChild.textContent = tr("dayFeature.loadError");
+              self._loaded = false;
+            }
+          );
+        }
+        _detailFromItem(it, base) {
+          var abs = function (v) {
+            if (!v) return "";
+            try {
+              return new URL(String(v), base).toString();
+            } catch (e) {
+              return String(v);
+            }
+          };
+          var slug = String((it && it.slug) || "").trim();
+          if (!slug && it && it.readme) {
+            var rm = String(it.readme).replace(/\\/g, "/");
+            var mSlug = rm.match(/\/FanMixes\/([^\/]+)\//i);
+            if (mSlug) slug = mSlug[1];
+          }
+          return {
+            title: String((it && it.title) || ""),
+            year: !it || it.year == null ? "" : it.year,
+            readme: abs(it && it.readme),
+            poster: abs(it && it.poster),
+            slug: slug,
+            topic: slug,
+            open: this.getAttribute("open") || "auto",
+          };
+        }
+        _openDetail(detail) {
+          this.dispatchEvent(
+            new CustomEvent("ct-carousel-open", {
+              bubbles: true,
+              composed: true,
+              detail: detail,
+            })
+          );
+        }
+        _render(data, base) {
+          var self = this;
+          var key = localMmDd();
+          var days = (data && data.days) || {};
+          var it = days[key];
+          this.textContent = "";
+          if (!it || typeof it !== "object") {
+            var empty = document.createElement("span");
+            empty.className = "ct-day-status";
+            empty.textContent = tr("dayFeature.empty");
+            this.appendChild(empty);
+            return;
+          }
+          var detail = this._detailFromItem(it, base);
+          var card = document.createElement("button");
+          card.type = "button";
+          card.className = "ct-day-card";
+          card.title = detail.title;
+          var poster =
+            detail.poster && !isUnsafeUrl(detail.poster)
+              ? '<img class="ct-day-poster" loading="lazy" alt="" src="' +
+                esc(detail.poster) +
+                '">'
+              : '<span class="ct-day-poster"></span>';
+          card.innerHTML =
+            poster +
+            '<span class="ct-day-meta">' +
+            '<span class="ct-day-label">' +
+            esc(tr("dayFeature.today")) +
+            "</span>" +
+            '<span class="ct-day-title">' +
+            esc(detail.title) +
+            "</span>" +
+            (detail.year !== ""
+              ? '<span class="ct-day-year">' + esc(detail.year) + "</span>"
+              : "") +
+            '<span class="ct-day-hint">' +
+            esc(tr("dayFeature.openHint")) +
+            "</span>" +
+            "</span>";
+          card.addEventListener("click", function () {
+            self._openDetail(detail);
+          });
+          this.appendChild(card);
+          var mode = (this.getAttribute("open") || "auto").toLowerCase();
+          if (mode === "auto") {
+            var autoKey = key + "|" + (detail.readme || detail.slug || detail.title);
+            if (!dayFeatureAutoOpened[autoKey]) {
+              dayFeatureAutoOpened[autoKey] = 1;
+              // Defer so SI pane listeners (ct-carousel-open) are attached.
+              setTimeout(function () {
+                self._openDetail(detail);
+              }, 0);
+            }
+          }
+        }
+      }
+      customElements.define("ct-day-feature", CtDayFeature);
     }
 
     /* ---------- ct-video ---------- */
