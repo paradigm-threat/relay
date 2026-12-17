@@ -9,6 +9,7 @@ Writes data/<key>/meta.yaml only — never stages video binaries.
   import-nas-movies.py              scan + write metas
   import-nas-movies.py --dry-run    print counts only
   import-nas-movies.py --m3u-only   force M3U fallback
+  import-nas-movies.py --deep --libs "General Movies,Horror and SciFi,Other Movies,Christmas"
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -33,6 +35,12 @@ NEXT_ID = CATALOG / "next_id"
 PLAYLISTS_JSON = CATALOG / "playlists.json"
 M3U_FALLBACK = Path("/media/ari/HD/Videos/Movies/Playlists/All Movies.m3u")
 PLAYLIST_GEN = Path("/media/ari/HD/Videos/Movies/Playlists/generate_movie_playlists.py")
+DEFAULT_DEEP_LIBS = (
+    "General Movies",
+    "Horror and SciFi",
+    "Other Movies",
+    "Christmas",
+)
 
 META_ORDER = (
     "id",
@@ -51,10 +59,19 @@ META_ORDER = (
 )
 
 YEAR_PAREN_RE = re.compile(r"\((19|20)\d{2}\)\s*$")
+TRAILING_X_RE = re.compile(r"\s+x$", re.I)
 
 
 def log(msg: str) -> None:
     print(msg, flush=True)
+
+
+def clean_title_fix(title: str) -> str:
+    """Drop orphaned ' x' left by quality-token stripping (e.g. x264 → x)."""
+    t = (title or "").strip()
+    t = TRAILING_X_RE.sub("", t).strip()
+    t = re.sub(r"\s{2,}", " ", t)
+    return t or "Unknown"
 
 
 def load_playlist_gen():
@@ -102,24 +119,46 @@ def write_meta(path: Path, fields: dict) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def read_existing_ids() -> dict[str, int]:
-    out: dict[str, int] = {}
+def parse_meta_file(meta: Path) -> dict:
+    fields: dict = {}
+    for line in meta.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] == '"':
+            v = v[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        elif k.strip() in ("id", "year", "bytes"):
+            try:
+                v = int(v)
+            except ValueError:
+                pass
+        fields[k.strip()] = v
+    fields["_key"] = meta.parent.name
+    return fields
+
+
+def read_existing() -> tuple[dict[str, int], dict[str, dict]]:
+    """storage_key → id, and norm_key(title|year) → meta fields (for in-place updates)."""
+    by_key: dict[str, int] = {}
+    by_norm: dict[str, dict] = {}
     if not DATA.is_dir():
-        return out
+        return by_key, by_norm
     for meta in DATA.glob("*/meta.yaml"):
-        text = meta.read_text(encoding="utf-8", errors="replace")
-        mid = None
-        for line in text.splitlines():
-            if line.startswith("id:"):
-                raw = line.split(":", 1)[1].strip().strip('"')
-                try:
-                    mid = int(raw)
-                except ValueError:
-                    mid = None
-                break
-        if mid:
-            out[meta.parent.name] = mid
-    return out
+        fields = parse_meta_file(meta)
+        mid = fields.get("id")
+        if not isinstance(mid, int):
+            continue
+        by_key[fields["_key"]] = mid
+        title = clean_title_fix(str(fields.get("title") or ""))
+        year = fields.get("year") or 0
+        try:
+            year_i = int(year) or None
+        except (TypeError, ValueError):
+            year_i = None
+        # Local norm (same rules as playlist gen) — filled once mod is available in write_catalog
+        by_norm[f"{title.lower()}|{year_i or 0}"] = fields
+    return by_key, by_norm
 
 
 def next_id_value(existing: dict[str, int]) -> int:
@@ -189,17 +228,59 @@ def parse_m3u(path: Path) -> list[dict]:
     return movies
 
 
-def invent_from_nas(mod) -> tuple[list[dict], list[dict]]:
+def invent_from_nas(mod, libs: list[str] | None = None) -> tuple[list[dict], list[dict]]:
     root = find_nas_root()
     if root is None:
         raise FileNotFoundError("NAS Videos root not mounted")
     # Point the playlist module at the live root
     mod.ROOT = root
+    use = libs or list(mod.LIBRARIES)
     movies: list[dict] = []
-    for lib in mod.LIBRARIES:
+    for lib in use:
         movies.extend(mod.scan_library(lib))
     for rec in movies:
+        rec["title"] = clean_title_fix(rec.get("title") or "")
         rec["tags"] = mod.assign_tags(rec)
+    deduped = mod.dedup_movies(movies)
+    return movies, deduped
+
+
+def invent_deep_files(mod, libs: list[str]) -> tuple[list[dict], list[dict]]:
+    """One candidate per video file (year from filename). Avoids sequel clustering drops."""
+    root = find_nas_root()
+    if root is None:
+        raise FileNotFoundError("NAS Videos root not mounted")
+    mod.ROOT = root
+    movies: list[dict] = []
+    for lib in libs:
+        lib_path = root / lib
+        if not lib_path.is_dir():
+            log(f"MISSING library: {lib}")
+            continue
+        log(f"Deep-scanning {lib}...")
+        vids = mod.walk_videos(str(lib_path))
+        kept = 0
+        for path, size in vids:
+            if size < mod.MIN_KEEP:
+                continue
+            bn = os.path.basename(path)
+            if mod.is_junk_file(bn):
+                continue
+            if mod.EPISODE_RE.search(bn):
+                continue
+            parent = os.path.basename(os.path.dirname(path))
+            collection = None
+            if parent and parent != lib:
+                if mod.name_looks_like_collection(parent):
+                    collection = mod.collection_label(parent)
+                else:
+                    collection = parent
+            rec = mod.movie_record(path, size, lib, collection, bn)
+            rec["title"] = clean_title_fix(rec.get("title") or "")
+            rec["tags"] = mod.assign_tags(rec)
+            movies.append(rec)
+            kept += 1
+        log(f"  [{lib}] deep files kept={kept} (walked={len(vids)})")
     deduped = mod.dedup_movies(movies)
     return movies, deduped
 
@@ -219,23 +300,31 @@ def invent_from_m3u(mod) -> tuple[list[dict], list[dict]]:
     return movies, deduped
 
 
-def write_catalog(movies: list[dict], *, dry_run: bool) -> dict:
-    existing = read_existing_ids()
-    next_id = next_id_value(existing)
+def write_catalog(movies: list[dict], *, dry_run: bool, mod) -> dict:
+    by_key, by_norm_raw = read_existing()
+    # Rebuild by_norm with playlist-gen norm_key for stable matching
+    by_norm: dict[str, dict] = {}
+    for fields in by_norm_raw.values():
+        title = clean_title_fix(str(fields.get("title") or ""))
+        year = fields.get("year") or 0
+        try:
+            year_i = int(year) or None
+        except (TypeError, ValueError):
+            year_i = None
+        by_norm[mod.norm_key(title, year_i)] = fields
+
+    next_id = next_id_value(by_key)
     written = 0
     updated = 0
+    skipped_smaller = 0
     facet = Counter()
-    used_keys: set[str] = set()
 
     for rec in movies:
-        title = rec.get("title") or "Unknown"
+        title = clean_title_fix(rec.get("title") or "Unknown")
         year = rec.get("year")
         rel = rec["relpath"].replace("\\", "/")
-        key = storage_key(title, year, rel)
-        # Avoid rare collisions: append short path hash already in key
-        while key in used_keys:
-            key = f"{key}-x"
-        used_keys.add(key)
+        size = int(rec.get("size") or 0)
+        nkey = mod.norm_key(title, year)
 
         tags = rec.get("tags") or []
         if not tags and rec.get("library"):
@@ -244,11 +333,23 @@ def write_catalog(movies: list[dict], *, dry_run: bool) -> dict:
         for t in tags:
             facet[t] += 1
 
-        pid = existing.get(key)
-        is_new = pid is None
-        if is_new:
+        prev = by_norm.get(nkey)
+        if prev:
+            # Same title+year: keep larger file; reuse storage dir + id
+            prev_bytes = int(prev.get("bytes") or 0)
+            if size < prev_bytes:
+                skipped_smaller += 1
+                continue
+            key = prev["_key"]
+            pid = int(prev["id"])
+            is_new = False
+        else:
+            key = storage_key(title, year, rel)
+            while key in by_key:
+                key = f"{key}-x"
             pid = next_id
             next_id += 1
+            is_new = True
 
         fields = {
             "id": pid,
@@ -256,7 +357,6 @@ def write_catalog(movies: list[dict], *, dry_run: bool) -> dict:
             "year": int(year) if year else 0,
             "content_kind": "movie",
             "availability": availability_for(rel),
-            # Join with mirrors.yaml `nas:` list (hosts never stored on the row).
             "origin": "nas",
             "shelf": "nas",
             "source": "nas",
@@ -264,7 +364,7 @@ def write_catalog(movies: list[dict], *, dry_run: bool) -> dict:
             "collection": rec.get("collection") or "",
             "path": rel,
             "playlists": playlists,
-            "bytes": int(rec.get("size") or 0),
+            "bytes": size,
         }
         meta_path = DATA / key / "meta.yaml"
         if dry_run:
@@ -272,15 +372,26 @@ def write_catalog(movies: list[dict], *, dry_run: bool) -> dict:
             updated += 0 if is_new else 1
             continue
         write_meta(meta_path, fields)
+        by_key[key] = pid
+        by_norm[nkey] = {**fields, "_key": key}
         if is_new:
             written += 1
-            existing[key] = pid
         else:
             updated += 1
 
     if not dry_run:
         NEXT_ID.parent.mkdir(parents=True, exist_ok=True)
         NEXT_ID.write_text(str(next_id) + "\n", encoding="utf-8")
+        # Facets from full tip, not just this batch
+        facet = Counter()
+        for meta in DATA.glob("*/meta.yaml"):
+            for line in meta.read_text(encoding="utf-8", errors="replace").splitlines():
+                if line.startswith("playlists:"):
+                    raw = line.split(":", 1)[1].strip().strip('"')
+                    for t in raw.split("|"):
+                        if t.strip():
+                            facet[t.strip()] += 1
+                    break
         PLAYLISTS_JSON.write_text(
             json.dumps(
                 {
@@ -295,9 +406,11 @@ def write_catalog(movies: list[dict], *, dry_run: bool) -> dict:
     return {
         "written": written,
         "updated": updated,
+        "skipped_smaller": skipped_smaller,
         "next_id": next_id,
         "facets": len(facet),
         "total": len(movies),
+        "tip_metas": sum(1 for _ in DATA.glob("*/meta.yaml")) if DATA.is_dir() else 0,
     }
 
 
@@ -305,6 +418,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--m3u-only", action="store_true", help="skip NAS scan; use All Movies.m3u")
+    ap.add_argument(
+        "--deep",
+        action="store_true",
+        help="per-file walk (keeps sequels that folder clustering drops)",
+    )
+    ap.add_argument(
+        "--libs",
+        default="",
+        help="comma-separated library folders (default: all, or deep defaults)",
+    )
     args = ap.parse_args()
 
     if not PLAYLIST_GEN.is_file():
@@ -312,12 +435,20 @@ def main() -> int:
         return 1
     mod = load_playlist_gen()
 
+    libs = [x.strip() for x in args.libs.split(",") if x.strip()]
+    if args.deep and not libs:
+        libs = list(DEFAULT_DEEP_LIBS)
+
     inventoried = 0
     source = "nas"
     try:
         if args.m3u_only:
             raise FileNotFoundError("forced m3u")
-        raw, movies = invent_from_nas(mod)
+        if args.deep:
+            raw, movies = invent_deep_files(mod, libs)
+            source = "nas-deep"
+        else:
+            raw, movies = invent_from_nas(mod, libs or None)
         inventoried = len(raw)
     except FileNotFoundError as exc:
         log(f"NAS unavailable ({exc}); falling back to {M3U_FALLBACK}")
@@ -326,11 +457,13 @@ def main() -> int:
         inventoried = len(raw)
 
     log(f"source={source} inventoried={inventoried} deduped={len(movies)}")
-    stats = write_catalog(movies, dry_run=args.dry_run)
+    stats = write_catalog(movies, dry_run=args.dry_run, mod=mod)
     log(
         f"{'dry-run ' if args.dry_run else ''}"
         f"written={stats['written']} updated={stats['updated']} "
-        f"total={stats['total']} next_id={stats['next_id']} facets={stats['facets']}"
+        f"skipped_smaller={stats['skipped_smaller']} "
+        f"batch={stats['total']} tip_metas={stats['tip_metas']} "
+        f"next_id={stats['next_id']} facets={stats['facets']}"
     )
     return 0
 
