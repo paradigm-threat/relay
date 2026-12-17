@@ -47,22 +47,22 @@ def _audio_words_from_file(path: Path, out: dict[str, dict]) -> None:
 
 
 def load_audio_words(catalog: Path) -> dict[str, dict]:
-    """Merge main library features with the OCR/mirror sidecar and OCR repo (later wins)."""
+    """Merge tip features with OCR/VGM sidecars when building the main catalog (later wins)."""
     out: dict[str, dict] = {}
     _audio_words_from_file(catalog / "audio-features.jsonl", out)
     _audio_words_from_file(catalog / "audio-features-ocremix.jsonl", out)
     ocr_feats = Path("/home/ari/dev/relay/clevos-ocremix/catalog/audio-features.jsonl")
     if ocr_feats.resolve() != (catalog / "audio-features.jsonl").resolve():
         _audio_words_from_file(ocr_feats, out)
+    vgm_feats = Path("/home/ari/dev/relay/clevos-vgm/catalog/audio-features.jsonl")
+    if vgm_feats.resolve() != (catalog / "audio-features.jsonl").resolve():
+        _audio_words_from_file(vgm_feats, out)
     return out
 
 
-def load_tuning_features(catalog: Path) -> dict[str, dict]:
-    """Fields from ct-music-tuning → Track.extra (tuning_a4 / class / poor / conf)."""
-    path = catalog / "tuning-features.jsonl"
-    out: dict[str, dict] = {}
+def _tuning_from_file(path: Path, out: dict[str, dict]) -> None:
     if not path.is_file():
-        return out
+        return
     with path.open(encoding="utf-8") as fh:
         for line in fh:
             if not line.strip():
@@ -84,6 +84,15 @@ def load_tuning_features(catalog: Path) -> dict[str, dict]:
                 row["tuning_method"] = str(rec["method"])
             if row:
                 out[tid] = row
+
+
+def load_tuning_features(catalog: Path) -> dict[str, dict]:
+    """Fields from ct-music-tuning → Track.extra (tuning_a4 / class / poor / conf)."""
+    out: dict[str, dict] = {}
+    _tuning_from_file(catalog / "tuning-features.jsonl", out)
+    vgm_tuning = Path("/home/ari/dev/relay/clevos-vgm/catalog/tuning-features.jsonl")
+    if vgm_tuning.resolve() != (catalog / "tuning-features.jsonl").resolve():
+        _tuning_from_file(vgm_tuning, out)
     return out
 
 

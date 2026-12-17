@@ -34,8 +34,10 @@ import audio_features as af  # noqa: E402
 HD = Path("/media/ari/HD")
 OCREMIX = HD / "OCRemix"
 REPO = Path("/home/ari/dev/relay/clevos-music")
+VGM_REPO = Path("/home/ari/dev/relay/clevos-vgm")
 BROWSE = REPO / "catalog/browse.jsonl"
 FEATURES = REPO / "catalog/audio-features.jsonl"
+FEATURES_VGM = VGM_REPO / "catalog/audio-features.jsonl"
 # Mirror/OCR runs write here so they can proceed without contending with the main library lock.
 FEATURES_MIRROR = REPO / "catalog/audio-features-ocremix.jsonl"
 REPORT = REPO / "logs/ambient-review.tsv"
@@ -45,6 +47,7 @@ LOCK = STATE / "analyze-audio.lock"
 LOCK_MIRROR = STATE / "analyze-audio-mirror.lock"
 COMPONENTS = Path("/home/ari/dev/clevertree-components")
 TUNING_SIDECAR = REPO / "catalog/tuning-features.jsonl"
+TUNING_SIDECAR_VGM = VGM_REPO / "catalog/tuning-features.jsonl"
 AMBIENT = {"Ambient guitar textures, relaxing, meditative, inspiring.", "Ambient"}
 SAVE_EVERY = 10
 
@@ -72,23 +75,51 @@ def load_rows() -> list[dict]:
     return rows
 
 
+def _load_features_file(path: Path, out: dict[str, dict]) -> None:
+    if not path.is_file():
+        return
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                rec = json.loads(line)
+                out[rec["id"]] = rec
+
+
 def load_features() -> dict[str, dict]:
     out: dict[str, dict] = {}
-    if FEATURES.exists():
-        with FEATURES.open(encoding="utf-8") as fh:
-            for line in fh:
-                if line.strip():
-                    rec = json.loads(line)
-                    out[rec["id"]] = rec
+    _load_features_file(FEATURES, out)
+    # VGM tip features (storage-key ids) after the clevos-vgm cutover.
+    if FEATURES != FEATURES_MIRROR:
+        _load_features_file(FEATURES_VGM, out)
     return out
 
 
+def _feature_tip_path(track_id: str) -> Path:
+    if (VGM_REPO / "data" / track_id / "meta.yaml").is_file():
+        return FEATURES_VGM
+    return FEATURES
+
+
 def save_features(recs: dict[str, dict]) -> None:
-    tmp = FEATURES.with_suffix(".jsonl.tmp")
-    with tmp.open("w", encoding="utf-8") as fh:
-        for key in sorted(recs):
-            fh.write(json.dumps(recs[key], ensure_ascii=False, sort_keys=True) + "\n")
-    tmp.replace(FEATURES)
+    # Partition by tip so VGM analyses do not re-pollute the main features file.
+    by_path: dict[Path, dict[str, dict]] = {FEATURES: {}, FEATURES_VGM: {}}
+    if FEATURES == FEATURES_MIRROR:
+        by_path = {FEATURES: dict(recs)}
+    else:
+        for key, rec in recs.items():
+            by_path[_feature_tip_path(key)][key] = rec
+        # Preserve any existing OCR-sidecar-only path when not partitioning.
+    for path, subset in by_path.items():
+        if FEATURES == FEATURES_MIRROR and path != FEATURES:
+            continue
+        if path == FEATURES_VGM and not subset and not path.is_file():
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".jsonl.tmp")
+        with tmp.open("w", encoding="utf-8") as fh:
+            for key in sorted(subset):
+                fh.write(json.dumps(subset[key], ensure_ascii=False, sort_keys=True) + "\n")
+        tmp.replace(path)
 
 
 def order(rows: list[dict], recs: dict[str, dict], pending_ids: list[str], playlists: list[str] | None) -> list[dict]:
@@ -149,8 +180,10 @@ def analyze_tuning(path: Path | str, track_id: str) -> dict:
     bin_path = tuning_bin()
     if bin_path is None:
         return {}
+    sidecar = TUNING_SIDECAR_VGM if _feature_tip_path(track_id) == FEATURES_VGM else TUNING_SIDECAR
+    sidecar.parent.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
-        [str(bin_path), "analyze", str(path), "--id", track_id, "--sidecar", str(TUNING_SIDECAR)],
+        [str(bin_path), "analyze", str(path), "--id", track_id, "--sidecar", str(sidecar)],
         capture_output=True, text=True, check=False,
     )
     line = next((ln for ln in (proc.stdout or "").splitlines() if ln.startswith(track_id + "\t")), "")
@@ -274,14 +307,20 @@ def publish_and_commit(n_new: int, n_done: int, n_total: int, publish: bool, com
         subprocess.run(["python3", "-c", code], check=False)
     if commit:
         # browse.jsonl is gitignored (published to Bunny); playlists.json belongs to the catalog builds.
-        files = ["catalog/audio-features.jsonl"]
-        subprocess.run(["git", "-C", str(REPO), "add", "--", *files], check=True)
-        staged = subprocess.run(["git", "-C", str(REPO), "diff", "--cached", "--quiet", "--", *files])
-        if staged.returncode:
-            msg = (f"chore(catalog): audio features batch ({n_new} tracks, {n_done}/{n_total} done)" if n_new
-                   else f"chore(catalog): rederive audio feature words ({n_done}/{n_total} done)")
-            subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-m", msg, "--", *files], check=True)
-            log(f"committed: {msg}")
+        for tip, files in (
+            (REPO, ["catalog/audio-features.jsonl", "catalog/tuning-features.jsonl"]),
+            (vgm_repo, ["catalog/audio-features.jsonl", "catalog/tuning-features.jsonl"]),
+        ):
+            existing = [f for f in files if (tip / f).is_file()]
+            if not existing:
+                continue
+            subprocess.run(["git", "-C", str(tip), "add", "--", *existing], check=True)
+            staged = subprocess.run(["git", "-C", str(tip), "diff", "--cached", "--quiet", "--", *existing])
+            if staged.returncode:
+                msg = (f"chore(catalog): audio features batch ({n_new} tracks, {n_done}/{n_total} done)" if n_new
+                       else f"chore(catalog): rederive audio feature words ({n_done}/{n_total} done)")
+                subprocess.run(["git", "-C", str(tip), "commit", "-q", "-m", msg, "--", *existing], check=True)
+                log(f"committed {tip.name}: {msg}")
 
 
 def main() -> int:
