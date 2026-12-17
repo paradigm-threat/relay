@@ -28,6 +28,7 @@ import music_ids
 DEFAULT_REPOS = [
     Path("/home/ari/dev/relay/clevos-music"),
     Path("/home/ari/dev/relay/clevos-ocremix"),
+    Path("/home/ari/dev/relay/clevos-vgm"),
 ]
 
 

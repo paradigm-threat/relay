@@ -7,7 +7,7 @@ The personal library used by Clever Tree products (ClevOS and the same tip on we
 
 ## Source of truth
 
-The personal library catalog is the git repo **`clevos-music`** at `/home/ari/dev/relay/clevos-music` (SSD). OverClocked ReMix metadata is a second thin tip **`clevos-ocremix`** at `/home/ari/dev/relay/clevos-ocremix`. Both are text only. Mesh nodes mirror those repos as bare clones. They do not mirror the audio. Published `browse.jsonl` on Bunny is the merge of both (see OC ReMix below).
+The personal library catalog is the git repo **`clevos-music`** at `/home/ari/dev/relay/clevos-music` (SSD). OverClocked ReMix metadata is a second thin tip **`clevos-ocremix`** at `/home/ari/dev/relay/clevos-ocremix`. Video game rendered / original soundtrack metadata is a third tip **`clevos-vgm`** at `/home/ari/dev/relay/clevos-vgm`. All are text only. Mesh nodes mirror those repos as bare clones. They do not mirror the audio. Published `browse.jsonl` on Bunny is the merge of all three (see OC ReMix and VGM below).
 
 On commit, the Relay gateway reads `data/**/meta.yaml` and `search.yaml` and rebuilds SQLite (`RELAY_SEARCH_DB` or `{repo}/.relay_search.db`). QUERY and MCP only read that store. CleverScript does not open SQLite:
 
@@ -111,7 +111,13 @@ A full local copy is kept too: `ocremix-download.py` saves every linked file to 
 
 `--all-site` fills "OCRemixes (All)" from the whole ocremix.org catalog (OCR00001 up to the newest number on `/remixes/`). An OCR number no row carries as `ocr_id` is linked onto `data/<jukebox youtube id>/` when that row exists, otherwise created as `data/<youtube id>/` or `data/ocr-OCRnnnnn/` (`source: ocremix`, `availability: mirror`). Every mirror row with an `ocr_id` gains the playlist. Removed (404) remixes and remixes with no live mirror are skipped and listed in `report-all-site.md`. `--cached-only` never fetches.
 
-**Publish merge.** `merge-browse.py` builds browse for both tips and writes one combined `clevos-music/catalog/browse.jsonl` (+ facet union in `playlists.json`) for Bunny. Main wins on id clash. Schedule M3Us already mix absolute OCR mirror URLs with Bunny library URLs, so playlist cross-linking does not need a second catalog URL in the players. Analysis of OCR uses `analyze-audio.py --include-mirror` (reads `/media/ari/HD/OCRemix` when present) and writes `catalog/audio-features-ocremix.jsonl` (moved to `clevos-ocremix/catalog/audio-features.jsonl` at cutover).
+**Publish merge.** `merge-browse.py` builds browse for main, OCR, and VGM tips and writes one combined `clevos-music/catalog/browse.jsonl` (+ facet union in `playlists.json`) for Bunny. Main wins on id clash. Schedule M3Us already mix absolute OCR mirror URLs with Bunny library URLs, so playlist cross-linking does not need a second catalog URL in the players. Analysis of OCR uses `analyze-audio.py --include-mirror` (reads `/media/ari/HD/OCRemix` when present) and writes `catalog/audio-features-ocremix.jsonl` (moved to `clevos-ocremix/catalog/audio-features.jsonl` at cutover).
+
+### Video game rendered / VGM
+
+Original / rendered game soundtrack metadata lives in **`clevos-vgm`**, not in `clevos-music`, so VGM playlist stubs and the `Video Game OST` album corpus do not flood the main tip. This is **not** OC ReMix and **not** fan remix playlists (`VG Remixes` stays elsewhere).
+
+Audio model matches main: `local` / `bunny` / `youtube` under `/media/ari/HD/Music/...`. Rows upload to the shared Bunny zone `https://clevos-music.b-cdn.net` (same as `clevos-music`). Cutover: `clevos/scripts/music/move-vgm-catalog.py` (playlists `VGM`, `Katie VGM`, `vgm+`, or album `Video Game OST`). Permanent refs are `clevos-vgm:<id>`. YTM downloads whose playlists are VGM-scoped write `meta.yaml` into `clevos-vgm`.
 
 ### YouTube download queue
 
@@ -119,7 +125,7 @@ A full local copy is kept too: `ocremix-download.py` saves every linked file to 
 
 The YTM Metadata Export extension (`clevos/tools/ytm-metadata-export`, v1.3) only pushes the signed-in Chrome cookies every 6 h (and can add extra pages ad hoc), so priorities never need an extension reload. The helper does nothing until a cookie jar exists. Defaults are one track at a time, 90–240 s apart, at most 120 a day. A "not a bot", 429, or 403 answer backs off 1 h, then 2 h, then pauses until `resume`. Uploads (`MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK`) and rows that are already playable are skipped.
 
-Files land in `/media/ari/HD/Music/YouTube/<Artist>/<Album>/<Title> [id].mp3`. Stub rows with no title take YouTube's own tags. This folder is excluded from the Soulseek shares. Each download writes `availability: local`, `shelf: matched`, `source: youtube` to `data/<videoId>/meta.yaml` and keeps its playlists. At most once an hour it rebuilds browse, uploads audio and catalog to Bunny, and refreshes the NAS DLNA index. State is in `~/.local/share/clevos/music/ytm-dl-queue.json`, and the log is `ytm-queue.log` next to it.
+Files land in `/media/ari/HD/Music/YouTube/<Artist>/<Album>/<Title> [id].mp3`. Stub rows with no title take YouTube's own tags. This folder is excluded from the Soulseek shares. Each download writes `availability: local`, `shelf: matched`, `source: youtube` to `data/<videoId>/meta.yaml` (under `clevos-vgm` when playlists include `VGM` / `Katie VGM` / `vgm+`, otherwise `clevos-music`) and keeps its playlists. At most once an hour it rebuilds browse, uploads audio and catalog to Bunny, and refreshes the NAS DLNA index. State is in `~/.local/share/clevos/music/ytm-dl-queue.json`, and the log is `ytm-queue.log` next to it.
 
 Songs you uploaded to YouTube Music belong, on YouTube, to the placeholder channel "Music Library Uploads", so their stub downloads would be filed under that name. The real artist and album live only in your Uploads library. Every 6 h (from any open music.youtube.com tab), and on the side panel's "Sync upload info" button, the extension sends that list to `POST /uploads`. The helper keeps it in `ytm-uploads.json`, uses it for queued uploads, and refiles past downloads that still say "Music Library Uploads": it moves the file to `<Artist>/<Album>/`, writes ID3 title/artist/album, updates `meta.yaml` (path and sha256), and republishes within the hour. The old Bunny object at the placeholder path is left in place, and nothing references it.
 

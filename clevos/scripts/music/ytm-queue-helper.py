@@ -60,7 +60,9 @@ from proc_watchdog import duration_cap, run_watched
 HOME = Path.home()
 HERE = Path(__file__).resolve().parent
 REPO = Path("/home/ari/dev/relay/clevos-music")
+VGM_REPO = Path("/home/ari/dev/relay/clevos-vgm")
 DATA = REPO / "data"
+VGM_PLAYLISTS = {"VGM", "Katie VGM", "vgm+"}
 HD = Path("/media/ari/HD")
 OUT_ROOT = HD / "Music/Library"
 UNKNOWN_ARTIST = "_Unknown Artist"
@@ -208,9 +210,31 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def tip_data_for_playlists(playlists: list[str] | None) -> Path:
+    """VGM-scoped tracks live in clevos-vgm; everything else in clevos-music."""
+    names = {p.strip() for p in (playlists or []) if p and str(p).strip()}
+    if names & VGM_PLAYLISTS:
+        return VGM_REPO / "data"
+    return DATA
+
+
+def meta_path_for(video_id: str, playlists: list[str] | None = None) -> Path:
+    """Prefer an existing meta in either tip; else choose tip from playlists."""
+    main_meta = DATA / video_id / "meta.yaml"
+    vgm_meta = VGM_REPO / "data" / video_id / "meta.yaml"
+    if main_meta.is_file():
+        return main_meta
+    if vgm_meta.is_file():
+        return vgm_meta
+    return tip_data_for_playlists(playlists) / video_id / "meta.yaml"
+
+
 def catalog_playable(video_id: str) -> bool:
-    meta = DATA / video_id / "meta.yaml"
-    return meta.exists() and read_meta(meta).get("availability") in PLAYABLE
+    for root in (DATA, VGM_REPO / "data"):
+        meta = root / video_id / "meta.yaml"
+        if meta.exists() and read_meta(meta).get("availability") in PLAYABLE:
+            return True
+    return False
 
 
 def is_ocremix(*texts: str) -> bool:
@@ -395,14 +419,17 @@ class LocalIndex:
                     self.add(stem, label, label)
                     if " - " in stem:
                         self.add(stem.rsplit(" - ", 1)[1], label, label)
-        for meta in DATA.glob("*/meta.yaml"):
-            try:
-                m = read_meta(meta)
-            except (OSError, UnicodeDecodeError):
+        for root in (DATA, VGM_REPO / "data"):
+            if not root.is_dir():
                 continue
-            if m.get("availability") in PLAYABLE and m.get("title"):
-                self.add(m["title"], f"{m.get('artist', '')} {m.get('album', '')}",
-                         f"catalog {meta.parent.name} ({m['availability']})")
+            for meta in root.glob("*/meta.yaml"):
+                try:
+                    m = read_meta(meta)
+                except (OSError, UnicodeDecodeError):
+                    continue
+                if m.get("availability") in PLAYABLE and m.get("title"):
+                    self.add(m["title"], f"{m.get('artist', '')} {m.get('album', '')}",
+                             f"catalog {meta.parent.name} ({m['availability']})")
         self.built = time.time()
         log(f"local index: {len(self.titles)} titles")
 
@@ -668,7 +695,7 @@ class Queue:
 
     def refile(self, item: dict, up: dict[str, str]) -> bool:
         """Move a download filed under "Music Library Uploads" to Artist/Album, retag, relink."""
-        meta_path = DATA / item["videoId"] / "meta.yaml"
+        meta_path = meta_path_for(item["videoId"], item.get("playlists"))
         fields: dict[str, Any] = read_meta(meta_path) if meta_path.exists() else {}
         if not is_uploads_channel(fields.get("artist")) or not fields.get("path"):
             return False
@@ -1110,7 +1137,7 @@ class Queue:
                 time.sleep(SWEEP_GAP)
 
     def link(self, item: dict, path: Path) -> None:
-        meta_path = DATA / item["videoId"] / "meta.yaml"
+        meta_path = meta_path_for(item["videoId"], item.get("playlists"))
         fields: dict[str, Any] = read_meta(meta_path) if meta_path.exists() else {}
         duration = item["duration_ms"]
         try:

@@ -246,12 +246,14 @@ def write_casual_report(rows: list[dict], recs: dict[str, dict]) -> dict:
 
 def publish_and_commit(n_new: int, n_done: int, n_total: int, publish: bool, commit: bool) -> None:
     ocr_repo = Path("/home/ari/dev/relay/clevos-ocremix")
+    vgm_repo = Path("/home/ari/dev/relay/clevos-vgm")
     # After cutover, OCR features live in the OCR tip; keep the sidecar in sync for merge.
     if FEATURES == FEATURES_MIRROR and FEATURES.is_file() and any((ocr_repo / "data").glob("*/meta.yaml")):
         dest = ocr_repo / "catalog" / "audio-features.jsonl"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(FEATURES.read_bytes())
-    if any((ocr_repo / "data").glob("*/meta.yaml")):
+    # Prefer full three-tip merge whenever OCR or VGM tips have data.
+    if any((ocr_repo / "data").glob("*/meta.yaml")) or any((vgm_repo / "data").glob("*/meta.yaml")):
         subprocess.run(["python3", str(HERE / "merge-browse.py")], check=True)
     else:
         subprocess.run(["python3", str(HERE / "build-browse-index.py")], check=True,

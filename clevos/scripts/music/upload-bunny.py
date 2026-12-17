@@ -23,7 +23,10 @@ from urllib.parse import quote
 
 HD = Path("/media/ari/HD")
 REPO = Path("/home/ari/dev/relay/clevos-music")
+VGM_REPO = Path("/home/ari/dev/relay/clevos-vgm")
 DATA = REPO / "data"
+# Local/bunny rows in both tips share the same Bunny zone.
+DATA_ROOTS = (DATA, VGM_REPO / "data")
 ENV = Path.home() / ".config/clevos/bunny-music.env"
 LEDGER = Path.home() / ".local/share/clevos/music/bunny-uploaded.txt"
 
@@ -107,14 +110,17 @@ def track_paths(argv: list[str]):
             if row.get("availability") == "local" and row.get("path"):
                 yield row["path"]
         return
-    for meta_path in sorted(DATA.glob("*/meta.yaml")):
-        fields = parse_meta(meta_path)
-        # Public-mirror tracks (OC ReMix) are hosted locally and on their mirrors, never on Bunny.
-        if fields.get("availability") == "mirror" or fields.get("origin") or fields.get("ocr_id"):
+    for root in DATA_ROOTS:
+        if not root.is_dir():
             continue
-        rel = fields.get("path") or ""
-        if fields.get("content_sha256") and rel:
-            yield rel
+        for meta_path in sorted(root.glob("*/meta.yaml")):
+            fields = parse_meta(meta_path)
+            # Public-mirror tracks (OC ReMix) are hosted locally and on their mirrors, never on Bunny.
+            if fields.get("availability") == "mirror" or fields.get("origin") or fields.get("ocr_id"):
+                continue
+            rel = fields.get("path") or ""
+            if fields.get("content_sha256") and rel:
+                yield rel
 
 
 def main() -> int:
