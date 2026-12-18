@@ -253,7 +253,9 @@
       }
 
       function render() {
-        const q = (document.getElementById('search').value || '').toLowerCase()
+        // The WM mounts only <main>, so the hero search box may be absent.
+        const search = document.getElementById('search')
+        const q = ((search && search.value) || '').toLowerCase()
         renderGrid(document.getElementById('grid-tip'), filterList(tipApps, q), 'tip')
         const gridDevice = document.getElementById('grid-device')
         if (gridDevice) renderGrid(gridDevice, filterList(deviceApps, q), 'device')
@@ -337,7 +339,8 @@
           render()
         })
 
-      document.getElementById('search').addEventListener('input', render)
+      const searchBox = document.getElementById('search')
+      if (searchBox) searchBox.addEventListener('input', render)
       document.addEventListener('DOMContentLoaded', function () {
         setTimeout(loadDevice, 200)
       })
