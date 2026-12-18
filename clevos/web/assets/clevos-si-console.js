@@ -2,8 +2,9 @@
  * SI console — MCP status + live panel jobs + twofold cache glue.
  * Room composer is the sole ask input. Product language: SI, never "AI".
  *
- * Endpoint default: http://127.0.0.1:8088/api/mcp/clevos-os
- * Override: ?mcp=URL  or  localStorage clevos.si.mcpUrl / clevosMcpBase
+ * Endpoint: same-origin /api/mcp/clevos-os on web. In OS app mode (launcher
+ * user-agent token): http://127.0.0.1:8088/api/mcp/clevos-os, overridable with
+ * ?mcp=URL or localStorage clevos.si.mcpUrl / clevosMcpBase.
  */
 ;(function () {
   'use strict'
@@ -11,6 +12,17 @@
   var DEFAULT_MCP = 'http://127.0.0.1:8088/api/mcp/clevos-os'
   var pollTimer = null
   var rpcId = 1
+
+  function hostMode() {
+    try {
+      if (window.clevosProfile && typeof window.clevosProfile.hostMode === 'function') {
+        return window.clevosProfile.hostMode()
+      }
+      return String(navigator.userAgent || '').toLowerCase().indexOf('clevos-host/') >= 0
+    } catch (_) {
+      return false
+    }
+  }
 
   function normalizeMcp(url) {
     var u = String(url || '').replace(/\/$/, '')
@@ -20,6 +32,7 @@
   }
 
   function mcpUrl() {
+    if (!hostMode()) return location.origin + '/api/mcp/clevos-os'
     try {
       var q = new URLSearchParams(location.search).get('mcp')
       if (q) return normalizeMcp(q)

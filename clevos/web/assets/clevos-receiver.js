@@ -5,14 +5,22 @@
 ;(function (global) {
   var KEY = 'clevos.receiver.mode'
 
+  /** ClevOS gateway origin: same-origin on web; local gateway (or ?mcp= / stored override) in OS app mode. */
   function mcpBase() {
+    var P = global.clevosProfile
+    if (P && typeof P.mcpBase === 'function') return P.mcpBase()
+    var host = false
+    try {
+      host = String(global.navigator.userAgent || '').toLowerCase().indexOf('clevos-host/') >= 0
+    } catch (e) {}
+    if (!host) return global.location.origin
     try {
       var q = new URLSearchParams(location.search).get('mcp')
-      if (q) return q.replace(/\/$/, '')
+      if (q) return q.replace(/\/$/, '').replace(/\/api\/mcp\/clevos-os$/i, '')
       var ls = localStorage.getItem('clevosMcpBase')
-      if (ls) return ls.replace(/\/$/, '')
-    } catch (e) {}
-    return 'http://127.0.0.1:8080'
+      if (ls) return ls.replace(/\/$/, '').replace(/\/api\/mcp\/clevos-os$/i, '')
+    } catch (e2) {}
+    return 'http://127.0.0.1:8088'
   }
 
   function getMode() {

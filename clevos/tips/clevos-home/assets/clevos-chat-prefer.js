@@ -11,7 +11,20 @@
 
   var DEFAULT_GW = 'http://127.0.0.1:8088';
 
+  function hostMode() {
+    try {
+      if (window.clevosProfile && typeof window.clevosProfile.hostMode === 'function') {
+        return window.clevosProfile.hostMode();
+      }
+      return String(navigator.userAgent || '').toLowerCase().indexOf('clevos-host/') >= 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /** Same-origin gateway on web; local gateway (or ?mcp= / stored override) in OS app mode. */
   function gwBase() {
+    if (!hostMode()) return location.origin;
     try {
       var q = new URLSearchParams(location.search).get('mcp');
       if (q) return String(q).replace(/\/$/, '').replace(/\/api\/mcp\/clevos-os$/i, '');

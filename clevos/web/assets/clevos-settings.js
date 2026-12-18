@@ -82,17 +82,32 @@
     if (remote) remote.addEventListener('change', sync)
   }
 
+  function hostMode() {
+    try {
+      if (window.clevosProfile && typeof window.clevosProfile.hostMode === 'function') {
+        return window.clevosProfile.hostMode()
+      }
+      return String(navigator.userAgent || '').toLowerCase().indexOf('clevos-host/') >= 0
+    } catch (e) {
+      return false
+    }
+  }
+
+  /** Same-origin gateway on web; local gateway (or ?mcp= / stored override) in OS app mode. */
   function mcpBase() {
+    if (!hostMode()) return location.origin
     try {
       var q = new URLSearchParams(location.search).get('mcp')
-      if (q) return q.replace(/\/$/, '')
+      if (q) return q.replace(/\/$/, '').replace(/\/api\/mcp\/clevos-os$/i, '')
       var ls = localStorage.getItem('clevosMcpBase')
-      if (ls) return ls.replace(/\/$/, '')
+      if (ls) return ls.replace(/\/$/, '').replace(/\/api\/mcp\/clevos-os$/i, '')
     } catch (e) {}
     return 'http://127.0.0.1:8088'
   }
 
+  /** Onboard SI agent runs on the device itself: OS app mode only ('' on web). */
   function onboardHealthUrl() {
+    if (!hostMode()) return ''
     try {
       var q = new URLSearchParams(location.search).get('onboard')
       if (q) return String(q).replace(/\/$/, '') + '/health'
@@ -170,7 +185,12 @@
           })
           .catch(function () {})
         // Onboard SI stopgap planner (loopback agent --serve)
-        fetch(onboardHealthUrl(), { credentials: 'omit' })
+        var onboardUrl = onboardHealthUrl()
+        if (!onboardUrl) {
+          setChip(root, 'onboard', 'Onboard SI: off', false)
+          return
+        }
+        fetch(onboardUrl, { credentials: 'omit' })
           .then(function (r) {
             return r.json().then(function (j) {
               return { ok: r.ok, j: j }
