@@ -43,6 +43,7 @@ __pycache__/
 *.gif
 *.webp
 *.ico
+!/favicon.ico
 *.pdf
 *.wasm
 !assets/**/*.ipfs.json
