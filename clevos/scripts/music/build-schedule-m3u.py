@@ -61,6 +61,7 @@ SLOTS = {
     ),
     "casual": ("Casual", "SomaFM Groove Salad", "https://ice2.somafm.com/groovesalad-128-mp3"),
     "christmas": ("Christmas", None, None),
+    "winters": ("Winters", None, None),
     "biking": ("Biking", "SomaFM Beat Blender", "https://ice2.somafm.com/beatblender-128-mp3"),
 }
 

@@ -8,6 +8,8 @@ Sleep (23:00) is **library only**: the six Powerthoughts 432 Hz Miracle Sleep tr
 
 <ct-schedule at="10:00" action="play" pick="random">
   <ct-playlist title="Ambient (library)" src="https://clevos-music.b-cdn.net/playlists/ambient.m3u"></ct-playlist>
+  <ct-playlist title="Christmas (library)" src="https://clevos-music.b-cdn.net/playlists/christmas.m3u"></ct-playlist>
+  <ct-playlist title="Winters (library)" src="https://clevos-music.b-cdn.net/playlists/winters.m3u"></ct-playlist>
   <ct-playlist title="Ambient" src="https://music.youtube.com/playlist?list=PLdYCrt6hIRKb7gSF8wd1sYdqcZN0As7Nz"></ct-playlist>
   <ct-playlist title="Deep Space One" src="https://somafm.com/deepspaceone.pls"></ct-playlist>
   <ct-playlist title="Drone Zone" src="https://somafm.com/dronezone.pls"></ct-playlist>
@@ -15,12 +17,16 @@ Sleep (23:00) is **library only**: the six Powerthoughts 432 Hz Miracle Sleep tr
 
 <ct-schedule at="13:00" action="play" pick="random">
   <ct-playlist title="Casual (library)" src="https://clevos-music.b-cdn.net/playlists/casual.m3u"></ct-playlist>
+  <ct-playlist title="Christmas (library)" src="https://clevos-music.b-cdn.net/playlists/christmas.m3u"></ct-playlist>
+  <ct-playlist title="Winters (library)" src="https://clevos-music.b-cdn.net/playlists/winters.m3u"></ct-playlist>
   <ct-playlist title="Casual" src="https://music.youtube.com/playlist?list=PLdYCrt6hIRKaZUFPKC7JHDRRH0FcALzPe"></ct-playlist>
   <ct-playlist title="SomaFM (all channels)" src="https://clevos-music.b-cdn.net/playlists/somafm.m3u"></ct-playlist>
 </ct-schedule>
 
 <ct-schedule at="19:00" action="play" pick="random">
   <ct-playlist title="Ambient (library)" src="https://clevos-music.b-cdn.net/playlists/ambient.m3u"></ct-playlist>
+  <ct-playlist title="Christmas (library)" src="https://clevos-music.b-cdn.net/playlists/christmas.m3u"></ct-playlist>
+  <ct-playlist title="Winters (library)" src="https://clevos-music.b-cdn.net/playlists/winters.m3u"></ct-playlist>
   <ct-playlist title="Ambient" src="https://music.youtube.com/playlist?list=PLdYCrt6hIRKb7gSF8wd1sYdqcZN0As7Nz"></ct-playlist>
   <ct-playlist title="Deep Space One" src="https://somafm.com/deepspaceone.pls"></ct-playlist>
   <ct-playlist title="Drone Zone" src="https://somafm.com/dronezone.pls"></ct-playlist>
