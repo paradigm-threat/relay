@@ -26,6 +26,24 @@
       .replace(/"/g, '&quot;')
   }
 
+  /** Same scheme policy as the room sanitizer (ct-builtins.js isUnsafeUrl). */
+  function isUnsafeUrl(u) {
+    var s = String(u || '').replace(/[\u0000-\u0020\u007f]+/g, '').toLowerCase()
+    return /^(javascript|vbscript|data|file):/.test(s)
+  }
+
+  /** Resolve a relative image src against the document base (opts.baseUrl). */
+  function resolveImageUrl(url, opts) {
+    var u = String(url || '')
+    if (!u || !opts || !opts.baseUrl) return u
+    if (/^(https?:)?\/\//i.test(u) || u.charAt(0) === '/' || u.charAt(0) === '#') return u
+    try {
+      return new URL(u, opts.baseUrl).toString()
+    } catch (e) {
+      return u
+    }
+  }
+
   function isMarkdown(mime, name) {
     var m = String(mime || '').toLowerCase()
     if (m === MD_MIME || m === 'text/x-markdown') return true
@@ -36,16 +54,33 @@
     return false
   }
 
-  function inlineFormat(text) {
+  function inlineFormat(text, opts) {
     var s = escapeHtml(text)
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>')
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>')
     s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>')
     s = s.replace(/(^|[^_])_([^_]+)_(?!_)/g, '$1<em>$2</em>')
+    // Images before links so ![alt](src) is not eaten as a link; unsafe
+    // schemes degrade to the alt text (mirrors ct-builtins inline()).
+    s = s.replace(
+      /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+&quot;[^)]*?&quot;)?\s*\)/g,
+      function (_, alt, src) {
+        var raw = src.replace(/&amp;/g, '&')
+        if (isUnsafeUrl(raw)) return alt
+        return (
+          '<img src="' +
+          escapeHtml(resolveImageUrl(raw, opts)) +
+          '" alt="' +
+          alt +
+          '" loading="lazy" style="max-width:100%;height:auto;border-radius:8px" />'
+        )
+      }
+    )
     s = s.replace(
       /\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g,
       function (_, label, href, title) {
+        if (isUnsafeUrl(href.replace(/&amp;/g, '&'))) return label
         var t = title ? ' title="' + escapeHtml(title) + '"' : ''
         return '<a href="' + escapeHtml(href) + '"' + t + '>' + label + '</a>'
       }
@@ -128,7 +163,7 @@
       var heading = trimmed.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/)
       if (heading) {
         var level = heading[1].length
-        pushBlock('h' + level, lineNo, lineNo, inlineFormat(heading[2]))
+        pushBlock('h' + level, lineNo, lineNo, inlineFormat(heading[2], opts))
         i++
         continue
       }
@@ -150,7 +185,7 @@
           i++
         }
         var qEnd = i
-        pushBlock('blockquote', qStart, qEnd, inlineFormat(qParts.join('\n')))
+        pushBlock('blockquote', qStart, qEnd, inlineFormat(qParts.join('\n'), opts))
         continue
       }
 
@@ -162,7 +197,7 @@
           var uItemLine = i + 1
           var uText = lines[i].replace(/^[-*+]\s+/, '')
           uItems.push(
-            '<li' + attrLine(uItemLine, uItemLine) + '>' + inlineFormat(uText) + '</li>'
+            '<li' + attrLine(uItemLine, uItemLine) + '>' + inlineFormat(uText, opts) + '</li>'
           )
           i++
         }
@@ -180,7 +215,7 @@
           var oItemLine = i + 1
           var oText = lines[i].replace(/^\d+[.)]\s+/, '')
           oItems.push(
-            '<li' + attrLine(oItemLine, oItemLine) + '>' + inlineFormat(oText) + '</li>'
+            '<li' + attrLine(oItemLine, oItemLine) + '>' + inlineFormat(oText, opts) + '</li>'
           )
           i++
         }
@@ -188,6 +223,45 @@
         blocks.push({ tag: 'ol', line: oStart, endLine: oEnd })
         html.push('<ol' + attrLine(oStart, oEnd) + '>' + oItems.join('') + '</ol>')
         continue
+      }
+
+      // SI component block (<ct-weather>, <ct-music>, …): hand the raw
+      // block to the room sanitizer (ClevertreeSiMarkdown from
+      // ct-builtins.js) so the allowlist lives in exactly one place. If
+      // it is not loaded, or the tag is not allowlisted there, fall
+      // through and render the block as escaped text.
+      if (/^<ct-[a-z-]+[\s/>]/.test(trimmed)) {
+        var ctStart = lineNo
+        var ctLines = [lines[i]]
+        i++
+        function affirmBalance(text) {
+          var open = (text.match(/<ct-affirm[\s>]/gi) || []).length
+          var close = (text.match(/<\/ct-affirm\s*>/gi) || []).length
+          return open - close
+        }
+        var ctText = ctLines.join('\n')
+        while (i < lines.length && affirmBalance(ctText) > 0) {
+          ctLines.push(lines[i])
+          i++
+          ctText = ctLines.join('\n')
+        }
+        while (
+          i < lines.length &&
+          lines[i].trim() &&
+          /^<ct-[a-z-]+[\s/>]/.test(lines[i].trim())
+        ) {
+          ctLines.push(lines[i])
+          i++
+        }
+        var ctEnd = i
+        var si = global.ClevertreeSiMarkdown
+        var rendered = si && si.render ? si.render(ctLines.join('\n')) : ''
+        if (rendered && rendered.indexOf('<ct-') >= 0) {
+          blocks.push({ tag: 'div', line: ctStart, endLine: ctEnd })
+          html.push('<div' + attrLine(ctStart, ctEnd) + '>' + rendered + '</div>')
+          continue
+        }
+        i = ctStart - 1 // rewind: render as a normal paragraph below
       }
 
       // Paragraph (consume until blank / block start)
@@ -207,7 +281,7 @@
         i++
       }
       var pEnd = i
-      pushBlock('p', pStart, pEnd, inlineFormat(pLines.join('\n')))
+      pushBlock('p', pStart, pEnd, inlineFormat(pLines.join('\n'), opts))
     }
 
     return {
@@ -302,6 +376,8 @@
     },
     createDebouncedRenderer: createDebouncedRenderer,
     escapeHtml: escapeHtml,
+    isUnsafeUrl: isUnsafeUrl,
+    resolveImageUrl: resolveImageUrl,
   }
 
   global.clevosMarkdown = api

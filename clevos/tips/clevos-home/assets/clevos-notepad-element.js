@@ -1,10 +1,12 @@
 /**
- * <clevos-notepad> — web custom element backed by WASM (clevos-notepad core).
- * Falls back to an in-JS buffer if WASM is unavailable.
- * Markdown files use shared `clevosMarkdown` (singleton) for dual-mode view.
+ * <clevos-notepad> — web custom element backed by WASM (ct-notepad-core,
+ * the same Rust core the desktop app uses). Falls back to an in-JS buffer
+ * if WASM is unavailable. Markdown files use shared `clevosMarkdown`
+ * (singleton) for preview. The `form` attribute (desktop|mobile|tv) —
+ * or the clevosProfile detector — drives the shared view policy.
  */
 ;(function () {
-  var WASM_URL = '/assets/notepad-wasm/clevos_notepad.js'
+  var WASM_URL = '/assets/notepad-wasm/ct_notepad_core.js'
   var VIEW_MODES = { source: 'source', preview: 'preview', split: 'split' }
 
   function JsBuffer() {
@@ -68,7 +70,21 @@
     try {
       var mod = await import(WASM_URL)
       if (mod.default) await mod.default()
-      if (mod.NotepadWasm) return new mod.NotepadWasm()
+      if (mod.NotepadWasm) {
+        var core = new mod.NotepadWasm()
+        // View policy statics live on the class in the wasm-bindgen glue.
+        if (typeof mod.NotepadWasm.initialView === 'function') {
+          core._wasmInitialView = function (f, m, n) {
+            return mod.NotepadWasm.initialView(f, m, n)
+          }
+        }
+        if (typeof mod.NotepadWasm.isEditableForm === 'function') {
+          core._wasmEditable = function (f, m, n) {
+            return mod.NotepadWasm.isEditableForm(f, m, n)
+          }
+        }
+        return core
+      }
     } catch (e) {
       console.warn('clevos-notepad: WASM unavailable, using JS buffer', e)
     }
@@ -119,6 +135,7 @@
     '.md-preview code{font-family:var(--cv-font-mono,ui-monospace,monospace);font-size:0.92em;}',
     '.md-preview pre code{font-size:0.88em;}',
     '.md-preview a{color:var(--cv-accent,#83d1fa);}',
+    '.md-preview img{max-width:100%;height:auto;border-radius:8px;}',
     '.md-preview [data-source-line].md-hl{background:rgba(131,209,250,0.12);',
     'outline:1px solid rgba(131,209,250,0.35);border-radius:4px;}',
     '.foot{display:flex;justify-content:space-between;padding:8px 12px;',
@@ -134,12 +151,20 @@
       this._core = null
       this._engine = '…'
       this._fileName = ''
+      this._filePath = ''
+      this._fileHandle = null
       this._mime = 'text/plain'
       this._isMarkdown = false
       this._viewMode = VIEW_MODES.source
       this._lastBlocks = null
       this._onMessage = this._onMessage.bind(this)
       this._schedulePreview = null
+      this._onBeforeUnload = (e) => {
+        if (this._core && this._core.isDirty()) {
+          e.preventDefault()
+          e.returnValue = ''
+        }
+      }
     }
 
     connectedCallback() {
@@ -153,9 +178,11 @@
         '<button type="button" data-view="split" title="Split">Split</button>' +
         '<button type="button" data-view="preview" title="Preview">Preview</button>' +
         '</div>' +
+        '<button type="button" data-act="open">Open</button>' +
         '<button type="button" data-act="undo">Undo</button>' +
         '<button type="button" data-act="redo">Redo</button>' +
         '<button type="button" data-act="clear">Clear</button>' +
+        '<button type="button" data-act="saveas">Save As</button>' +
         '<button type="button" class="primary" data-act="save">Save</button>' +
         '</div></div>' +
         '<div class="body">' +
@@ -197,15 +224,19 @@
         var btn = e.target.closest('[data-act]')
         if (!btn || !this._core) return
         var act = btn.getAttribute('data-act')
+        if (act === 'open') {
+          this._openFromPicker().catch(function (e) {
+            if (e && e.name !== 'AbortError') {
+              console.warn('clevos-notepad: open failed', e)
+            }
+          })
+          return
+        }
         if (act === 'undo') this._core.undo()
         if (act === 'redo') this._core.redo()
         if (act === 'clear') this._core.clear()
-        if (act === 'save') {
-          try {
-            localStorage.setItem('clevos-notepad-draft', this._core.getText())
-          } catch (err) {}
-          this._core.markSaved()
-        }
+        if (act === 'save') this._saveToFile(false)
+        if (act === 'saveas') this._saveToFile(true)
         this._syncFromCore()
       })
       this._ta.addEventListener('input', () => {
@@ -226,6 +257,7 @@
         this._jumpToSourceLine(hit.line)
       })
       window.addEventListener('message', this._onMessage)
+      window.addEventListener('beforeunload', this._onBeforeUnload)
 
       createCore().then((core) => {
         this._core = core
@@ -244,7 +276,156 @@
 
     disconnectedCallback() {
       window.removeEventListener('message', this._onMessage)
+      window.removeEventListener('beforeunload', this._onBeforeUnload)
       if (this._previewTimer) clearTimeout(this._previewTimer)
+    }
+
+    /** Form factor: `form` attribute wins, then the web detector. */
+    _form() {
+      var f = this.getAttribute('form')
+      if (f === 'desktop' || f === 'mobile' || f === 'tv') return f
+      try {
+        var prof = window.clevosProfile
+        if (prof && prof.formFactor && prof.detect) {
+          var ff = prof.formFactor(prof.detect())
+          if (ff === 'mobile' || ff === 'tv') return ff
+        }
+      } catch (e) {}
+      return 'desktop'
+    }
+
+    /** JS mirror of ct-notepad-core ViewPolicy::for_form allowed modes. */
+    _allowedViews(form, markdown) {
+      if (!markdown) return ['source']
+      if (form === 'tv') return ['preview']
+      if (form === 'mobile') return ['preview', 'source']
+      return ['preview', 'split', 'source']
+    }
+
+    _initialView(form, markdown) {
+      if (this._core && typeof this._core._wasmInitialView === 'function') {
+        try {
+          var v = this._core._wasmInitialView(
+            form,
+            markdown ? 'text/markdown' : 'text/plain',
+            this._fileName || ''
+          )
+          if (VIEW_MODES[v]) return v
+        } catch (e) {}
+      }
+      return markdown ? 'preview' : 'source'
+    }
+
+    /** Directory part of the opened path, for resolving relative images. */
+    _docBaseUrl() {
+      var p = String(this._filePath || '')
+      if (!p) return ''
+      try {
+        if (/^https?:\/\//i.test(p)) return new URL('.', p).toString()
+        if (p.charAt(0) === '/') {
+          return location.origin + p.slice(0, p.lastIndexOf('/') + 1)
+        }
+      } catch (e) {}
+      return ''
+    }
+
+    async _openFromPicker() {
+      var self = this
+      function acceptFile(file, handle) {
+        return file.text().then(function (text) {
+          self._fileHandle = handle || null
+          self.openFile({
+            name: file.name,
+            path: file.name,
+            text: text,
+            mime: file.type || self._guessMime(file.name),
+          })
+          self._fileHandle = handle || null
+        })
+      }
+      if (window.showOpenFilePicker) {
+        var handles = await window.showOpenFilePicker({
+          multiple: false,
+          types: [
+            {
+              description: 'Markdown / text',
+              accept: {
+                'text/markdown': ['.md', '.markdown'],
+                'text/plain': ['.txt', '.md', '.markdown'],
+              },
+            },
+          ],
+        })
+        var file = await handles[0].getFile()
+        await acceptFile(file, handles[0])
+        return
+      }
+      var input = document.createElement('input')
+      input.type = 'file'
+      input.accept = '.md,.markdown,.txt,text/markdown,text/plain'
+      input.addEventListener('change', function () {
+        var f = input.files && input.files[0]
+        if (f) acceptFile(f, null)
+      })
+      input.click()
+    }
+
+    async _saveToFile(asNew) {
+      var text = this._core ? this._core.getText() : this._ta.value
+      var pickerTypes = [
+        {
+          description: 'Markdown / text',
+          accept: {
+            'text/markdown': ['.md', '.markdown'],
+            'text/plain': ['.txt'],
+          },
+        },
+      ]
+      if (window.showSaveFilePicker) {
+        try {
+          var handle = (!asNew && this._fileHandle) || null
+          if (!handle) {
+            handle = await window.showSaveFilePicker({
+              suggestedName: this._fileName || 'untitled.md',
+              types: pickerTypes,
+            })
+          }
+          var writable = await handle.createWritable()
+          await writable.write(text)
+          await writable.close()
+          this._fileHandle = handle
+          this._fileName = handle.name
+          this._filePath = handle.name
+          if (this._titleEl) {
+            this._titleEl.textContent = 'Notepad — ' + handle.name
+          }
+          if (this._core) this._core.markSaved()
+          this._status.textContent = 'Saved ' + handle.name
+          return
+        } catch (e) {
+          if (e && e.name === 'AbortError') {
+            this._status.textContent = 'Save cancelled'
+            return
+          }
+          console.warn('clevos-notepad: file save failed, downloading instead', e)
+        }
+      }
+      try {
+        localStorage.setItem('clevos-notepad-draft', text)
+      } catch (err) {}
+      var blob = new Blob([text], { type: 'text/markdown;charset=utf-8' })
+      var url = URL.createObjectURL(blob)
+      var a = document.createElement('a')
+      a.href = url
+      a.download = this._fileName || 'untitled.md'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(function () {
+        URL.revokeObjectURL(url)
+      }, 1000)
+      if (this._core) this._core.markSaved()
+      this._status.textContent = 'Downloaded ' + (this._fileName || 'untitled.md')
     }
 
     /**
@@ -265,6 +446,8 @@
           '\n'
       }
       this._fileName = payload.name || ''
+      this._filePath = payload.path || ''
+      if (!payload.handle) this._fileHandle = null
       this._mime = payload.mime || this._guessMime(this._fileName)
       this._isMarkdown = this._detectMarkdown(this._mime, this._fileName)
       if (this._titleEl) {
@@ -287,6 +470,8 @@
 
     setViewMode(mode) {
       if (!VIEW_MODES[mode]) return
+      var allowed = this._allowedViews(this._form(), this._isMarkdown)
+      if (allowed.indexOf(mode) < 0) mode = allowed[0]
       this._viewMode = mode
       this.setAttribute('data-view', mode)
       var buttons = this._mdToggle ? this._mdToggle.querySelectorAll('[data-view]') : []
@@ -317,15 +502,27 @@
     }
 
     _applyMarkdownChrome() {
-      if (!this._mdToggle) return
-      if (this._isMarkdown) {
-        this._mdToggle.classList.add('on')
-        // Default markdown open: split (source + rendered)
-        this.setViewMode(VIEW_MODES.split)
-      } else {
-        this._mdToggle.classList.remove('on')
-        this.setViewMode(VIEW_MODES.source)
+      var form = this._form()
+      var allowed = this._allowedViews(form, this._isMarkdown)
+      var editable = form !== 'tv'
+      if (this._core && typeof this._core._wasmEditable === 'function') {
+        try {
+          editable = !!this._core._wasmEditable(form, this._mime, this._fileName || '')
+        } catch (e) {}
       }
+      if (this._ta) this._ta.readOnly = !editable
+      if (this._mdToggle) {
+        this._mdToggle.classList.toggle(
+          'on',
+          this._isMarkdown && allowed.length > 1
+        )
+        var btns = this._mdToggle.querySelectorAll('[data-view]')
+        for (var i = 0; i < btns.length; i++) {
+          var m = btns[i].getAttribute('data-view')
+          btns[i].style.display = allowed.indexOf(m) >= 0 ? '' : 'none'
+        }
+      }
+      this.setViewMode(this._initialView(form, this._isMarkdown))
     }
 
     _renderPreview(immediate) {
@@ -338,7 +535,8 @@
       }
       // Reuse singleton engine — never remount / re-import per keystroke
       var text = this._core ? this._core.getText() : this._ta.value
-      var result = md.renderInto(this._preview, text)
+      var base = this._docBaseUrl()
+      var result = md.renderInto(this._preview, text, base ? { baseUrl: base } : undefined)
       this._lastBlocks = result && result.blocks
       if (immediate) this._syncSourceHighlight()
     }

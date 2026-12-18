@@ -6,7 +6,7 @@
 # Override the components checkout with CLEVERTREE_COMPONENTS_REPO.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-COMP="${CLEVERTREE_COMPONENTS_REPO:-$ROOT/../../../clevertree-components}"
+COMP="${CLEVERTREE_COMPONENTS_REPO:-$ROOT/../../clevertree-components}"
 OUT="$ROOT/web/assets/notepad-wasm"
 if [[ ! -d "$COMP/crates/ct-notepad-core" ]]; then
   echo "ct-notepad-core not found under $COMP (set CLEVERTREE_COMPONENTS_REPO)" >&2

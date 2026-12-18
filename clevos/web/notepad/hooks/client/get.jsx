@@ -2,10 +2,13 @@
  * clevos-notepad — thin CleverScript host.
  * Editor is native/WASM via <clevos-notepad>; do not reimplement in CS.
  */
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import StyleContext from '@clevertree/style'
 
 export default function ClevosNotepad() {
+  // Form factor comes from the web detector (clevos-profile.js), the same
+  // desktop|mobile|tv values the Rust cores and native apps use.
+  var [form, setForm] = useState('desktop')
   useEffect(function () {
     if (!document.querySelector('script[data-clevos-notepad]')) {
       var s = document.createElement('script')
@@ -13,6 +16,20 @@ export default function ClevosNotepad() {
       s.defer = true
       s.setAttribute('data-clevos-notepad', '1')
       document.head.appendChild(s)
+    }
+    function upd() {
+      try {
+        var prof = window.clevosProfile
+        if (prof && prof.formFactor && prof.detect) {
+          var ff = prof.formFactor(prof.detect())
+          if (ff === 'mobile' || ff === 'tv' || ff === 'desktop') setForm(ff)
+        }
+      } catch (e) {}
+    }
+    upd()
+    window.addEventListener('clevos:profile', upd)
+    return function () {
+      window.removeEventListener('clevos:profile', upd)
     }
   }, [])
 
@@ -26,7 +43,7 @@ export default function ClevosNotepad() {
           <span className="text-xs text-slate-400">Native / WASM Notepad</span>
         </header>
         <div className="flex-1 min-h-0" style={{ display: 'flex' }}>
-          <clevos-notepad style={{ flex: 1, minHeight: '100%' }} />
+          <clevos-notepad form={form} style={{ flex: 1, minHeight: '100%' }} />
         </div>
       </div>
     </StyleContext>
