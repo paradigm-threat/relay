@@ -36,7 +36,33 @@
     ".ct-music-lan-form[hidden],.ct-music-pane-tools[hidden]{display:none}" +
     ".ct-music-tabs{display:inline-flex;gap:4px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:8px;padding:2px}" +
     ".ct-music-tabs button{border:0;background:transparent;border-radius:6px;padding:4px 10px;font-size:0.85rem}" +
-    ".ct-music-tabs button[aria-selected=true]{background:#39855e;color:#fff}" +
+    ".ct-music-tabs button[aria-selected=true]{background:var(--ct-action-primary,#337d56);color:var(--ct-action-primary-fg,#fff)}" +
+    ".ct-music-ic{width:16px;height:16px;flex-shrink:0;display:block}" +
+    ".ct-music-browse{position:relative;display:flex;gap:4px;padding:6px 8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}" +
+    ".ct-music-browse[hidden],.ct-music-sched-tools[hidden],.ct-music-panesw[hidden]{display:none}" +
+    ".ct-music-browse button{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--ct-line-control,color-mix(in srgb,currentColor 25%,transparent));background:transparent;color:inherit;font:inherit;font-size:0.85rem;cursor:pointer;white-space:nowrap}" +
+    ".ct-music-browse button:hover{background:var(--ct-action-ghost-hover,color-mix(in srgb,currentColor 10%,transparent))}" +
+    ".ct-music-browse button[aria-selected=true]{background:var(--ct-action-primary,#337d56);border-color:var(--ct-action-primary,#337d56);color:var(--ct-action-primary-fg,#fff)}" +
+    ".ct-music-sched-tools{display:flex;align-items:center;gap:6px;padding:6px 8px;flex-wrap:wrap;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}" +
+    ".ct-music-sched-tools button,.ct-music-sched-tools input{appearance:none;border:1px solid var(--ct-line-control,color-mix(in srgb,currentColor 25%,transparent));background:transparent;color:inherit;border-radius:6px;min-height:32px;padding:0 10px;font:inherit;cursor:pointer}" +
+    ".ct-music-sched-tools input{color-scheme:inherit}" +
+    ".ct-music-sched-tools button[aria-pressed=true]{background:var(--ct-selection-fill,#21412e);color:var(--ct-selection-text,#e2f6e7)}" +
+    ".ct-music-sched-tz{font-size:0.75rem;color:var(--ct-content-secondary,inherit)}" +
+    ".ct-music-panesw{display:none;gap:4px;padding:2px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:8px}" +
+    ".ct-music-panesw button{flex:1;min-height:40px;border:0;background:transparent;color:inherit;border-radius:6px;font:inherit;cursor:pointer}" +
+    ".ct-music-panesw button[aria-selected=true]{background:var(--ct-action-primary,#337d56);color:var(--ct-action-primary-fg,#fff)}" +
+    ".ct-music-sheet.is-narrow .ct-music-panesw{display:flex}" +
+    ".ct-music-sheet.is-narrow .ct-music-panes{grid-template-columns:1fr;grid-template-rows:1fr}" +
+    ".ct-music-sheet.is-narrow .ct-music-pane.is-off{display:none}" +
+    ".ct-music-sheet.is-narrow .ct-music-list li{flex-wrap:wrap;min-height:48px}" +
+    ".ct-music-sheet.is-narrow .ct-music-list li>.ct-music-acts{width:100%;justify-content:flex-end}" +
+    ".ct-music-sheet.is-narrow .ct-music-acts button{min-height:32px;min-width:32px}" +
+    ".ct-music-sheet.is-narrow .ct-music-browse button,.ct-music-sheet.is-narrow .ct-music-tabs button{min-height:40px}" +
+    ".ct-music-drag{display:inline-flex;align-items:center;justify-content:center;width:24px;min-height:32px;align-self:center;cursor:grab;touch-action:none;color:var(--ct-content-secondary,inherit);flex-shrink:0}" +
+    ".ct-music-list li.is-dragging{opacity:0.5}" +
+    ".ct-music-list li.is-drop-before{box-shadow:inset 0 2px 0 var(--ct-focus-ring,#72b487)}" +
+    ".ct-music-list li.is-drop-after{box-shadow:inset 0 -2px 0 var(--ct-focus-ring,#72b487)}" +
+    ".ct-music-acts button[aria-disabled=true]{cursor:not-allowed;color:var(--ct-content-disabled,inherit);background:transparent;border:1px dashed color-mix(in srgb,currentColor 30%,transparent)}" +
     ".ct-music-lan-form{display:flex;gap:6px;padding:6px 8px;flex-wrap:wrap;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}" +
     ".ct-music-lan-form input{flex:1;min-width:160px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:transparent;color:inherit;border-radius:6px;padding:5px 8px;font:inherit}" +
     ".ct-music-lan-form button{appearance:none;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:transparent;color:inherit;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}" +
@@ -44,7 +70,6 @@
     ".ct-music-sheet-head button{appearance:none;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}" +
     ".ct-music-sheet-head button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}" +
     ".ct-music-panes{display:grid;grid-template-columns:minmax(140px,0.9fr) minmax(180px,1.2fr);gap:10px;min-height:0;flex:1;overflow:hidden}" +
-    "@media (max-width:560px){.ct-music-panes{grid-template-columns:1fr;grid-template-rows:auto 1fr}}" +
     ".ct-music-pane{display:flex;flex-direction:column;min-height:0;border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:8px;overflow:hidden}" +
     ".ct-music-pane h4{margin:0;padding:8px 10px;font-size:0.85rem;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);background:color-mix(in srgb,currentColor 5%,transparent)}" +
     ".ct-music-pane-tools{display:flex;gap:6px;padding:6px 8px;flex-wrap:wrap;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}" +
@@ -66,25 +91,25 @@
     ".ct-music-list{list-style:none;margin:0;padding:0;overflow:auto;flex:1}" +
     ".ct-music-list li{display:flex;align-items:flex-start;gap:6px;padding:6px 8px;border-bottom:1px solid color-mix(in srgb,currentColor 8%,transparent);cursor:pointer}" +
     ".ct-music-list li:hover{background:color-mix(in srgb,currentColor 7%,transparent)}" +
-    ".ct-music-list li.is-active{background:color-mix(in srgb,#39855e 22%,transparent)}" +
+    ".ct-music-list li.is-active{background:var(--ct-selection-fill,#21412e);color:var(--ct-selection-text,inherit)}" +
     ".ct-music-list li.is-unavailable{opacity:0.55}" +
     ".ct-music-list .ct-music-meta{flex:1;min-width:0}" +
     ".ct-music-list .ct-music-title{display:block;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".ct-music-list .ct-music-sub{display:block;font-size:0.75rem;opacity:0.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".ct-music-open{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:start;padding:0;cursor:pointer;flex:1;min-width:0;display:flex;gap:6px;align-items:flex-start}" +
-    ".ct-music-sheet button:focus-visible,.ct-music-sheet select:focus-visible,.ct-music-sheet input:focus-visible{outline:2px solid #39855e;outline-offset:1px}" +
+    ".ct-music-sheet button:focus-visible,.ct-music-sheet select:focus-visible,.ct-music-sheet input:focus-visible{outline:2px solid var(--ct-focus-ring,#72b487);outline-offset:1px}" +
     ".ct-music-status{padding:6px 10px;font-size:0.8rem;opacity:0.8}" +
     ".ct-music-detail{padding:8px 10px;font-size:0.8rem;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);max-height:120px;overflow:auto}" +
     ".ct-music-cover{width:48px;height:48px;border-radius:4px;background:color-mix(in srgb,currentColor 12%,transparent);flex-shrink:0}" +
     ".ct-music-list li.ct-music-slot{align-items:center;font-weight:600;background:color-mix(in srgb,currentColor 4%,transparent)}" +
-    ".ct-music-list li.ct-music-slot.is-live{background:color-mix(in srgb,#39855e 14%,transparent)}" +
+    ".ct-music-list li.ct-music-slot.is-live{background:var(--ct-selection-fill,#21412e);color:var(--ct-selection-text,inherit);box-shadow:inset 0 2px 0 var(--ct-progress-fill,#83c99a)}" +
     ".ct-music-slot-at{font-family:ui-monospace,monospace;font-size:0.95rem}" +
     ".ct-music-list li.ct-music-sched-item{padding-inline-start:28px;align-items:center}" +
     ".ct-music-tag{display:inline-block;border:1px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:999px;padding:0 6px;margin-inline-start:6px;font-size:0.7rem;font-weight:500}" +
-    ".ct-music-tag.is-now{background:#39855e;border-color:#39855e;color:#fff}" +
+    ".ct-music-tag.is-now{background:var(--ct-action-primary,#337d56);border-color:var(--ct-action-primary,#337d56);color:var(--ct-action-primary-fg,#fff)}" +
     ".ct-music-list li.ct-music-section{cursor:default;padding:8px 8px 4px;font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;opacity:0.8}" +
     ".ct-music-list li.ct-music-section:hover{background:none}" +
-    ".ct-music-acts button[aria-pressed=true]{background:#39855e;color:#fff}";
+    ".ct-music-acts button[aria-pressed=true]{background:var(--ct-selection-fill,#21412e);color:var(--ct-selection-text,#e2f6e7)}";
 
   /* ---------- Pure browse grouping (shared with Rust / Kotlin fixtures) ---------- */
 
@@ -341,6 +366,77 @@
       .replace(/"/g, "&quot;");
   }
 
+  var SPRITE_URL = CORE_URL.replace(/[^/]*$/, "icons/sprite.svg");
+
+  function icon(name) {
+    return '<svg class="ct-music-ic" aria-hidden="true" viewBox="0 0 24 24"><use href="' + SPRITE_URL + "#ct-" + name + '"></use></svg>';
+  }
+
+  function isFeaturedFacet(list, name) {
+    return (list || []).some(function (e) {
+      return e && e.kind !== "m3u" && e.facet === name;
+    });
+  }
+
+  /* ---------- Offline copies (Cache Storage, shared with ct-music playback) ---------- */
+
+  var CACHE_NAME = "ct-music-cache-v1";
+  var DOWNLOADS_KEY = "ct.music.downloads.v1";
+  var NOCORS_KEY = "ct.music.nocors.v1";
+
+  function cacheKey(u) {
+    try {
+      return new URL(str(u)).href;
+    } catch (e) {
+      return str(u);
+    }
+  }
+
+  function readStore(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key) || "null");
+      return v && typeof v === "object" ? v : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeStore(key, v) {
+    try {
+      localStorage.setItem(key, JSON.stringify(v));
+    } catch (e) {}
+  }
+
+  function hostOf(u) {
+    try {
+      return new URL(u).host;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  /** → { ok } or { ok: false, why } for the Keep offline button. */
+  function cacheability(t) {
+    if (!root.caches || !root.caches.open) return { ok: false, why: "Offline copies need a secure (https) page" };
+    var u = str(t && t.url);
+    if (!u) return { ok: false, why: t && t.youtube_id ? "YouTube tracks can't be kept offline" : "No file to keep offline" };
+    if (!/^https?:\/\//i.test(u)) return { ok: false, why: "Only web files can be kept offline" };
+    var kind = core("media.kind", { url: u });
+    if (kind !== "audio" && kind !== "video") return { ok: false, why: "Live streams can't be kept offline" };
+    var host = hostOf(u);
+    var blocked = readStore(NOCORS_KEY, []);
+    if (Array.isArray(blocked) && blocked.indexOf(host) >= 0) {
+      return { ok: false, why: host + " doesn't allow offline copies (no CORS headers)" };
+    }
+    return { ok: true };
+  }
+
+  function cacheChanged(url, cached) {
+    try {
+      root.dispatchEvent(new CustomEvent("ct-music-cache", { detail: { url: url, cached: cached } }));
+    } catch (e) {}
+  }
+
   var described = typeof WeakMap !== "undefined" ? new WeakMap() : null;
 
   /** Core `track.describe` (label, sub, can_play, …), cached per row object. */
@@ -415,9 +511,22 @@
     albums: "Albums",
     genres: "Genres",
     playlists: "Playlists",
+    downloaded: "Downloaded",
     movies: "Movies",
     schedule: "Schedule",
   };
+  /** UI kit v1.1 browse tabs, in kit order: [mode, label, sprite icon]. */
+  var BROWSE_TABS = [
+    ["songs", "Songs", "track"],
+    ["artists", "Artists", "artist"],
+    ["albums", "Albums", "album"],
+    ["genres", "Genres", "genre"],
+    ["playlists", "Playlists", "playlist"],
+    ["downloaded", "Downloaded", "downloaded"],
+    ["movies", "Movies", "movie"],
+    ["schedule", "Schedule", "schedule"],
+  ];
+  var NARROW_PX = 720;
   var DEFAULT_MOVIES_SMB = "smb://10.0.0.109/Public/Videos";
   var LAN_STORAGE_KEY = "ct.music.lanSources.v1";
   var DEFAULT_LAN_SOURCES = [
@@ -598,8 +707,11 @@
     var saved = Array.isArray(opts.savedPlaylists) ? opts.savedPlaylists.slice() : [];
     var thumbs = opts.thumbs && typeof opts.thumbs === "object" ? Object.assign({}, opts.thumbs) : {};
     var hideDisliked = !!opts.hideDisliked;
-    var CACHE_NAME = "ct-music-cache-v1";
     var cachedUrls = {};
+    var downloads = readStore(DOWNLOADS_KEY, {});
+    function isCached(t) {
+      return !!(t && t.url && cachedUrls[cacheKey(t.url)]);
+    }
     function refreshCachedUrls() {
       if (!root.caches || !root.caches.open) return Promise.resolve();
       return root.caches.open(CACHE_NAME).then(function (c) { return c.keys(); }).then(function (reqs) {
@@ -607,7 +719,78 @@
         reqs.forEach(function (r) { cachedUrls[r.url] = true; });
       }).catch(function () {});
     }
-    refreshCachedUrls();
+    refreshCachedUrls().then(function () {
+      if (!destroyed && (filterMode === "downloaded" || loaded)) {
+        renderQueue();
+        renderBrowser();
+      }
+    });
+    /** Catalog rows with an offline copy, plus downloaded rows the catalog no longer (or can't, offline) list. */
+    function downloadedRows() {
+      var seen = {};
+      var rows = allTracks.filter(function (t) {
+        if (!isCached(t)) return false;
+        seen[cacheKey(t.url)] = true;
+        return true;
+      });
+      Object.keys(downloads).forEach(function (k) {
+        if (!seen[k] && cachedUrls[k] && downloads[k]) rows.push(downloads[k]);
+      });
+      return rows;
+    }
+    function keepOffline(t) {
+      var key = cacheKey(t.url);
+      statusEl.textContent = "Saving offline: " + trackLabel(t) + "…";
+      fetch(t.url, { mode: "cors", credentials: "omit" })
+        .then(
+          function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return root.caches.open(CACHE_NAME).then(function (c) {
+              return c.put(key, r);
+            });
+          },
+          function (err) {
+            if (navigator.onLine !== false) {
+              var blocked = readStore(NOCORS_KEY, []);
+              if (!Array.isArray(blocked)) blocked = [];
+              var host = hostOf(t.url);
+              if (host && blocked.indexOf(host) < 0) blocked.push(host);
+              writeStore(NOCORS_KEY, blocked);
+            }
+            throw err;
+          }
+        )
+        .then(function () {
+          cachedUrls[key] = true;
+          downloads[key] = Object.assign({}, t);
+          writeStore(DOWNLOADS_KEY, downloads);
+          cacheChanged(key, true);
+          if (destroyed) return;
+          renderQueue();
+          renderBrowser();
+          statusEl.textContent = "Saved offline: " + trackLabel(t);
+        })
+        .catch(function (err) {
+          if (destroyed) return;
+          renderBrowser();
+          statusEl.textContent = "Couldn't keep " + trackLabel(t) + " offline (" + ((err && err.message) || "network") + ")";
+        });
+    }
+    function dropOffline(t) {
+      var key = cacheKey(t.url);
+      root.caches.open(CACHE_NAME).then(function (c) {
+        return c.delete(key);
+      }).then(function () {
+        delete cachedUrls[key];
+        delete downloads[key];
+        writeStore(DOWNLOADS_KEY, downloads);
+        cacheChanged(key, false);
+        if (destroyed) return;
+        renderQueue();
+        renderBrowser();
+        statusEl.textContent = "Removed offline copy: " + trackLabel(t);
+      }).catch(function () {});
+    }
     var catalogUrl =
       opts.catalogUrl || "https://clevos-music.b-cdn.net/catalog/browse.jsonl";
     var facetsUrl =
@@ -619,6 +802,12 @@
     var moviesUrl = opts.moviesUrl || "";
     var isStandalone = opts.layout === "standalone";
     var activeTab = "library"; // library | schedule | lan
+    var libraryTab = "library"; // what the header Library tab returns to: library | schedule
+    var narrow = false;
+    var narrowPane = "browser"; // browser | queue (single-column layout below NARROW_PX)
+    var schedDate = "";
+    var schedFollowToday = true;
+    var slotEls = [];
     var moviesState = null; // null | { loading } | { rows } | { error }
     var lanSources = (function () {
       var base = DEFAULT_LAN_SOURCES.slice();
@@ -652,9 +841,13 @@
       '<div class="ct-music-sheet-head">' +
       (isStandalone ? "" : '<h3></h3><button type="button" data-act="close" aria-label="Close">Close</button>') +
       "</div>" +
-      '<div class="ct-music-offline" data-role="offline-banner" hidden><span>Offline · showing cached tracks</span><button type="button" data-act="view-downloads">View downloads</button></div>' +
+      '<div class="ct-music-offline" data-role="offline-banner" role="status" hidden><span>Offline · showing cached tracks</span><button type="button" data-act="view-downloads">View downloads</button></div>' +
+      '<div class="ct-music-panesw" role="tablist" aria-label="Library panes">' +
+      '<button type="button" role="tab" data-panesw="browser" aria-selected="true">Browse</button>' +
+      '<button type="button" role="tab" data-panesw="queue" aria-selected="false">Queue</button>' +
+      "</div>" +
       '<div class="ct-music-panes">' +
-      '<section class="ct-music-pane" data-pane="queue">' +
+      '<section class="ct-music-pane" data-pane="queue" aria-label="Current playlist">' +
       "<h4>Current playlist</h4>" +
       '<div class="ct-music-pane-tools">' +
       '<button type="button" data-act="save-queue">Save playlist</button>' +
@@ -667,24 +860,27 @@
       "<h4>Browser</h4>" +
       '<div class="ct-music-tabs" role="tablist" aria-label="Music sections">' +
       '<button type="button" role="tab" data-tab="library" aria-selected="true">Library</button>' +
-      '<button type="button" role="tab" data-tab="schedule" aria-selected="false">Schedule</button>' +
-      '<button type="button" role="tab" data-tab="lan" aria-selected="false">Local Network</button>' +
+      '<button type="button" role="tab" data-tab="lan" aria-selected="false" tabindex="-1">Local Network</button>' +
       "</div>" +
       '<span data-role="channel-slot"></span>' +
       "</div>" +
+      '<div class="ct-music-browse" role="tablist" aria-label="Browse by" data-role="browse-tabs">' +
+      BROWSE_TABS.map(function (b, i) {
+        return (
+          '<button type="button" role="tab" data-mode="' + b[0] + '" aria-selected="' + (i ? "false" : "true") + '" tabindex="' + (i ? "-1" : "0") + '">' +
+          icon(b[2]) + "<span>" + b[1] + "</span></button>"
+        );
+      }).join("") +
+      "</div>" +
       '<div class="ct-music-pane-tools">' +
       '<input type="search" data-role="search" placeholder="Search title, artist, album, genre…" aria-label="Search catalog" autocomplete="off">' +
-      '<select data-role="mode" aria-label="Browse by">' +
-      '<option value="songs">Songs</option>' +
-      '<option value="artists">Artists</option>' +
-      '<option value="albums">Albums</option>' +
-      '<option value="genres">Genres</option>' +
-      '<option value="playlists">Playlists</option>' +
-      '<option value="downloaded">Downloaded</option>' +
-      '<option value="movies">Movies</option>' +
-      "</select>" +
       '<select data-role="facet" aria-label="Filter by playlist"><option value="">All playlists</option></select>' +
       '<label class="ct-music-hide-disliked"><input type="checkbox" data-role="hide-disliked"' + (hideDisliked ? " checked" : "") + '> Hide disliked</label>' +
+      "</div>" +
+      '<div class="ct-music-sched-tools" data-role="sched-tools" hidden>' +
+      '<button type="button" data-act="sched-today" aria-pressed="true">Today</button>' +
+      '<input type="date" data-role="sched-date" aria-label="Schedule date">' +
+      '<span class="ct-music-sched-tz" data-role="sched-tz"></span>' +
       "</div>" +
       '<form class="ct-music-lan-form" data-role="lan-form" hidden>' +
       '<input type="text" data-role="lan-url" placeholder="smb://10.0.0.109/Public or http://10.0.0.109:8200/" aria-label="LAN server address" />' +
@@ -706,7 +902,15 @@
     var statusEl = el.querySelector('[data-role="status"]');
     var detailEl = el.querySelector('[data-role="detail"]');
     var searchEl = el.querySelector('[data-role="search"]');
-    var modeEl = el.querySelector('[data-role="mode"]');
+    var browseTabsEl = el.querySelector('[data-role="browse-tabs"]');
+    var browseBtns = browseTabsEl.querySelectorAll("[data-mode]");
+    var schedToolsEl = el.querySelector('[data-role="sched-tools"]');
+    var schedTodayEl = el.querySelector('[data-act="sched-today"]');
+    var schedDateEl = el.querySelector('[data-role="sched-date"]');
+    var schedTzEl = el.querySelector('[data-role="sched-tz"]');
+    var paneSwBtns = el.querySelectorAll("[data-panesw]");
+    var queuePaneEl = el.querySelector('[data-pane="queue"]');
+    var browserPaneEl = el.querySelector('[data-pane="browser"]');
     var facetEl = el.querySelector('[data-role="facet"]');
     var navEl = el.querySelector('[data-role="nav"]');
     var crumbsEl = el.querySelector('[data-role="crumbs"]');
@@ -726,11 +930,8 @@
     root.addEventListener("offline", syncOffline);
     var viewDlBtn = el.querySelector('[data-act="view-downloads"]');
     if (viewDlBtn) viewDlBtn.onclick = function () {
-      setActiveTab("library");
-      filterMode = "downloaded";
-      modeEl.value = "downloaded";
-      drill = [];
-      renderBrowser();
+      setMode("downloaded");
+      showPane("browser");
     };
     if (hideDislikedEl) hideDislikedEl.onchange = function () {
       hideDisliked = !!hideDislikedEl.checked;
@@ -761,8 +962,110 @@
       statusEl.textContent = (was ? "Unpinned " : "Pinned ") + name + (was ? "" : " to Featured");
     }
 
+    /** Core queue.move (keeps the playing item playing); focus follows the moved row's `focusSel`. */
+    function moveQueue(from, to, focusSel) {
+      if (from === to || from < 0 || to < 0 || from >= queue.length || to >= queue.length) return;
+      var t = queue[from];
+      var q = core("queue.move", { queue: { tracks: queue, index: index }, from: from, to: to });
+      queue = q.tracks;
+      index = q.index;
+      emitQueue();
+      renderQueue();
+      statusEl.textContent = "Moved " + trackLabel(t) + " to position " + (to + 1) + " of " + queue.length;
+      var row = queueList.querySelector('li[data-i="' + to + '"]');
+      var target = row && (row.querySelector(focusSel || "") || row.querySelector('[data-q="play"]'));
+      if (target) target.focus();
+    }
+
+    /* Drag reorder: HTML5 drag-and-drop (mouse) and a pointer fallback on the handle (touch / pen). */
+    var dragFrom = -1;
+    function clearDropMarks() {
+      queueList.querySelectorAll(".is-drop-before,.is-drop-after,.is-dragging").forEach(function (n) {
+        n.classList.remove("is-drop-before", "is-drop-after", "is-dragging");
+      });
+    }
+    /** Insertion point (0..n) under clientY on row `li`, marked on the row. */
+    function markDrop(li, clientY) {
+      queueList.querySelectorAll(".is-drop-before,.is-drop-after").forEach(function (n) {
+        n.classList.remove("is-drop-before", "is-drop-after");
+      });
+      var j = parseInt(li.getAttribute("data-i"), 10);
+      var r = li.getBoundingClientRect();
+      var after = clientY > r.top + r.height / 2;
+      li.classList.add(after ? "is-drop-after" : "is-drop-before");
+      return after ? j + 1 : j;
+    }
+    function dropAt(pos) {
+      var from = dragFrom;
+      dragFrom = -1;
+      clearDropMarks();
+      if (from < 0 || pos < 0) return;
+      var to = pos > from ? pos - 1 : pos;
+      moveQueue(from, to, ".ct-music-drag");
+    }
+    function rowAt(x, y) {
+      var hit = document.elementFromPoint(x, y);
+      var li = hit && hit.closest ? hit.closest("li[data-i]") : null;
+      return li && queueList.contains(li) ? li : null;
+    }
+    function wireDrag(li, handle, i) {
+      li.draggable = true;
+      li.addEventListener("dragstart", function (ev) {
+        dragFrom = i;
+        li.classList.add("is-dragging");
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          try { ev.dataTransfer.setData("text/plain", String(i)); } catch (e) {}
+        }
+      });
+      li.addEventListener("dragover", function (ev) {
+        if (dragFrom < 0) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        li._dropPos = markDrop(li, ev.clientY);
+      });
+      li.addEventListener("drop", function (ev) {
+        if (dragFrom < 0) return;
+        ev.preventDefault();
+        dropAt(li._dropPos != null ? li._dropPos : markDrop(li, ev.clientY));
+      });
+      li.addEventListener("dragend", function () {
+        dragFrom = -1;
+        clearDropMarks();
+      });
+      handle.addEventListener("pointerdown", function (ev) {
+        if (ev.pointerType === "mouse" || queue.length < 2) return;
+        ev.preventDefault();
+        dragFrom = i;
+        li.classList.add("is-dragging");
+        var pos = -1;
+        function move(e) {
+          var over = rowAt(e.clientX, e.clientY);
+          if (over) pos = markDrop(over, e.clientY);
+          var r = queueList.getBoundingClientRect();
+          if (e.clientY < r.top + 24) queueList.scrollTop -= 12;
+          else if (e.clientY > r.bottom - 24) queueList.scrollTop += 12;
+        }
+        function end(e) {
+          document.removeEventListener("pointermove", move);
+          document.removeEventListener("pointerup", end);
+          document.removeEventListener("pointercancel", end);
+          if (e.type === "pointercancel") {
+            dragFrom = -1;
+            clearDropMarks();
+            return;
+          }
+          dropAt(pos);
+        }
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", end);
+        document.addEventListener("pointercancel", end);
+      });
+    }
+
     function renderQueue() {
       queueList.textContent = "";
+      paintPaneSwitch();
       if (!queue.length) {
         var empty = document.createElement("li");
         empty.innerHTML = '<span class="ct-music-sub">Queue empty — add songs or a playlist from the browser.</span>';
@@ -771,23 +1074,32 @@
       }
       queue.forEach(function (t, i) {
         var li = document.createElement("li");
-        if (i === index) li.className = "is-active";
+        li.setAttribute("data-i", String(i));
+        if (i === index) {
+          li.className = "is-active";
+          li.setAttribute("aria-current", "true");
+        }
         if (!canPlay(t)) li.classList.add("is-unavailable");
         li.innerHTML =
+          (queue.length > 1
+            ? '<span class="ct-music-drag" title="Drag to reorder" aria-hidden="true">' + icon("drag") + "</span>"
+            : "") +
           '<span class="ct-music-cover" aria-hidden="true"></span>' +
           '<span class="ct-music-meta">' +
           '<span class="ct-music-title">' +
           esc(trackLabel(t)) +
           "</span>" +
           '<span class="ct-music-sub">' +
-          esc(trackSub(t)) +
+          esc(trackSub(t) + (isCached(t) ? " · offline" : "")) +
           "</span></span>" +
           '<span class="ct-music-acts">' +
-          '<button type="button" data-q="play">Play</button>' +
-          (i > 0 ? '<button type="button" data-q="up" aria-label="Move up" title="Move up">↑</button>' : "") +
-          (i + 1 < queue.length ? '<button type="button" data-q="down" aria-label="Move down" title="Move down">↓</button>' : "") +
-          '<button type="button" data-q="rm">Remove</button>' +
+          '<button type="button" data-q="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
+          (i > 0 ? '<button type="button" data-q="up" aria-label="Move ' + esc(trackLabel(t)) + ' up" title="Move up">↑</button>' : "") +
+          (i + 1 < queue.length ? '<button type="button" data-q="down" aria-label="Move ' + esc(trackLabel(t)) + ' down" title="Move down">↓</button>' : "") +
+          '<button type="button" data-q="rm" aria-label="Remove ' + esc(trackLabel(t)) + '">Remove</button>' +
           "</span>";
+        var handle = li.querySelector(".ct-music-drag");
+        if (handle) wireDrag(li, handle, i);
         li.querySelector('[data-q="play"]').onclick = function (ev) {
           ev.stopPropagation();
           index = i;
@@ -798,14 +1110,12 @@
         var upBtn = li.querySelector('[data-q="up"]');
         if (upBtn) upBtn.onclick = function (ev) {
           ev.stopPropagation();
-          var q = core("queue.move", { queue: { tracks: queue, index: index }, from: i, to: i - 1 });
-          queue = q.tracks; index = q.index; emitQueue(); renderQueue();
+          moveQueue(i, i - 1, i - 1 > 0 ? '[data-q="up"]' : '[data-q="down"]');
         };
         var dnBtn = li.querySelector('[data-q="down"]');
         if (dnBtn) dnBtn.onclick = function (ev) {
           ev.stopPropagation();
-          var q = core("queue.move", { queue: { tracks: queue, index: index }, from: i, to: i + 1 });
-          queue = q.tracks; index = q.index; emitQueue(); renderQueue();
+          moveQueue(i, i + 1, i + 2 < queue.length ? '[data-q="down"]' : '[data-q="up"]');
         };
         li.querySelector('[data-q="rm"]').onclick = function (ev) {
           ev.stopPropagation();
@@ -939,7 +1249,7 @@
           return true;
         }
       }
-      (drill.length ? backEl : modeEl).focus();
+      (drill.length ? backEl : selectedBrowseTab()).focus();
       return true;
     }
 
@@ -1119,7 +1429,13 @@
           (function () {
             var tk = core("thumbs.key", { track: t });
             var tv = thumbs[tk] || "none";
-            var isCached = !!(t.url && cachedUrls[t.url]);
+            var cached = isCached(t);
+            var can = cached ? { ok: true } : cacheability(t);
+            var dlLabel = cached
+              ? "Remove offline copy of " + trackLabel(t)
+              : can.ok
+                ? "Keep " + trackLabel(t) + " offline"
+                : "Can't keep offline: " + can.why;
             return (
               '<span class="ct-music-acts">' +
               '<button type="button" data-a="up" class="' + (tv === "up" ? "is-on" : "") + '" aria-label="Thumbs up" title="Thumbs up">👍</button>' +
@@ -1127,7 +1443,11 @@
               '<button type="button" data-a="next" aria-label="Play next" title="Play next">Next</button>' +
               '<button type="button" data-a="add" aria-label="Add ' + esc(trackLabel(t)) + ' to queue">Add</button>' +
               '<button type="button" data-a="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
-              (t.url && root.caches ? '<button type="button" data-a="dl" class="' + (isCached ? "is-on" : "") + '" title="' + (isCached ? "Saved offline" : "Keep offline") + '">' + (isCached ? "✓" : "↓") + "</button>" : "") +
+              '<button type="button" data-a="dl" class="' + (cached ? "is-on" : "") + '"' +
+              (cached ? ' aria-pressed="true"' : "") +
+              (can.ok ? "" : ' aria-disabled="true"') +
+              ' aria-label="' + esc(dlLabel) + '" title="' + esc(cached ? "Saved offline · tap to remove" : can.ok ? "Keep offline" : can.why) + '">' +
+              (cached ? "✓" : "↓") + "</button>" +
               "</span>"
             );
           })()
@@ -1161,15 +1481,13 @@
         var dlBtn = li.querySelector('[data-a="dl"]');
         if (dlBtn) dlBtn.onclick = function (ev) {
           ev.stopPropagation();
-          if (!t.url || !root.caches) return;
-          statusEl.textContent = "Saving offline…";
-          root.caches.open(CACHE_NAME).then(function (c) { return c.add(t.url); }).then(function () {
-            cachedUrls[t.url] = true;
-            statusEl.textContent = "Saved offline: " + trackLabel(t);
-            renderBrowser();
-          }).catch(function () {
-            statusEl.textContent = "Couldn't cache track";
-          });
+          if (isCached(t)) return dropOffline(t);
+          var can = cacheability(t);
+          if (!can.ok) {
+            statusEl.textContent = "Can't keep offline: " + can.why;
+            return;
+          }
+          keepOffline(t);
         };
         li.onclick = function () {
           selected = t;
@@ -1233,8 +1551,72 @@
       );
     }
 
+    function pad2(n) {
+      return (n < 10 ? "0" : "") + n;
+    }
+
+    function todayStr() {
+      var d = new Date();
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    }
+
+    function dateLabel(ymd) {
+      var p = ymd.split("-");
+      var d = new Date(+p[0], +p[1] - 1, +p[2]);
+      try {
+        return d.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+      } catch (e) {
+        return ymd;
+      }
+    }
+
+    function timeZoneName() {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      } catch (e) {
+        return "";
+      }
+    }
+
+    /** Slot in effect now (core schedule.live), only when the chosen date is today. */
+    function scheduleLive() {
+      if (!schedule || !schedule.blocks || schedDate !== todayStr()) return -1;
+      var d = new Date();
+      return liveSlot(schedule.blocks, d.getHours() * 60 + d.getMinutes());
+    }
+
+    function paintSchedTools() {
+      if (schedFollowToday) schedDate = todayStr();
+      var isToday = schedDate === todayStr();
+      schedTodayEl.setAttribute("aria-pressed", isToday ? "true" : "false");
+      if (schedDateEl.value !== schedDate) schedDateEl.value = schedDate;
+      var tz = timeZoneName();
+      schedTzEl.textContent = tz ? "Local time · " + tz : "Local time";
+    }
+
+    /** Moves the Now highlight without rebuilding the list (no focus theft on the minute tick). */
+    function refreshLive() {
+      if (schedFollowToday && schedDate !== todayStr()) return renderBrowser();
+      var live = scheduleLive();
+      slotEls.forEach(function (li, i) {
+        var on = i === live;
+        li.classList.toggle("is-live", on);
+        var tag = li.querySelector(".is-now");
+        if (on && !tag) {
+          tag = document.createElement("span");
+          tag.className = "ct-music-tag is-now";
+          tag.textContent = "Now";
+          li.querySelector(".ct-music-slot-at").insertAdjacentElement("afterend", tag);
+        } else if (!on && tag) {
+          tag.remove();
+        }
+      });
+    }
+
     function renderSchedule() {
       loadSchedule(false);
+      paintSchedTools();
+      slotEls = [];
       if (!schedule || schedule.loading) {
         statusEl.textContent = "Loading schedule…";
         return;
@@ -1243,9 +1625,10 @@
         statusEl.textContent = schedule.error;
         return;
       }
-      var d = new Date();
-      var live = liveSlot(schedule.blocks, d.getHours() * 60 + d.getMinutes());
+      var isToday = schedDate === todayStr();
+      var live = scheduleLive();
       var liveEl = null;
+      renderSection(dateLabel(schedDate) + (isToday ? " · Today" : "") + " · daily schedule");
       schedule.blocks.forEach(function (b, i) {
         var li = document.createElement("li");
         li.className = "ct-music-slot" + (i === live ? " is-live" : "");
@@ -1268,6 +1651,7 @@
           playScheduled(b, pickFromSlot(b));
         };
         browserList.appendChild(li);
+        slotEls.push(li);
         if (i === live) liveEl = li;
         b.playlists.forEach(function (p) {
           var yt = isYouTubeSrc(p.src);
@@ -1291,17 +1675,19 @@
           browserList.appendChild(row);
         });
       });
-      if (!statusEl.textContent || /^(Showing|Loading)/.test(statusEl.textContent)) {
+      if (!statusEl.textContent || /^(Showing|Loading|\d+ slots? )/.test(statusEl.textContent)) {
         statusEl.textContent =
-          plural(schedule.blocks.length, "slot", "slots") + " daily · tap a slot to run it, or a playlist to play it";
+          plural(schedule.blocks.length, "slot", "slots") +
+          (isToday ? " today" : " on " + schedDate) +
+          " · tap a slot to run it, or a playlist to play it";
       }
       if (liveEl && !scheduleTimer) {
         liveEl.scrollIntoView({ block: "nearest" });
       }
       if (!scheduleTimer) {
         scheduleTimer = setInterval(function () {
-          if (!destroyed && activeTab === "schedule") renderBrowser();
-        }, 60000);
+          if (!destroyed && activeTab === "schedule") refreshLive();
+        }, 30000);
       }
     }
 
@@ -1565,11 +1951,7 @@
           li.querySelector('[data-sact="vlc"]').onclick = function () { openExternalMedia("vlc://" + lanEntries.smbUrl); };
           li.querySelector('[data-sact="copy"]').onclick = function () { copyText(lanEntries.smbUrl, "SMB URL"); };
           li.querySelector('[data-sact="movies"]').onclick = function () {
-            setActiveTab("library");
-            filterMode = "movies";
-            modeEl.value = "movies";
-            drill = [];
-            renderBrowser();
+            setMode("movies");
           };
           browserList.appendChild(li);
         }
@@ -1601,14 +1983,106 @@
       statusEl.textContent = plural((lanEntries.items || []).length, "item", "items");
     }
 
+    /** library | schedule | lan. Schedule is a browse tab under the header's Library tab. */
     function setActiveTab(tab) {
       activeTab = tab === "lan" || tab === "schedule" ? tab : "library";
+      if (activeTab !== "lan") libraryTab = activeTab;
+      var head = activeTab === "lan" ? "lan" : "library";
       tabBtns.forEach(function (b) {
-        b.setAttribute("aria-selected", b.getAttribute("data-tab") === activeTab ? "true" : "false");
+        var on = b.getAttribute("data-tab") === head;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
       });
+      browseTabsEl.hidden = activeTab === "lan";
       if (browserToolsEl) browserToolsEl.hidden = activeTab !== "library";
+      schedToolsEl.hidden = activeTab !== "schedule";
       if (lanFormEl) lanFormEl.hidden = activeTab !== "lan";
+      paintBrowseTabs();
       renderBrowser();
+    }
+
+    function setMode(mode) {
+      if (mode === "schedule") return setActiveTab("schedule");
+      filterMode = MODE_LABELS[mode] ? mode : "songs";
+      drill = [];
+      selected = null;
+      renderDetail();
+      setActiveTab("library");
+    }
+
+    function currentMode() {
+      return activeTab === "schedule" ? "schedule" : filterMode;
+    }
+
+    function selectedBrowseTab() {
+      return browseTabsEl.querySelector('[aria-selected="true"]') || browseBtns[0];
+    }
+
+    function paintBrowseTabs() {
+      var cur = currentMode();
+      browseBtns.forEach(function (b) {
+        var on = b.getAttribute("data-mode") === cur;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+      });
+      var sel = selectedBrowseTab();
+      if (!sel || browseTabsEl.hidden) return;
+      var left = sel.offsetLeft;
+      var right = left + sel.offsetWidth;
+      if (left < browseTabsEl.scrollLeft) browseTabsEl.scrollLeft = Math.max(0, left - 8);
+      else if (right > browseTabsEl.scrollLeft + browseTabsEl.clientWidth) {
+        browseTabsEl.scrollLeft = right - browseTabsEl.clientWidth + 8;
+      }
+    }
+
+    /** Roving focus for a tablist: arrows / Home / End move focus and activate. */
+    function rovingTabs(listEl, btns, activate) {
+      listEl.addEventListener("keydown", function (ev) {
+        var list = Array.prototype.slice.call(btns);
+        var at = list.indexOf(document.activeElement);
+        if (at < 0) return;
+        var to = -1;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") to = (at + 1) % list.length;
+        else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") to = (at - 1 + list.length) % list.length;
+        else if (ev.key === "Home") to = 0;
+        else if (ev.key === "End") to = list.length - 1;
+        if (to < 0) return;
+        ev.preventDefault();
+        activate(list[to]);
+        list[to].focus();
+      });
+    }
+
+    function showPane(pane) {
+      narrowPane = pane === "queue" ? "queue" : "browser";
+      paneSwBtns.forEach(function (b) {
+        var on = b.getAttribute("data-panesw") === narrowPane;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+      });
+      queuePaneEl.classList.toggle("is-off", narrowPane !== "queue");
+      browserPaneEl.classList.toggle("is-off", narrowPane !== "browser");
+    }
+
+    function paintPaneSwitch() {
+      var qb = el.querySelector('[data-panesw="queue"]');
+      if (qb) qb.textContent = queue.length ? "Queue · " + queue.length : "Queue";
+    }
+
+    function syncNarrow() {
+      var w = el.clientWidth;
+      if (!w) return;
+      var n = w < NARROW_PX;
+      if (n === narrow) return;
+      narrow = n;
+      el.classList.toggle("is-narrow", narrow);
+      showPane(narrowPane);
+      paintBrowseTabs();
+    }
+    var resizeObs = null;
+    if (typeof ResizeObserver === "function") {
+      resizeObs = new ResizeObserver(syncNarrow);
+      resizeObs.observe(el);
     }
 
     function renderBrowser() {
@@ -1621,7 +2095,7 @@
       renderNav();
       if (filterMode === "movies") return renderMovies();
       if (filterMode === "downloaded") {
-        var dlRows = allTracks.filter(function (t) { return t.url && cachedUrls[t.url]; });
+        var dlRows = downloadedRows();
         renderTracks(dlRows);
         statusEl.textContent = dlRows.length ? plural(dlRows.length, "downloaded track", "downloaded tracks") : "No downloaded tracks yet — tap ↓ on any track to keep it offline";
         return;
@@ -1779,11 +2253,44 @@
         if (typeof opts.onClose === "function") opts.onClose();
       };
     }
+    function headTab(b) {
+      var t = b.getAttribute("data-tab");
+      setActiveTab(t === "lan" ? "lan" : libraryTab);
+    }
     tabBtns.forEach(function (b) {
       b.onclick = function () {
-        setActiveTab(b.getAttribute("data-tab"));
+        headTab(b);
       };
     });
+    rovingTabs(el.querySelector(".ct-music-tabs"), tabBtns, headTab);
+    function browseTab(b) {
+      setMode(b.getAttribute("data-mode"));
+    }
+    browseBtns.forEach(function (b) {
+      b.onclick = function () {
+        browseTab(b);
+      };
+    });
+    rovingTabs(browseTabsEl, browseBtns, browseTab);
+    function paneTab(b) {
+      showPane(b.getAttribute("data-panesw"));
+    }
+    paneSwBtns.forEach(function (b) {
+      b.onclick = function () {
+        paneTab(b);
+      };
+    });
+    rovingTabs(el.querySelector(".ct-music-panesw"), paneSwBtns, paneTab);
+    schedTodayEl.onclick = function () {
+      schedFollowToday = true;
+      renderBrowser();
+    };
+    schedDateEl.onchange = function () {
+      var v = str(schedDateEl.value);
+      schedFollowToday = !v || v === todayStr();
+      schedDate = v || todayStr();
+      renderBrowser();
+    };
     if (lanFormEl && lanUrlEl) {
       lanFormEl.onsubmit = function (ev) {
         ev.preventDefault();
@@ -1835,21 +2342,14 @@
       query = searchEl.value || "";
       renderBrowser();
     };
-    modeEl.onchange = function () {
-      filterMode = modeEl.value || "songs";
-      drill = [];
-      renderBrowser();
-    };
     facetEl.onchange = function () {
       filterPl = facetEl.value || "";
-      if (filterMode === "playlists") {
-        filterMode = "songs";
-        modeEl.value = "songs";
-        drill = [];
-      }
+      if (filterMode === "playlists") return setMode("songs");
       renderBrowser();
     };
 
+    showPane(narrowPane);
+    syncNarrow();
     renderQueue();
     Promise.all([loadCatalog(catalogUrl), loadFacets(facetsUrl), loadFeatured(featuredUrl)]).then(
       function (pair) {
@@ -1863,8 +2363,9 @@
       },
       function (err) {
         if (destroyed) return;
-        statusEl.textContent = "Couldn't load catalog";
         console.warn("[ct-music] catalog", err);
+        if (navigator.onLine === false && activeTab === "library") setMode("downloaded");
+        if (!(activeTab === "library" && filterMode === "downloaded")) statusEl.textContent = "Couldn't load catalog";
       }
     );
 
@@ -1875,6 +2376,8 @@
         root.removeEventListener("online", syncOffline);
         root.removeEventListener("offline", syncOffline);
         if (scheduleTimer) clearInterval(scheduleTimer);
+        if (resizeObs) resizeObs.disconnect();
+        el.classList.remove("is-narrow");
         el.textContent = "";
       },
       setQueue: function (q, idx) {

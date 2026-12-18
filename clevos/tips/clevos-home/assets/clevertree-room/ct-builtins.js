@@ -445,33 +445,6 @@
     "ct-day-feature .ct-day-title{font-size:15px;font-weight:800;line-height:1.3}" +
     "ct-day-feature .ct-day-year{font-size:12px;color:var(--muted,#52645c)}" +
     "ct-day-feature .ct-day-hint{font-size:12px;color:var(--muted,#52645c)}" +
-    "ct-music .ct-music-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}" +
-    "ct-music .ct-music-bar .ct-transport{display:flex;align-items:center;gap:2px}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon{" +
-    "appearance:none;border:0;background:transparent;color:inherit;width:36px;height:36px;" +
-    "border-radius:18px;cursor:pointer;font-size:14px;line-height:1}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon:hover{background:color-mix(in srgb,currentColor 10%,transparent)}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[data-ct=\"play\"]{" +
-    "background:color-mix(in srgb,#39855e 18%,transparent);font-weight:600}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[aria-pressed=\"false\"]{opacity:0.55}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[aria-pressed=\"true\"]{background:#39855e;color:#fff}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[data-ct=\"xfade\"]{width:auto;padding:0 10px;font-size:12px;white-space:nowrap}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[data-ct=\"xfade\"].is-playlist{opacity:1}" +
-    "ct-music .ct-music-now{flex:1;min-width:0;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-    "ct-music .ct-music-now.is-idle,ct-music .ct-music-now.is-status{opacity:0.7}" +
-    "ct-music .ct-music-now.is-error{color:#b42318}" +
-    "ct-music .ct-music-embed{margin-top:10px}" +
-    "ct-music[layout=\"standalone\"] .ct-music-embed{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:10px}" +
-    "ct-music[layout=\"standalone\"] .ct-music-sheet{flex:1;min-height:0;max-height:none}" +
-    "ct-music .ct-music-video-stage{margin-top:10px;border-radius:8px;overflow:hidden;background:#000}" +
-    "ct-music .ct-music-video-stage[hidden]{display:none}" +
-    "ct-music .ct-music-video-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;font-size:0.85rem;background:rgba(255,255,255,0.08);color:#fff}" +
-    "ct-music .ct-music-video-stage video{display:block;width:100%;max-height:46vh;background:#000}" +
-    "ct-music dialog.ct-music-dialog{" +
-    "border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:10px;" +
-    "padding:12px;max-width:min(920px,96vw);width:100%;color:inherit;" +
-    "background:var(--panel,#111);}" +
-    "ct-music dialog.ct-music-dialog::backdrop{background:rgba(0,0,0,0.45)}" +
     /* ct-affirm: cover card (children are unmounted until confirmed) */
     "ct-affirm{display:block;margin:14px 0}" +
     'ct-affirm[data-state="revealed"]{margin:0}' +

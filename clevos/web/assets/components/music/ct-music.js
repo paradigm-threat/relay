@@ -24,6 +24,8 @@
   var SPECTRUM_KEY = "clevertree.music.spectrum.v1";
   var THUMBS_KEY = "clevertree.music.thumbs.v1";
   var HIDE_DISLIKED_KEY = "clevertree.music.hideDisliked.v1";
+  /** Offline copies written by the library's Keep offline button (music-library.js). */
+  var CACHE_NAME = "ct-music-cache-v1";
 
   var DEFAULT_CATALOG = "https://clevos-music.b-cdn.net/catalog/browse.jsonl";
   var DEFAULT_SCHEDULE = "https://clevos.app/hooks/client/schedules/day.md";
@@ -59,11 +61,11 @@
       "ct-music .ct-ic{width:20px;height:20px;display:block;flex-shrink:0}" +
       "ct-music .ct-music-bar{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:var(--ct-radius-panel,10px);border:1px solid var(--ct-line-default,rgba(128,128,128,.25));background:var(--ct-surface-panel,transparent)}" +
       "ct-music .ct-music-top{display:flex;align-items:center;gap:8px;min-width:0}" +
-      "ct-music .ct-music-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}" +
+      "ct-music .ct-music-bar .ct-music-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}" +
       "ct-music .ct-music-now{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ct-content-primary,inherit)}" +
       "ct-music .ct-music-now.is-idle,ct-music .ct-music-now.is-status{opacity:.7;font-weight:500}" +
       "ct-music .ct-music-now.is-error{color:var(--ct-status-danger-fg,#e5484d)}" +
-      "ct-music .ct-music-sub{font-size:12px;color:var(--ct-content-secondary,inherit);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+      "ct-music .ct-music-bar .ct-music-sub{font-size:12px;color:var(--ct-content-secondary,inherit);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "ct-music .ct-music-spec{width:74px;height:18px;flex-shrink:0;display:block}" +
       "ct-music .ct-music-spec[hidden]{display:none}" +
       "ct-music .ct-music-time{font-size:12px;font-family:var(--ct-font-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;color:var(--ct-content-secondary,inherit);white-space:nowrap}" +
@@ -84,7 +86,25 @@
       "ct-music .ct-music-more-row:hover{background:var(--ct-action-ghost-hover,rgba(128,128,128,.12))}" +
       "ct-music .ct-music-more-left{display:inline-flex;align-items:center;gap:8px}" +
       "ct-music .ct-music-more-val{font-size:12px;color:var(--ct-content-secondary,inherit)}" +
-      "@container (max-width:390px){ct-music .ct-music-spec,ct-music .ct-music-vol-wrap,ct-music .ct-music-sub{display:none}}" +
+      "ct-music .ct-music-artist{display:none;font-size:12px;color:var(--ct-content-secondary,inherit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
+      "ct-music .ct-music-more-vol{display:none;align-items:center;gap:8px;min-height:32px;padding:2px 4px}" +
+      "ct-music .ct-music-more-vol input{flex:1;accent-color:var(--ct-progress-fill,#83c99a)}" +
+      "@container (max-width:390px){" +
+      "ct-music .ct-music-spec,ct-music .ct-music-vol-wrap,ct-music .ct-music-bar .ct-music-sub{display:none}" +
+      "ct-music .ct-music-bar{padding:7px 8px;gap:4px;min-height:72px;box-sizing:border-box}" +
+      "ct-music .ct-music-top{height:20px}" +
+      "ct-music .ct-music-bar .ct-music-meta{flex-direction:row;align-items:baseline;gap:6px}" +
+      "ct-music .ct-music-now{flex:0 1 auto;min-width:0}" +
+      "ct-music .ct-music-artist{display:block;flex:0 10 auto}" +
+      "ct-music .ct-music-artist:empty{display:none}" +
+      "ct-music .ct-music-more-vol{display:flex}" +
+      "}" +
+      "@container (max-width:720px){" +
+      "ct-music[layout=standalone] .ct-music-bar{order:3;margin-top:8px}" +
+      "ct-music[layout=standalone] .ct-music-video-stage{order:1}" +
+      "ct-music[layout=standalone] .ct-music-embed{order:2;margin-top:0}" +
+      "ct-music[layout=standalone] .ct-music-more-pop{top:auto;bottom:100%;margin-top:0;margin-bottom:6px}" +
+      "}" +
       "ct-music .ct-music-embed{margin-top:10px}" +
       "ct-music[layout=standalone]{display:flex;flex-direction:column;height:100%}" +
       "ct-music[layout=standalone] .ct-music-embed{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:10px}" +
@@ -306,6 +326,7 @@
         '<div class="ct-music-top">' +
         '<div class="ct-music-meta">' +
         '<span class="ct-music-now is-idle" data-ct="now">Nothing playing</span>' +
+        '<span class="ct-music-artist" data-ct="artist"></span>' +
         '<span class="ct-music-sub" data-ct="sub"></span>' +
         "</div>" +
         '<canvas class="ct-music-spec" data-ct="spec" width="74" height="18" aria-hidden="true"></canvas>' +
@@ -331,6 +352,8 @@
         '<button type="button" class="ct-music-more-row" data-ct="xfade" aria-pressed="false"><span class="ct-music-more-left">' + icon("fade") + '<span>Crossfade</span></span><span class="ct-music-more-val" data-ct="xfade-val">Off</span></button>' +
         '<button type="button" class="ct-music-more-row" data-ct="loudness" aria-pressed="true"><span class="ct-music-more-left">' + icon("loudness") + '<span>Loudness normalization</span></span><span class="ct-music-more-val" data-ct="loudness-val">On</span></button>' +
         '<button type="button" class="ct-music-more-row" data-ct="spectrum-toggle" aria-pressed="true"><span class="ct-music-more-left">' + icon("spectrum") + '<span>Spectrum visualizer</span></span><span class="ct-music-more-val" data-ct="spectrum-val">On</span></button>' +
+        '<div class="ct-music-more-vol"><button type="button" class="ct-btn ct-icon" data-ct="mute2" aria-label="Mute" title="Mute">' + icon("volume-high") + '</button>' +
+        '<input type="range" data-ct="vol2" min="0" max="100" value="' + Math.round(this._vol * 100) + '" aria-label="Volume"></div>' +
         "</div>" +
         "</span>" +
         '<button type="button" class="ct-btn ct-icon" data-ct="expand" aria-label="Expand library" title="Library">' + icon("expand") + "</button>" +
@@ -350,6 +373,9 @@
       this._seek = this.querySelector('[data-ct="seek"]');
       this._volEl = this.querySelector('[data-ct="vol"]');
       this._muteBtn = this.querySelector('[data-ct="mute"]');
+      this._mute2Btn = this.querySelector('[data-ct="mute2"]');
+      this._vol2El = this.querySelector('[data-ct="vol2"]');
+      this._artist = this.querySelector('[data-ct="artist"]');
       this._specCanvas = this.querySelector('[data-ct="spec"]');
       this._moreBtn = this.querySelector('[data-ct="more"]');
       this._morePop = this.querySelector('[data-ct="more-pop"]');
@@ -370,7 +396,7 @@
       this.querySelector('[data-ct="next"]').onclick = function () { self._next(); };
       this.querySelector('[data-ct="expand"]').onclick = function () { self._expand(); };
 
-      this._muteBtn.onclick = function () {
+      this._muteBtn.onclick = this._mute2Btn.onclick = function () {
         if (self._vol > 0) {
           self._lastVol = self._vol;
           self._setVolume(0);
@@ -380,6 +406,9 @@
       };
       this._volEl.oninput = function () {
         self._setVolume(Number(self._volEl.value) / 100);
+      };
+      this._vol2El.oninput = function () {
+        self._setVolume(Number(self._vol2El.value) / 100);
       };
       this._seek.oninput = function () { self._seeking = true; };
       this._seek.onchange = function () {
@@ -429,6 +458,20 @@
         }
       });
 
+      this._blobUrl = "";
+      this._playSeq = 0;
+      this._cachedHint = {};
+      this._onCacheEvent = function (ev) {
+        var d = ev && ev.detail;
+        if (d && d.url) self._cachedHint[d.url] = !!d.cached;
+      };
+      root.addEventListener("ct-music-cache", this._onCacheEvent);
+      if (root.caches && root.caches.open) {
+        root.caches.open(CACHE_NAME).then(function (c) { return c.keys(); }).then(function (reqs) {
+          reqs.forEach(function (r) { self._cachedHint[r.url] = true; });
+        }).catch(function () {});
+      }
+
       this._xfTimer = setInterval(function () {
         self._tick();
       }, 250);
@@ -458,6 +501,7 @@
       if (this._dropChanDot) this._dropChanDot();
       this._dropChanDot = null;
       clearInterval(this._xfTimer);
+      root.removeEventListener("ct-music-cache", this._onCacheEvent);
       if (this._rafId) cancelAnimationFrame(this._rafId);
       document.removeEventListener("click", this._closeMore, true);
       this._closeSheet(true);
@@ -465,6 +509,44 @@
       var mc = MC();
       if (mc && mc.isActiveFor(this)) mc.stop();
       else if (mc && typeof mc.cancelPreload === "function") mc.cancelPreload();
+      this._dropBlob(0);
+    }
+
+    /** → { url, blob }: a blob: URL for an offline copy in Cache Storage, else the network URL. */
+    _playableUrl(t) {
+      var self = this;
+      var net = { url: t.url, blob: false };
+      if (!root.caches || !root.caches.open || !/^https?:\/\//i.test(t.url)) return Promise.resolve(net);
+      return root.caches
+        .open(CACHE_NAME)
+        .then(function (c) { return c.match(t.url); })
+        .then(function (r) {
+          if (!r || !r.ok) return null;
+          return r.blob();
+        })
+        .then(function (b) {
+          if (!b || !b.size) return net;
+          self._cachedHint[new URL(t.url, root.location.href).href] = true;
+          return { url: URL.createObjectURL(b), blob: true };
+        })
+        .catch(function () { return net; });
+    }
+
+    /** Revokes the current blob: URL, after `delayMs` so a crossfade can finish on it. */
+    _dropBlob(delayMs) {
+      var u = this._blobUrl;
+      this._blobUrl = "";
+      if (!u) return;
+      if (delayMs > 0) setTimeout(function () { URL.revokeObjectURL(u); }, delayMs);
+      else URL.revokeObjectURL(u);
+    }
+
+    _isCachedHint(u) {
+      try {
+        return !!this._cachedHint[new URL(u, root.location.href).href];
+      } catch (e) {
+        return false;
+      }
     }
 
     _persist() {
@@ -518,7 +600,7 @@
       this._vol = v;
       if (v > 0) this._lastVol = v;
       writeJson(VOLUME_KEY, v);
-      this._volEl.value = String(Math.round(v * 100));
+      this._volEl.value = this._vol2El.value = String(Math.round(v * 100));
       var mc = MC();
       if (mc && typeof mc.setVolume === "function") mc.setVolume(v);
       this._paintVolume();
@@ -526,8 +608,12 @@
 
     _paintVolume() {
       var ic = this._vol === 0 ? "volume-mute" : this._vol < 0.5 ? "volume-low" : "volume-high";
-      this._muteBtn.innerHTML = icon(ic);
-      this._muteBtn.setAttribute("aria-label", this._vol === 0 ? "Unmute" : "Mute");
+      var label = this._vol === 0 ? "Unmute" : "Mute";
+      [this._muteBtn, this._mute2Btn].forEach(function (b) {
+        b.innerHTML = icon(ic);
+        b.setAttribute("aria-label", label);
+        b.title = label;
+      });
     }
 
     _applyLoudness() {
@@ -647,9 +733,11 @@
         var nx = this._peekNext();
         if (nx >= 0 && this._queue[nx]) subParts.push("Next: " + (this._queue[nx].title || ""));
         this._sub.textContent = subParts.join(" · ");
+        this._artist.textContent = t.artist || "";
       } else if (!this._busy) {
         this._setNow("Nothing playing", "idle");
         this._sub.textContent = "";
+        this._artist.textContent = "";
       }
       this._updateMediaSession();
     }
@@ -712,7 +800,7 @@
       var posMs = isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
       if (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }) && typeof mc.preload === "function") {
         var nx = this._queue[this._peekNext()];
-        if (nx && nx.url) mc.preload(nx.url, { crossOrigin: "anonymous" });
+        if (nx && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: "anonymous" });
       }
       if (!secs || durMs === 0) return;
       var fadeMs = core("crossfade.length", { playlist_s: secs, duration_ms: durMs, queue_len: this._queue.length });
@@ -851,17 +939,28 @@
       }
       this._busy = true;
       this._setNow("Loading…", "status");
-      mc.play(t.url, {
-        owner: this,
-        kind: "audio",
-        role: "lobby",
-        volume: this._vol,
-        crossOrigin: "anonymous",
-        crossfadeMs: playOpts && playOpts.crossfadeMs,
-        onended: function () {
-          self._next({ fromEnd: true });
-        },
-      })
+      var seq = ++this._playSeq;
+      var fadeMs = (playOpts && playOpts.crossfadeMs) || 0;
+      this._playableUrl(t)
+        .then(function (src) {
+          if (seq !== self._playSeq) {
+            if (src.blob) URL.revokeObjectURL(src.url);
+            return { superseded: true };
+          }
+          self._dropBlob(fadeMs + 2000);
+          if (src.blob) self._blobUrl = src.url;
+          return mc.play(src.url, {
+            owner: self,
+            kind: "audio",
+            role: "lobby",
+            volume: self._vol,
+            crossOrigin: "anonymous",
+            crossfadeMs: playOpts && playOpts.crossfadeMs,
+            onended: function () {
+              self._next({ fromEnd: true });
+            },
+          });
+        })
         .then(function (res) {
           self._busy = false;
           if (res && (res.ok || res.needsPlay || res.superseded)) {
