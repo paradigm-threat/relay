@@ -46,10 +46,11 @@
   {
     "id": "fleet",
     "title": "Fleet",
-    "subtitle": "Nodes · #relay mesh log",
+    "subtitle": "Nodes · services · #relay",
     "href": "/fleet/",
     "icon": "/assets/ux-kit/assets/brand/mark-dark.svg",
-    "note": "ClevOS Fleet hook — IRC #relay is the sole realtime mesh log; Inbox widget embedded."
+    "live_status": "fleet",
+    "note": "Public read (no login): nodes, services, IRC #relay. Write actions only for accounts with fleet.manage in relay-master/catalog/permissions.json."
   },
   {
     "id": "finder",

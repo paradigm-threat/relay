@@ -98,7 +98,7 @@
     if (tok) headers.Authorization = 'Bearer ' + tok
     try {
       var res = await fetch(opsBase() + '/api/mail/list', {
-        credentials: 'omit',
+        credentials: 'include',
         headers: headers,
       })
       var j = await res.json().catch(function () {
@@ -144,7 +144,7 @@
       'text-overflow:ellipsis;white-space:nowrap;max-width:100%;">' +
       esc(
         locked
-          ? 'Unlock Identity / !mcp allow'
+          ? 'Sign in with your ClevOS account'
           : latest || (unread ? 'Unread mail' : 'All caught up')
       ) +
       '</span></button>'

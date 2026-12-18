@@ -31,6 +31,7 @@
     <script src="/assets/clevos-wallpaper.js" defer></script>
     <script src="/assets/clevos-receiver.js" defer></script>
     <script src="/assets/clevos-mcp-session.js" defer></script>
+    <script src="/assets/clevos-fleet-status.js" defer></script>
     <script src="/assets/clevos-host-bridge.js" defer></script>
     <script src="/assets/clevos-surface.js" defer></script>
     <script src="/assets/clevos-components.js" defer></script>
@@ -191,6 +192,7 @@
           btn.dataset.appId = app.id
           btn.innerHTML =
             (stub ? '<span class="cv-chip cv-chip-soon">Soon</span>' : '') +
+            (app.live_status === 'fleet' ? '<span class="cv-fleet-dot" data-fleet-dot="1" title="Fleet status"></span>' : '') +
             '<span class="cv-tile-icon"><img src="' +
             (app.icon || '') +
             '" alt="" /></span>' +

@@ -39,6 +39,7 @@ export default function WebDefaultShell(props) {
   var tiles = apps.map((app) => {
     var stub = field(app, 'status') === 'stub'
     var aid = field(app, 'id')
+    var fleetDot = field(app, 'live_status') === 'fleet'
     return (
       <button
         key={aid}
@@ -55,6 +56,9 @@ export default function WebDefaultShell(props) {
           <span className="absolute top-1 right-1 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-sky-900 text-sky-300">
             Soon
           </span>
+        ) : null}
+        {fleetDot ? (
+          <span data-fleet-dot="1" className="cv-fleet-dot absolute top-2 right-2" title="Fleet status" />
         ) : null}
         <img
           src={field(app, 'icon')}

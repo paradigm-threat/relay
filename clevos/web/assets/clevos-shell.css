@@ -709,3 +709,25 @@ a {
     animation-duration: 0ms !important;
   }
 }
+
+/* Fleet tile status dot — colour from <html data-fleet-status> (clevos-fleet-status.js). */
+.cv-fleet-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #8c8c8c;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+html[data-fleet-status='ok'] .cv-fleet-dot {
+  background: #2ebe5a;
+}
+html[data-fleet-status='error'] .cv-fleet-dot {
+  background: #dc2828;
+}
+html[data-fleet-status='offline'] .cv-fleet-dot {
+  background: #8c8c8c;
+}

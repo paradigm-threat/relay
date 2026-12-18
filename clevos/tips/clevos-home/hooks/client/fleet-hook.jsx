@@ -6,7 +6,7 @@
 export default function FleetHook(props) {
   var el = props && props.host
   if (typeof window !== 'undefined' && window.clevosFleetHook && el) {
-    window.clevosFleetHook.mount(el, { showInboxWidget: true, showMeshLog: true })
+    window.clevosFleetHook.mount(el, { showMeshLog: true })
   }
   return null
 }

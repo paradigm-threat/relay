@@ -73,9 +73,10 @@ var DEFAULT_APPS = [
   {
     id: 'fleet',
     title: 'Fleet',
-    subtitle: 'Nodes · #relay mesh log',
+    subtitle: 'Nodes · services · #relay',
     href: '/fleet/',
     icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
+    live_status: 'fleet',
   },
   {
     id: 'finder',
@@ -219,6 +220,15 @@ function ensureWmAssets() {
       mcp.setAttribute('defer', 'true')
       mcp.setAttribute('data-clevos-mcp-session', '1')
       head.appendChild(mcp)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-fleet-status]')) {
+    var fst = document.createElement('script')
+    if (fst && typeof fst.setAttribute === 'function') {
+      fst.setAttribute('src', '/assets/clevos-fleet-status.js')
+      fst.setAttribute('defer', 'true')
+      fst.setAttribute('data-clevos-fleet-status', '1')
+      head.appendChild(fst)
     }
   }
   if (!document.querySelector('script[data-clevos-wm]')) {

@@ -7,7 +7,11 @@
  *
  * Prefetch order (hardened):
  *   1. relay-ops /api/snapshot + /api/mail/list (loopback, no Bearer required)
- *   2. Optional Clevertree MCP cycle when CLEVOS_MCP_BEARER is set
+ *   2. Public chat-host MCP fleet_snapshot (includes services[]) when loopback is down
+ *   3. Optional Clevertree MCP cycle when CLEVOS_MCP_BEARER is set
+ *
+ * `fleet_status` drives the tray icon: offline (no fleet source reachable),
+ * ok (reachable, no errors), error (reachable with node/service errors).
  *
  * Env: CLEVOS_URL, RELAY_OPS_URL, CLEVOS_CHAT_MCP, CLEVOS_MCP_BEARER, CLEVOS_TRAY_MENU_OUT
  */
@@ -68,12 +72,12 @@ function fetchJson(url, opts = {}) {
   });
 }
 
-async function mcpTool(name, args = {}) {
-  if (!BEARER) return { ok: false, error: 'no_bearer' };
-  const headers = {
-    'content-type': 'application/json',
-    authorization: BEARER.startsWith('Bearer ') ? BEARER : `Bearer ${BEARER}`,
-  };
+async function mcpTool(name, args = {}, { anonymous = false } = {}) {
+  if (!BEARER && !anonymous) return { ok: false, error: 'no_bearer' };
+  const headers = { 'content-type': 'application/json' };
+  if (BEARER && !anonymous) {
+    headers.authorization = BEARER.startsWith('Bearer ') ? BEARER : `Bearer ${BEARER}`;
+  }
   const body = JSON.stringify({ tool: name, arguments: args });
   try {
     const r = await fetchJson(CHAT_MCP, { method: 'POST', headers, body });
@@ -149,28 +153,55 @@ async function refreshInbox() {
   return { msgs, unread, total: msgs.length, boxes: [...byBox.values()], host };
 }
 
+/** Loopback relay-ops first; fall back to the public chat-host MCP read tools. */
+async function loadFleet() {
+  try {
+    const r = await fetchJson(`${OPS}/api/snapshot`);
+    if (r.ok && r.j && typeof r.j === 'object') return { snap: r.j, source: 'ops' };
+  } catch (_) {}
+  const snapR = await mcpTool('fleet_snapshot', {}, { anonymous: true });
+  if (snapR && snapR.ok !== false && snapR.snapshot) return { snap: snapR.snapshot, source: 'mcp' };
+  return { snap: null, source: '' };
+}
+
+function nodeState(n) {
+  if (!(n && (n.healthy || n.ok || n.reachable))) return 'down';
+  if (n.sync_ok === false) return 'drift';
+  if (n.index_ok === false) return 'index';
+  return 'ok';
+}
+
 function fleetLinesFromSnapshot(snap) {
   const lines = [];
-  let attention = false;
   if (!snap || typeof snap !== 'object') {
-    lines.push(label('Fleet  (ops unreachable)'));
-    return { lines, attention: true };
+    lines.push(label('Fleet  offline (relay-ops and MCP unreachable)'));
+    return { lines, status: 'offline', problems: ['fleet unreachable'] };
   }
+  const problems = [];
   const nodes = Array.isArray(snap.nodes) ? snap.nodes : [];
-  const ok = nodes.filter((n) => n && (n.healthy || n.sync_ok || n.ok || n.reachable)).length;
+  const ok = nodes.filter((n) => nodeState(n) === 'ok').length;
   lines.push(label(`Fleet  ${ok}/${nodes.length} nodes`));
   for (const n of nodes.slice(0, 10)) {
     const name = (n && (n.fqdn || n.host || n.name)) || '?';
     const short = String(name).split('.')[0];
-    let st = 'ok';
-    if (!(n && (n.healthy || n.ok || n.reachable))) st = 'down';
-    else if (n.sync_ok === false) st = 'drift';
-    else if (n.index_ok === false) st = 'index';
-    if (st !== 'ok') attention = true;
+    const st = nodeState(n);
+    if (st !== 'ok') problems.push(`${short} ${st}`);
     const miss = Array.isArray(n.missing_repos) ? n.missing_repos.length : 0;
     const extra = miss ? ` missing=${miss}` : '';
     lines.push(label(`  ${short}  ${st}${extra}`));
   }
+  const services = Array.isArray(snap.services) ? snap.services : [];
+  if (services.length) {
+    const up = services.filter((s) => s && s.ok).length;
+    lines.push(label(`Services  ${up}/${services.length} ok`));
+    for (const s of services) {
+      if (!s || s.ok) continue;
+      const what = s.kind === 'relay-gateway' ? `relay-gateway ${String(s.target || '').split('.')[0]}` : s.name;
+      problems.push(`${what} down`);
+      lines.push(label(`  ${what}  down${s.error ? ` (${String(s.error).slice(0, 40)})` : ''}`));
+    }
+  }
+  if (snap.last_error) problems.push('relay-ops error');
   const ml = (snap.mesh_log && snap.mesh_log.lines) || [];
   const ch = (snap.mesh_log && snap.mesh_log.channel) || '#relay';
   if (Array.isArray(ml) && ml.length) {
@@ -186,7 +217,8 @@ function fleetLinesFromSnapshot(snap) {
   } else {
     lines.push(label(`${ch}  (no cached lines)`));
   }
-  return { lines, attention };
+  const status = problems.length || snap.fleet_status === 'error' ? 'error' : 'ok';
+  return { lines, status, problems };
 }
 
 /** Optional MCP enrichment when Bearer is configured. */
@@ -220,18 +252,16 @@ async function cycleMcp() {
 }
 
 export async function buildMenu() {
-  const [inbox, snapRes] = await Promise.all([
-    refreshInbox(),
-    fetchJson(`${OPS}/api/snapshot`).catch(() => ({ ok: false, j: null })),
-  ]);
-  const snap = snapRes && snapRes.ok ? snapRes.j : null;
+  const [inbox, fleetSrc] = await Promise.all([refreshInbox(), loadFleet()]);
+  const snap = fleetSrc.snap;
   const fleet = fleetLinesFromSnapshot(snap);
   const mcp = await cycleMcp();
 
+  // Deep links into the shell (`/?open=…`) — tip `/fleet/` paths are directory JSON.
   const items = [
-    open('Open ClevOS Fleet', '/fleet/'),
-    open('Open Inbox', '/inbox/'),
-    open('Open Chat', '/si-chat/'),
+    open('Open ClevOS Fleet', '/?open=fleet'),
+    open('Open Inbox', '/?open=inbox'),
+    open('Open Chat', '/?open=chat'),
     sep(),
     open(
       inbox.total === 0
@@ -239,38 +269,44 @@ export async function buildMenu() {
         : inbox.unread > 0
           ? `Inbox  ${inbox.unread} unread · ${inbox.total} total`
           : `Inbox  ${inbox.total} total`,
-      '/inbox/',
+      '/?open=inbox',
     ),
     ...inbox.boxes.map((b) =>
       open(
         b.unread > 0
           ? `  ${b.domain}  ${b.unread} unread · ${b.total} total`
           : `  ${b.domain}  ${b.total} total`,
-        `/inbox/?box=${encodeURIComponent(b.domain)}`,
+        `/?open=inbox&box=${encodeURIComponent(b.domain)}`,
       ),
     ),
     sep(),
     ...fleet.lines,
     ...(mcp.lines.length ? [sep(), ...mcp.lines] : []),
     sep(),
-    open('Mesh log (#relay)', '/si-chat/?channel=%23relay'),
+    open('Mesh log (#relay)', '/?open=chat&channel=%23relay'),
+    sep(),
+    label('Music'),
+    { label: 'Previous', action: 'music_prev' },
+    { label: 'Play/Pause', action: 'music_toggle' },
+    { label: 'Next', action: 'music_next' },
+    { label: 'Open Music', action: 'music_open' },
     sep(),
     { label: 'Quit', action: 'quit' },
   ];
 
-  const attention = inbox.unread > 0 || fleet.attention || mcp.attention;
+  const fleetStatus = fleet.status === 'ok' && mcp.attention ? 'error' : fleet.status;
+  const fleetWord = { ok: 'fleet ok', error: 'fleet errors', offline: 'fleet offline' }[fleetStatus];
+  const bits = [fleetWord];
+  if (inbox.unread > 0) bits.push(`${inbox.unread} unread`);
   return {
-    tooltip:
-      inbox.unread > 0
-        ? `ClevOS · ${inbox.unread} unread`
-        : attention
-          ? 'ClevOS · fleet attention'
-          : 'ClevOS',
-    attention,
+    tooltip: `ClevOS · ${bits.join(' · ')}`,
+    attention: fleetStatus !== 'ok' || inbox.unread > 0,
+    fleet_status: fleetStatus,
+    fleet_problems: fleet.problems.slice(0, 6),
     inbox_unread: inbox.unread,
     items,
     refreshed_at: new Date().toISOString(),
-    source: { ops: !!snap, mcp: mcp.used },
+    source: { ops: fleetSrc.source === 'ops', public_mcp: fleetSrc.source === 'mcp', mcp: mcp.used },
   };
 }
 

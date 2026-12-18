@@ -273,7 +273,7 @@
     try {
       if (tool === 'mail_list') {
         var lr = await fetch(base + '/api/mail/list', {
-          credentials: 'omit',
+          credentials: 'include',
           headers: headers,
         })
         var lj = await lr.json().catch(function () {
@@ -285,7 +285,7 @@
             error: lj.error || 'mail_list_failed',
             hint: tok
               ? String(lj.error || 'HTTP ' + lr.status)
-              : 'Unlock administrator Identity or IRC `!mcp allow` — then refresh.',
+              : 'Sign in with your ClevOS account (Passkey, TOTP, or IRC DM) — then refresh.',
             http_status: lr.status,
           }
         }
@@ -294,7 +294,7 @@
       if (tool === 'mail_read') {
         var id = args && args.id
         var rr = await fetch(base + '/api/mail/message?id=' + encodeURIComponent(id), {
-          credentials: 'omit',
+          credentials: 'include',
           headers: headers,
         })
         var rj = await rr.json().catch(function () {
@@ -308,7 +308,7 @@
       if (tool === 'mail_mark_read') {
         var mr = await fetch(base + '/api/mail/mark-read', {
           method: 'POST',
-          credentials: 'omit',
+          credentials: 'include',
           headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
           body: JSON.stringify({ id: (args && args.id) || '' }),
         })
@@ -323,7 +323,7 @@
       if (tool === 'mail_mark_all_read') {
         var ar = await fetch(base + '/api/mail/mark-read-all', {
           method: 'POST',
-          credentials: 'omit',
+          credentials: 'include',
           headers: headers,
         })
         var aj = await ar.json().catch(function () {
