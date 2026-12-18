@@ -56,6 +56,11 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
     mkdir -p "$WEB/assets/themes"
     cp -a "$ROOT/tips/clevos-home/assets/themes/." "$WEB/assets/themes/"
   fi
+  # Web components by name (music, ...): see assets/components/README.md
+  if [[ -d "$ROOT/tips/clevos-home/assets/components" ]]; then
+    mkdir -p "$WEB/assets/components"
+    cp -a "$ROOT/tips/clevos-home/assets/components/." "$WEB/assets/components/"
+  fi
   # Inbox WASM package (clevos-inbox element)
   if [[ -d "$ROOT/tips/clevos-home/assets/inbox-wasm" ]]; then
     mkdir -p "$WEB/assets/inbox-wasm"

@@ -828,14 +828,58 @@
     });
   }
 
-  function shuffleInPlace(arr) {
-    for (var i = arr.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = arr[i];
-      arr[i] = arr[j];
-      arr[j] = t;
+  /*
+   * Playlist parsing, shuffle and crossfade timing run in ct-music-core (Rust → WASM,
+   * ../components/music/music-core.js): the same code as the Android and desktop players.
+   * Set `CLEVERTREE_MUSIC_CORE_SRC` before this script to load it from elsewhere.
+   */
+  var MUSIC_CORE_SRC = (function () {
+    if (root.CLEVERTREE_MUSIC_CORE_SRC) return String(root.CLEVERTREE_MUSIC_CORE_SRC);
+    var s = typeof document !== "undefined" ? document.currentScript : null;
+    try {
+      if (s && s.src) return new URL("../components/music/music-core.js", s.src).href;
+    } catch (e) {}
+    return "/assets/components/music/music-core.js";
+  })();
+  var musicCoreLoading = null;
+
+  /** Resolves once `musicCore` can be called; loads music-core.js once per page. */
+  function musicCoreReady() {
+    if (root.ClevertreeMusicCore) return root.ClevertreeMusicCore.ready();
+    if (!musicCoreLoading) {
+      musicCoreLoading = new Promise(function (resolve, reject) {
+        var tag = document.createElement("script");
+        tag.src = MUSIC_CORE_SRC;
+        tag.onload = resolve;
+        tag.onerror = function () {
+          musicCoreLoading = null;
+          reject(new Error("music-core.js failed to load"));
+        };
+        document.head.appendChild(tag);
+      }).then(function () {
+        return root.ClevertreeMusicCore.ready();
+      });
     }
-    return arr;
+    return musicCoreLoading;
+  }
+
+  function musicCoreIsReady() {
+    return !!(root.ClevertreeMusicCore && root.ClevertreeMusicCore.isReady());
+  }
+
+  function musicCore(op, input) {
+    return root.ClevertreeMusicCore.call(op, input);
+  }
+
+  function musicNewSeed() {
+    return (Math.random() * 4294967296) >>> 0;
+  }
+
+  /** New array in a random order (`#EXT-RANDOM` lists). */
+  function shuffled(arr) {
+    return musicCore("shuffle.order", { n: arr.length, seed: musicNewSeed() }).map(function (i) {
+      return arr[i];
+    });
   }
 
   var M3U_DEFAULT_CROSSFADE_S = 6;
@@ -843,12 +887,7 @@
 
   /** `#EXT-CROSSFADE` value: "" = default, "off"/"0" = 0, else rounded seconds (capped). */
   function parseCrossfade(value) {
-    var v = String(value || "").trim().toLowerCase().replace(/s$/, "").trim();
-    if (!v) return M3U_DEFAULT_CROSSFADE_S;
-    if (v === "off" || v === "no" || v === "false") return 0;
-    var s = Number(v);
-    if (!isFinite(s)) return M3U_DEFAULT_CROSSFADE_S;
-    return Math.max(0, Math.min(M3U_MAX_CROSSFADE_S, Math.round(s)));
+    return parseM3u("#EXT-CROSSFADE:" + String(value == null ? "" : value)).crossfade;
   }
 
   /**
@@ -857,23 +896,24 @@
    * of the track and never less than 250 ms.
    */
   function musicCrossfadeDue(secs, queueLen, durS, curS) {
-    secs = Math.min(M3U_MAX_CROSSFADE_S, Number(secs) || 0);
-    if (!(secs > 0) || !(queueLen >= 2)) return 0;
-    if (!isFinite(durS) || !(durS > 0) || !isFinite(curS)) return 0;
-    var fadeMs = Math.min(secs * 1000, (durS * 1000) / 3);
-    var left = (durS - curS) * 1000;
-    if (left > fadeMs) return 0;
-    return Math.max(250, left);
+    if (!musicCoreIsReady() || !isFinite(durS) || !(durS > 0) || !isFinite(curS)) return 0;
+    var durMs = Math.round(durS * 1000);
+    var fadeMs = musicCore("crossfade.length", {
+      playlist_s: Math.max(0, Math.round(Number(secs) || 0)),
+      duration_ms: durMs,
+      queue_len: queueLen | 0,
+    });
+    return musicCore("crossfade.due", { fade_ms: fadeMs, duration_ms: durMs, pos_ms: Math.max(0, Math.round(curS * 1000)) });
   }
-
-  /** Buffer the next track this many seconds (plus the fade) before the current one ends. */
-  var MUSIC_PRELOAD_LEAD_S = 20;
 
   /** Whether to start buffering the next track [curS] seconds into a [durS] track with a [secs] fade. */
   function musicPreloadDue(secs, durS, curS) {
-    if (!isFinite(durS) || !(durS > 0) || !isFinite(curS)) return false;
-    var lead = MUSIC_PRELOAD_LEAD_S + Math.min(M3U_MAX_CROSSFADE_S, Math.max(0, Number(secs) || 0));
-    return durS - curS <= lead;
+    if (!musicCoreIsReady() || !isFinite(durS) || !(durS > 0) || !isFinite(curS)) return false;
+    return musicCore("crossfade.preload_due", {
+      fade_ms: Math.max(0, Math.round((Number(secs) || 0) * 1000)),
+      duration_ms: Math.round(durS * 1000),
+      pos_ms: Math.max(0, Math.round(curS * 1000)),
+    });
   }
 
   /**
@@ -888,61 +928,13 @@
   }
 
   /**
-   * Parse extended M3U. Header `#EXT-RANDOM` shuffles when the frame is entered;
-   * `#EXT-CROSSFADE:<seconds>` crossfades its tracks (`crossfade` is null when absent).
-   * Nested playlists: `type="playlist"` on #EXTINF and/or URL ending in .m3u/.m3u8.
+   * Extended M3U (call after `musicCoreReady()`). `#EXT-RANDOM` → `random`; `#EXT-CROSSFADE:<s>`
+   * → `crossfade` (null when absent). Entries are `{url, title, kind: "track"|"playlist",
+   * duration_s, loudness_db}`, URLs resolved against `base` when given.
    */
-  function parseM3u(text) {
-    var lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
-    var random = false;
-    var crossfade = null;
-    var entries = [];
-    var pendingTitle = "";
-    var pendingPlaylist = false;
-    var headerDone = false;
-    for (var i = 0; i < lines.length; i++) {
-      var line = String(lines[i] || "").trim();
-      if (!line) continue;
-      if (line.charAt(0) === "#") {
-        var upper = line.toUpperCase();
-        if (upper === "#EXTM3U") {
-          headerDone = true;
-          continue;
-        }
-        if (upper === "#EXT-RANDOM" || upper.indexOf("#EXT-RANDOM:") === 0) {
-          random = true;
-          continue;
-        }
-        if (upper === "#EXT-CROSSFADE" || upper.indexOf("#EXT-CROSSFADE:") === 0) {
-          crossfade = parseCrossfade(line.slice(15));
-          continue;
-        }
-        if (upper.indexOf("#EXTINF:") === 0) {
-          headerDone = true;
-          var meta = line.slice(8);
-          var comma = meta.indexOf(",");
-          var attrs = comma >= 0 ? meta.slice(0, comma) : meta;
-          pendingTitle = comma >= 0 ? meta.slice(comma + 1).trim() : "";
-          pendingPlaylist =
-            /\btype\s*=\s*["']?playlist["']?/i.test(attrs) ||
-            /\bcontent-type\s*=\s*["']?playlist["']?/i.test(attrs);
-          continue;
-        }
-        continue;
-      }
-      headerDone = true;
-      var url = line;
-      var kind =
-        pendingPlaylist || /\.m3u8?(\?|#|$)/i.test(url) ? "playlist" : "track";
-      entries.push({
-        url: url,
-        title: pendingTitle || url.split("/").pop() || url,
-        kind: kind,
-      });
-      pendingTitle = "";
-      pendingPlaylist = false;
-    }
-    return { random: random, crossfade: crossfade, entries: entries, headerDone: headerDone };
+  function parseM3u(text, base) {
+    var p = musicCore("m3u.parse", { text: String(text || ""), base: base || "" });
+    return { random: p.random, crossfade: p.crossfade_s == null ? null : p.crossfade_s, entries: p.entries };
   }
 
   /* ------------------------------------------------------------------ */
@@ -2309,8 +2301,8 @@
         _loadFrame(url) {
           var self = this;
           var abs = resolveUrl(url, this);
-          return fetchText(abs).then(function (text) {
-            var parsed = parseM3u(text);
+          return Promise.all([fetchText(abs), musicCoreReady()]).then(function (got) {
+            var parsed = parseM3u(got[0], abs);
             var entries = (parsed.entries || []).map(function (e) {
               return {
                 url: resolveUrl(e.url, self),
@@ -2318,7 +2310,7 @@
                 kind: e.kind,
               };
             });
-            if (parsed.random) shuffleInPlace(entries);
+            if (parsed.random) entries = shuffled(entries);
             return { url: abs, entries: entries, idx: 0 };
           });
         }
@@ -2720,37 +2712,14 @@
     /** Fade button cycle: off (each playlist's #EXT-CROSSFADE) → crossfade every song by N s. */
     var MUSIC_XFADE_STEPS = [0, 3, 6, 10, 15];
 
-    function musicNewSeed() {
-      return (Math.random() * 4294967296) >>> 0;
-    }
-
     /**
-     * Seeded Fisher-Yates (mulberry32) over queue positions; `first` (>= 0) goes up front. The same
-     * (n, seed, first) gives the same order, so a saved seed resumes the same shuffle.
+     * Seeded shuffle over queue positions; `first` (>= 0) goes up front. The same (n, seed, first)
+     * gives the same order on every platform, so a saved seed resumes the same shuffle.
      */
     function musicShuffleOrder(n, seed, first) {
-      var order = new Uint32Array(n);
-      for (var i = 0; i < n; i++) order[i] = i;
-      var a = seed >>> 0;
-      function rnd() {
-        a = (a + 0x6d2b79f5) >>> 0;
-        var t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      }
-      for (var k = n - 1; k > 0; k--) {
-        var j = Math.floor(rnd() * (k + 1));
-        var t = order[k];
-        order[k] = order[j];
-        order[j] = t;
-      }
-      if (first >= 0 && first < n) {
-        var at = order.indexOf(first);
-        order[at] = order[0];
-        order[0] = first;
-      }
-      return order;
+      var input = { n: n, seed: seed >>> 0 };
+      if (first >= 0 && first < n) input.first = first;
+      return musicCore("shuffle.order", input);
     }
     var MUSIC_DEFAULT_CATALOG =
       "https://clevos-music.b-cdn.net/catalog/browse.jsonl";
@@ -2810,47 +2779,26 @@
       });
     }
 
-    /** Tracks carry `crossfade_s` from their list's `#EXT-CROSSFADE` (inherited by nested lists). */
+    /**
+     * Tracks of the playlist at [rootUrl], nested lists spliced in. Each carries `crossfade_s` from
+     * its list's `#EXT-CROSSFADE` (inherited by nested lists); a .pls gives its first stream.
+     */
     function musicFlattenM3u(rootUrl, baseEl, depth, crossfadeS) {
       depth = depth || 0;
-      crossfadeS = crossfadeS | 0;
       if (depth > 6 || !rootUrl) return Promise.resolve([]);
       var abs = resolveUrl(rootUrl, baseEl);
-      return fetch(abs, { credentials: "omit" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("m3u " + r.status);
-          return r.text();
+      return Promise.all([fetchText(abs), musicCoreReady()])
+        .then(function (got) {
+          var items = musicCore("flatten.doc", { url: abs, text: got[0], crossfade_s: crossfadeS | 0 });
+          return Promise.all(
+            items.map(function (it) {
+              if (it.kind === "nested") return musicFlattenM3u(it.url, baseEl, depth + 1, it.crossfade_s);
+              return [it.track];
+            })
+          );
         })
-        .then(function (text) {
-          var parsed = parseM3u(text);
-          var entries = parsed.entries || [];
-          if (parsed.random) shuffleInPlace(entries);
-          var xf = parsed.crossfade == null ? crossfadeS : parsed.crossfade;
-          var jobs = entries.map(function (ent) {
-            if (ent.kind === "playlist") {
-              return musicFlattenM3u(ent.url, baseEl, depth + 1, xf);
-            }
-            return Promise.resolve([
-              {
-                id: ent.url,
-                title: ent.title || ent.url,
-                artist: "",
-                album: "",
-                url: resolveUrl(ent.url, baseEl),
-                youtube_id: "",
-                path: "",
-                playlists: [],
-                crossfade_s: xf,
-              },
-            ]);
-          });
-          return Promise.all(jobs).then(function (chunks) {
-            var out = [];
-            chunks.forEach(function (c) {
-              out.push.apply(out, c);
-            });
-            return out;
-          });
+        .then(function (chunks) {
+          return [].concat.apply([], chunks);
         })
         .catch(function () {
           return [];
@@ -2864,33 +2812,11 @@
 
     /** SomaFM-style .pls → its preferred stream; File2..N are mirrors of the same station, not more tracks. */
     function musicPlsTracks(url, title, baseEl) {
-      return fetch(resolveUrl(url, baseEl), { credentials: "omit" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("pls " + r.status);
-          return r.text();
-        })
-        .then(function (text) {
-          var files = {};
-          var titles = {};
-          String(text || "")
-            .split(/\r?\n/)
-            .forEach(function (line) {
-              var m = /^\s*(File|Title)(\d+)\s*=\s*(.+?)\s*$/i.exec(line);
-              if (!m) return;
-              (m[1].toLowerCase() === "file" ? files : titles)[m[2]] = m[3];
-            });
-          return Object.keys(files)
-            .sort(function (a, b) {
-              return a - b;
-            })
-            .slice(0, 1)
-            .map(function (n) {
-              return musicStreamTrack(files[n], title || titles[n], baseEl);
-            });
-        })
-        .catch(function () {
-          return [];
+      return musicFlattenM3u(url, baseEl).then(function (tracks) {
+        return tracks.slice(0, 1).map(function (t) {
+          return musicStreamTrack(t.url, title || t.title, baseEl);
         });
+      });
     }
 
     if (!customElements.get("ct-music")) {
@@ -2998,6 +2924,18 @@
           });
         }
         _restoreOrSeed() {
+          var self = this;
+          return musicCoreReady().then(
+            function () {
+              return self._restoreOrSeedNow();
+            },
+            function (err) {
+              console.warn("[ct-music] core", err);
+              self._setNow("Couldn't load the player", "error");
+            }
+          );
+        }
+        _restoreOrSeedNow() {
           var self = this;
           var saved = musicReadJson(MUSIC_QUEUE_KEY, null);
           var src = this.getAttribute("src") || "";

@@ -16,9 +16,9 @@
  *   onResetLobby()
  * }
  *
- * ClevertreeMusicLibrary.browse — pure grouping (artists / albums / genres /
- * playlists / search / applyPath). Must match the reference implementation in
- * clevertree-components/tools/music/gen_browse_fixtures.py.
+ * ClevertreeMusicLibrary.browse — grouping and filters (artists / albums / genres /
+ * playlists / search / applyPath) run in ct-music-core (WASM, ../components/music/music-core.js),
+ * the same code as Android and desktop. Call after `ready()`; `mount` waits on its own.
  */
 (function (root) {
   "use strict";
@@ -81,196 +81,154 @@
 
   /* ---------- Pure browse grouping (shared with Rust / Kotlin fixtures) ---------- */
 
-  var UNKNOWN_ARTIST = "Unknown artist";
-  var UNKNOWN_ALBUM = "Unknown album";
-  var UNKNOWN_GENRE = "Unknown genre";
-
   function str(v) {
     return v == null ? "" : String(v);
   }
 
-  function sortKey(name) {
-    var low = str(name).toLowerCase();
-    if (low.indexOf("the ") === 0 && low.length > 4) low = low.slice(4);
-    return low;
-  }
+  /* ---------- ct-music-core (WASM) ---------- */
 
-  /** Case-insensitive, leading "The " ignored, ties by raw string (code-unit order). */
-  function compareNames(a, b) {
-    var ka = sortKey(a);
-    var kb = sortKey(b);
-    if (ka < kb) return -1;
-    if (ka > kb) return 1;
-    if (a < b) return -1;
-    if (a > b) return 1;
-    return 0;
-  }
+  var CORE_URL = (function () {
+    if (root.CLEVERTREE_MUSIC_CORE_SRC) return String(root.CLEVERTREE_MUSIC_CORE_SRC);
+    var s = typeof document !== "undefined" ? document.currentScript : null;
+    return s && s.src ? new URL("../components/music/music-core.js", s.src).href : "/assets/components/music/music-core.js";
+  })();
+  var coreLoading = null;
 
-  function ordered(names, unknown) {
-    var known = names.filter(function (n) {
-      return n !== unknown;
-    });
-    known.sort(compareNames);
-    if (names.indexOf(unknown) >= 0) known.push(unknown);
-    return known;
-  }
-
-  function artistKey(t) {
-    return str(t && t.album_artist).trim() || str(t && t.artist).trim() || UNKNOWN_ARTIST;
-  }
-
-  function albumName(t) {
-    return str(t && t.album).trim() || UNKNOWN_ALBUM;
-  }
-
-  function genresOf(t) {
-    var out = ((t && t.genres) || []).filter(function (g) {
-      return str(g).trim() !== "";
-    });
-    return out.length ? out : [UNKNOWN_GENRE];
-  }
-
-  function groupInto(map, order, key, make) {
-    if (!Object.prototype.hasOwnProperty.call(map, key)) {
-      map[key] = make();
-      order.push(key);
+  /** Resolves once ClevertreeMusicCore can answer `call` synchronously. */
+  function coreReady() {
+    if (root.ClevertreeMusicCore) return root.ClevertreeMusicCore.ready();
+    if (!coreLoading) {
+      coreLoading = new Promise(function (resolve, reject) {
+        var tag = document.createElement("script");
+        tag.src = CORE_URL;
+        tag.onload = resolve;
+        tag.onerror = function () {
+          coreLoading = null;
+          reject(new Error("music-core.js failed to load"));
+        };
+        document.head.appendChild(tag);
+      }).then(function () {
+        return root.ClevertreeMusicCore.ready();
+      });
     }
-    return map[key];
+    return coreLoading;
+  }
+
+  function core(op, input) {
+    return root.ClevertreeMusicCore.call(op, input);
+  }
+
+  function randomSeed() {
+    return Math.floor(Math.random() * 4294967296);
+  }
+
+  /*
+   * Rows are track objects of a catalog loaded into the core under a handle; the core works on
+   * row indices. Rows from anywhere else are loaded as a scratch catalog first.
+   */
+  var rowOf = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+  var catalogTracks = {};
+
+  function registerCatalog(handle, tracks) {
+    catalogTracks[handle] = tracks;
+    tracks.forEach(function (t, i) {
+      rowOf.set(t, { h: handle, i: i });
+    });
+  }
+
+  function catalogCall(handle, op, input) {
+    input.handle = handle;
+    try {
+      return core(op, input);
+    } catch (e) {
+      if (String(e.message).indexOf("unknown catalog") < 0) throw e;
+      core("catalog.load", { handle: handle, tracks: catalogTracks[handle] });
+      return core(op, input);
+    }
+  }
+
+  /** → { handle, idx } for rows, or null for an empty list. */
+  function locate(rows) {
+    if (!rows.length) return null;
+    var first = rowOf.get(rows[0]);
+    var idx = [];
+    for (var i = 0; first && i < rows.length; i++) {
+      var r = rowOf.get(rows[i]);
+      if (!r || r.h !== first.h) break;
+      idx.push(r.i);
+    }
+    if (first && idx.length === rows.length) return { handle: first.h, idx: idx };
+    core("catalog.load", { handle: "scratch", tracks: rows });
+    catalogTracks.scratch = rows;
+    return { handle: "scratch", idx: rows.map(function (_, i) { return i; }), scratch: true };
+  }
+
+  function pick(handle, idx) {
+    var tracks = catalogTracks[handle];
+    return idx.map(function (i) {
+      return tracks[i];
+    });
+  }
+
+  function group(rows, by) {
+    var at = locate(rows);
+    if (!at) return [];
+    return catalogCall(at.handle, "catalog.group", { rows: at.idx, by: by }).map(function (g) {
+      g.tracks = pick(at.handle, g.rows);
+      delete g.rows;
+      return g;
+    });
+  }
+
+  function filterRows(rows, input) {
+    var at = locate(rows);
+    if (!at) return [];
+    input.rows = at.idx;
+    return pick(at.handle, catalogCall(at.handle, "catalog.filter", input));
   }
 
   /** → [{ name, albums: count, tracks: [row] }] */
   function artists(rows) {
-    var map = {};
-    var names = [];
-    rows.forEach(function (t) {
-      var g = groupInto(map, names, artistKey(t), function () {
-        return { albums: [], tracks: [] };
-      });
-      g.tracks.push(t);
-      var al = albumName(t);
-      if (g.albums.indexOf(al) < 0) g.albums.push(al);
-    });
-    return ordered(names, UNKNOWN_ARTIST).map(function (n) {
-      return { name: n, albums: map[n].albums.length, tracks: map[n].tracks };
-    });
+    return group(rows, "artists");
   }
 
   /** → [{ album, artist, tracks: [row] }] grouped by (album, artist key). */
   function albums(rows) {
-    var map = {};
-    var keys = [];
-    rows.forEach(function (t) {
-      var a = albumName(t);
-      var ar = artistKey(t);
-      var g = groupInto(map, keys, a + "\u0000" + ar, function () {
-        return { album: a, artist: ar, tracks: [] };
-      });
-      g.tracks.push(t);
+    return group(rows, "albums").map(function (g) {
+      return { album: g.name, artist: g.artist, tracks: g.tracks };
     });
-    var groups = keys.map(function (k) {
-      return map[k];
-    });
-    groups.sort(function (x, y) {
-      var ux = x.album === UNKNOWN_ALBUM;
-      var uy = y.album === UNKNOWN_ALBUM;
-      if (ux !== uy) return ux ? 1 : -1;
-      var c = compareNames(x.album, y.album);
-      if (c) return c;
-      ux = x.artist === UNKNOWN_ARTIST;
-      uy = y.artist === UNKNOWN_ARTIST;
-      if (ux !== uy) return ux ? 1 : -1;
-      return compareNames(x.artist, y.artist);
-    });
-    return groups;
   }
 
   /** → [{ name, artists: count, tracks: [row] }]; multi-genre tracks appear in each. */
   function genres(rows) {
-    var map = {};
-    var names = [];
-    rows.forEach(function (t) {
-      var ak = artistKey(t);
-      genresOf(t).forEach(function (gn) {
-        var g = groupInto(map, names, gn, function () {
-          return { artists: [], tracks: [] };
-        });
-        g.tracks.push(t);
-        if (g.artists.indexOf(ak) < 0) g.artists.push(ak);
-      });
-    });
-    return ordered(names, UNKNOWN_GENRE).map(function (n) {
-      return { name: n, artists: map[n].artists.length, tracks: map[n].tracks };
-    });
+    return group(rows, "genres");
   }
 
   /** → [{ name, tracks: [row] }] sorted by track count desc, then name. */
   function playlists(rows) {
-    var map = {};
-    var names = [];
-    rows.forEach(function (t) {
-      ((t && t.playlists) || []).forEach(function (p) {
-        if (!str(p).trim()) return;
-        var g = groupInto(map, names, p, function () {
-          return { tracks: [] };
-        });
-        if (g.tracks[g.tracks.length - 1] !== t) g.tracks.push(t);
-      });
+    return group(rows, "playlists").map(function (g) {
+      return { name: g.name, tracks: g.tracks };
     });
-    return names
-      .map(function (n) {
-        return { name: n, tracks: map[n].tracks };
-      })
-      .sort(function (a, b) {
-        return b.tracks.length - a.tracks.length || compareNames(a.name, b.name);
-      });
-  }
-
-  var hayCache = typeof WeakMap !== "undefined" ? new WeakMap() : null;
-
-  function haystack(t) {
-    if (hayCache && hayCache.has(t)) return hayCache.get(t);
-    var h = [
-      str(t.title),
-      str(t.artist),
-      str(t.album),
-      str(t.album_artist),
-      (t.genres || []).join(" "),
-      (t.playlists || []).join(" "),
-    ]
-      .join(" ")
-      .toLowerCase();
-    if (hayCache) hayCache.set(t, h);
-    return h;
   }
 
   function search(rows, q) {
-    var terms = str(q).toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) return rows.slice();
-    return rows.filter(function (t) {
-      var h = haystack(t);
-      for (var i = 0; i < terms.length; i++) {
-        if (h.indexOf(terms[i]) < 0) return false;
-      }
-      return true;
-    });
+    return filterRows(rows, { query: str(q) });
   }
 
   function byGenre(rows, g) {
-    return rows.filter(function (t) {
-      return genresOf(t).indexOf(g) >= 0;
-    });
+    return filterRows(rows, { steps: [{ kind: "genre", value: g }] });
   }
 
   function byArtist(rows, a) {
-    return rows.filter(function (t) {
-      return artistKey(t) === a;
-    });
+    return filterRows(rows, { steps: [{ kind: "artist", value: a }] });
   }
 
   function byAlbum(rows, album, artist) {
-    return rows.filter(function (t) {
-      return albumName(t) === album && artistKey(t) === artist;
-    });
+    return filterRows(rows, { steps: [{ kind: "album", value: album, artist: artist }] });
+  }
+
+  function byPlaylist(rows, p) {
+    return filterRows(rows, { steps: [{ kind: "playlist", value: p }] });
   }
 
   /* Permanent address <repo>:<id> (e.g. clevos-music:42). `id` on a row is the storage key; the
@@ -300,37 +258,27 @@
     return null;
   }
 
-  function byPlaylist(rows, p) {
-    return rows.filter(function (t) {
-      return ((t && t.playlists) || []).indexOf(p) >= 0;
-    });
-  }
-
   /**
    * Stack of drill filters, applied in order. Steps:
    * {search}, {playlist}, {genre}, {artist}, {album, artist}.
    */
   function applyPath(rows, path) {
-    var out = rows;
+    var steps = [];
     (path || []).forEach(function (s) {
       if (!s) return;
-      if (s.search != null) out = search(out, s.search);
-      else if (s.playlist != null) out = byPlaylist(out, s.playlist);
-      else if (s.genre != null) out = byGenre(out, s.genre);
-      else if (s.album != null) out = byAlbum(out, s.album, s.artist);
-      else if (s.artist != null) out = byArtist(out, s.artist);
+      if (s.search != null) steps.push({ kind: "search", value: str(s.search) });
+      else if (s.playlist != null) steps.push({ kind: "playlist", value: s.playlist });
+      else if (s.genre != null) steps.push({ kind: "genre", value: s.genre });
+      else if (s.album != null) steps.push({ kind: "album", value: s.album, artist: s.artist || "" });
+      else if (s.artist != null) steps.push({ kind: "artist", value: s.artist });
     });
-    return out;
+    return steps.length ? filterRows(rows, { steps: steps }) : rows;
   }
 
   var browse = {
-    UNKNOWN_ARTIST: UNKNOWN_ARTIST,
-    UNKNOWN_ALBUM: UNKNOWN_ALBUM,
-    UNKNOWN_GENRE: UNKNOWN_GENRE,
-    compareNames: compareNames,
-    artistKey: artistKey,
-    albumName: albumName,
-    genresOf: genresOf,
+    UNKNOWN_ARTIST: "Unknown artist",
+    UNKNOWN_ALBUM: "Unknown album",
+    UNKNOWN_GENRE: "Unknown genre",
     artists: artists,
     albums: albums,
     genres: genres,
@@ -365,19 +313,29 @@
       .replace(/"/g, "&quot;");
   }
 
+  var described = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+
+  /** Core `track.describe` (label, sub, can_play, …), cached per row object. */
+  function describe(t) {
+    if (!t) return { label: "Track", sub: "", can_play: false };
+    var d = described.get(t);
+    if (!d) {
+      d = core("track.describe", { track: t });
+      described.set(t, d);
+    }
+    return d;
+  }
+
   function trackLabel(t) {
-    return String((t && t.title) || (t && t.id) || "Track");
+    return describe(t).label;
   }
 
   function trackSub(t) {
-    var a = (t && t.artist) || "";
-    var al = (t && t.album) || "";
-    if (a && al) return a + " · " + al;
-    return a || al || "";
+    return describe(t).sub;
   }
 
   function canPlay(t) {
-    return !!(t && (t.url || t.youtube_id));
+    return describe(t).can_play;
   }
 
   function plural(n, one, many) {
@@ -385,40 +343,26 @@
   }
 
   function shuffled(list) {
-    var a = list.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = a[i];
-      a[i] = a[j];
-      a[j] = tmp;
-    }
-    return a;
+    return core("shuffle.order", { n: list.length, seed: randomSeed() }).map(function (i) {
+      return list[i];
+    });
   }
 
+  /** Parsed by the core; the rows here are the core's, in its row order. */
   function loadCatalog(url) {
-    return fetch(url, { credentials: "omit" }).then(function (r) {
-      if (!r.ok) throw new Error("catalog " + r.status);
-      return r.text();
-    }).then(function (text) {
-      var tracks = [];
-      var bunny = "";
-      String(text || "")
-        .split(/\r?\n/)
-        .forEach(function (line) {
-          line = line.trim();
-          if (!line) return;
-          try {
-            var o = JSON.parse(line);
-          } catch (e) {
-            return;
-          }
-          if (o && o._meta) {
-            bunny = o.bunny || bunny;
-            return;
-          }
-          if (o && o.id) tracks.push(o);
-        });
-      return { tracks: tracks, bunny: bunny };
+    return Promise.all([
+      fetch(url, { credentials: "omit" }).then(function (r) {
+        if (!r.ok) throw new Error("catalog " + r.status);
+        return r.text();
+      }),
+      coreReady(),
+    ]).then(function (got) {
+      var info = core("catalog.load", { handle: url, jsonl: got[0] });
+      var rows = [];
+      for (var i = 0; i < info.count; i++) rows.push(i);
+      var tracks = core("catalog.tracks", { handle: url, rows: rows });
+      registerCatalog(url, tracks);
+      return { tracks: tracks, bunny: info.bunny };
     });
   }
 
@@ -454,45 +398,22 @@
   ];
 
   function movieLibraries(rows) {
-    var map = {};
-    var names = [];
-    (rows || []).forEach(function (m) {
-      var lib = str(m && m.library).trim() || "Other Movies";
-      var g = groupInto(map, names, lib, function () {
-        return { movies: [] };
-      });
-      g.movies.push(m);
-    });
-    return ordered(names, "Other Movies").map(function (n) {
-      var list = map[n].movies.slice().sort(function (a, b) {
-        return compareNames(str(a && a.title), str(b && b.title));
-      });
-      return { name: n, movies: list };
-    });
+    return core("movies.group", { rows: rows || [] });
   }
 
   function movieSmbUrl(m) {
-    var p = str(m && m.path).replace(/^\/+/, "");
-    return p ? DEFAULT_MOVIES_SMB + "/" + p : DEFAULT_MOVIES_SMB;
+    return core("movies.smb_url", { movie: m || {}, base: DEFAULT_MOVIES_SMB });
   }
 
   function isVideoExt(url) {
-    return /\.(mp4|m4v|webm|mkv|avi|mov|m3u8)(\?|#|$)/i.test(str(url));
+    return core("media.kind", { url: str(url) }) === "video";
   }
 
   function isAudioExt(url) {
-    return /\.(mp3|flac|ogg|opus|m4a|wav|aac|m3u|pls)(\?|#|$)/i.test(str(url));
+    return core("media.kind", { url: str(url) }) === "audio";
   }
   var DEFAULT_SCHEDULE = "https://clevos.app/hooks/client/schedules/day.md";
   var MAX_GROUP_ROWS = 300;
-
-  function attrMap(s) {
-    var out = {};
-    var re = /([\w-]+)\s*=\s*"([^"]*)"/g;
-    var m;
-    while ((m = re.exec(s))) out[m[1].toLowerCase()] = m[2];
-    return out;
-  }
 
   function isYouTubeSrc(src) {
     return /^https?:\/\/([\w-]+\.)?(youtube\.com|youtu\.be)\//i.test(str(src));
@@ -500,98 +421,43 @@
 
   /** `<ct-schedule at="HH:MM">` blocks with their `<ct-playlist>` children, sorted by time (same rules as ClevOS). */
   function parseSchedule(text) {
-    var out = [];
-    var re = /<ct-schedule\b([^>]*)>([\s\S]*?)<\/ct-schedule>/gi;
-    var m;
-    while ((m = re.exec(str(text)))) {
-      var a = attrMap(m[1]);
-      var t = /^(\d{1,2}):(\d{2})$/.exec(str(a.at).trim());
-      if (!t || +t[1] > 23 || +t[2] > 59) continue;
-      var lists = [];
-      var pre = /<ct-playlist\b([^>]*)>/gi;
-      var p;
-      while ((p = pre.exec(m[2]))) {
-        var pa = attrMap(p[1]);
-        if (!str(pa.src).trim()) continue;
-        lists.push({ title: str(pa.title).trim() || pa.src, src: pa.src.trim() });
-      }
-      if (!lists.length) continue;
-      var hh = ("0" + +t[1]).slice(-2);
-      out.push({
-        at: hh + ":" + t[2],
-        stop: str(a.stop).trim(),
-        action: str(a.action || "play").trim(),
-        random: str(a.pick).toLowerCase() === "random",
-        minutes: +t[1] * 60 + +t[2],
-        playlists: lists,
-      });
-    }
-    return out.sort(function (x, y) {
-      return x.minutes - y.minutes;
-    });
+    return core("schedule.parse", { text: str(text) });
   }
 
   /** Index of the slot in effect at minutesNow (the last slot wraps past midnight), or -1. */
   function liveSlot(blocks, minutesNow) {
-    if (!blocks.length) return -1;
-    var live = blocks.length - 1;
-    for (var i = 0; i < blocks.length; i++) if (blocks[i].minutes <= minutesNow) live = i;
-    return live;
+    var i = core("schedule.live", { blocks: blocks || [], minutes: minutesNow });
+    return i == null ? -1 : i;
   }
 
   /** A scheduled fire: web plays YouTube too, so pick across every child. */
   function pickFromSlot(b) {
-    var l = b.playlists;
-    return b.random ? l[Math.floor(Math.random() * l.length)] : l[0];
+    return core("schedule.pick", { block: b, allow_youtube: true, roll: randomSeed() });
   }
 
   /* ---------- Featured + local pins (same rules as music-core Featured.kt) ---------- */
 
+  /** Core entries keep `crossfade_s`; the web rows also expose it as `crossfade`. */
+  function webFeatured(list) {
+    return list.map(function (e) {
+      e.crossfade = e.crossfade_s;
+      return e;
+    });
+  }
+
   /** `.../catalog/browse.jsonl` → `.../catalog/featured.json`. */
   function featuredUrlFor(catalogUrl) {
-    var u = str(catalogUrl);
-    var i = u.lastIndexOf("/");
-    return i >= 0 ? u.slice(0, i) + "/featured.json" : "featured.json";
+    return core("featured.url", { catalog_url: str(catalogUrl) });
   }
 
   /** `featured.json` v1 → [{id,title,kind,facet,m3u,count,crossfade}]; bad rows dropped. */
   function parseFeatured(j) {
-    var list = (j && Array.isArray(j.featured) && j.featured) || [];
-    var out = [];
-    var seen = {};
-    list.forEach(function (e) {
-      if (!e || typeof e !== "object") return;
-      var facet = str(e.facet).trim();
-      var m3u = str(e.m3u).trim();
-      var id = str(e.id).trim();
-      if (!id || seen[id] || (!facet && !m3u)) return;
-      seen[id] = true;
-      out.push({
-        id: id,
-        title: str(e.title).trim() || facet || id,
-        kind: facet ? "facet" : "m3u",
-        facet: facet,
-        m3u: m3u,
-        count: +e.count > 0 ? +e.count : 0,
-        crossfade: +e.crossfade > 0 ? +e.crossfade : 0,
-      });
-    });
-    return out;
+    return webFeatured(core("featured.parse", { text: JSON.stringify(j || {}) }));
   }
 
   /** Stored pins (playlist facet names, oldest first): strings only, trimmed, no repeats. */
   function cleanPins(pins) {
-    var out = [];
-    (Array.isArray(pins) ? pins : []).forEach(function (p) {
-      p = str(p).trim();
-      if (p && out.indexOf(p) < 0) out.push(p);
-    });
-    return out;
-  }
-
-  function isFeaturedFacet(featured, name) {
-    for (var i = 0; i < featured.length; i++) if (featured[i].facet === name) return true;
-    return false;
+    return core("pins.decode", { json: JSON.stringify(Array.isArray(pins) ? pins : []) });
   }
 
   /**
@@ -599,25 +465,12 @@
    * facet that is already featured is not repeated. Rows: entry + {featured, pinned}.
    */
   function mergeFeatured(featured, pins) {
-    var rows = (featured || []).map(function (e) {
-      return Object.assign({}, e, { featured: true, pinned: false });
-    });
-    cleanPins(pins).forEach(function (name) {
-      if (isFeaturedFacet(featured || [], name)) return;
-      rows.push({ id: "pin:" + name, title: name, kind: "facet", facet: name, m3u: "", count: 0, crossfade: 0, featured: false, pinned: true });
-    });
-    return rows;
+    return webFeatured(core("featured.merge", { featured: featured || [], pins: cleanPins(pins) }));
   }
 
   /** Pin [name] (appended) or unpin it; featured facets can't be pinned or unpinned locally. */
   function togglePin(pins, name, featured) {
-    var list = cleanPins(pins);
-    name = str(name).trim();
-    if (!name || isFeaturedFacet(featured || [], name)) return list;
-    var at = list.indexOf(name);
-    if (at >= 0) list.splice(at, 1);
-    else list.push(name);
-    return list;
+    return core("pins.toggle", { pins: cleanPins(pins), name: str(name), featured: featured || [] });
   }
 
   var featuredApi = {
@@ -669,7 +522,47 @@
     return "";
   }
 
+  /**
+   * Mounts once the core is ready; the handle queues setQueue / setIndex / render until then.
+   */
   function mount(el, opts) {
+    if (root.ClevertreeMusicCore && root.ClevertreeMusicCore.isReady()) return mountReady(el, opts);
+    var real = null;
+    var dead = false;
+    var pending = [];
+    el.textContent = "Loading library…";
+    coreReady().then(
+      function () {
+        if (dead) return;
+        el.textContent = "";
+        real = mountReady(el, opts);
+        pending.forEach(function (fn) {
+          fn();
+        });
+      },
+      function (err) {
+        if (!dead) el.textContent = "Couldn't load the music library.";
+        console.warn("[ct-music] core", err);
+      }
+    );
+    function later(name) {
+      return function () {
+        var args = arguments;
+        if (real) return real[name].apply(real, args);
+        if (name === "destroy") {
+          dead = true;
+          el.textContent = "";
+          return;
+        }
+        pending.push(function () {
+          real[name].apply(real, args);
+        });
+      };
+    }
+    return { destroy: later("destroy"), setQueue: later("setQueue"), setIndex: later("setIndex"), render: later("render") };
+  }
+
+  function mountReady(el, opts) {
     ensureStyle();
     opts = opts || {};
     var queue = Array.isArray(opts.queue) ? opts.queue.slice() : [];
@@ -1804,6 +1697,8 @@
   }
 
   var api = {
+    /** Resolves when `browse`, `featured`, `parseSchedule` and `liveSlot` can be called. */
+    ready: coreReady,
     mount: mount,
     loadCatalog: loadCatalog,
     browse: Object.assign({}, browse, { movieLibraries: movieLibraries }),
