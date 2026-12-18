@@ -670,3 +670,129 @@
   color-scheme: light;
 }
 @media (prefers-reduced-motion: reduce) { :root, [data-theme] { --ct-motion-hover: 0ms; --ct-motion-selection: 0ms; --ct-motion-panel: 0ms; } }
+
+/* Pack fixes for WCAG AA in the music UI (text 4.5:1, outlines/indicators 3:1). Packs ship low-contrast
+   disabled text; the library uses it for the "can't keep offline" reason, so it must stay readable.
+   Check with: node scripts/audit-theme-contrast.mjs (--suggest prints blocks for new failures) */
+[data-ct-theme="arcade-pop"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #8e829d;
+}
+[data-ct-theme="arcade-pop"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #736887;
+}
+[data-ct-theme="coral-sunrise"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #a39395;
+}
+[data-ct-theme="coral-sunrise"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #7d6c65;
+}
+[data-ct-theme="deep-ocean"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #7c9399;
+}
+[data-ct-theme="deep-ocean"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #637179;
+}
+[data-ct-theme="desert-dusk"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #ae988f;
+}
+[data-ct-theme="desert-dusk"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #7d6455;
+}
+[data-ct-theme="forest-night"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #899283;
+}
+[data-ct-theme="forest-night"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #656c5c;
+}
+[data-ct-theme="gilded-nocturne"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #817f78;
+}
+[data-ct-theme="gilded-nocturne"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #767169;
+}
+[data-ct-theme="high-contrast"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #7b7b7b;
+}
+[data-ct-theme="high-contrast"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #747474;
+}
+[data-ct-theme="living-commons"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #878e8a;
+}
+[data-ct-theme="living-commons"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #717772;
+  --ct-line-control: #829685;
+  --ct-spectrum-bar: #829685;
+}
+[data-ct-theme="living-room-tv"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #8f939d;
+}
+[data-ct-theme="living-room-tv"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #616d81;
+}
+[data-ct-theme="midnight-oled"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #7d7d7f;
+}
+[data-ct-theme="midnight-oled"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #717178;
+}
+[data-ct-theme="monochrome-ink"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #9b9b9b;
+}
+[data-ct-theme="monochrome-ink"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #6f6f6f;
+}
+[data-ct-theme="nordic-minimal"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #989ea0;
+}
+[data-ct-theme="nordic-minimal"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #676f72;
+}
+[data-ct-theme="paper-notebook"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #a19a92;
+}
+[data-ct-theme="paper-notebook"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #746c5f;
+}
+[data-ct-theme="pastel-play"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #a099a7;
+}
+[data-ct-theme="pastel-play"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #76687a;
+}
+[data-ct-theme="retro-terminal"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #788176;
+}
+[data-ct-theme="retro-terminal"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #606f57;
+}
+[data-ct-theme="sakura-spring"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #a29199;
+}
+[data-ct-theme="sakura-spring"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #7b686f;
+}
+[data-ct-theme="sepia-reader"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #a9a097;
+}
+[data-ct-theme="sepia-reader"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #716555;
+}
+[data-ct-theme="slate-professional"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #a1a7b3;
+}
+[data-ct-theme="slate-professional"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #686d7a;
+}
+[data-ct-theme="solar-drift"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #99a6a1;
+}
+[data-ct-theme="solar-drift"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #6d6b56;
+}
+[data-ct-theme="winter-holiday"][data-theme="dark"] ct-music {
+  --ct-content-disabled: #949f97;
+}
+[data-ct-theme="winter-holiday"]:not([data-theme="dark"]) ct-music {
+  --ct-content-disabled: #677673;
+}
