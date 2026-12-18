@@ -485,8 +485,9 @@ private fun TipWebSurface(
                 settings.mediaPlaybackRequiresUserGesture = false
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 settings.cacheMode = WebSettings.LOAD_DEFAULT
+                // clevos-host/1 is the page's only app-mode signal (web tabs never carry it).
                 settings.userAgentString =
-                    settings.userAgentString + " clevos/" + BuildConfig.VERSION_NAME
+                    settings.userAgentString + " clevos/" + BuildConfig.VERSION_NAME + " clevos-host/1"
                 webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(

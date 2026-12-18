@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Open clevos fullscreen on Ubuntu (GNOME stays underneath).
 # Env: RELAY_WEB_URL (default https://clevos.app/), CLEVOS_BRIDGE_PORT (default 8765),
-#      CLEVOS_FULLSCREEN=0 for windowed, CLEVOS_SKIP_BRIDGE=1 to skip bridge start.
+#      CLEVOS_FULLSCREEN=0 for windowed, CLEVOS_SKIP_BRIDGE=1 to skip bridge start,
+#      CLEVOS_HOST_MODE=1 (set by the OS session/installer) for app mode: a dedicated
+#      browser profile whose user agent carries clevos-host/1, which is the only
+#      thing that turns on host bridge / Exit chrome in the page.
 set -euo pipefail
 
 SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/clevos"
@@ -44,10 +47,67 @@ start_bridge() {
 
 start_bridge
 
+# Installers write CLEVOS_HOST_MODE=1 to $SHARE/clevos.env; an explicit env var wins.
+if [[ -z "${CLEVOS_HOST_MODE:-}" && -f "$SHARE/clevos.env" ]]; then
+  CLEVOS_HOST_MODE="$(sed -n 's/^CLEVOS_HOST_MODE=//p' "$SHARE/clevos.env" | tail -1)"
+fi
+HOST_MODE="${CLEVOS_HOST_MODE:-0}"
+HOST_TOKEN="clevos-host/1"
+BROWSER_DIR="$SHARE/browser"
+
+# Major version from `<bin> --version` (e.g. "Google Chrome 131.0.6778.85" -> 131).
+browser_major() {
+  "$1" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -1 | cut -d. -f1
+}
+
+# Profile dir for <bin>; snap browsers cannot read hidden dirs like ~/.local/share.
+profile_dir() {
+  local name="$1"
+  case "$name" in chromium-browser) name=chromium ;; esac
+  if [[ -x "/snap/bin/$name" ]]; then
+    echo "$HOME/snap/$name/common/clevos-profile"
+  else
+    echo "$BROWSER_DIR/$name"
+  fi
+}
+
+# Chromium-family app-mode flags. --user-agent only applies to a fresh browser
+# process, hence the dedicated --user-data-dir.
+chromium_host_args() {
+  local major dir
+  major="$(browser_major "$1")"
+  [[ -n "$major" ]] || major=131
+  dir="$(profile_dir "$1")"
+  mkdir -p "$dir"
+  printf '%s\n' "--user-data-dir=$dir" \
+    "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36 $HOST_TOKEN"
+}
+
+# Firefox app mode: dedicated profile with a user-agent override in user.js.
+firefox_host_profile() {
+  local major dir
+  dir="$(profile_dir firefox)"
+  major="$(browser_major firefox)"
+  [[ -n "$major" ]] || major=133
+  mkdir -p "$dir"
+  printf 'user_pref("general.useragent.override", "%s");\n' \
+    "Mozilla/5.0 (X11; Linux x86_64; rv:${major}.0) Gecko/20100101 Firefox/${major}.0 $HOST_TOKEN" >"$dir/user.js"
+  echo "$dir"
+}
+
 ARGS=(--app="$URL")
 if [[ "$FULLSCREEN" != "0" ]]; then
   ARGS+=(--start-fullscreen)
 fi
+
+chromium_launch() {
+  local bin="$1"
+  local extra=()
+  if [[ "$HOST_MODE" == "1" ]]; then
+    mapfile -t extra < <(chromium_host_args "$bin")
+  fi
+  launch "$bin" "${extra[@]}" "${ARGS[@]}"
+}
 
 PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/clevos-browser.pid"
 launch() {
@@ -60,18 +120,22 @@ launch() {
 }
 
 if command -v google-chrome >/dev/null 2>&1; then
-  launch google-chrome "${ARGS[@]}"
+  chromium_launch google-chrome
 elif command -v google-chrome-stable >/dev/null 2>&1; then
-  launch google-chrome-stable "${ARGS[@]}"
+  chromium_launch google-chrome-stable
 elif command -v chromium >/dev/null 2>&1; then
-  launch chromium "${ARGS[@]}"
+  chromium_launch chromium
 elif command -v chromium-browser >/dev/null 2>&1; then
-  launch chromium-browser "${ARGS[@]}"
+  chromium_launch chromium-browser
 elif command -v firefox >/dev/null 2>&1; then
+  FF=()
+  if [[ "$HOST_MODE" == "1" ]]; then
+    FF=(--no-remote --profile "$(firefox_host_profile)")
+  fi
   if [[ "$FULLSCREEN" != "0" ]]; then
-    launch firefox --kiosk "$URL"
+    launch firefox "${FF[@]}" --kiosk "$URL"
   else
-    launch firefox --new-window "$URL"
+    launch firefox "${FF[@]}" --new-window "$URL"
   fi
 else
   exec xdg-open "$URL"

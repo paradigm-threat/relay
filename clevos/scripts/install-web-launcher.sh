@@ -16,6 +16,10 @@ install -m 755 "$ROOT/scripts/clevos-host-bridge.py" "$SHARE/clevos-host-bridge.
 ln -sfn "$SHARE/clevos-ubuntu-open.sh" "$BIN/clevos-ubuntu-open"
 ln -sfn "$SHARE/clevos-host-bridge.py" "$BIN/clevos-host-bridge"
 
+# OS integration: the launcher opens clevos in app mode (host bridge + Exit).
+# A plain browser tab on clevos.app never gets this; CLEVOS_HOST_MODE=0 opts out.
+printf 'CLEVOS_HOST_MODE=%s\n' "${CLEVOS_HOST_MODE:-1}" >"$SHARE/clevos.env"
+
 # Desktop entry with resolved Exec (some DEs dislike env in TryExec path)
 cat >"$DEST/clevos-web-fullscreen.desktop" <<EOF
 [Desktop Entry]

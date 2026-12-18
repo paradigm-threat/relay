@@ -5,6 +5,9 @@
 # cage 0.2.1 (wlroots 0.19) aborts on Firefox 161's first xdg_surface, hence Weston.
 CLEVOS_URL=http://127.0.0.1:8090/
 CLEVOS_KIOSK=1
+# OS integration: app mode (host bridge + Exit) via a user-agent token in a dedicated
+# Firefox profile. Enterprise policies cannot set general.useragent.*, hence user.js.
+CLEVOS_HOST_MODE=1
 [ -f /etc/clevos/kiosk.env ] && . /etc/clevos/kiosk.env
 if [ "$CLEVOS_KIOSK" = 0 ] || [ -e /run/clevos-nokiosk ]; then
   echo "clevos kiosk disabled (CLEVOS_KIOSK=0 or /run/clevos-nokiosk)"
@@ -18,11 +21,27 @@ case "$CLEVOS_URL" in
 esac
 
 export MOZ_ENABLE_WAYLAND=1 MOZ_CRASHREPORTER_DISABLE=1
+FF_ARGS=""
+if [ "$CLEVOS_HOST_MODE" = 1 ]; then
+  # Snap Firefox cannot read hidden dirs like ~/.local/share.
+  if [ -x /snap/bin/firefox ]; then
+    PROFILE="$HOME/snap/firefox/common/clevos-kiosk"
+  else
+    PROFILE="${XDG_DATA_HOME:-$HOME/.local/share}/clevos/browser/firefox-kiosk"
+  fi
+  mkdir -p "$PROFILE"
+  major=$(firefox --version 2>/dev/null | grep -oE '[0-9]+' | head -1)
+  [ -n "$major" ] || major=133
+  printf 'user_pref("general.useragent.override", "%s");\n' \
+    "Mozilla/5.0 (X11; Linux x86_64; rv:${major}.0) Gecko/20100101 Firefox/${major}.0 clevos-host/1" >"$PROFILE/user.js"
+  FF_ARGS="--no-remote --profile $PROFILE"
+fi
 LOG="${XDG_RUNTIME_DIR:-/tmp}/clevos-kiosk.log"
 fails=0
 while [ $fails -lt 5 ]; do
   start=$(date +%s)
-  weston --shell=kiosk --idle-time=0 -- firefox --kiosk "$CLEVOS_URL" >"$LOG" 2>&1
+  # shellcheck disable=SC2086
+  weston --shell=kiosk --idle-time=0 -- firefox $FF_ARGS --kiosk "$CLEVOS_URL" >"$LOG" 2>&1
   if [ $(($(date +%s) - start)) -lt 15 ]; then fails=$((fails + 1)); else fails=0; fi
   sleep $((fails * 2 + 1))
 done
