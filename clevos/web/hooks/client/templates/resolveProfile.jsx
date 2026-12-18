@@ -24,7 +24,8 @@ function queryProfile() {
     if (!has(globalThis, 'location')) return ''
     var q = str(globalThis.location.search || '')
     if (!q || q.indexOf('profile=') < 0) return ''
-    var parts = q.replace(/^\?/, '').split('&')
+    if (q.startsWith('?')) q = q.slice(1)
+    var parts = q.split('&')
     var i = 0
     while (i < parts.length) {
       var pair = parts[i].split('=')

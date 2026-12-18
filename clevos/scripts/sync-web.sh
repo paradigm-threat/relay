@@ -32,6 +32,11 @@ cp "$ROOT/tips/clevos-home/fallback/README.md" "$WEB/fallback/README.md" 2>/dev/
 if [[ -f "$ROOT/tips/clevos-home/favicon.ico" ]]; then
   cp "$ROOT/tips/clevos-home/favicon.ico" "$WEB/favicon.ico"
 fi
+for seo in robots.txt sitemap.xml; do
+  if [[ -f "$ROOT/tips/clevos-home/$seo" ]]; then
+    cp "$ROOT/tips/clevos-home/$seo" "$WEB/$seo"
+  fi
+done
 if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
   find "$ROOT/tips/clevos-home/assets" -maxdepth 1 -type f \( -name '*.ipfs.json' -o -name 'README.md' -o -name '.gitkeep' \) \
     -exec cp {} "$WEB/assets/tip-assets/" \;

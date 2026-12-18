@@ -1,8 +1,5 @@
-/* @ts-self-types="./clevos_notepad.d.ts" */
+/* @ts-self-types="./ct_notepad_core.d.ts" */
 
-/**
- * WASM / JS surface for `<clevos-notepad>`.
- */
 export class NotepadWasm {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -27,16 +24,77 @@ export class NotepadWasm {
     /**
      * @returns {string}
      */
+    getMime() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.notepadwasm_getMime(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
     getText() {
         let deferred1_0;
         let deferred1_1;
         try {
-            const ret = wasm.notepadwasm_getText(this.__wbg_ptr);
-            deferred1_0 = ret[0];
-            deferred1_1 = ret[1];
-            return getStringFromWasm0(ret[0], ret[1]);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.notepadwasm_getText(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
         } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The view policy's initial mode for (`form`, `mime`, `name`) — the same
+     * decision the desktop app makes, so web and native open identically.
+     * @param {string} form
+     * @param {string} mime
+     * @param {string} name
+     * @returns {string}
+     */
+    static initialView(form, mime, name) {
+        let deferred4_0;
+        let deferred4_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            let ptr0, len0, ptr1, len1, ptr2, len2;
+            try {
+                ptr0 = passStringToWasm0(form, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(mime, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passStringToWasm0(name, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+                len2 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr2) { wasm.__wbindgen_export(ptr2, len2 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            wasm.notepadwasm_initialView(retptr, ptr0, len0, ptr1, len1, ptr2, len2);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred4_0 = r0;
+            deferred4_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export(deferred4_0, deferred4_1, 1);
         }
     }
     /**
@@ -44,6 +102,38 @@ export class NotepadWasm {
      */
     isDirty() {
         const ret = wasm.notepadwasm_isDirty(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * Whether the form factor may edit at all (TV is preview-only).
+     * @param {string} form
+     * @param {string} mime
+     * @param {string} name
+     * @returns {boolean}
+     */
+    static isEditableForm(form, mime, name) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(form, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(mime, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(name, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_export(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.notepadwasm_isEditableForm(ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isMarkdown() {
+        const ret = wasm.notepadwasm_isMarkdown(this.__wbg_ptr);
         return ret !== 0;
     }
     /**
@@ -63,6 +153,33 @@ export class NotepadWasm {
         return this;
     }
     /**
+     * Open a file (web `openFile` payload: name/path/mime/text).
+     * @param {string} name
+     * @param {string} path
+     * @param {string} mime
+     * @param {string} text
+     */
+    openFile(name, path, mime, text) {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passStringToWasm0(name, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(path, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(mime, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(text, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_export(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_export(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        wasm.notepadwasm_openFile(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+    }
+    /**
      * @returns {boolean}
      */
     redo() {
@@ -73,7 +190,7 @@ export class NotepadWasm {
      * @param {string} value
      */
     setText(value) {
-        const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(value, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
         const len0 = WASM_VECTOR_LEN;
         wasm.notepadwasm_setText(this.__wbg_ptr, ptr0, len0);
     }
@@ -84,12 +201,16 @@ export class NotepadWasm {
         let deferred1_0;
         let deferred1_1;
         try {
-            const ret = wasm.notepadwasm_statusLine(this.__wbg_ptr);
-            deferred1_0 = ret[0];
-            deferred1_1 = ret[1];
-            return getStringFromWasm0(ret[0], ret[1]);
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.notepadwasm_statusLine(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
         } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -115,7 +236,7 @@ function __wbg_get_imports() {
                 deferred0_1 = arg1;
                 console.error(getStringFromWasm0(arg0, arg1));
             } finally {
-                wasm.__wbindgen_free(deferred0_0, deferred0_1, 1);
+                wasm.__wbindgen_export(deferred0_0, deferred0_1, 1);
             }
         },
         __wbg_new_bb74001155cb8ca8: function() {
@@ -124,7 +245,7 @@ function __wbg_get_imports() {
         },
         __wbg_stack_575c4e0918581b9c: function(arg0, arg1) {
             const ret = arg1.stack;
-            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_export2, wasm.__wbindgen_export3);
             const len1 = WASM_VECTOR_LEN;
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
@@ -140,7 +261,7 @@ function __wbg_get_imports() {
     };
     return {
         __proto__: null,
-        "./clevos_notepad_bg.js": import0,
+        "./ct_notepad_core_bg.js": import0,
     };
 }
 
@@ -326,7 +447,7 @@ async function __wbg_init_once(module_or_path) {
     }
 
     if (module_or_path === undefined) {
-        module_or_path = new URL('clevos_notepad_bg.wasm', import.meta.url);
+        module_or_path = new URL('ct_notepad_core_bg.wasm', import.meta.url);
     }
     const imports = __wbg_get_imports();
 
