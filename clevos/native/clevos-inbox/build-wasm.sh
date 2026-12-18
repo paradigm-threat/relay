@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build WASM package into web/assets/inbox-wasm for <clevos-inbox>.
+# Build WASM package into tips/clevos-home/assets/components/inbox/wasm for <clevos-inbox> (sync-web.sh copies it into web/).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-OUT="$ROOT/../../web/assets/inbox-wasm"
+OUT="$ROOT/../../tips/clevos-home/assets/components/inbox/wasm"
 cd "$ROOT"
 
 if ! command -v wasm-pack >/dev/null 2>&1; then

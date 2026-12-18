@@ -153,9 +153,9 @@
       '/fleet/',
       '/apps/',
       '/assets/clevos-app-mounts.js',
-      '/assets/clevos-inbox-element.js',
-      '/assets/inbox-wasm/clevos_inbox.js',
-      '/assets/inbox-wasm/clevos_inbox_bg.wasm',
+      '/assets/components/inbox/clevos-inbox-element.js',
+      '/assets/components/inbox/wasm/clevos_inbox.js',
+      '/assets/components/inbox/wasm/clevos_inbox_bg.wasm',
       '/assets/ux-kit/assets/app-tiles/inbox-dark.svg',
     ]
 

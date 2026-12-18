@@ -12,7 +12,7 @@ export default function ClevosNotepad() {
   useEffect(function () {
     if (!document.querySelector('script[data-clevos-notepad]')) {
       var s = document.createElement('script')
-      s.src = '/assets/clevos-notepad-element.js'
+      s.src = '/assets/components/notepad/clevos-notepad-element.js'
       s.defer = true
       s.setAttribute('data-clevos-notepad', '1')
       document.head.appendChild(s)

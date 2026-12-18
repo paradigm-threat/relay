@@ -58,6 +58,7 @@ id_rsa*
 credentials.json
 
 # Inbox WASM (force-tracked for park)
-!assets/inbox-wasm/*.wasm
+!assets/components/inbox/wasm/*.wasm
+!assets/components/notepad/wasm/*.wasm
 # Music core WASM (scripts/build-music-wasm.sh)
 !assets/components/music/wasm/*.wasm

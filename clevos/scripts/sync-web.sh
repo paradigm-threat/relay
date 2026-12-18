@@ -61,11 +61,13 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
     mkdir -p "$WEB/assets/components"
     cp -a "$ROOT/tips/clevos-home/assets/components/." "$WEB/assets/components/"
   fi
-  # Inbox WASM package (clevos-inbox element)
-  if [[ -d "$ROOT/tips/clevos-home/assets/inbox-wasm" ]]; then
-    mkdir -p "$WEB/assets/inbox-wasm"
-    cp -a "$ROOT/tips/clevos-home/assets/inbox-wasm/." "$WEB/assets/inbox-wasm/"
-  fi
+  # Old wasm URLs (now under assets/components/{inbox,notepad}/wasm/) kept as re-export shims
+  for legacy in inbox-wasm notepad-wasm; do
+    if [[ -d "$ROOT/tips/clevos-home/assets/$legacy" ]]; then
+      mkdir -p "$WEB/assets/$legacy"
+      cp -a "$ROOT/tips/clevos-home/assets/$legacy/." "$WEB/assets/$legacy/"
+    fi
+  done
   # UX kit Console panel + specs (topics deep links in panel.md)
   if [[ -d "$ROOT/tips/clevos-home/assets/ux-kit" ]]; then
     mkdir -p "$WEB/assets/ux-kit"
@@ -100,7 +102,7 @@ if [[ -f "$ROOT/tips/clevos-home/inbox/index.html" ]]; then
   cp "$ROOT/tips/clevos-home/inbox/index.html" "$WEB/inbox/index.html"
   cp "$ROOT/tips/clevos-home/inbox/hooks/client/get.jsx" "$WEB/inbox/hooks/client/get.jsx"
 fi
-# Keep WASM + CE in web/assets (build: native/clevos-notepad/build-wasm.sh, native/clevos-inbox/build-wasm.sh)
+# Notepad / inbox CE + WASM live in assets/components/ (build: scripts/build-notepad-wasm.sh, native/clevos-inbox/build-wasm.sh)
 
 # SI routine seed (M5) — tip copy preferred; fall back to repo-canonical si-cache/
 if [[ -f "$ROOT/tips/clevos-home/si-cache/si_routine_seed.json" ]]; then

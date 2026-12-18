@@ -1,0 +1,17 @@
+{
+  "name": "ct-notepad-core",
+  "type": "module",
+  "description": "Clevertree Notepad core: text buffer, file model and form-factor view policy shared by the desktop app and the web WASM element",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "files": [
+    "ct_notepad_core_bg.wasm",
+    "ct_notepad_core.js",
+    "ct_notepad_core.d.ts"
+  ],
+  "main": "ct_notepad_core.js",
+  "types": "ct_notepad_core.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
