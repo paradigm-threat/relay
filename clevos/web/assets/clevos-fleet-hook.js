@@ -1,7 +1,7 @@
 /**
  * ClevOS Fleet — public read, granted write.
  *
- * Read (no login): relay-ops /api/snapshot when reachable (loopback fast path),
+ * Read (no login): relay-ops /api/snapshot when reachable (loopback fast path, app mode only),
  * else chat-host MCP fleet_snapshot over the same API as Chat. Mesh log is IRC
  * #relay via the shared room mount (guest-readable), with mesh_log as fallback.
  *
@@ -19,14 +19,29 @@
   var GRANT_MANAGE = 'fleet.manage'
   var POLL_MS = 30000
 
+  // relay-ops is a local service: loopback only in OS app mode (clevos-host/1 user agent).
+  function hostMode() {
+    try {
+      return /clevos-host\//.test(navigator.userAgent || '')
+    } catch (_) {
+      return false
+    }
+  }
+
+  function allowOps(u) {
+    if (!u) return ''
+    if (!hostMode() && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(u)) return ''
+    return u
+  }
+
   function opsUrl() {
     try {
       var q = new URLSearchParams(location.search).get('ops')
-      if (q) return q.replace(/\/$/, '')
+      if (q) return allowOps(q.replace(/\/$/, ''))
       var ls = localStorage.getItem(OPS_URL_KEY)
-      if (ls) return ls.replace(/\/$/, '')
+      if (ls) return allowOps(ls.replace(/\/$/, ''))
     } catch (_) {}
-    return DEFAULT_OPS
+    return allowOps(DEFAULT_OPS)
   }
 
   function chatApi() {
@@ -65,6 +80,7 @@
   }
 
   function fetchOpsSnapshot() {
+    if (!opsUrl()) return Promise.resolve(null)
     return withTimeout(
       fetch(opsUrl() + '/api/snapshot', { credentials: 'omit' })
         .then(function (r) {
@@ -98,6 +114,7 @@
 
   /** `{ account, grants }` from the SSO session, or anonymous read-only. */
   function fetchViewer() {
+    if (!opsUrl()) return Promise.resolve({ account: '', grants: [] })
     var S = global.clevosMcpSession
     var sync = S && typeof S.syncFromSso === 'function' ? S.syncFromSso(opsUrl()) : Promise.resolve()
     return Promise.resolve(sync)
@@ -123,6 +140,7 @@
   }
 
   function opsWrite(path, body) {
+    if (!opsUrl()) return Promise.resolve({ ok: false, error: 'app_mode_only' })
     return fetch(opsUrl() + path, {
       method: 'POST',
       credentials: 'include',

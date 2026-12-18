@@ -1303,10 +1303,10 @@
       var candidates = [];
       if (moviesUrl) candidates.push(moviesUrl);
       candidates.push("/clevos-movies?limit=500");
-      candidates.push("http://127.0.0.1:8088/clevos-movies?limit=500");
+      if (/clevos-host\//i.test(navigator.userAgent || "")) candidates.push("http://127.0.0.1:8088/clevos-movies?limit=500");
       function tryNext(idx) {
         if (idx >= candidates.length) {
-          moviesState = { error: "Couldn't load clevos-movies catalog (start local Relay gateway or pass movies-url)" };
+          moviesState = { error: "Couldn't load clevos-movies catalog" };
           if (!destroyed && activeTab === "library" && filterMode === "movies") renderBrowser();
           return;
         }

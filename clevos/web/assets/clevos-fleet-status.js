@@ -1,7 +1,8 @@
 /**
  * Fleet status for the desktop (no Fleet window needed).
  * Sets <html data-fleet-status="offline|ok|error"> — the Fleet tile dot is CSS on that.
- * Source order matches the Fleet app and tray hook: relay-ops loopback, then public chat MCP.
+ * Source order matches the Fleet app and tray hook: relay-ops loopback (app mode only), then
+ * public chat MCP.
  */
 ;(function (global) {
   'use strict'
@@ -18,6 +19,21 @@
     return dflt
   }
 
+  // relay-ops is a local service: loopback only in OS app mode (clevos-host/1 user agent).
+  function hostMode() {
+    try {
+      return /clevos-host\//.test(navigator.userAgent || '')
+    } catch (_) {
+      return false
+    }
+  }
+
+  function allowOps(u) {
+    if (!u) return ''
+    if (!hostMode() && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(u)) return ''
+    return u
+  }
+
   function timeout(p, ms) {
     return Promise.race([
       p,
@@ -30,9 +46,9 @@
   }
 
   function loadSnapshot() {
-    var ops = pref('clevos.fleet.opsUrl', DEFAULT_OPS)
+    var ops = allowOps(pref('clevos.fleet.opsUrl', DEFAULT_OPS))
     return timeout(
-      fetch(ops + '/api/snapshot', { credentials: 'omit' })
+      (ops ? fetch(ops + '/api/snapshot', { credentials: 'omit' }) : Promise.reject(new Error('no_ops')))
         .then(function (r) {
           return r.ok ? r.json() : null
         })

@@ -74,7 +74,16 @@
     return loadScript('/assets/clevos-topics.js')
   }
 
+  // Same rule as clevos-profile mcpBase(): the loopback gateway (and its overrides) only in OS
+  // app mode; a plain web tab talks to the same-origin gateway.
   function localMcpBase() {
+    var P = window.clevosProfile
+    if (P && typeof P.mcpBase === 'function') return String(P.mcpBase()).replace(/\/$/, '')
+    var host = false
+    try {
+      host = /clevos-host\//i.test(navigator.userAgent || '')
+    } catch (_) {}
+    if (!host) return location.origin
     try {
       var q = new URLSearchParams(location.search).get('mcp')
       if (q) return String(q).replace(/\/api\/mcp\/clevos-os\/?$/i, '').replace(/\/$/, '')
@@ -98,9 +107,7 @@
       var wsProto = u.protocol === 'https:' ? 'wss:' : 'ws:'
       out.push(wsProto + '//' + u.host + '/api/chat/ws')
       out.push(wsProto + '//' + u.host + '/chat/ws')
-    } catch (_) {
-      out.push('ws://127.0.0.1:8088/api/chat/ws')
-    }
+    } catch (_) {}
     return out
   }
 

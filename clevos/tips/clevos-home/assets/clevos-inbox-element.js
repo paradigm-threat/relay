@@ -218,14 +218,25 @@
     return new JsInbox()
   }
 
+  // relay-ops is a local service: loopback only in OS app mode (clevos-host/1 user agent).
+  function allowOps(u) {
+    if (!u) return ''
+    var host = false
+    try {
+      host = /clevos-host\//.test(navigator.userAgent || '')
+    } catch (_) {}
+    if (!host && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(u)) return ''
+    return u
+  }
+
   function opsBase() {
     try {
       var q = new URLSearchParams(location.search).get('ops')
-      if (q) return q.replace(/\/$/, '')
+      if (q) return allowOps(q.replace(/\/$/, ''))
       var ls = localStorage.getItem('clevos.fleet.opsUrl')
-      if (ls) return ls.replace(/\/$/, '')
+      if (ls) return allowOps(ls.replace(/\/$/, ''))
     } catch (_) {}
-    return DEFAULT_OPS
+    return allowOps(DEFAULT_OPS)
   }
 
   function storedToken() {
@@ -265,9 +276,12 @@
         return M.call(tool, args || {})
       }
     }
-    // Fallback: relay-ops loopback HTTP (+ optional Bearer).
+    // Fallback: relay-ops loopback HTTP (+ optional Bearer), OS app mode only.
     var tok = storedToken()
     var base = opsBase()
+    if (!base) {
+      return { ok: false, error: 'mail_unavailable', hint: 'Sign in to read mail.' }
+    }
     var headers = { Accept: 'application/json' }
     if (tok) headers.Authorization = 'Bearer ' + tok
     try {

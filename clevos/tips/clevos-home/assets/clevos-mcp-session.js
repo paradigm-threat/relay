@@ -2,7 +2,8 @@
  * ClevOS Shared SSO & MCP session.
  * - Checks shared parent-domain HttpOnly cookie (/api/auth/me -> /api/auth/token)
  * - Device session: the 30-day relay-ops session token (localStorage) mints short-lived
- *   access tokens when the cookie is not sent (clevos.app → 127.0.0.1 is cross-site)
+ *   access tokens when the cookie is not sent (clevos.app → 127.0.0.1 is cross-site);
+ *   relay-ops on loopback is only used in OS app mode
  * - Falls back to clevosHostBridge (desktop/Android) or in-tab sessionStorage
  * - Broadcasts login/logout across all ClevOS app tabs via BroadcastChannel
  */
@@ -21,13 +22,24 @@
     }
   } catch (_) {}
 
+  // relay-ops is a local service: loopback only in OS app mode (clevos-host/1 user agent).
+  function allowOps(u) {
+    if (!u) return ''
+    var host = false
+    try {
+      host = /clevos-host\//.test(navigator.userAgent || '')
+    } catch (_) {}
+    if (!host && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(u)) return ''
+    return u
+  }
+
   function authBase(override) {
-    if (override) return String(override).replace(/\/$/, '')
+    if (override) return allowOps(String(override).replace(/\/$/, ''))
     try {
       var ls = localStorage.getItem('clevos.auth.baseUrl') || localStorage.getItem('clevos.fleet.opsUrl')
-      if (ls) return ls.replace(/\/$/, '')
+      if (ls) return allowOps(ls.replace(/\/$/, ''))
     } catch (_) {}
-    return DEFAULT_AUTH_BASE
+    return allowOps(DEFAULT_AUTH_BASE)
   }
 
   function readToken() {
@@ -148,7 +160,7 @@
   async function logout(baseOverride) {
     var base = authBase(baseOverride)
     try {
-      await fetch(base + '/api/auth/logout', { method: 'POST', credentials: 'include' })
+      if (base) await fetch(base + '/api/auth/logout', { method: 'POST', credentials: 'include' })
     } catch (_) {}
     forgetDevice()
     return clear()
@@ -156,6 +168,7 @@
 
   async function syncFromSso(baseOverride) {
     var base = authBase(baseOverride)
+    if (!base) return { token: readToken(), meta: readMeta() }
     try {
       var headers = { Accept: 'application/json' }
       var dev = readDevice()

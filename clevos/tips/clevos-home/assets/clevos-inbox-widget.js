@@ -8,14 +8,25 @@
 
   var DEFAULT_OPS = 'http://127.0.0.1:7780'
 
+  // relay-ops is a local service: loopback only in OS app mode (clevos-host/1 user agent).
+  function allowOps(u) {
+    if (!u) return ''
+    var host = false
+    try {
+      host = /clevos-host\//.test(navigator.userAgent || '')
+    } catch (_) {}
+    if (!host && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(u)) return ''
+    return u
+  }
+
   function opsBase() {
     try {
       var q = new URLSearchParams(location.search).get('ops')
-      if (q) return q.replace(/\/$/, '')
+      if (q) return allowOps(q.replace(/\/$/, ''))
       var ls = localStorage.getItem('clevos.fleet.opsUrl')
-      if (ls) return ls.replace(/\/$/, '')
+      if (ls) return allowOps(ls.replace(/\/$/, ''))
     } catch (_) {}
-    return DEFAULT_OPS
+    return allowOps(DEFAULT_OPS)
   }
 
   function storedToken() {
@@ -93,6 +104,7 @@
         }
       }
     }
+    if (!opsBase()) return { ok: false, auth: false, error: 'sign in to read mail' }
     var tok = storedToken()
     var headers = { Accept: 'application/json' }
     if (tok) headers.Authorization = 'Bearer ' + tok

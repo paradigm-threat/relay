@@ -16,14 +16,10 @@
     return window.clevosMcpSession || null
   }
 
+  // Empty when relay-ops is unavailable here (loopback is only used in OS app mode).
   function base() {
     var s = S()
-    if (s && s.authBase) return s.authBase()
-    try {
-      var ls = localStorage.getItem('clevos.auth.baseUrl') || localStorage.getItem('clevos.fleet.opsUrl')
-      if (ls) return ls.replace(/\/$/, '')
-    } catch (_) {}
-    return 'http://127.0.0.1:7780'
+    return s && s.authBase ? s.authBase() : ''
   }
 
   function bearer() {
@@ -36,6 +32,7 @@
     if (body) headers['Content-Type'] = 'application/json'
     var b = bearer()
     if (b) headers.Authorization = b
+    if (!base()) return Promise.reject(new Error('no_auth_base'))
     return fetch(base() + path, {
       method: method || (body ? 'POST' : 'GET'),
       credentials: 'include',
@@ -133,9 +130,13 @@
     }
 
     renderOffline() {
+      var b = base()
       this.innerHTML =
         '<div class="cv-signin cv-muted" style="padding:8px 12px;font-size:13px">' +
-        'Sign-in needs relay-ops running on this computer (' + esc(base()) + ').</div>'
+        (b
+          ? 'Sign-in needs relay-ops running on this computer (' + esc(b) + ').'
+          : 'Sign-in is available in the ClevOS desktop app.') +
+        '</div>'
     }
 
     renderSignedIn(me) {
