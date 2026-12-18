@@ -14,6 +14,10 @@
   --cv-wallpaper-b: #233247;
   --cv-taskbar-height: 80px;
 }
+/* Host (app) mode only: clevos-profile.js removes these in plain web tabs. */
+html:not([data-clevos-host]) [data-host-only] {
+  display: none !important;
+}
 :root[data-theme="light"],
 [data-theme="light"] {
   --cv-background: #F1F5F9;

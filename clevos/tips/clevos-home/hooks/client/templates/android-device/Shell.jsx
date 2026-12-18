@@ -49,6 +49,8 @@ function WeatherCard(props) {
 export default function AndroidDeviceShell(props) {
   var apps = props && props.apps ? props.apps : []
   var live = props && props.live ? true : false
+  var host = props && props.host ? true : false
+  var hostOs = props && props.hostOs ? props.hostOs : ''
   var clock = props && props.clock ? props.clock : ''
   var openApp = props && props.openApp ? props.openApp : () => {}
   var openFullscreen = props && props.openFullscreen ? props.openFullscreen : openApp
@@ -119,7 +121,7 @@ export default function AndroidDeviceShell(props) {
   return (
     <Wallpaper>
       <div className="cv-nova-shell flex flex-col min-h-full">
-        <Status title="ClevOS" live={live} clock={clock} />
+        <Status title="ClevOS" live={live} clock={clock} host={host} hostOs={hostOs} />
         <section data-clevos-day-schedule="1" data-src="/hooks/client/schedules/day.md" className="px-4 pt-3"></section>
         <main className="flex-1 px-4 pt-4 pb-28 overflow-y-auto">
           <WeatherCard

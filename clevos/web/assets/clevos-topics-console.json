@@ -80,7 +80,8 @@
       "slug": "devices",
       "title": "Devices",
       "subtitle": "Host bridge and Device apps",
-      "href": "/console/?topic=devices"
+      "href": "/console/?topic=devices",
+      "hostOnly": true
     },
     {
       "id": 12,

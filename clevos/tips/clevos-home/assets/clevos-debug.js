@@ -1,5 +1,5 @@
 /**
- * ClevOS structured debug ring — console + optional host-bridge flush.
+ * ClevOS structured debug ring — console + host-bridge flush (OS app mode only).
  *
  * Enable: ?clevosDebug=1 | localStorage clevos.debug=1 | always stores warn+
  * API: window.clevosDebug.log/info/warn/error/dump/flush/diagnose/autoOpen
@@ -73,7 +73,20 @@
     })
   }
 
+  // The host bridge (log sink, Device apps) only exists in OS app mode; a web tab never reaches it.
+  function hostMode() {
+    try {
+      if (global.clevosProfile && typeof global.clevosProfile.hostMode === 'function') {
+        return global.clevosProfile.hostMode()
+      }
+      return String(global.navigator.userAgent || '').toLowerCase().indexOf('clevos-host/') >= 0
+    } catch (_) {
+      return false
+    }
+  }
+
   function flush() {
+    if (!hostMode()) return Promise.resolve({ ok: false, reason: 'web' })
     var batch = dump()
     if (!batch.length) return Promise.resolve({ ok: false, reason: 'empty' })
     var url = bridgeBase + '/debug/log'
@@ -129,7 +142,10 @@
 
     if (!mounts) findings.push({ code: 'mounts_missing', severity: 'error', msg: 'clevosAppMounts not loaded' })
     if (!wm) findings.push({ code: 'wm_missing', severity: 'error', msg: 'clevosWM not ready' })
-    if (!bridge) findings.push({ code: 'bridge_client_missing', severity: 'warn', msg: 'host bridge client missing' })
+    var host = hostMode()
+    if (host && !bridge) {
+      findings.push({ code: 'bridge_client_missing', severity: 'warn', msg: 'host bridge client missing' })
+    }
 
     var paths = [
       '/apps.json',
@@ -186,7 +202,7 @@
           return []
         })
 
-      var bridgeP = bridge
+      var bridgeP = host && bridge
         ? global.clevosHostBridge.health().then(function (ok) {
             if (!ok) {
               findings.push({
@@ -206,6 +222,7 @@
           }).length === 0,
           mounts: mounts,
           wm: wm,
+          hostMode: host,
           bridgeClient: bridge,
           bridgeOk: pair[1],
           appIds: pair[0],

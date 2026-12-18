@@ -27,6 +27,8 @@ export default function WebDefaultShell(props) {
   var wins = props && props.windows ? props.windows : []
   var notifs = props && props.notifications ? props.notifications : []
   var live = props && props.live ? true : false
+  var host = props && props.host ? true : false
+  var hostOs = props && props.hostOs ? props.hostOs : ''
   var clock = props && props.clock ? props.clock : ''
   var loadErr = props && props.loadErr ? props.loadErr : ''
   var openApp = props && props.openApp ? props.openApp : () => {}
@@ -101,7 +103,7 @@ export default function WebDefaultShell(props) {
 
   return (
     <Wallpaper>
-      <Status title="ClevOS" live={live} clock={clock} />
+      <Status title="ClevOS" live={live} clock={clock} host={host} hostOs={hostOs} />
       <div className="px-8 pt-8 pb-2">
         <p className="text-sky-400 text-xs tracking-widest uppercase mb-1">CleverTree OS</p>
         <h1 className="text-3xl font-bold tracking-tight m-0">ClevOS</h1>

@@ -10,6 +10,7 @@ import { schedule as jobsSchedule } from '@relay/jobs'
 import { filter as componentsFilter } from '@relay/components'
 import { applyDaySchedule } from 'hooks/client/schedule.jsx'
 import resolveProfile from 'hooks/client/templates/resolveProfile.jsx'
+import { hostMode, hostOs } from 'hooks/client/templates/hostMode.jsx'
 import WebDefaultShell from 'hooks/client/templates/web-default/Shell.jsx'
 import AndroidDeviceShell from 'hooks/client/templates/android-device/Shell.jsx'
 import AndroidTvShell from 'hooks/client/templates/android-tv/Shell.jsx'
@@ -277,7 +278,8 @@ function ensureWmAssets() {
       head.appendChild(rv)
     }
   }
-  if (!document.querySelector('script[data-clevos-host-bridge]')) {
+  // Local host bridge (127.0.0.1) exists only in OS app mode, never in a web tab.
+  if (hostMode() && !document.querySelector('script[data-clevos-host-bridge]')) {
     var hb = document.createElement('script')
     if (hb && typeof hb.setAttribute === 'function') {
       hb.setAttribute('src', '/assets/clevos-host-bridge.js')
@@ -471,6 +473,12 @@ export default function ClevosShell() {
   var profileState = useState('web-default')
   var profile = profileState[0]
   var setProfile = profileState[1]
+  var hostState = useState(hostMode())
+  var host = hostState[0]
+  var setHost = hostState[1]
+  var hostOsState = useState(hostOs())
+  var hostOsName = hostOsState[0]
+  var setHostOsName = hostOsState[1]
 
   useEffect(() => {
     ensureWmAssets()
@@ -523,12 +531,21 @@ export default function ClevosShell() {
     }
   }, [])
 
-  // Bind Exit / host-bridge chips after chrome scripts load (browser host only).
+  // OS app mode only: show host chrome, then bind Exit / host-bridge chips once
+  // the bridge script loads. A plain web tab never sets host, so nothing binds.
   useEffect(() => {
     var tries = 0
     var tick = null
     tick = () => {
       tries = tries + 1
+      if (!hostMode()) {
+        if (tries <= 40) {
+          schedule(tick, 100)
+        }
+        return
+      }
+      setHost(true)
+      setHostOsName(hostOs())
       var api = has(globalThis, 'clevosHostBridge') ? globalThis.clevosHostBridge : null
       if (api && typeof api.bindForm === 'function') {
         try {
@@ -752,6 +769,8 @@ export default function ClevosShell() {
         apps={apps}
         live={live}
         clock={clock}
+        host={host}
+        hostOs={hostOsName}
         openFullscreen={openFullscreen}
       />
     )
@@ -761,6 +780,8 @@ export default function ClevosShell() {
         apps={apps}
         live={live}
         clock={clock}
+        host={host}
+        hostOs={hostOsName}
         openApp={openApp}
         openFullscreen={openFullscreen}
       />
@@ -773,6 +794,8 @@ export default function ClevosShell() {
         notifications={notifs}
         live={live}
         clock={clock}
+        host={host}
+        hostOs={hostOsName}
         loadErr={loadErr}
         openApp={openApp}
         onTaskbarOpen={onTaskbarOpen}

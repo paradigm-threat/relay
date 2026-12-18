@@ -14,7 +14,7 @@
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-mcp-session.js" defer></script>
-    <script src="/assets/clevos-host-bridge.js" defer></script>
+    <script src="/assets/clevos-profile.js" data-apply="host" defer></script>
       <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/assets/ux-kit/assets/brand/web/favicon-dark.svg" data-clevos-favicon-svg="1" />
     <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
@@ -25,8 +25,8 @@
         <img data-clevos-mark="1" src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
         <span>clevos</span>
       </a>
-      <span class="cv-chip" data-host-bridge-chip>Host bridge: …</span>
-      <button type="button" class="cv-btn cv-btn-ghost" data-exit-ubuntu>Exit to Ubuntu</button>
+      <span class="cv-chip" data-host-only data-host-bridge-chip>Host bridge: …</span>
+      <button type="button" class="cv-btn cv-btn-ghost" data-host-only data-exit-ubuntu>Exit</button>
       <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
         <span data-theme-label>Light</span>
       </button>
@@ -35,9 +35,8 @@
     <section class="cv-hero" style="padding-bottom: 0">
       <p class="cv-eyebrow">All apps</p>
       <h1>Drawer</h1>
-      <p class="cv-lede">
-        Tip apps plus Ubuntu Device apps (Cursor, Chrome, …) via the local host bridge.
-      </p>
+      <p class="cv-lede">Every app in this workspace.</p>
+      <p class="cv-lede" data-host-only>Plus apps installed on this device (Cursor, Chrome, …).</p>
       <label class="cv-muted" style="display: block; margin-top: 16px; font-size: 12px">
         Search
         <input
@@ -62,6 +61,7 @@
     <main style="padding: 0 24px 96px">
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 8px">Workspace</h2>
       <div id="grid-tip" class="cv-grid" aria-label="Tip apps"></div>
+      <section data-host-only>
       <h2 style="font-size: var(--cv-type-title-size); margin-top: 24px">
         Device
         <button
@@ -77,6 +77,7 @@
         Loading host bridge…
       </p>
       <div id="grid-device" class="cv-grid" aria-label="Device apps"></div>
+      </section>
     </main>
 
     <div class="cv-dock">
@@ -192,7 +193,7 @@
             esc(app.title || '') +
             '</span>' +
             '<span class="cv-tile-sub">' +
-            esc(stub ? 'Stub' : kind === 'device' ? 'Ubuntu' : 'Tip') +
+            esc(stub ? 'Stub' : kind === 'device' ? hostOsName() : 'Tip') +
             '</span>'
           btn.addEventListener('click', () => {
             if (kind === 'device') {
@@ -254,15 +255,27 @@
       function render() {
         const q = (document.getElementById('search').value || '').toLowerCase()
         renderGrid(document.getElementById('grid-tip'), filterList(tipApps, q), 'tip')
-        renderGrid(document.getElementById('grid-device'), filterList(deviceApps, q), 'device')
+        const gridDevice = document.getElementById('grid-device')
+        if (gridDevice) renderGrid(gridDevice, filterList(deviceApps, q), 'device')
+      }
+
+      function hostMode() {
+        return !!(window.clevosProfile && window.clevosProfile.hostMode && window.clevosProfile.hostMode())
+      }
+
+      function hostOsName() {
+        return (window.clevosProfile && window.clevosProfile.hostOs && window.clevosProfile.hostOs()) || 'Device'
       }
 
       function loadDevice() {
+        // Device apps come from the local host bridge: OS app mode only.
+        if (!hostMode()) return
         const status = document.getElementById('device-status')
+        if (!status) return
         const api = window.clevosHostBridge
         if (!api || !api.listDeviceApps) {
           status.textContent =
-            'Host bridge client missing. On Ubuntu run: ./scripts/install-web-launcher.sh'
+            'Host bridge client missing.'
           return
         }
         api.listDeviceApps('').then((apps) => {
@@ -270,12 +283,12 @@
           if (api.paintChips) api.paintChips(document)
           if (!api.lastOk || !api.lastOk()) {
             status.textContent =
-              'Host bridge off — install/start bridge to launch Cursor, Chrome, and other Ubuntu apps.'
+              'Host bridge off — install/start bridge to launch Cursor, Chrome, and other ' + hostOsName() + ' apps.'
             if (window.clevosDebug) {
               window.clevosDebug.warn('apps', 'device apps unavailable (bridge off)')
             }
           } else {
-            status.textContent = deviceApps.length + ' Ubuntu apps available.'
+            status.textContent = deviceApps.length + ' ' + hostOsName() + ' apps available.'
             if (window.clevosDebug) {
               window.clevosDebug.info('apps', 'device apps loaded', { count: deviceApps.length })
             }

@@ -28,9 +28,26 @@
     var key = bus === 'fleet' ? 'fleet' : 'local'
     if (CACHE[key]) return Promise.resolve(CACHE[key])
     return fetchJson(indexUrl(key)).then(function (doc) {
+      if (doc && doc.topics && !hostMode()) {
+        doc.topics = doc.topics.filter(function (t) {
+          return !(t && t.hostOnly)
+        })
+      }
       CACHE[key] = doc
       return doc
     })
+  }
+
+  // Same signal as clevosProfile.hostMode(); this page may load before (or without) the profile script.
+  function hostMode() {
+    try {
+      if (window.clevosProfile && typeof window.clevosProfile.hostMode === 'function') {
+        return window.clevosProfile.hostMode()
+      }
+      return String(navigator.userAgent || '').toLowerCase().indexOf('clevos-host/') >= 0
+    } catch (e) {
+      return false
+    }
   }
 
   function readStoredTopicId(bus) {

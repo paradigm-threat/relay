@@ -69,6 +69,8 @@ function Tile(props) {
 export default function AndroidTvShell(props) {
   var apps = props && props.apps ? props.apps : []
   var live = props && props.live ? true : false
+  var host = props && props.host ? true : false
+  var hostOs = props && props.hostOs ? props.hostOs : ''
   var clock = props && props.clock ? props.clock : ''
   var openFullscreen = props && props.openFullscreen ? props.openFullscreen : () => {}
 
@@ -85,7 +87,7 @@ export default function AndroidTvShell(props) {
   return (
     <Wallpaper>
       <div className="cv-tv-shell flex flex-col min-h-full">
-        <Status title="ClevOS" live={live} clock={clock} />
+        <Status title="ClevOS" live={live} clock={clock} host={host} hostOs={hostOs} />
         <section data-clevos-day-schedule="1" data-src="/hooks/client/schedules/day.md" className="px-8 pt-4"></section>
         <main
           className="flex-1 px-8 py-6 overflow-y-auto"
