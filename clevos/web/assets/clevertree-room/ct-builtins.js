@@ -461,6 +461,12 @@
     "ct-music .ct-music-now.is-idle,ct-music .ct-music-now.is-status{opacity:0.7}" +
     "ct-music .ct-music-now.is-error{color:#b42318}" +
     "ct-music .ct-music-embed{margin-top:10px}" +
+    "ct-music[layout=\"standalone\"] .ct-music-embed{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:10px}" +
+    "ct-music[layout=\"standalone\"] .ct-music-sheet{flex:1;min-height:0;max-height:none}" +
+    "ct-music .ct-music-video-stage{margin-top:10px;border-radius:8px;overflow:hidden;background:#000}" +
+    "ct-music .ct-music-video-stage[hidden]{display:none}" +
+    "ct-music .ct-music-video-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;font-size:0.85rem;background:rgba(255,255,255,0.08);color:#fff}" +
+    "ct-music .ct-music-video-stage video{display:block;width:100%;max-height:46vh;background:#000}" +
     "ct-music dialog.ct-music-dialog{" +
     "border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:10px;" +
     "padding:12px;max-width:min(920px,96vw);width:100%;color:inherit;" +
@@ -2911,12 +2917,22 @@
             "</div>" +
             '<span class="ct-music-now is-idle" data-ct="now">Nothing playing</span>' +
             "</div>" +
+            '<div class="ct-music-video-stage" data-ct="video-stage" hidden>' +
+            '<div class="ct-music-video-head"><span data-ct="video-title"></span><button type="button" class="ct-btn" data-ct="video-close" aria-label="Close video">Close</button></div>' +
+            '<video data-ct="video" controls playsinline></video>' +
+            "</div>" +
             '<div class="ct-music-embed" data-ct="embed" hidden></div>' +
             '<dialog class="ct-music-dialog" data-ct="dialog"></dialog>';
           this._btn = this.querySelector('[data-ct="play"]');
           this._now = this.querySelector('[data-ct="now"]');
+          this._videoStage = this.querySelector('[data-ct="video-stage"]');
+          this._videoTitle = this.querySelector('[data-ct="video-title"]');
+          this._video = this.querySelector('[data-ct="video"]');
           this._embed = this.querySelector('[data-ct="embed"]');
           this._dialog = this.querySelector('[data-ct="dialog"]');
+          this.querySelector('[data-ct="video-close"]').onclick = function () {
+            self._closeVideo();
+          };
           this.querySelector('[data-ct="prev"]').onclick = function () {
             self._prev();
           };
@@ -2952,6 +2968,9 @@
             : null;
           this._restoreOrSeed().then(function () {
             self._sync();
+            if (self.getAttribute("layout") === "standalone" && self.isConnected && !self._sheet) {
+              self._expand();
+            }
             var ap = self.getAttribute("autoplay");
             if (ap && ap !== "0" && ap !== "false") {
               var m = MC();
@@ -3348,8 +3367,14 @@
                   self._resetLobby();
                 },
                 scheduleUrl: self.getAttribute("schedule") || MUSIC_DEFAULT_SCHEDULE,
+                layout: self.getAttribute("layout") || "embedded",
+                moviesUrl: self.getAttribute("movies-url") || "",
+                lanSources: self.getAttribute("lan-sources") || "",
                 onPlaySource: function (req) {
                   return self._playSource(req.src, req.title);
+                },
+                onPlayVideo: function (req) {
+                  return self._playVideo(req);
                 },
               });
               if (mode === "popup") {
@@ -3370,6 +3395,30 @@
               console.warn("[ct-music] expand", err);
               self._setNow("Couldn't open library", "error");
             });
+        }
+        _playVideo(req) {
+          if (!req || !req.url || !this._videoStage || !this._video) return;
+          var mc = MC();
+          if (mc && mc.stop) {
+            try {
+              mc.stop();
+            } catch (e) {}
+          }
+          this._videoTitle.textContent = req.title || req.url;
+          this._video.src = req.url;
+          this._videoStage.hidden = false;
+          this._setNow(req.title || "Playing video", "");
+          var p = this._video.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+        _closeVideo() {
+          if (!this._videoStage || !this._video) return;
+          try {
+            this._video.pause();
+            this._video.removeAttribute("src");
+            this._video.load();
+          } catch (e) {}
+          this._videoStage.hidden = true;
         }
         _closeSheet(destroy) {
           if (this._sheet && destroy && this._sheet.destroy) {

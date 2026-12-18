@@ -27,13 +27,14 @@
     "note": "Native/WASM Inbox — multi-box filter; unlock Identity or IRC !mcp allow."
   },
   {
-    "id": "movies",
-    "title": "Movies",
-    "subtitle": "fan-edits / Flashback",
-    "href": "https://flashbackrepository.org/",
+    "id": "music",
+    "title": "Music",
+    "subtitle": "Music · Movies · LAN",
+    "href": "/music/",
     "icon": "/assets/ux-kit/assets/app-tiles/movies-dark.svg",
-    "external": true,
-    "note": "Native platform players only. Opens fan-edits tip."
+    "native": "clevertree-music",
+    "nativeHref": "clevertree://component/ct-music",
+    "note": "Standalone Music & Media player — clevos-music, clevos-movies, and Local Network (DLNA/SMB)."
   },
   {
     "id": "chat",

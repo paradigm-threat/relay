@@ -27,6 +27,12 @@
   var CSS =
     ".ct-music-sheet{display:flex;flex-direction:column;gap:10px;min-height:280px;max-height:min(70vh,640px);font:inherit;color:inherit}" +
     ".ct-music-sheet-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}" +
+    ".ct-music-tabs{display:inline-flex;gap:4px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:8px;padding:2px}" +
+    ".ct-music-tabs button{border:0;background:transparent;border-radius:6px;padding:4px 10px;font-size:0.85rem}" +
+    ".ct-music-tabs button[aria-selected=true]{background:#39855e;color:#fff}" +
+    ".ct-music-lan-form{display:flex;gap:6px;padding:6px 8px;flex-wrap:wrap;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}" +
+    ".ct-music-lan-form input{flex:1;min-width:160px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:transparent;color:inherit;border-radius:6px;padding:5px 8px;font:inherit}" +
+    ".ct-music-lan-form button{appearance:none;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:transparent;color:inherit;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}" +
     ".ct-music-sheet-head h3{margin:0;font-size:1rem;font-weight:600;flex:1}" +
     ".ct-music-sheet-head button{appearance:none;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 6%,transparent);color:inherit;border-radius:6px;padding:4px 10px;font:inherit;cursor:pointer}" +
     ".ct-music-sheet-head button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}" +
@@ -437,8 +443,46 @@
     albums: "Albums",
     genres: "Genres",
     playlists: "Playlists",
+    movies: "Movies",
     schedule: "Schedule",
   };
+  var DEFAULT_MOVIES_SMB = "smb://10.0.0.109/Public/Videos";
+  var LAN_STORAGE_KEY = "ct.music.lanSources.v1";
+  var DEFAULT_LAN_SOURCES = [
+    { name: "NobiServ DLNA (clevos-dms)", url: "http://10.0.0.109:8200/", kind: "dlna" },
+    { name: "NobiServ SMB (Public/Videos)", url: DEFAULT_MOVIES_SMB, kind: "smb" },
+  ];
+
+  function movieLibraries(rows) {
+    var map = {};
+    var names = [];
+    (rows || []).forEach(function (m) {
+      var lib = str(m && m.library).trim() || "Other Movies";
+      var g = groupInto(map, names, lib, function () {
+        return { movies: [] };
+      });
+      g.movies.push(m);
+    });
+    return ordered(names, "Other Movies").map(function (n) {
+      var list = map[n].movies.slice().sort(function (a, b) {
+        return compareNames(str(a && a.title), str(b && b.title));
+      });
+      return { name: n, movies: list };
+    });
+  }
+
+  function movieSmbUrl(m) {
+    var p = str(m && m.path).replace(/^\/+/, "");
+    return p ? DEFAULT_MOVIES_SMB + "/" + p : DEFAULT_MOVIES_SMB;
+  }
+
+  function isVideoExt(url) {
+    return /\.(mp4|m4v|webm|mkv|avi|mov|m3u8)(\?|#|$)/i.test(str(url));
+  }
+
+  function isAudioExt(url) {
+    return /\.(mp3|flac|ogg|opus|m4a|wav|aac|m3u|pls)(\?|#|$)/i.test(str(url));
+  }
   var DEFAULT_SCHEDULE = "https://clevos.app/hooks/client/schedules/day.md";
   var MAX_GROUP_ROWS = 300;
 
@@ -639,6 +683,24 @@
     var featured = [];
     var pins = cleanPins(opts.pins);
     var scheduleUrl = opts.scheduleUrl || DEFAULT_SCHEDULE;
+    var moviesUrl = opts.moviesUrl || "";
+    var isStandalone = opts.layout === "standalone";
+    var activeTab = "library"; // library | lan
+    var moviesState = null; // null | { loading } | { rows } | { error }
+    var lanSources = (function () {
+      var base = DEFAULT_LAN_SOURCES.slice();
+      try {
+        var savedLan = JSON.parse(localStorage.getItem(LAN_STORAGE_KEY) || "[]");
+        if (Array.isArray(savedLan)) {
+          savedLan.forEach(function (s) {
+            if (s && s.url && !base.some(function (b) { return b.url === s.url; })) base.push(s);
+          });
+        }
+      } catch (e) {}
+      return base;
+    })();
+    var lanTrail = []; // [{ name, url, kind }]
+    var lanEntries = null; // null | { loading } | { items } | { error, smbUrl }
     var schedule = null; // null = not fetched yet; { blocks } | { error }
     var schedulePlaying = "";
     var scheduleTimer = 0;
@@ -655,9 +717,13 @@
     el.className = (el.className ? el.className + " " : "") + "ct-music-sheet";
     el.innerHTML =
       '<div class="ct-music-sheet-head">' +
-      "<h3>Library</h3>" +
+      '<div class="ct-music-tabs" role="tablist" aria-label="Music sections">' +
+      '<button type="button" role="tab" data-tab="library" aria-selected="true">Library</button>' +
+      '<button type="button" role="tab" data-tab="lan" aria-selected="false">Local Network</button>' +
+      "</div>" +
+      "<h3></h3>" +
       '<button type="button" data-act="reset">Reset to lobby</button>' +
-      '<button type="button" data-act="close" aria-label="Close">Close</button>' +
+      (isStandalone ? "" : '<button type="button" data-act="close" aria-label="Close">Close</button>') +
       "</div>" +
       '<div class="ct-music-panes">' +
       '<section class="ct-music-pane" data-pane="queue">' +
@@ -677,10 +743,15 @@
       '<option value="albums">Albums</option>' +
       '<option value="genres">Genres</option>' +
       '<option value="playlists">Playlists</option>' +
+      '<option value="movies">Movies</option>' +
       '<option value="schedule">Schedule</option>' +
       "</select>" +
       '<select data-role="facet" aria-label="Filter by playlist"><option value="">All playlists</option></select>' +
       "</div>" +
+      '<form class="ct-music-lan-form" data-role="lan-form" hidden>' +
+      '<input type="text" data-role="lan-url" placeholder="smb://10.0.0.109/Public or http://10.0.0.109:8200/" aria-label="LAN server address" />' +
+      '<button type="submit">Connect</button>' +
+      "</form>" +
       '<nav class="ct-music-nav" data-role="nav" aria-label="Library location" hidden>' +
       '<button type="button" data-act="back" aria-label="Back one level">← Back</button>' +
       '<ol class="ct-music-crumbs" data-role="crumbs"></ol>' +
@@ -703,6 +774,10 @@
     var crumbsEl = el.querySelector('[data-role="crumbs"]');
     var backEl = el.querySelector('[data-act="back"]');
     var groupHeadEl = el.querySelector('[data-role="group-head"]');
+    var lanFormEl = el.querySelector('[data-role="lan-form"]');
+    var lanUrlEl = el.querySelector('[data-role="lan-url"]');
+    var browserToolsEl = el.querySelector('[data-pane="browser"] .ct-music-pane-tools');
+    var tabBtns = el.querySelectorAll('[data-tab]');
 
     function emitQueue() {
       if (typeof opts.onQueueChange === "function") opts.onQueueChange(queue.slice(), index);
@@ -1203,11 +1278,319 @@
       }
     }
 
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          statusEl.textContent = "Copied " + (label || text);
+        }).catch(function () {
+          statusEl.textContent = text;
+        });
+      } else {
+        statusEl.textContent = text;
+      }
+    }
+
+    function openExternalMedia(url) {
+      if (!url) return;
+      try {
+        window.open(url, "_blank", "noopener");
+      } catch (e) {}
+    }
+
+    function loadMovies(force) {
+      if (moviesState && !force) return;
+      moviesState = { loading: true };
+      var candidates = [];
+      if (moviesUrl) candidates.push(moviesUrl);
+      candidates.push("/clevos-movies?limit=500");
+      candidates.push("http://127.0.0.1:8088/clevos-movies?limit=500");
+      function tryNext(idx) {
+        if (idx >= candidates.length) {
+          moviesState = { error: "Couldn't load clevos-movies catalog (start local Relay gateway or pass movies-url)" };
+          if (!destroyed && activeTab === "library" && filterMode === "movies") renderBrowser();
+          return;
+        }
+        var u = candidates[idx];
+        var isQuery = u.indexOf("/clevos-movies") >= 0 && u.indexOf(".jsonl") < 0;
+        fetch(u, { method: isQuery ? "QUERY" : "GET", headers: { Accept: "application/json" }, credentials: "omit" })
+          .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.text();
+          })
+          .then(function (txt) {
+            var rows = [];
+            var trimmed = txt.trim();
+            if (trimmed.indexOf("{") === 0 && trimmed.indexOf("\n") < 0) {
+              var parsed = JSON.parse(trimmed);
+              rows = parsed.results || parsed.rows || parsed.docs || parsed.movies || [];
+            } else {
+              trimmed.split(/\r?\n/).forEach(function (line) {
+                if (!line.trim()) return;
+                try { rows.push(JSON.parse(line)); } catch (e) {}
+              });
+            }
+            moviesState = { rows: rows };
+            if (!destroyed && activeTab === "library" && filterMode === "movies") renderBrowser();
+          })
+          .catch(function () {
+            tryNext(idx + 1);
+          });
+      }
+      tryNext(0);
+    }
+
+    function renderMovieRow(m) {
+      var li = document.createElement("li");
+      var smb = movieSmbUrl(m);
+      var httpUrl = m.url && /^https?:\/\//i.test(m.url) ? m.url : "";
+      var sub = [m.year, m.library, m.collection].filter(Boolean).join(" · ");
+      li.innerHTML =
+        '<div class="ct-music-meta">' +
+        '<span class="ct-music-title">' + esc(m.title || m.path || "Untitled movie") + "</span>" +
+        '<span class="ct-music-sub">' + esc(sub || m.path || "") + "</span>" +
+        "</div>" +
+        '<span class="ct-music-acts">' +
+        (httpUrl ? '<button type="button" data-mact="play">Play</button>' : "") +
+        '<button type="button" data-mact="vlc" title="Open in VLC">VLC</button>' +
+        '<button type="button" data-mact="copy" title="Copy SMB path">Copy SMB</button>' +
+        "</span>";
+      var playBtn = li.querySelector('[data-mact="play"]');
+      if (playBtn) {
+        playBtn.onclick = function (ev) {
+          ev.stopPropagation();
+          if (typeof opts.onPlayVideo === "function") opts.onPlayVideo({ url: httpUrl, title: m.title || m.path });
+        };
+      }
+      li.querySelector('[data-mact="vlc"]').onclick = function (ev) {
+        ev.stopPropagation();
+        openExternalMedia("vlc://" + (httpUrl || smb));
+      };
+      li.querySelector('[data-mact="copy"]').onclick = function (ev) {
+        ev.stopPropagation();
+        copyText(smb, "SMB path");
+      };
+      browserList.appendChild(li);
+    }
+
+    function renderMovies() {
+      loadMovies(false);
+      if (!moviesState || moviesState.loading) {
+        statusEl.textContent = "Loading movies library…";
+        return;
+      }
+      if (moviesState.error) {
+        statusEl.textContent = moviesState.error;
+        return;
+      }
+      var q = str(query).trim().toLowerCase();
+      var rows = (moviesState.rows || []).filter(function (m) {
+        if (!q) return true;
+        return (
+          str(m.title).toLowerCase().indexOf(q) >= 0 ||
+          str(m.year).toLowerCase().indexOf(q) >= 0 ||
+          str(m.library).toLowerCase().indexOf(q) >= 0 ||
+          str(m.collection).toLowerCase().indexOf(q) >= 0
+        );
+      });
+      if (!drill.length && !q) {
+        var libs = movieLibraries(rows);
+        libs.forEach(function (g) {
+          var li = document.createElement("li");
+          li.innerHTML =
+            '<button type="button" class="ct-music-open"><div class="ct-music-meta">' +
+            '<span class="ct-music-title">' + esc(g.name) + "</span>" +
+            '<span class="ct-music-sub">' + esc(plural(g.movies.length, "movie", "movies")) + "</span>" +
+            "</div></button>";
+          li.querySelector(".ct-music-open").onclick = function () {
+            drill.push({ movieLibrary: g.name });
+            renderBrowser();
+          };
+          browserList.appendChild(li);
+        });
+        statusEl.textContent = plural(libs.length, "movie library", "movie libraries") + " · " + plural(rows.length, "movie", "movies");
+        return;
+      }
+      var activeLib = drill.length && drill[0].movieLibrary ? drill[0].movieLibrary : "";
+      var filtered = activeLib
+        ? rows.filter(function (m) { return (str(m.library).trim() || "Other Movies") === activeLib; })
+        : rows;
+      filtered.slice(0, MAX_GROUP_ROWS).forEach(renderMovieRow);
+      statusEl.textContent = plural(filtered.length, "movie", "movies") + (activeLib ? " in " + activeLib : "");
+    }
+
+    function saveLanSources() {
+      try {
+        var custom = lanSources.filter(function (s) {
+          return !DEFAULT_LAN_SOURCES.some(function (d) { return d.url === s.url; });
+        });
+        localStorage.setItem(LAN_STORAGE_KEY, JSON.stringify(custom));
+      } catch (e) {}
+    }
+
+    function browseLanUrl(entry) {
+      lanTrail.push(entry);
+      if (/^smb:\/\//i.test(entry.url)) {
+        lanEntries = { smbUrl: entry.url, error: "Browsers cannot browse raw SMB shares directly. Open in VLC/OS or use the native desktop/Android Music app." };
+        renderBrowser();
+        return;
+      }
+      lanEntries = { loading: true };
+      renderBrowser();
+      fetch(entry.url, { credentials: "omit" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          var ct = r.headers.get("content-type") || "";
+          return r.text().then(function (t) { return { text: t, ct: ct }; });
+        })
+        .then(function (res) {
+          var items = [];
+          if (res.ct.indexOf("json") >= 0) {
+            var data = JSON.parse(res.text);
+            (Array.isArray(data) ? data : data.items || data.entries || []).forEach(function (it) {
+              var u = it.url || it.href || "";
+              if (!u) return;
+              items.push({ name: it.name || it.title || u, url: new URL(u, entry.url).href, isDir: !!it.isDir || /\/$/.test(u) });
+            });
+          } else {
+            var doc = new DOMParser().parseFromString(res.text, "text/html");
+            doc.querySelectorAll("a[href]").forEach(function (a) {
+              var href = a.getAttribute("href");
+              if (!href || href === "../" || href.indexOf("#") === 0) return;
+              var abs = new URL(href, entry.url).href;
+              items.push({ name: (a.textContent || href).trim(), url: abs, isDir: /\/$/.test(href) });
+            });
+          }
+          lanEntries = { items: items };
+          if (!destroyed && activeTab === "lan") renderBrowser();
+        })
+        .catch(function (err) {
+          lanEntries = { error: "Couldn't browse " + entry.url + " (" + ((err && err.message) || "network/CORS") + ")" };
+          if (!destroyed && activeTab === "lan") renderBrowser();
+        });
+    }
+
+    function renderLan() {
+      browserList.textContent = "";
+      groupHeadEl.hidden = true;
+      navEl.hidden = !lanTrail.length;
+      if (lanTrail.length) {
+        crumbsEl.textContent = "";
+        [{ name: "Local Network" }].concat(lanTrail).forEach(function (c, i) {
+          var li = document.createElement("li");
+          if (i === lanTrail.length) {
+            var sp = document.createElement("span");
+            sp.setAttribute("aria-current", "location");
+            sp.textContent = c.name;
+            li.appendChild(sp);
+          } else {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = c.name;
+            btn.onclick = function () {
+              lanTrail = lanTrail.slice(0, i);
+              lanEntries = null;
+              if (lanTrail.length) browseLanUrl(lanTrail.pop());
+              else renderBrowser();
+            };
+            li.appendChild(btn);
+          }
+          crumbsEl.appendChild(li);
+        });
+      }
+      if (!lanTrail.length) {
+        lanSources.forEach(function (s) {
+          var li = document.createElement("li");
+          li.innerHTML =
+            '<button type="button" class="ct-music-open"><div class="ct-music-meta">' +
+            '<span class="ct-music-title">' + esc(s.name) + "</span>" +
+            '<span class="ct-music-sub">' + esc(s.url) + "</span>" +
+            "</div></button>" +
+            '<span class="ct-music-acts">' +
+            '<button type="button" data-lact="open">Browse</button>' +
+            (/^smb:\/\//i.test(s.url) ? '<button type="button" data-lact="copy">Copy SMB</button>' : "") +
+            "</span>";
+          var go = function () { browseLanUrl(s); };
+          li.querySelector(".ct-music-open").onclick = go;
+          li.querySelector('[data-lact="open"]').onclick = function (ev) { ev.stopPropagation(); go(); };
+          var cp = li.querySelector('[data-lact="copy"]');
+          if (cp) cp.onclick = function (ev) { ev.stopPropagation(); copyText(s.url, "SMB URL"); };
+          browserList.appendChild(li);
+        });
+        statusEl.textContent = plural(lanSources.length, "LAN source", "LAN sources") + " · DLNA / HTTP / SMB";
+        return;
+      }
+      if (!lanEntries || lanEntries.loading) {
+        statusEl.textContent = "Connecting to " + lanTrail[lanTrail.length - 1].url + "…";
+        return;
+      }
+      if (lanEntries.error) {
+        statusEl.textContent = lanEntries.error;
+        if (lanEntries.smbUrl) {
+          var li = document.createElement("li");
+          li.innerHTML =
+            '<div class="ct-music-meta"><span class="ct-music-title">' + esc(lanEntries.smbUrl) + '</span>' +
+            '<span class="ct-music-sub">SMB share — hand off to VLC or open Movies in Library</span></div>' +
+            '<span class="ct-music-acts">' +
+            '<button type="button" data-sact="vlc">Open in VLC</button>' +
+            '<button type="button" data-sact="copy">Copy SMB</button>' +
+            '<button type="button" data-sact="movies">Movies Library</button>' +
+            "</span>";
+          li.querySelector('[data-sact="vlc"]').onclick = function () { openExternalMedia("vlc://" + lanEntries.smbUrl); };
+          li.querySelector('[data-sact="copy"]').onclick = function () { copyText(lanEntries.smbUrl, "SMB URL"); };
+          li.querySelector('[data-sact="movies"]').onclick = function () {
+            setActiveTab("library");
+            filterMode = "movies";
+            modeEl.value = "movies";
+            drill = [];
+            renderBrowser();
+          };
+          browserList.appendChild(li);
+        }
+        return;
+      }
+      (lanEntries.items || []).forEach(function (it) {
+        var li = document.createElement("li");
+        var vid = isVideoExt(it.url);
+        var aud = isAudioExt(it.url);
+        li.innerHTML =
+          '<button type="button" class="ct-music-open"><div class="ct-music-meta">' +
+          '<span class="ct-music-title">' + esc((it.isDir ? "📁 " : vid ? "🎬 " : aud ? "🎵 " : "") + it.name) + "</span>" +
+          '<span class="ct-music-sub">' + esc(it.isDir ? "Folder" : vid ? "Video" : aud ? "Audio" : "File") + "</span>" +
+          "</div></button>" +
+          (!it.isDir ? '<span class="ct-music-acts"><button type="button" data-iact="play">Play</button><button type="button" data-iact="vlc">VLC</button></span>' : "");
+        var act = function () {
+          if (it.isDir) return browseLanUrl({ name: it.name, url: it.url, kind: "http" });
+          if (vid && typeof opts.onPlayVideo === "function") return opts.onPlayVideo({ url: it.url, title: it.name });
+          if (typeof opts.onPlaySource === "function") return opts.onPlaySource({ src: it.url, title: it.name });
+          openExternalMedia(it.url);
+        };
+        li.querySelector(".ct-music-open").onclick = act;
+        var pb = li.querySelector('[data-iact="play"]');
+        if (pb) pb.onclick = function (ev) { ev.stopPropagation(); act(); };
+        var vb = li.querySelector('[data-iact="vlc"]');
+        if (vb) vb.onclick = function (ev) { ev.stopPropagation(); openExternalMedia("vlc://" + it.url); };
+        browserList.appendChild(li);
+      });
+      statusEl.textContent = plural((lanEntries.items || []).length, "item", "items");
+    }
+
+    function setActiveTab(tab) {
+      activeTab = tab === "lan" ? "lan" : "library";
+      tabBtns.forEach(function (b) {
+        b.setAttribute("aria-selected", b.getAttribute("data-tab") === activeTab ? "true" : "false");
+      });
+      if (browserToolsEl) browserToolsEl.hidden = activeTab === "lan";
+      if (lanFormEl) lanFormEl.hidden = activeTab !== "lan";
+      renderBrowser();
+    }
+
     function renderBrowser() {
       browserList.textContent = "";
+      if (activeTab === "lan") return renderLan();
       renderNav();
       searchEl.disabled = facetEl.disabled = filterMode === "schedule";
       if (filterMode === "schedule") return renderSchedule();
+      if (filterMode === "movies") return renderMovies();
       if (!loaded) return;
       var rows = filteredTracks();
       var kind = levelKind();
@@ -1310,9 +1693,32 @@
       });
     }
 
-    el.querySelector('[data-act="close"]').onclick = function () {
-      if (typeof opts.onClose === "function") opts.onClose();
-    };
+    var closeBtn = el.querySelector('[data-act="close"]');
+    if (closeBtn) {
+      closeBtn.onclick = function () {
+        if (typeof opts.onClose === "function") opts.onClose();
+      };
+    }
+    tabBtns.forEach(function (b) {
+      b.onclick = function () {
+        setActiveTab(b.getAttribute("data-tab"));
+      };
+    });
+    if (lanFormEl && lanUrlEl) {
+      lanFormEl.onsubmit = function (ev) {
+        ev.preventDefault();
+        var raw = str(lanUrlEl.value).trim();
+        if (!raw) return;
+        var kind = /^smb:\/\//i.test(raw) ? "smb" : "http";
+        var entry = { name: raw.replace(/^https?:\/\/|^smb:\/\//i, ""), url: raw, kind: kind };
+        if (!lanSources.some(function (s) { return s.url === raw; })) {
+          lanSources.push(entry);
+          saveLanSources();
+        }
+        lanUrlEl.value = "";
+        browseLanUrl(entry);
+      };
+    }
     el.querySelector('[data-act="reset"]').onclick = function () {
       if (typeof opts.onResetLobby === "function") opts.onResetLobby();
     };
@@ -1323,6 +1729,13 @@
       renderQueue();
     };
     backEl.onclick = function () {
+      if (activeTab === "lan") {
+        lanTrail.pop();
+        lanEntries = null;
+        if (lanTrail.length) browseLanUrl(lanTrail.pop());
+        else renderBrowser();
+        return;
+      }
       goUp(1);
     };
     el.addEventListener("keydown", function (ev) {
@@ -1393,7 +1806,7 @@
   var api = {
     mount: mount,
     loadCatalog: loadCatalog,
-    browse: browse,
+    browse: Object.assign({}, browse, { movieLibraries: movieLibraries }),
     featured: featuredApi,
     parseSchedule: parseSchedule,
     liveSlot: liveSlot,

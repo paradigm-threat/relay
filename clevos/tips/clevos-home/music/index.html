@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Music · clevos</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-surface.js" defer></script>
+    <script src="/assets/clevertree-room/music-library.js" defer></script>
+    <script src="/assets/clevertree-room/ct-builtins.js" defer></script>
+    <style>
+      html,
+      body {
+        height: 100%;
+      }
+      body.clevos-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .music-main {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 12px 16px 16px;
+        background: var(--cv-surface-sunken);
+        overflow: hidden;
+      }
+      .music-main ct-music[layout="standalone"] {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+      }
+      html.cv-embed .cv-status {
+        display: none !important;
+      }
+      html.cv-embed body {
+        min-height: 100%;
+      }
+      html.cv-surface-music .cv-status {
+        min-height: 40px;
+        padding-block: 4px;
+      }
+      html.cv-surface-music body.clevos-shell {
+        height: 100%;
+        overflow: hidden;
+      }
+      @media (max-width: 640px) {
+        .music-main {
+          padding: 8px;
+        }
+      }
+    </style>
+    <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/assets/ux-kit/assets/brand/web/favicon-dark.svg" data-clevos-favicon-svg="1" />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
+  </head>
+  <body class="clevos-shell">
+    <header class="cv-status">
+      <a class="cv-brand" href="/">
+        <img data-clevos-mark="1" src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <div class="cv-status-actions">
+        <span class="cv-chip" title="Music, Movies & Local Network">Music</span>
+        <a class="cv-btn cv-btn-ghost" href="/" id="link-desktop">Desktop</a>
+        <a class="cv-btn cv-btn-ghost" href="/si-chat/">Chat</a>
+        <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+          <span data-theme-label>Light</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="music-main" aria-label="Music and media player">
+      <ct-music open="embed" layout="standalone"></ct-music>
+    </main>
+  </body>
+</html>

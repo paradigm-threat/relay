@@ -6,10 +6,9 @@ Thin Relay tip **`clevos-movies`**: plaintext `data/<key>/meta.yaml` only. Video
 
 | Tip | Role |
 |-----|------|
-| **`fan-edits`** (Flashback Repository) | Fan edits / theater site (flashbackrepository.org). The clevos-home **Movies** tile still opens this tip. |
-| **`clevos-movies`** | Full NAS feature-film catalog for search / indexing. |
+| **`clevos-movies`** | Full NAS feature-film catalog, surfaced inside the standalone **Music** app's Library (Movies mode) and Local Network browser. |
 
-Do not merge FanEdits into `clevos-movies`. The importer skips `FanEdits`, `TV`, `Youtube`, extras, and samples.
+ClevOS has no Flashback Repository tile or affiliation. The importer skips `FanEdits`, `TV`, `Youtube`, extras, and samples.
 
 ## Libraries scanned
 

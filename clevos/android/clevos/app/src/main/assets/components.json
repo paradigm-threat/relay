@@ -44,16 +44,6 @@
     "platforms": ["web"]
   },
   {
-    "id": "movies",
-    "title": "Movies",
-    "subtitle": "fan-edits / Flashback",
-    "kinds": ["app"],
-    "href": "https://flashbackrepository.org/",
-    "icon": "/assets/ux-kit/assets/app-tiles/movies-dark.svg",
-    "external": true,
-    "platforms": ["web", "android", "tv"]
-  },
-  {
     "id": "chat",
     "title": "Chat",
     "subtitle": "Fleet · people",
@@ -208,15 +198,15 @@
   {
     "id": "music",
     "title": "Music",
-    "subtitle": "clevos-music library player",
+    "subtitle": "Music · Movies · LAN",
     "kinds": ["app", "native", "native-app", "widget", "ce"],
-    "href": "clevertree://component/ct-music",
-    "external": true,
+    "href": "/music/",
+    "icon": "/assets/ux-kit/assets/app-tiles/movies-dark.svg",
     "tag": "ct-music",
     "schema": "ct-music.schema.json",
     "native": "clevertree-music",
     "nativeHref": "clevertree://component/ct-music",
-    "platforms": ["windows", "macos", "linux", "android"]
+    "platforms": ["web", "windows", "macos", "linux", "android", "tv"]
   },
   {
     "id": "chat-native",

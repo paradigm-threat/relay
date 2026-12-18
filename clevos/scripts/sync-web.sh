@@ -20,7 +20,6 @@ cp "$ROOT/tips/clevos-home/apps.json" "$WEB/apps.json"
 cp "$ROOT/tips/clevos-home/hooks/client/get.jsx" "$WEB/hooks/client/get.jsx"
 cp "$ROOT/tips/clevos-home/hooks/client/theme.yaml" "$WEB/hooks/client/theme.yaml"
 cp "$ROOT/tips/clevos-home/.relay.yaml" "$WEB/.relay.yaml"
-cp "$ROOT/tips/clevos-home/MOVIES.md" "$WEB/MOVIES.md"
 # Do not overwrite web/.gitignore with tip repo-rules (those block *.wasm needed for notepad CE)
 mkdir -p "$WEB/hooks/client/chrome" "$WEB/hooks/client/templates" "$WEB/apps" "$WEB/assets/tip-assets" "$WEB/fallback"
 cp "$ROOT/tips/clevos-home/hooks/client/chrome/"*.jsx "$WEB/hooks/client/chrome/" 2>/dev/null || true
@@ -64,7 +63,7 @@ if [[ -d "$ROOT/tips/clevos-home/assets" ]]; then
   fi
 fi
 # App hosts: prefer tip copies (SPA iframe targets on park), else stubs / notepad tip
-for app in si-chat finder settings apps fleet; do
+for app in si-chat music finder settings apps fleet; do
   if [[ -f "$ROOT/tips/clevos-home/$app/index.html" ]]; then
     mkdir -p "$WEB/$app"
     cp "$ROOT/tips/clevos-home/$app/index.html" "$WEB/$app/index.html"

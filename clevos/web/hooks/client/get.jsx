@@ -55,12 +55,13 @@ var DEFAULT_APPS = [
     icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg',
   },
   {
-    id: 'movies',
-    title: 'Movies',
-    subtitle: 'fan-edits / Flashback',
-    href: 'https://flashbackrepository.org/',
+    id: 'music',
+    title: 'Music',
+    subtitle: 'Music · Movies · LAN',
+    href: '/music/',
     icon: '/assets/ux-kit/assets/app-tiles/movies-dark.svg',
-    external: true,
+    native: 'clevertree-music',
+    nativeHref: 'clevertree://component/ct-music',
   },
   {
     id: 'chat',
