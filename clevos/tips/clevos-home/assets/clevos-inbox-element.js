@@ -501,7 +501,7 @@
         this._setErr(
           String(
             (data && (data.hint || data.error)) ||
-              'Unlock administrator Identity to open Inbox, or approve MCP via IRC `!mcp allow`.'
+              'Sign in above (Passkey, authenticator code, or IRC approval) to open Inbox.'
           )
         )
         this._paint()
@@ -617,9 +617,9 @@
       if (this._authNeeded) {
         this._list.innerHTML =
           '<div class="auth"><p><strong>Authentication required</strong></p>' +
-          '<p>Unlock administrator Identity in Console or Chat, or approve MCP from IRC:</p>' +
-          '<p><code>!mcp allow &lt;id&gt;</code></p>' +
-          '<p>Then press Refresh.</p></div>'
+          '<p>Sign in with the panel above: Passkey, a 6-digit authenticator code, or ' +
+          '<strong>Approve via IRC</strong> (send the shown <code>!auth approve</code> line to relay-ops).</p>' +
+          '<p>The inbox loads once you are signed in.</p></div>'
         this._reader.innerHTML = ''
         this._status.textContent = this._core.statusLine()
         return
