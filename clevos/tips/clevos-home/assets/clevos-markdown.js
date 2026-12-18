@@ -255,7 +255,22 @@
         }
         var ctEnd = i
         var si = global.ClevertreeSiMarkdown
-        var rendered = si && si.render ? si.render(ctLines.join('\n')) : ''
+        var rendered = ''
+        try {
+          rendered = si && si.render ? si.render(ctLines.join('\n')) : ''
+        } catch (err) {
+          var tagName = (trimmed.match(/^<(ct-[a-z-]+)/) || [])[1] || 'ct-block'
+          var where = 'lines ' + ctStart + '–' + ctEnd + ' of the document'
+          var box = global.ClevosContain
+            ? global.ClevosContain.boundary(tagName, err).outerHTML
+            : '<div class="relay-error-boundary">[' + escapeHtml(tagName) + '] ' +
+              escapeHtml(String(err && err.message ? err.message : err)) + '</div>'
+          blocks.push({ tag: 'div', line: ctStart, endLine: ctEnd })
+          html.push(
+            '<div' + attrLine(ctStart, ctEnd) + '>' + box.replace(/<\/div>$/, '<div>' + escapeHtml(where) + '</div></div>') + '</div>'
+          )
+          continue
+        }
         if (rendered && rendered.indexOf('<ct-') >= 0) {
           blocks.push({ tag: 'div', line: ctStart, endLine: ctEnd })
           html.push('<div' + attrLine(ctStart, ctEnd) + '>' + rendered + '</div>')

@@ -16,11 +16,19 @@
     else if (api.log) api.log('mounts', msg, data)
   }
 
-  function loadScript(src) {
-    if (scriptCache[src]) return scriptCache[src]
-    scriptCache[src] = new Promise(function (resolve, reject) {
-      if (document.querySelector('script[src="' + src + '"]')) {
-        resolve()
+  var CONTAIN_SRC = '/assets/clevos-contain.js'
+  var containReady = null
+
+  function rawLoad(src) {
+    return new Promise(function (resolve, reject) {
+      var existing = document.querySelector('script[src="' + src + '"]')
+      if (existing) {
+        // Present but maybe still downloading (e.g. injected by the hook shell).
+        if (src !== CONTAIN_SRC || window.ClevosContain) return resolve()
+        existing.addEventListener('load', function () {
+          resolve()
+        })
+        existing.addEventListener('error', reject)
         return
       }
       var s = document.createElement('script')
@@ -28,9 +36,31 @@
       s.onload = function () {
         resolve()
       }
-      s.onerror = reject
+      s.onerror = function () {
+        reject(new Error('Failed to load ' + src))
+      }
       document.head.appendChild(s)
     })
+  }
+
+  /** Element scripts must run after clevos-contain.js patches customElements.define. */
+  function ensureContain() {
+    if (window.ClevosContain) return Promise.resolve()
+    if (!containReady) {
+      containReady = rawLoad(CONTAIN_SRC).catch(function (err) {
+        dbg('warn', 'error containment unavailable', { error: String(err) })
+      })
+    }
+    return containReady
+  }
+
+  function loadScript(src) {
+    if (src === CONTAIN_SRC) return ensureContain()
+    if (!scriptCache[src]) {
+      scriptCache[src] = ensureContain().then(function () {
+        return rawLoad(src)
+      })
+    }
     return scriptCache[src]
   }
 
@@ -387,14 +417,32 @@
       return mountExternalNotice(body, opts)
     }
     var fn = (id && mounts[id]) || mountFetchedPage
-    return Promise.resolve(fn(body, opts)).then(
+    var run
+    try {
+      run = Promise.resolve(fn(body, opts))
+    } catch (e) {
+      run = Promise.reject(e)
+    }
+    return run.then(
       function (v) {
         dbg('debug', 'mount ok', { id: id })
         return v
       },
       function (e) {
         dbg('error', 'mount failed', { id: id, href: opts.href, error: String(e && e.message ? e.message : e) })
-        throw e
+        // Contained to this app's window: the rest of the OS keeps running.
+        var name = 'app ' + (id || opts.href || 'unknown')
+        if (window.ClevosContain) {
+          var box = window.ClevosContain.boundary(name, e)
+          if (opts.href) {
+            var where = document.createElement('div')
+            where.textContent = 'while opening ' + opts.href
+            box.appendChild(where)
+          }
+          body.replaceChildren(box)
+        } else {
+          body.textContent = '[' + name + '] ' + String(e && e.message ? e.message : e)
+        }
       }
     )
   }

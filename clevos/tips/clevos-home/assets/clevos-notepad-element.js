@@ -529,16 +529,34 @@
       if (!this._preview || !this._isMarkdown) return
       var md = mdApi()
       if (!md) {
-        this._preview.innerHTML =
-          '<p data-source-line="1"><em>Markdown engine unavailable</em></p>'
+        this._previewFault(new Error('Markdown engine unavailable: /assets/clevos-markdown.js did not load (window.clevosMarkdown is missing)'))
         return
       }
       // Reuse singleton engine — never remount / re-import per keystroke
       var text = this._core ? this._core.getText() : this._ta.value
       var base = this._docBaseUrl()
-      var result = md.renderInto(this._preview, text, base ? { baseUrl: base } : undefined)
+      var result
+      try {
+        result = md.renderInto(this._preview, text, base ? { baseUrl: base } : undefined)
+      } catch (err) {
+        // Contained to the preview pane: the source editor keeps working.
+        this._previewFault(err)
+        return
+      }
       this._lastBlocks = result && result.blocks
       if (immediate) this._syncSourceHighlight()
+    }
+
+    _previewFault(err) {
+      this._lastBlocks = null
+      var C = window.ClevosContain
+      if (C) {
+        var box = C.boundary('clevos-notepad preview', err)
+        box.setAttribute('data-source-line', '1')
+        this._preview.replaceChildren(box)
+      } else {
+        this._preview.textContent = '[clevos-notepad preview] ' + String(err && err.message ? err.message : err)
+      }
     }
 
     _syncSourceHighlight() {

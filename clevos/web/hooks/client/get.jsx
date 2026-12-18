@@ -194,6 +194,14 @@ function ensureWmAssets() {
       head.appendChild(shell)
     }
   }
+  // Error containment first: custom elements defined after it fail inside their own box.
+  if (!document.querySelector('script[src="/assets/clevos-contain.js"]')) {
+    var contain = document.createElement('script')
+    if (contain && typeof contain.setAttribute === 'function') {
+      contain.setAttribute('src', '/assets/clevos-contain.js')
+      head.appendChild(contain)
+    }
+  }
   if (!document.querySelector('script[data-clevos-debug]')) {
     var dbg = document.createElement('script')
     if (dbg && typeof dbg.setAttribute === 'function') {
