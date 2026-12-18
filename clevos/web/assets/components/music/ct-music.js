@@ -454,6 +454,7 @@
       this._dropChanDot = null;
       channelReady().then(function (ch) {
         if (ch && self.isConnected) {
+          if (ch.configure) ch.configure({ channel: self.getAttribute("channel"), announce: self.getAttribute("announce") });
           self._dropChanDot = ch.mountDot(self.querySelector('[data-ct="chan-slot"]'));
         }
       });

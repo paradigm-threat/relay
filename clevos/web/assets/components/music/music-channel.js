@@ -302,8 +302,22 @@
     };
   }
 
+  /** `channel` only applies before the first connect (one socket per page); `announce` is the default when the listener has no saved toggle. */
+  function configure(opts) {
+    opts = opts || {};
+    var name = String(opts.channel || "").replace(/^#/, "").trim();
+    if (name && /^[A-Za-z0-9_-]+$/.test(name) && !started) {
+      CHANNEL = name;
+      root.ClevertreeMusicChannel.CHANNEL = name;
+    }
+    if (opts.announce != null && store(ENABLED_KEY) == null) {
+      announcer.enabled = !/^(0|false|off|no)$/i.test(String(opts.announce).trim());
+    }
+  }
+
   root.ClevertreeMusicChannel = {
     CHANNEL: CHANNEL,
+    configure: configure,
     start: start,
     status: function () {
       return state;
