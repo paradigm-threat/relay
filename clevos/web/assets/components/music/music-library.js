@@ -1715,8 +1715,10 @@
       moviesState = { loading: true };
       var candidates = [];
       if (moviesUrl) candidates.push(moviesUrl);
-      candidates.push("/clevos-movies?limit=500");
-      if (/clevos-host\//i.test(navigator.userAgent || "")) candidates.push("http://127.0.0.1:8088/clevos-movies?limit=500");
+      // The gateway ignores offset, so one page asks for the whole catalog.
+      candidates.push("/clevos-movies?limit=5000");
+      if (/clevos-host\//i.test(navigator.userAgent || "")) candidates.push("http://127.0.0.1:8088/clevos-movies?limit=5000");
+      candidates.push("https://pub1.relaygateway.net/clevos-movies?limit=5000");
       function tryNext(idx) {
         if (idx >= candidates.length) {
           moviesState = { error: "Couldn't load clevos-movies catalog" };
@@ -1741,6 +1743,10 @@
                 if (!line.trim()) return;
                 try { rows.push(JSON.parse(line)); } catch (e) {}
               });
+            }
+            if (!rows.length) {
+              tryNext(idx + 1);
+              return;
             }
             moviesState = { rows: rows };
             if (!destroyed && activeTab === "library" && filterMode === "movies") renderBrowser();

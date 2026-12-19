@@ -186,7 +186,7 @@ Taste (public playlists, thumbs, stars, reviews, The Filter profile) lives in th
 
 `<ct-music>` (`tips/clevos-home/assets/components/music/`) opens the library from the bar's Expand button. The layout follows the Clevertree Music UI kit v1.1.
 
-- **Header tabs:** Library and Local Network only (`role="tablist"`).
+- **Browser heading:** Library and Local Network sit at the top right of the Browser pane, then the `#clevos-music` status dot. There is no Reset to lobby control. The default `src` playlist and the MediaController `lobby` role stay as playback categories.
 - **Browse tabs** under Library: Songs, Artists, Albums, Genres, Playlists, Downloaded, Movies, Schedule. The row is a `tablist` with a roving tabindex: Arrow keys, Home and End move between tabs and select them. On a narrow screen the row scrolls sideways and keeps the selected tab in view. Search, the playlist facet and Hide disliked show for every tab except Schedule.
 - **Schedule** replaces the search tools with Today and a date picker (`<input type="date">`) and shows the local time zone. Blocks come from the core `schedule.parse` (the schedule repo's `day.md` repeats daily). Only today gets the live slot (`schedule.live`, rechecked every 30 s). Another date lists the same blocks with no Now marker.
 - **Queue:** drag a row by its grip handle to reorder. Mouse uses HTML5 drag and drop. Touch and pen use pointer events and scroll the list near its edges. The up and down buttons stay for keyboard and switch users. Every move goes through the core `queue.move`, which keeps the current track current, and a status line reads "Moved X to position n of m".

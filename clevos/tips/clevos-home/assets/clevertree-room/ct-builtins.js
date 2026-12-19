@@ -126,6 +126,9 @@
     catalog: 1,
     schedule: 1,
     "library-src": 1,
+    "movies-url": 1,
+    "lan-sources": 1,
+    announce: 1,
     // ct-affirm
     key: 1,
     body: 1,
