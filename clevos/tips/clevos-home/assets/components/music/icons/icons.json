@@ -1,0 +1,1617 @@
+{
+  "style": {
+    "viewBox": "0 0 24 24",
+    "strokeWidth": 1.65,
+    "strokeLinecap": "round",
+    "strokeLinejoin": "round",
+    "color": "currentColor",
+    "opticalPadding": 2
+  },
+  "icons": [
+    {
+      "name": "play",
+      "filename": "play.svg",
+      "keywords": [
+        "play"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_play",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "pause",
+      "filename": "pause.svg",
+      "keywords": [
+        "pause"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_pause",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "skip-prev",
+      "filename": "skip-prev.svg",
+      "keywords": [
+        "skip",
+        "prev"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_skip_prev",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "skip-next",
+      "filename": "skip-next.svg",
+      "keywords": [
+        "skip",
+        "next"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_skip_next",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "stop",
+      "filename": "stop.svg",
+      "keywords": [
+        "stop"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_stop",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "seek-back-10",
+      "filename": "seek-back-10.svg",
+      "keywords": [
+        "seek",
+        "back",
+        "10"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_seek_back_10",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "seek-fwd-10",
+      "filename": "seek-fwd-10.svg",
+      "keywords": [
+        "seek",
+        "fwd",
+        "10"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_seek_fwd_10",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "volume-high",
+      "filename": "volume-high.svg",
+      "keywords": [
+        "volume",
+        "high"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_volume_high",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "volume-low",
+      "filename": "volume-low.svg",
+      "keywords": [
+        "volume",
+        "low"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_volume_low",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "volume-mute",
+      "filename": "volume-mute.svg",
+      "keywords": [
+        "volume",
+        "mute"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_volume_mute",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "shuffle",
+      "filename": "shuffle.svg",
+      "keywords": [
+        "shuffle"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_shuffle",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "shuffle-off",
+      "filename": "shuffle-off.svg",
+      "keywords": [
+        "shuffle",
+        "off"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_shuffle_off",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "repeat",
+      "filename": "repeat.svg",
+      "keywords": [
+        "repeat"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_repeat",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "repeat-off",
+      "filename": "repeat-off.svg",
+      "keywords": [
+        "repeat",
+        "off"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_repeat_off",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "repeat-one",
+      "filename": "repeat-one.svg",
+      "keywords": [
+        "repeat",
+        "one"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_repeat_one",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "fade",
+      "filename": "fade.svg",
+      "keywords": [
+        "crossfade",
+        "fade",
+        "0 seconds"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_fade",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "fade-3",
+      "filename": "fade-3.svg",
+      "keywords": [
+        "crossfade",
+        "fade",
+        "3 seconds"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_fade_3",
+      "pngSizes": [
+        24,
+        32,
+        48,
+        96
+      ],
+      "at16": {
+        "glyph": "fade",
+        "badge": "fade-badge-3",
+        "badgeSize": 10,
+        "position": "bottom-right, separate overlay outside glyph art"
+      }
+    },
+    {
+      "name": "fade-6",
+      "filename": "fade-6.svg",
+      "keywords": [
+        "crossfade",
+        "fade",
+        "6 seconds"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_fade_6",
+      "pngSizes": [
+        24,
+        32,
+        48,
+        96
+      ],
+      "at16": {
+        "glyph": "fade",
+        "badge": "fade-badge-6",
+        "badgeSize": 10,
+        "position": "bottom-right, separate overlay outside glyph art"
+      }
+    },
+    {
+      "name": "fade-10",
+      "filename": "fade-10.svg",
+      "keywords": [
+        "crossfade",
+        "fade",
+        "10 seconds"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_fade_10",
+      "pngSizes": [
+        24,
+        32,
+        48,
+        96
+      ],
+      "at16": {
+        "glyph": "fade",
+        "badge": "fade-badge-10",
+        "badgeSize": 10,
+        "position": "bottom-right, separate overlay outside glyph art"
+      }
+    },
+    {
+      "name": "fade-15",
+      "filename": "fade-15.svg",
+      "keywords": [
+        "crossfade",
+        "fade",
+        "15 seconds"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_fade_15",
+      "pngSizes": [
+        24,
+        32,
+        48,
+        96
+      ],
+      "at16": {
+        "glyph": "fade",
+        "badge": "fade-badge-15",
+        "badgeSize": 10,
+        "position": "bottom-right, separate overlay outside glyph art"
+      }
+    },
+    {
+      "name": "loudness",
+      "filename": "loudness.svg",
+      "keywords": [
+        "loudness"
+      ],
+      "features": [
+        "Transport"
+      ],
+      "androidResource": "ic_music_loudness",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "tune-432",
+      "filename": "tune-432.svg",
+      "keywords": [
+        "432 Hz",
+        "retune",
+        "pitch"
+      ],
+      "features": [
+        "Native playback"
+      ],
+      "androidResource": "ic_music_tune_432",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "spectrum",
+      "filename": "spectrum.svg",
+      "keywords": [
+        "spectrum"
+      ],
+      "features": [
+        "Visualizer"
+      ],
+      "androidResource": "ic_music_spectrum",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "queue",
+      "filename": "queue.svg",
+      "keywords": [
+        "queue"
+      ],
+      "features": [
+        "Queue"
+      ],
+      "androidResource": "ic_music_queue",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "play-next",
+      "filename": "play-next.svg",
+      "keywords": [
+        "play",
+        "next"
+      ],
+      "features": [
+        "Queue"
+      ],
+      "androidResource": "ic_music_play_next",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "queue-add",
+      "filename": "queue-add.svg",
+      "keywords": [
+        "queue",
+        "add"
+      ],
+      "features": [
+        "Queue"
+      ],
+      "androidResource": "ic_music_queue_add",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "drag",
+      "filename": "drag.svg",
+      "keywords": [
+        "drag"
+      ],
+      "features": [
+        "Queue"
+      ],
+      "androidResource": "ic_music_drag",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "remove",
+      "filename": "remove.svg",
+      "keywords": [
+        "remove"
+      ],
+      "features": [
+        "Queue"
+      ],
+      "androidResource": "ic_music_remove",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "queue-clear",
+      "filename": "queue-clear.svg",
+      "keywords": [
+        "queue",
+        "clear"
+      ],
+      "features": [
+        "Queue"
+      ],
+      "androidResource": "ic_music_queue_clear",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "playlist",
+      "filename": "playlist.svg",
+      "keywords": [
+        "playlist"
+      ],
+      "features": [
+        "Playlists"
+      ],
+      "androidResource": "ic_music_playlist",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "playlist-save",
+      "filename": "playlist-save.svg",
+      "keywords": [
+        "playlist",
+        "save"
+      ],
+      "features": [
+        "Playlists"
+      ],
+      "androidResource": "ic_music_playlist_save",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "rename",
+      "filename": "rename.svg",
+      "keywords": [
+        "rename"
+      ],
+      "features": [
+        "Playlists"
+      ],
+      "androidResource": "ic_music_rename",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "import",
+      "filename": "import.svg",
+      "keywords": [
+        "import"
+      ],
+      "features": [
+        "Playlists"
+      ],
+      "androidResource": "ic_music_import",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "export",
+      "filename": "export.svg",
+      "keywords": [
+        "export"
+      ],
+      "features": [
+        "Playlists"
+      ],
+      "androidResource": "ic_music_export",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "library",
+      "filename": "library.svg",
+      "keywords": [
+        "library"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_library",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "lan",
+      "filename": "lan.svg",
+      "keywords": [
+        "lan"
+      ],
+      "features": [
+        "Local Network"
+      ],
+      "androidResource": "ic_music_lan",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "dlna",
+      "filename": "dlna.svg",
+      "keywords": [
+        "dlna"
+      ],
+      "features": [
+        "Local Network"
+      ],
+      "androidResource": "ic_music_dlna",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "smb",
+      "filename": "smb.svg",
+      "keywords": [
+        "smb"
+      ],
+      "features": [
+        "Local Network"
+      ],
+      "androidResource": "ic_music_smb",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "folder",
+      "filename": "folder.svg",
+      "keywords": [
+        "folder"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_folder",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "track",
+      "filename": "track.svg",
+      "keywords": [
+        "track"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_track",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "artist",
+      "filename": "artist.svg",
+      "keywords": [
+        "artist"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_artist",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "album",
+      "filename": "album.svg",
+      "keywords": [
+        "album"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_album",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "genre",
+      "filename": "genre.svg",
+      "keywords": [
+        "genre"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_genre",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "movie",
+      "filename": "movie.svg",
+      "keywords": [
+        "movie"
+      ],
+      "features": [
+        "Movies"
+      ],
+      "androidResource": "ic_music_movie",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "schedule",
+      "filename": "schedule.svg",
+      "keywords": [
+        "schedule"
+      ],
+      "features": [
+        "Schedule"
+      ],
+      "androidResource": "ic_music_schedule",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "now",
+      "filename": "now.svg",
+      "keywords": [
+        "now"
+      ],
+      "features": [
+        "Schedule"
+      ],
+      "androidResource": "ic_music_now",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "downloaded",
+      "filename": "downloaded.svg",
+      "keywords": [
+        "downloaded"
+      ],
+      "features": [
+        "Offline"
+      ],
+      "androidResource": "ic_music_downloaded",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "download",
+      "filename": "download.svg",
+      "keywords": [
+        "download"
+      ],
+      "features": [
+        "Offline"
+      ],
+      "androidResource": "ic_music_download",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "pin",
+      "filename": "pin.svg",
+      "keywords": [
+        "pin"
+      ],
+      "features": [
+        "Personalization"
+      ],
+      "androidResource": "ic_music_pin",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "featured",
+      "filename": "featured.svg",
+      "keywords": [
+        "featured"
+      ],
+      "features": [
+        "Personalization"
+      ],
+      "androidResource": "ic_music_featured",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "thumb-up",
+      "filename": "thumb-up.svg",
+      "keywords": [
+        "thumb",
+        "up"
+      ],
+      "features": [
+        "Personalization"
+      ],
+      "androidResource": "ic_music_thumb_up",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "thumb-down",
+      "filename": "thumb-down.svg",
+      "keywords": [
+        "thumb",
+        "down"
+      ],
+      "features": [
+        "Personalization"
+      ],
+      "androidResource": "ic_music_thumb_down",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "thumb-up-filled",
+      "filename": "thumb-up-filled.svg",
+      "keywords": [
+        "thumb",
+        "up",
+        "filled"
+      ],
+      "features": [
+        "Personalization"
+      ],
+      "androidResource": "ic_music_thumb_up_filled",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "thumb-down-filled",
+      "filename": "thumb-down-filled.svg",
+      "keywords": [
+        "thumb",
+        "down",
+        "filled"
+      ],
+      "features": [
+        "Personalization"
+      ],
+      "androidResource": "ic_music_thumb_down_filled",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "filter-disliked",
+      "filename": "filter-disliked.svg",
+      "keywords": [
+        "filter",
+        "disliked"
+      ],
+      "features": [
+        "Personalization"
+      ],
+      "androidResource": "ic_music_filter_disliked",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "search",
+      "filename": "search.svg",
+      "keywords": [
+        "search"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_search",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "filter",
+      "filename": "filter.svg",
+      "keywords": [
+        "filter"
+      ],
+      "features": [
+        "Library"
+      ],
+      "androidResource": "ic_music_filter",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "back",
+      "filename": "back.svg",
+      "keywords": [
+        "back"
+      ],
+      "features": [
+        "Navigation"
+      ],
+      "androidResource": "ic_music_back",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "chevron-right",
+      "filename": "chevron-right.svg",
+      "keywords": [
+        "chevron",
+        "right"
+      ],
+      "features": [
+        "Navigation"
+      ],
+      "androidResource": "ic_music_chevron_right",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "expand",
+      "filename": "expand.svg",
+      "keywords": [
+        "expand"
+      ],
+      "features": [
+        "Navigation"
+      ],
+      "androidResource": "ic_music_expand",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "collapse",
+      "filename": "collapse.svg",
+      "keywords": [
+        "collapse"
+      ],
+      "features": [
+        "Navigation"
+      ],
+      "androidResource": "ic_music_collapse",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "popout",
+      "filename": "popout.svg",
+      "keywords": [
+        "popout"
+      ],
+      "features": [
+        "Navigation"
+      ],
+      "androidResource": "ic_music_popout",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "close",
+      "filename": "close.svg",
+      "keywords": [
+        "close"
+      ],
+      "features": [
+        "Navigation"
+      ],
+      "androidResource": "ic_music_close",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "more",
+      "filename": "more.svg",
+      "keywords": [
+        "more"
+      ],
+      "features": [
+        "Navigation"
+      ],
+      "androidResource": "ic_music_more",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "external-player",
+      "filename": "external-player.svg",
+      "keywords": [
+        "external",
+        "player"
+      ],
+      "features": [
+        "Movies"
+      ],
+      "androidResource": "ic_music_external_player",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "copy",
+      "filename": "copy.svg",
+      "keywords": [
+        "copy"
+      ],
+      "features": [
+        "Movies"
+      ],
+      "androidResource": "ic_music_copy",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "cast",
+      "filename": "cast.svg",
+      "keywords": [
+        "cast"
+      ],
+      "features": [
+        "Local Network"
+      ],
+      "androidResource": "ic_music_cast",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "live",
+      "filename": "live.svg",
+      "keywords": [
+        "live"
+      ],
+      "features": [
+        "Playback state"
+      ],
+      "androidResource": "ic_music_live",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "buffering",
+      "filename": "buffering.svg",
+      "keywords": [
+        "buffering"
+      ],
+      "features": [
+        "Playback state"
+      ],
+      "androidResource": "ic_music_buffering",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "error",
+      "filename": "error.svg",
+      "keywords": [
+        "error"
+      ],
+      "features": [
+        "Playback state"
+      ],
+      "androidResource": "ic_music_error",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "offline",
+      "filename": "offline.svg",
+      "keywords": [
+        "offline"
+      ],
+      "features": [
+        "Offline"
+      ],
+      "androidResource": "ic_music_offline",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "irc-channel",
+      "filename": "irc-channel.svg",
+      "keywords": [
+        "irc",
+        "channel"
+      ],
+      "features": [
+        "IRC"
+      ],
+      "androidResource": "ic_music_irc_channel",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "status-connecting",
+      "filename": "status-connecting.svg",
+      "keywords": [
+        "status",
+        "connecting"
+      ],
+      "features": [
+        "IRC"
+      ],
+      "androidResource": "ic_music_status_connecting",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "status-connected",
+      "filename": "status-connected.svg",
+      "keywords": [
+        "status",
+        "connected"
+      ],
+      "features": [
+        "IRC"
+      ],
+      "androidResource": "ic_music_status_connected",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "status-offline",
+      "filename": "status-offline.svg",
+      "keywords": [
+        "status",
+        "offline"
+      ],
+      "features": [
+        "IRC"
+      ],
+      "androidResource": "ic_music_status_offline",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "announce",
+      "filename": "announce.svg",
+      "keywords": [
+        "announce"
+      ],
+      "features": [
+        "IRC"
+      ],
+      "androidResource": "ic_music_announce",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "theme-light",
+      "filename": "theme-light.svg",
+      "keywords": [
+        "theme",
+        "light"
+      ],
+      "features": [
+        "Theme"
+      ],
+      "androidResource": "ic_music_theme_light",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "theme-dark",
+      "filename": "theme-dark.svg",
+      "keywords": [
+        "theme",
+        "dark"
+      ],
+      "features": [
+        "Theme"
+      ],
+      "androidResource": "ic_music_theme_dark",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "theme-system",
+      "filename": "theme-system.svg",
+      "keywords": [
+        "theme",
+        "system"
+      ],
+      "features": [
+        "Theme"
+      ],
+      "androidResource": "ic_music_theme_system",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    },
+    {
+      "name": "settings",
+      "filename": "settings.svg",
+      "keywords": [
+        "settings"
+      ],
+      "features": [
+        "Settings"
+      ],
+      "androidResource": "ic_music_settings",
+      "pngSizes": [
+        16,
+        24,
+        32,
+        48,
+        96
+      ]
+    }
+  ],
+  "statusIntrinsicSizes": [
+    8,
+    10,
+    12
+  ],
+  "bufferingFrames": 12,
+  "fadeBadges": [
+    {
+      "name": "fade-badge-3",
+      "filename": "fade-badge-3.svg",
+      "viewBox": "0 0 10 10",
+      "intrinsicSize": 10,
+      "pngSizes": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        96
+      ],
+      "androidResource": "ic_music_fade_badge_3",
+      "keywords": [
+        "crossfade",
+        "3 seconds",
+        "badge"
+      ],
+      "features": [
+        "Transport"
+      ]
+    },
+    {
+      "name": "fade-badge-6",
+      "filename": "fade-badge-6.svg",
+      "viewBox": "0 0 10 10",
+      "intrinsicSize": 10,
+      "pngSizes": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        96
+      ],
+      "androidResource": "ic_music_fade_badge_6",
+      "keywords": [
+        "crossfade",
+        "6 seconds",
+        "badge"
+      ],
+      "features": [
+        "Transport"
+      ]
+    },
+    {
+      "name": "fade-badge-10",
+      "filename": "fade-badge-10.svg",
+      "viewBox": "0 0 10 10",
+      "intrinsicSize": 10,
+      "pngSizes": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        96
+      ],
+      "androidResource": "ic_music_fade_badge_10",
+      "keywords": [
+        "crossfade",
+        "10 seconds",
+        "badge"
+      ],
+      "features": [
+        "Transport"
+      ]
+    },
+    {
+      "name": "fade-badge-15",
+      "filename": "fade-badge-15.svg",
+      "viewBox": "0 0 10 10",
+      "intrinsicSize": 10,
+      "pngSizes": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        96
+      ],
+      "androidResource": "ic_music_fade_badge_15",
+      "keywords": [
+        "crossfade",
+        "15 seconds",
+        "badge"
+      ],
+      "features": [
+        "Transport"
+      ]
+    }
+  ],
+  "fadeAt16": "Only fade.png is exported as a 16px main glyph. Overlay the 10px badge, announce the value. 24px and larger use numbered masters."
+}

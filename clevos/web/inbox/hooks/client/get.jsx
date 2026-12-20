@@ -9,7 +9,7 @@ export default function ClevosInbox() {
   useEffect(function () {
     if (!document.querySelector('script[data-clevos-inbox]')) {
       var s = document.createElement('script')
-      s.src = '/assets/clevos-inbox-element.js'
+      s.src = '/assets/components/inbox/clevos-inbox-element.js'
       s.defer = true
       s.setAttribute('data-clevos-inbox', '1')
       document.head.appendChild(s)

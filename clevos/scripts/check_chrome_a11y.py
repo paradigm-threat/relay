@@ -411,7 +411,7 @@ def check_tip_web_parity(fails: list[str]) -> None:
     pairs = (
         ("assets/clevos-shell.css", "assets/clevos-shell.css"),
         ("assets/clevos-wm.css", "assets/clevos-wm.css"),
-        ("assets/clevos-notepad-element.js", "assets/clevos-notepad-element.js"),
+        ("assets/components/notepad/clevos-notepad-element.js", "assets/components/notepad/clevos-notepad-element.js"),
         ("hooks/client/chrome/Status.jsx", "hooks/client/chrome/Status.jsx"),
         ("assets/ux-kit/tokens/tokens.css", "assets/ux-kit/tokens/tokens.css"),
     )
@@ -489,8 +489,8 @@ def main() -> int:
         check_status_jsx(p, fails)
 
     for p in (
-        WEB / "assets/clevos-notepad-element.js",
-        TIP / "assets/clevos-notepad-element.js",
+        WEB / "assets/components/notepad/clevos-notepad-element.js",
+        TIP / "assets/components/notepad/clevos-notepad-element.js",
     ):
         check_notepad_bar(p, fails)
 

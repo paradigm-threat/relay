@@ -125,8 +125,21 @@
 
     <script>
       document.documentElement.setAttribute('data-clevos-room-context', 'fleet')
+      // ?channel=clevos-music[&context=local] opens that one channel (no fleet topic rail).
+      var params = new URLSearchParams(location.search)
+      var onlyChannel = (params.get('channel') || '').replace(/[^\w-]/g, '')
       function bootRoom() {
-        if (window.clevosRoomMount && window.clevosRoomMount.mountWithTopics) {
+        if (onlyChannel && window.clevosRoomMount && window.clevosRoomMount.mount) {
+          var context = params.get('context') === 'local' ? 'local' : 'fleet'
+          document.getElementById('topic-rail').hidden = true
+          document.title = '#' + onlyChannel + ' · Chat · clevos'
+          window.clevosRoomMount.mount(document.getElementById('room-root'), {
+            context: context,
+            id: 'channel-' + onlyChannel,
+            title: '#' + onlyChannel,
+            channel: '#' + onlyChannel,
+          })
+        } else if (window.clevosRoomMount && window.clevosRoomMount.mountWithTopics) {
           window.clevosRoomMount.mountWithTopics({
             context: 'fleet',
             id: 'fleet-page',

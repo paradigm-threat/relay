@@ -126,6 +126,9 @@
     catalog: 1,
     schedule: 1,
     "library-src": 1,
+    "movies-url": 1,
+    "lan-sources": 1,
+    announce: 1,
     // ct-affirm
     key: 1,
     body: 1,
@@ -445,33 +448,6 @@
     "ct-day-feature .ct-day-title{font-size:15px;font-weight:800;line-height:1.3}" +
     "ct-day-feature .ct-day-year{font-size:12px;color:var(--muted,#52645c)}" +
     "ct-day-feature .ct-day-hint{font-size:12px;color:var(--muted,#52645c)}" +
-    "ct-music .ct-music-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}" +
-    "ct-music .ct-music-bar .ct-transport{display:flex;align-items:center;gap:2px}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon{" +
-    "appearance:none;border:0;background:transparent;color:inherit;width:36px;height:36px;" +
-    "border-radius:18px;cursor:pointer;font-size:14px;line-height:1}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon:hover{background:color-mix(in srgb,currentColor 10%,transparent)}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[data-ct=\"play\"]{" +
-    "background:color-mix(in srgb,#39855e 18%,transparent);font-weight:600}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[aria-pressed=\"false\"]{opacity:0.55}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[aria-pressed=\"true\"]{background:#39855e;color:#fff}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[data-ct=\"xfade\"]{width:auto;padding:0 10px;font-size:12px;white-space:nowrap}" +
-    "ct-music .ct-music-bar button.ct-btn.ct-icon[data-ct=\"xfade\"].is-playlist{opacity:1}" +
-    "ct-music .ct-music-now{flex:1;min-width:0;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-    "ct-music .ct-music-now.is-idle,ct-music .ct-music-now.is-status{opacity:0.7}" +
-    "ct-music .ct-music-now.is-error{color:#b42318}" +
-    "ct-music .ct-music-embed{margin-top:10px}" +
-    "ct-music[layout=\"standalone\"] .ct-music-embed{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:10px}" +
-    "ct-music[layout=\"standalone\"] .ct-music-sheet{flex:1;min-height:0;max-height:none}" +
-    "ct-music .ct-music-video-stage{margin-top:10px;border-radius:8px;overflow:hidden;background:#000}" +
-    "ct-music .ct-music-video-stage[hidden]{display:none}" +
-    "ct-music .ct-music-video-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;font-size:0.85rem;background:rgba(255,255,255,0.08);color:#fff}" +
-    "ct-music .ct-music-video-stage video{display:block;width:100%;max-height:46vh;background:#000}" +
-    "ct-music dialog.ct-music-dialog{" +
-    "border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:10px;" +
-    "padding:12px;max-width:min(920px,96vw);width:100%;color:inherit;" +
-    "background:var(--panel,#111);}" +
-    "ct-music dialog.ct-music-dialog::backdrop{background:rgba(0,0,0,0.45)}" +
     /* ct-affirm: cover card (children are unmounted until confirmed) */
     "ct-affirm{display:block;margin:14px 0}" +
     'ct-affirm[data-state="revealed"]{margin:0}' +
@@ -828,14 +804,79 @@
     });
   }
 
-  function shuffleInPlace(arr) {
-    for (var i = arr.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = arr[i];
-      arr[i] = arr[j];
-      arr[j] = t;
+  /*
+   * Playlist parsing, shuffle and crossfade timing run in ct-music-core (Rust → WASM,
+   * ../components/music/music-core.js): the same code as the Android and desktop players.
+   * Set `CLEVERTREE_MUSIC_CORE_SRC` before this script to load it from elsewhere.
+   */
+  var MUSIC_CORE_SRC = (function () {
+    if (root.CLEVERTREE_MUSIC_CORE_SRC) return String(root.CLEVERTREE_MUSIC_CORE_SRC);
+    var s = typeof document !== "undefined" ? document.currentScript : null;
+    try {
+      if (s && s.src) return new URL("../components/music/music-core.js", s.src).href;
+    } catch (e) {}
+    return "/assets/components/music/music-core.js";
+  })();
+  var musicCoreLoading = null;
+
+  /** Resolves once `musicCore` can be called; loads music-core.js once per page. */
+  function musicCoreReady() {
+    if (root.ClevertreeMusicCore) return root.ClevertreeMusicCore.ready();
+    if (!musicCoreLoading) {
+      musicCoreLoading = new Promise(function (resolve, reject) {
+        var tag = document.createElement("script");
+        tag.src = MUSIC_CORE_SRC;
+        tag.onload = resolve;
+        tag.onerror = function () {
+          musicCoreLoading = null;
+          reject(new Error("music-core.js failed to load"));
+        };
+        document.head.appendChild(tag);
+      }).then(function () {
+        return root.ClevertreeMusicCore.ready();
+      });
     }
-    return arr;
+    return musicCoreLoading;
+  }
+
+  var musicChannelLoading = null;
+
+  /** #clevos-music link (music-channel.js next to music-core.js); resolves null if unavailable. */
+  function musicChannelReady() {
+    if (root.ClevertreeMusicChannel) return Promise.resolve(root.ClevertreeMusicChannel);
+    if (!musicChannelLoading) {
+      musicChannelLoading = new Promise(function (resolve) {
+        var tag = document.createElement("script");
+        tag.src = MUSIC_CORE_SRC.replace(/[^/]*$/, "music-channel.js");
+        tag.onload = function () {
+          resolve(root.ClevertreeMusicChannel || null);
+        };
+        tag.onerror = function () {
+          resolve(null);
+        };
+        document.head.appendChild(tag);
+      });
+    }
+    return musicChannelLoading;
+  }
+
+  function musicCoreIsReady() {
+    return !!(root.ClevertreeMusicCore && root.ClevertreeMusicCore.isReady());
+  }
+
+  function musicCore(op, input) {
+    return root.ClevertreeMusicCore.call(op, input);
+  }
+
+  function musicNewSeed() {
+    return (Math.random() * 4294967296) >>> 0;
+  }
+
+  /** New array in a random order (`#EXT-RANDOM` lists). */
+  function shuffled(arr) {
+    return musicCore("shuffle.order", { n: arr.length, seed: musicNewSeed() }).map(function (i) {
+      return arr[i];
+    });
   }
 
   var M3U_DEFAULT_CROSSFADE_S = 6;
@@ -843,12 +884,7 @@
 
   /** `#EXT-CROSSFADE` value: "" = default, "off"/"0" = 0, else rounded seconds (capped). */
   function parseCrossfade(value) {
-    var v = String(value || "").trim().toLowerCase().replace(/s$/, "").trim();
-    if (!v) return M3U_DEFAULT_CROSSFADE_S;
-    if (v === "off" || v === "no" || v === "false") return 0;
-    var s = Number(v);
-    if (!isFinite(s)) return M3U_DEFAULT_CROSSFADE_S;
-    return Math.max(0, Math.min(M3U_MAX_CROSSFADE_S, Math.round(s)));
+    return parseM3u("#EXT-CROSSFADE:" + String(value == null ? "" : value)).crossfade;
   }
 
   /**
@@ -857,23 +893,24 @@
    * of the track and never less than 250 ms.
    */
   function musicCrossfadeDue(secs, queueLen, durS, curS) {
-    secs = Math.min(M3U_MAX_CROSSFADE_S, Number(secs) || 0);
-    if (!(secs > 0) || !(queueLen >= 2)) return 0;
-    if (!isFinite(durS) || !(durS > 0) || !isFinite(curS)) return 0;
-    var fadeMs = Math.min(secs * 1000, (durS * 1000) / 3);
-    var left = (durS - curS) * 1000;
-    if (left > fadeMs) return 0;
-    return Math.max(250, left);
+    if (!musicCoreIsReady() || !isFinite(durS) || !(durS > 0) || !isFinite(curS)) return 0;
+    var durMs = Math.round(durS * 1000);
+    var fadeMs = musicCore("crossfade.length", {
+      playlist_s: Math.max(0, Math.round(Number(secs) || 0)),
+      duration_ms: durMs,
+      queue_len: queueLen | 0,
+    });
+    return musicCore("crossfade.due", { fade_ms: fadeMs, duration_ms: durMs, pos_ms: Math.max(0, Math.round(curS * 1000)) });
   }
-
-  /** Buffer the next track this many seconds (plus the fade) before the current one ends. */
-  var MUSIC_PRELOAD_LEAD_S = 20;
 
   /** Whether to start buffering the next track [curS] seconds into a [durS] track with a [secs] fade. */
   function musicPreloadDue(secs, durS, curS) {
-    if (!isFinite(durS) || !(durS > 0) || !isFinite(curS)) return false;
-    var lead = MUSIC_PRELOAD_LEAD_S + Math.min(M3U_MAX_CROSSFADE_S, Math.max(0, Number(secs) || 0));
-    return durS - curS <= lead;
+    if (!musicCoreIsReady() || !isFinite(durS) || !(durS > 0) || !isFinite(curS)) return false;
+    return musicCore("crossfade.preload_due", {
+      fade_ms: Math.max(0, Math.round((Number(secs) || 0) * 1000)),
+      duration_ms: Math.round(durS * 1000),
+      pos_ms: Math.max(0, Math.round(curS * 1000)),
+    });
   }
 
   /**
@@ -888,61 +925,13 @@
   }
 
   /**
-   * Parse extended M3U. Header `#EXT-RANDOM` shuffles when the frame is entered;
-   * `#EXT-CROSSFADE:<seconds>` crossfades its tracks (`crossfade` is null when absent).
-   * Nested playlists: `type="playlist"` on #EXTINF and/or URL ending in .m3u/.m3u8.
+   * Extended M3U (call after `musicCoreReady()`). `#EXT-RANDOM` → `random`; `#EXT-CROSSFADE:<s>`
+   * → `crossfade` (null when absent). Entries are `{url, title, kind: "track"|"playlist",
+   * duration_s, loudness_db}`, URLs resolved against `base` when given.
    */
-  function parseM3u(text) {
-    var lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
-    var random = false;
-    var crossfade = null;
-    var entries = [];
-    var pendingTitle = "";
-    var pendingPlaylist = false;
-    var headerDone = false;
-    for (var i = 0; i < lines.length; i++) {
-      var line = String(lines[i] || "").trim();
-      if (!line) continue;
-      if (line.charAt(0) === "#") {
-        var upper = line.toUpperCase();
-        if (upper === "#EXTM3U") {
-          headerDone = true;
-          continue;
-        }
-        if (upper === "#EXT-RANDOM" || upper.indexOf("#EXT-RANDOM:") === 0) {
-          random = true;
-          continue;
-        }
-        if (upper === "#EXT-CROSSFADE" || upper.indexOf("#EXT-CROSSFADE:") === 0) {
-          crossfade = parseCrossfade(line.slice(15));
-          continue;
-        }
-        if (upper.indexOf("#EXTINF:") === 0) {
-          headerDone = true;
-          var meta = line.slice(8);
-          var comma = meta.indexOf(",");
-          var attrs = comma >= 0 ? meta.slice(0, comma) : meta;
-          pendingTitle = comma >= 0 ? meta.slice(comma + 1).trim() : "";
-          pendingPlaylist =
-            /\btype\s*=\s*["']?playlist["']?/i.test(attrs) ||
-            /\bcontent-type\s*=\s*["']?playlist["']?/i.test(attrs);
-          continue;
-        }
-        continue;
-      }
-      headerDone = true;
-      var url = line;
-      var kind =
-        pendingPlaylist || /\.m3u8?(\?|#|$)/i.test(url) ? "playlist" : "track";
-      entries.push({
-        url: url,
-        title: pendingTitle || url.split("/").pop() || url,
-        kind: kind,
-      });
-      pendingTitle = "";
-      pendingPlaylist = false;
-    }
-    return { random: random, crossfade: crossfade, entries: entries, headerDone: headerDone };
+  function parseM3u(text, base) {
+    var p = musicCore("m3u.parse", { text: String(text || ""), base: base || "" });
+    return { random: p.random, crossfade: p.crossfade_s == null ? null : p.crossfade_s, entries: p.entries };
   }
 
   /* ------------------------------------------------------------------ */
@@ -2309,8 +2298,8 @@
         _loadFrame(url) {
           var self = this;
           var abs = resolveUrl(url, this);
-          return fetchText(abs).then(function (text) {
-            var parsed = parseM3u(text);
+          return Promise.all([fetchText(abs), musicCoreReady()]).then(function (got) {
+            var parsed = parseM3u(got[0], abs);
             var entries = (parsed.entries || []).map(function (e) {
               return {
                 url: resolveUrl(e.url, self),
@@ -2318,7 +2307,7 @@
                 kind: e.kind,
               };
             });
-            if (parsed.random) shuffleInPlace(entries);
+            if (parsed.random) entries = shuffled(entries);
             return { url: abs, entries: entries, idx: 0 };
           });
         }
@@ -2710,741 +2699,18 @@
       customElements.define("ct-playlist", CtPlaylist);
     }
 
-    /* ---------- ct-music (minimal bar + library sheet) ---------- */
-    var MUSIC_QUEUE_KEY = "clevertree.music.queue.v1";
-    var MUSIC_PLAYLISTS_KEY = "clevertree.music.playlists.v1";
-    /** Playlist facet names this device pinned to the library's Featured section. */
-    var MUSIC_PINS_KEY = "clevertree.music.pins.v1";
-    var MUSIC_SHUFFLE_KEY = "clevertree.music.shuffle.v1";
-    var MUSIC_XFADE_KEY = "clevertree.music.crossfade.v1";
-    /** Fade button cycle: off (each playlist's #EXT-CROSSFADE) → crossfade every song by N s. */
-    var MUSIC_XFADE_STEPS = [0, 3, 6, 10, 15];
-
-    function musicNewSeed() {
-      return (Math.random() * 4294967296) >>> 0;
-    }
-
-    /**
-     * Seeded Fisher-Yates (mulberry32) over queue positions; `first` (>= 0) goes up front. The same
-     * (n, seed, first) gives the same order, so a saved seed resumes the same shuffle.
-     */
-    function musicShuffleOrder(n, seed, first) {
-      var order = new Uint32Array(n);
-      for (var i = 0; i < n; i++) order[i] = i;
-      var a = seed >>> 0;
-      function rnd() {
-        a = (a + 0x6d2b79f5) >>> 0;
-        var t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      }
-      for (var k = n - 1; k > 0; k--) {
-        var j = Math.floor(rnd() * (k + 1));
-        var t = order[k];
-        order[k] = order[j];
-        order[j] = t;
-      }
-      if (first >= 0 && first < n) {
-        var at = order.indexOf(first);
-        order[at] = order[0];
-        order[0] = first;
-      }
-      return order;
-    }
-    var MUSIC_DEFAULT_CATALOG =
-      "https://clevos-music.b-cdn.net/catalog/browse.jsonl";
-    var MUSIC_DEFAULT_SCHEDULE = "https://clevos.app/hooks/client/schedules/day.md";
-    var MUSIC_DEFAULT_LIBRARY_SRC =
-      "https://clevos-music.b-cdn.net/hooks/client/library/library.js";
-
-    function musicReadJson(key, fallback) {
-      try {
-        var raw = root.localStorage && root.localStorage.getItem(key);
-        if (!raw) return fallback;
-        var o = JSON.parse(raw);
-        return o == null ? fallback : o;
-      } catch (e) {
-        return fallback;
+    /* ---------- ct-music (moved to assets/components/music/ct-music.js) ---------- */
+    if (!customElements.get("ct-music") && typeof document !== "undefined") {
+      var musicUrl = MUSIC_CORE_SRC.replace(/[^/]*$/, "ct-music.js");
+      if (!document.querySelector('script[data-ct-src="' + musicUrl + '"]')) {
+        var ms = document.createElement("script");
+        ms.src = musicUrl;
+        ms.async = true;
+        ms.setAttribute("data-ct-src", musicUrl);
+        document.head.appendChild(ms);
       }
     }
 
-    function musicWriteJson(key, value) {
-      try {
-        if (!root.localStorage) return;
-        var s = JSON.stringify(value);
-        if (s.length > 1800000) {
-          /* Cap: drop oldest saved playlists if oversized */
-          if (key === MUSIC_PLAYLISTS_KEY && Array.isArray(value) && value.length > 1) {
-            musicWriteJson(key, value.slice(1));
-            return;
-          }
-        }
-        root.localStorage.setItem(key, s);
-      } catch (e) {}
-    }
-
-    function musicEnsureLibrary(src) {
-      if (root.ClevertreeMusicLibrary && root.ClevertreeMusicLibrary.mount) {
-        return Promise.resolve(root.ClevertreeMusicLibrary);
-      }
-      var url = src || MUSIC_DEFAULT_LIBRARY_SRC;
-      return new Promise(function (resolve, reject) {
-        var existing = document.querySelector('script[data-ct-music-lib="1"]');
-        if (existing) {
-          existing.addEventListener("load", function () {
-            resolve(root.ClevertreeMusicLibrary);
-          });
-          existing.addEventListener("error", reject);
-          return;
-        }
-        var s = document.createElement("script");
-        s.src = url;
-        s.async = true;
-        s.setAttribute("data-ct-music-lib", "1");
-        s.onload = function () {
-          resolve(root.ClevertreeMusicLibrary);
-        };
-        s.onerror = reject;
-        document.head.appendChild(s);
-      });
-    }
-
-    /** Tracks carry `crossfade_s` from their list's `#EXT-CROSSFADE` (inherited by nested lists). */
-    function musicFlattenM3u(rootUrl, baseEl, depth, crossfadeS) {
-      depth = depth || 0;
-      crossfadeS = crossfadeS | 0;
-      if (depth > 6 || !rootUrl) return Promise.resolve([]);
-      var abs = resolveUrl(rootUrl, baseEl);
-      return fetch(abs, { credentials: "omit" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("m3u " + r.status);
-          return r.text();
-        })
-        .then(function (text) {
-          var parsed = parseM3u(text);
-          var entries = parsed.entries || [];
-          if (parsed.random) shuffleInPlace(entries);
-          var xf = parsed.crossfade == null ? crossfadeS : parsed.crossfade;
-          var jobs = entries.map(function (ent) {
-            if (ent.kind === "playlist") {
-              return musicFlattenM3u(ent.url, baseEl, depth + 1, xf);
-            }
-            return Promise.resolve([
-              {
-                id: ent.url,
-                title: ent.title || ent.url,
-                artist: "",
-                album: "",
-                url: resolveUrl(ent.url, baseEl),
-                youtube_id: "",
-                path: "",
-                playlists: [],
-                crossfade_s: xf,
-              },
-            ]);
-          });
-          return Promise.all(jobs).then(function (chunks) {
-            var out = [];
-            chunks.forEach(function (c) {
-              out.push.apply(out, c);
-            });
-            return out;
-          });
-        })
-        .catch(function () {
-          return [];
-        });
-    }
-
-    function musicStreamTrack(url, title, baseEl) {
-      var abs = resolveUrl(url, baseEl);
-      return { id: abs, title: title || abs, artist: "", album: "", url: abs, youtube_id: "", path: "", playlists: [] };
-    }
-
-    /** SomaFM-style .pls → its preferred stream; File2..N are mirrors of the same station, not more tracks. */
-    function musicPlsTracks(url, title, baseEl) {
-      return fetch(resolveUrl(url, baseEl), { credentials: "omit" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("pls " + r.status);
-          return r.text();
-        })
-        .then(function (text) {
-          var files = {};
-          var titles = {};
-          String(text || "")
-            .split(/\r?\n/)
-            .forEach(function (line) {
-              var m = /^\s*(File|Title)(\d+)\s*=\s*(.+?)\s*$/i.exec(line);
-              if (!m) return;
-              (m[1].toLowerCase() === "file" ? files : titles)[m[2]] = m[3];
-            });
-          return Object.keys(files)
-            .sort(function (a, b) {
-              return a - b;
-            })
-            .slice(0, 1)
-            .map(function (n) {
-              return musicStreamTrack(files[n], title || titles[n], baseEl);
-            });
-        })
-        .catch(function () {
-          return [];
-        });
-    }
-
-    if (!customElements.get("ct-music")) {
-      class CtMusic extends HTMLElement {
-        connectedCallback() {
-          if (this._built) return;
-          this._built = true;
-          ensureStyle();
-          var self = this;
-          this._queue = [];
-          this._index = 0;
-          this._sheet = null;
-          this._dialog = null;
-          this._busy = false;
-          this.innerHTML =
-            '<div class="ct-music-bar" role="group" aria-label="Music playback">' +
-            '<div class="ct-transport">' +
-            '<button type="button" class="ct-btn ct-icon" data-ct="prev" aria-label="Previous" title="Previous">⏮</button>' +
-            '<button type="button" class="ct-btn ct-icon" data-ct="play" aria-label="Play" title="Play">▶</button>' +
-            '<button type="button" class="ct-btn ct-icon" data-ct="next" aria-label="Next" title="Next">⏭</button>' +
-            '<button type="button" class="ct-btn ct-icon" data-ct="shuffle" aria-label="Shuffle" title="Shuffle" aria-pressed="false">🔀</button>' +
-            '<button type="button" class="ct-btn ct-icon" data-ct="xfade" aria-pressed="false">Fade</button>' +
-            '<button type="button" class="ct-btn ct-icon" data-ct="expand" aria-label="Expand library" title="Library">▦</button>' +
-            "</div>" +
-            '<span class="ct-music-now is-idle" data-ct="now">Nothing playing</span>' +
-            "</div>" +
-            '<div class="ct-music-video-stage" data-ct="video-stage" hidden>' +
-            '<div class="ct-music-video-head"><span data-ct="video-title"></span><button type="button" class="ct-btn" data-ct="video-close" aria-label="Close video">Close</button></div>' +
-            '<video data-ct="video" controls playsinline></video>' +
-            "</div>" +
-            '<div class="ct-music-embed" data-ct="embed" hidden></div>' +
-            '<dialog class="ct-music-dialog" data-ct="dialog"></dialog>';
-          this._btn = this.querySelector('[data-ct="play"]');
-          this._now = this.querySelector('[data-ct="now"]');
-          this._videoStage = this.querySelector('[data-ct="video-stage"]');
-          this._videoTitle = this.querySelector('[data-ct="video-title"]');
-          this._video = this.querySelector('[data-ct="video"]');
-          this._embed = this.querySelector('[data-ct="embed"]');
-          this._dialog = this.querySelector('[data-ct="dialog"]');
-          this.querySelector('[data-ct="video-close"]').onclick = function () {
-            self._closeVideo();
-          };
-          this.querySelector('[data-ct="prev"]').onclick = function () {
-            self._prev();
-          };
-          this._btn.onclick = function () {
-            self._onPlayPause();
-          };
-          this.querySelector('[data-ct="next"]').onclick = function () {
-            self._next();
-          };
-          this.querySelector('[data-ct="expand"]').onclick = function () {
-            self._expand();
-          };
-          this._shufBtn = this.querySelector('[data-ct="shuffle"]');
-          this._shuf = musicReadJson(MUSIC_SHUFFLE_KEY, null) || {};
-          this._order = null;
-          this._shufBtn.onclick = function () {
-            self._setShuffle(!self._shuf.on);
-          };
-          this._paintShuffle();
-          this._xfBtn = this.querySelector('[data-ct="xfade"]');
-          this._xf = musicReadJson(MUSIC_XFADE_KEY, null) || {};
-          this._xfBtn.onclick = function () {
-            self._cycleCrossfade();
-          };
-          this._xfTimer = setInterval(function () {
-            self._crossfadeCheck();
-          }, 250);
-          var mc = MC();
-          this._unsub = mc
-            ? mc.subscribe(function () {
-                self._sync();
-              })
-            : null;
-          this._restoreOrSeed().then(function () {
-            self._sync();
-            if (self.getAttribute("layout") === "standalone" && self.isConnected && !self._sheet) {
-              self._expand();
-            }
-            var ap = self.getAttribute("autoplay");
-            if (ap && ap !== "0" && ap !== "false") {
-              var m = MC();
-              if (m && m.getState().active && !m.isActiveFor(self)) return;
-              if (self.isConnected && self._queue.length) self._playIndex(self._index);
-            }
-          });
-        }
-        disconnectedCallback() {
-          if (this._unsub) this._unsub();
-          this._unsub = null;
-          clearInterval(this._xfTimer);
-          this._closeSheet(true);
-          this._built = false;
-          var mc = MC();
-          if (mc && mc.isActiveFor(this)) mc.stop();
-          else if (mc && typeof mc.cancelPreload === "function") mc.cancelPreload();
-        }
-        _persist() {
-          musicWriteJson(MUSIC_QUEUE_KEY, {
-            v: 1,
-            src: this.getAttribute("src") || "",
-            index: this._index,
-            queue: this._queue,
-          });
-        }
-        _restoreOrSeed() {
-          var self = this;
-          var saved = musicReadJson(MUSIC_QUEUE_KEY, null);
-          var src = this.getAttribute("src") || "";
-          if (
-            saved &&
-            saved.v === 1 &&
-            Array.isArray(saved.queue) &&
-            saved.queue.length &&
-            (!src || !saved.src || saved.src === src)
-          ) {
-            this._queue = saved.queue;
-            this._index = Math.max(0, Math.min(saved.index | 0, this._queue.length - 1));
-            return Promise.resolve();
-          }
-          if (!src) return Promise.resolve();
-          this._setNow("Loading playlist…", "status");
-          return musicFlattenM3u(src, this).then(function (tracks) {
-            self._queue = tracks;
-            self._index = 0;
-            self._queueReplaced();
-            self._persist();
-          });
-        }
-        _resetLobby() {
-          var self = this;
-          try {
-            root.localStorage && root.localStorage.removeItem(MUSIC_QUEUE_KEY);
-          } catch (e) {}
-          this._queue = [];
-          this._index = 0;
-          var src = this.getAttribute("src") || "";
-          this._setNow("Loading playlist…", "status");
-          return musicFlattenM3u(src, this).then(function (tracks) {
-            self._queue = tracks;
-            self._index = 0;
-            self._queueReplaced();
-            self._persist();
-            if (self._sheet && self._sheet.setQueue) {
-              self._sheet.setQueue(self._queue, self._index);
-            }
-            self._sync();
-            if (self._queue.length) self._playIndex(0);
-          });
-        }
-        _setNow(text, cls) {
-          if (!this._now) return;
-          this._now.textContent = text || "";
-          this._now.className = "ct-music-now" + (cls ? " is-" + cls : "");
-        }
-        _cur() {
-          return this._queue[this._index] || null;
-        }
-        _sync() {
-          this._paintCrossfade();
-          var t = this._cur();
-          var mc = MC();
-          var st = mc && mc.getState ? mc.getState() : null;
-          var active = mc && mc.isActiveFor && mc.isActiveFor(this);
-          if (active && st && st.playing) {
-            this._btn.textContent = "⏸";
-            this._btn.setAttribute("aria-label", "Pause");
-          } else {
-            this._btn.textContent = "▶";
-            this._btn.setAttribute("aria-label", "Play");
-          }
-          if (t) {
-            var label = t.title || t.id || "Track";
-            if (t.artist) label = t.artist + " — " + label;
-            this._setNow(label, "");
-          } else if (!this._busy) {
-            this._setNow("Nothing playing", "idle");
-          }
-        }
-        _onPlayPause() {
-          var mc = MC();
-          if (!mc) return;
-          if (mc.isActiveFor(this) && mc.getState().playing) {
-            mc.pause();
-            this._sync();
-            return;
-          }
-          if (mc.isActiveFor(this) && !mc.getState().playing) {
-            mc.resume();
-            this._sync();
-            return;
-          }
-          this._playIndex(this._index);
-        }
-        _cycleCrossfade() {
-          var cur = this._xf.all ? this._xf.s | 0 : 0;
-          var at = MUSIC_XFADE_STEPS.indexOf(cur);
-          var next = MUSIC_XFADE_STEPS[(at + 1) % MUSIC_XFADE_STEPS.length];
-          this._xf = next ? { v: 1, all: true, s: next } : { v: 1, all: false, s: this._xf.s | 0 };
-          musicWriteJson(MUSIC_XFADE_KEY, this._xf);
-          this._xfKey = "";
-          this._paintCrossfade();
-        }
-        /** Seconds for the current track: the player override, else its playlist's #EXT-CROSSFADE. */
-        _crossfadeSeconds() {
-          if (this._xf.all) return this._xf.s | 0;
-          var t = this._cur();
-          return t ? t.crossfade_s | 0 : 0;
-        }
-        _paintCrossfade() {
-          var b = this._xfBtn;
-          if (!b) return;
-          var all = !!this._xf.all;
-          var s = this._crossfadeSeconds();
-          b.textContent = s ? "Fade " + s + "s" : "Fade";
-          b.setAttribute("aria-pressed", all ? "true" : "false");
-          b.classList.toggle("is-playlist", !all && s > 0);
-          var label = all
-            ? "Crossfade every song: " + s + " s"
-            : s
-              ? "Crossfade from playlist: " + s + " s"
-              : "Crossfade off";
-          b.setAttribute("aria-label", label);
-          b.title = label + " (click: off, 3, 6, 10, 15 s)";
-        }
-        /**
-         * Near the end of a finite track, buffer the next one, then start it overlapping
-         * (`crossfadeMs`). Nothing runs while a play is starting: the outgoing track may still
-         * be the active element then.
-         */
-        _crossfadeCheck() {
-          if (this._busy || this._queue.length < 2) return;
-          var mc = MC();
-          if (!mc || !mc.isActiveFor(this) || !mc.getState().playing) return;
-          var el = mc.getElement && mc.getElement();
-          if (!el || el.paused) return;
-          var secs = this._crossfadeSeconds();
-          if (musicPreloadDue(secs, el.duration, el.currentTime) && typeof mc.preload === "function") {
-            var nx = this._queue[this._peekNext()];
-            if (nx && nx.url) mc.preload(nx.url);
-          }
-          if (!secs) return;
-          var ms = musicCrossfadeDue(secs, this._queue.length, el.duration, el.currentTime);
-          var key = this._index + "|" + el.currentSrc;
-          if (!ms || this._xfKey === key) return;
-          this._xfKey = key;
-          this._next({ crossfadeMs: ms });
-        }
-        _paintShuffle() {
-          var on = !!this._shuf.on;
-          this._shufBtn.setAttribute("aria-pressed", on ? "true" : "false");
-          this._shufBtn.title = on ? "Shuffle on" : "Shuffle off";
-        }
-        _saveShuffle() {
-          var s = this._shuf;
-          musicWriteJson(MUSIC_SHUFFLE_KEY, { v: 1, on: !!s.on, seed: s.seed >>> 0, first: s.first | 0, n: s.n | 0, pos: s.pos | 0 });
-        }
-        /**
-         * Player shuffle plays the queue through a seeded order; the queue keeps its loaded order
-         * (which already honors a playlist's own #EXT-RANDOM). New seed on toggle-on, new queue and
-         * finished cycle; a reload with the same queue resumes the saved order.
-         */
-        _reshuffle(first) {
-          var n = this._queue.length;
-          this._shuf.seed = musicNewSeed();
-          this._shuf.first = first;
-          this._shuf.n = n;
-          this._shuf.pos = 0;
-          this._order = musicShuffleOrder(n, this._shuf.seed, first);
-          this._saveShuffle();
-        }
-        _setShuffle(on) {
-          this._shuf.on = !!on;
-          if (on && this._queue.length) this._reshuffle(this._index);
-          else this._saveShuffle();
-          this._paintShuffle();
-        }
-        _queueReplaced() {
-          this._order = null;
-          if (this._shuf.on && this._queue.length) this._reshuffle(this._index);
-        }
-        /** The live order with `pos` pointing at the current track, or null when shuffle is off. */
-        _shuffleOrder() {
-          var n = this._queue.length;
-          if (!this._shuf.on || n < 2) return null;
-          if (!this._order || this._order.length !== n) {
-            if (this._shuf.n === n && this._shuf.seed != null) {
-              this._order = musicShuffleOrder(n, this._shuf.seed, this._shuf.first | 0);
-            } else {
-              this._reshuffle(this._index);
-            }
-          }
-          if (this._order[this._shuf.pos | 0] !== this._index) {
-            this._shuf.pos = Math.max(0, this._order.indexOf(this._index));
-          }
-          return this._order;
-        }
-        _prev() {
-          if (!this._queue.length) return;
-          var order = this._shuffleOrder();
-          if (order) {
-            this._shuf.pos = (this._shuf.pos - 1 + order.length) % order.length;
-            this._index = order[this._shuf.pos];
-            this._saveShuffle();
-          } else {
-            this._index = (this._index - 1 + this._queue.length) % this._queue.length;
-          }
-          this._persist();
-          this._playIndex(this._index);
-          if (this._sheet && this._sheet.setIndex) this._sheet.setIndex(this._index);
-        }
-        /** Queue index _next() will play, or -1 when unknown (a shuffle cycle reseeds at its end). */
-        _peekNext() {
-          var n = this._queue.length;
-          if (n < 2) return -1;
-          var order = this._shuffleOrder();
-          if (!order) return (this._index + 1) % n;
-          var pos = (this._shuf.pos | 0) + 1;
-          return pos < order.length ? order[pos] : -1;
-        }
-        _next(playOpts) {
-          if (!this._queue.length) return;
-          var order = this._shuffleOrder();
-          if (order && this._shuf.pos + 1 >= order.length) {
-            var cur = this._index;
-            this._reshuffle(-1);
-            if (this._order[0] === cur) {
-              this._shuf.first = this._order[1];
-              this._order = musicShuffleOrder(order.length, this._shuf.seed, this._shuf.first);
-            }
-            this._index = this._order[0];
-            this._saveShuffle();
-          } else if (order) {
-            this._shuf.pos += 1;
-            this._index = order[this._shuf.pos];
-            this._saveShuffle();
-          } else {
-            this._index = (this._index + 1) % this._queue.length;
-          }
-          this._persist();
-          this._playIndex(this._index, playOpts);
-          if (this._sheet && this._sheet.setIndex) this._sheet.setIndex(this._index);
-        }
-        _playIndex(i, playOpts) {
-          var self = this;
-          if (!this._queue.length) return;
-          this._index = Math.max(0, Math.min(i | 0, this._queue.length - 1));
-          this._persist();
-          var t = this._cur();
-          if (!t) return;
-          var mc = MC();
-          if (!mc) {
-            this._setNow("Player unavailable", "error");
-            return;
-          }
-          if (t.youtube_id && !t.url) {
-            var yt =
-              "https://www.youtube.com/watch?v=" + encodeURIComponent(t.youtube_id);
-            if (typeof mc.playExternal === "function") {
-              mc.playExternal(yt, { owner: this, title: t.title || t.youtube_id });
-            } else if (root.open) {
-              root.open(yt, "_blank", "noopener,noreferrer");
-            }
-            this._sync();
-            return;
-          }
-          if (!t.url) {
-            this._setNow("Unavailable on web", "error");
-            return;
-          }
-          this._busy = true;
-          this._setNow("Loading…", "status");
-          mc.play(t.url, {
-            owner: this,
-            kind: "audio",
-            role: "lobby",
-            crossfadeMs: playOpts && playOpts.crossfadeMs,
-            onended: function () {
-              self._next();
-            },
-          })
-            .then(function (res) {
-              self._busy = false;
-              if (res && (res.ok || res.needsPlay || res.superseded)) {
-                self._sync();
-                return;
-              }
-              self._setNow(
-                (res && res.error) || "Playback failed",
-                "error"
-              );
-            })
-            .catch(function (err) {
-              self._busy = false;
-              self._setNow((err && err.message) || "Playback failed", "error");
-            });
-        }
-        /** Replace the queue with a playlist / station (m3u, pls, stream) and play it; YouTube opens externally. Resolves to the track count. */
-        _playSource(src, title) {
-          var self = this;
-          var mc = MC();
-          if (/^https?:\/\/([\w-]+\.)?(youtube\.com|youtu\.be)\//i.test(src)) {
-            src = youtubeAutoplayUrl(src);
-            if (mc && typeof mc.playExternal === "function") {
-              mc.playExternal(src, { owner: this, title: title || src });
-            } else if (root.open) {
-              root.open(src, "_blank", "noopener,noreferrer");
-            }
-            this._sync();
-            return Promise.resolve(0);
-          }
-          this._setNow("Loading " + (title || "playlist") + "…", "status");
-          var load = /\.pls(\?|#|$)/i.test(src)
-            ? musicPlsTracks(src, title, this)
-            : /\.m3u8?(\?|#|$)/i.test(src)
-              ? musicFlattenM3u(src, this)
-              : Promise.resolve([musicStreamTrack(src, title, this)]);
-          return load.then(function (tracks) {
-            if (!tracks.length) {
-              self._setNow("Couldn't load " + (title || src), "error");
-              throw new Error("empty playlist");
-            }
-            self._queue = tracks;
-            self._index = 0;
-            self._queueReplaced();
-            self._persist();
-            if (self._sheet && self._sheet.setQueue) self._sheet.setQueue(self._queue, 0);
-            self._playIndex(0);
-            return tracks.length;
-          });
-        }
-        _expand() {
-          var self = this;
-          var mode = String(this.getAttribute("open") || "popup").toLowerCase();
-          if (mode !== "embed") mode = "popup";
-          musicEnsureLibrary(this.getAttribute("library-src"))
-            .then(function (lib) {
-              if (!lib || !lib.mount) throw new Error("library missing");
-              self._closeSheet(true);
-              var host =
-                mode === "embed" ? self._embed : document.createElement("div");
-              if (mode === "embed") {
-                self._embed.hidden = false;
-                self._embed.textContent = "";
-              }
-              self._sheet = lib.mount(host, {
-                queue: self._queue,
-                index: self._index,
-                catalogUrl: self.getAttribute("catalog") || MUSIC_DEFAULT_CATALOG,
-                savedPlaylists: musicReadJson(MUSIC_PLAYLISTS_KEY, []),
-                pins: musicReadJson(MUSIC_PINS_KEY, []),
-                onPinsChange: function (list) {
-                  musicWriteJson(MUSIC_PINS_KEY, list || []);
-                },
-                onQueueChange: function (q, idx) {
-                  var resized = q.length !== self._queue.length;
-                  self._queue = q;
-                  self._index = idx | 0;
-                  if (resized) self._queueReplaced();
-                  self._persist();
-                  self._sync();
-                },
-                onPlaylistsChange: function (list) {
-                  musicWriteJson(MUSIC_PLAYLISTS_KEY, list || []);
-                },
-                onPlayTrack: function (t, idx) {
-                  self._playIndex(idx);
-                },
-                onClose: function () {
-                  self._closeSheet(false);
-                },
-                onResetLobby: function () {
-                  self._resetLobby();
-                },
-                scheduleUrl: self.getAttribute("schedule") || MUSIC_DEFAULT_SCHEDULE,
-                layout: self.getAttribute("layout") || "embedded",
-                moviesUrl: self.getAttribute("movies-url") || "",
-                lanSources: self.getAttribute("lan-sources") || "",
-                onPlaySource: function (req) {
-                  return self._playSource(req.src, req.title);
-                },
-                onPlayVideo: function (req) {
-                  return self._playVideo(req);
-                },
-              });
-              if (mode === "popup") {
-                self._dialog.textContent = "";
-                self._dialog.appendChild(host);
-                if (typeof self._dialog.showModal === "function") self._dialog.showModal();
-                else self._dialog.setAttribute("open", "");
-                self._dialog.addEventListener(
-                  "close",
-                  function () {
-                    self._closeSheet(true);
-                  },
-                  { once: true }
-                );
-              }
-            })
-            .catch(function (err) {
-              console.warn("[ct-music] expand", err);
-              self._setNow("Couldn't open library", "error");
-            });
-        }
-        _playVideo(req) {
-          if (!req || !req.url || !this._videoStage || !this._video) return;
-          var mc = MC();
-          if (mc && mc.stop) {
-            try {
-              mc.stop();
-            } catch (e) {}
-          }
-          this._videoTitle.textContent = req.title || req.url;
-          this._video.src = req.url;
-          this._videoStage.hidden = false;
-          this._setNow(req.title || "Playing video", "");
-          var p = this._video.play();
-          if (p && typeof p.catch === "function") p.catch(function () {});
-        }
-        _closeVideo() {
-          if (!this._videoStage || !this._video) return;
-          try {
-            this._video.pause();
-            this._video.removeAttribute("src");
-            this._video.load();
-          } catch (e) {}
-          this._videoStage.hidden = true;
-        }
-        _closeSheet(destroy) {
-          if (this._sheet && destroy && this._sheet.destroy) {
-            try {
-              this._sheet.destroy();
-            } catch (e) {}
-          }
-          this._sheet = null;
-          if (this._embed) {
-            this._embed.hidden = true;
-            this._embed.textContent = "";
-          }
-          if (this._dialog) {
-            try {
-              if (this._dialog.open) this._dialog.close();
-            } catch (e2) {
-              this._dialog.removeAttribute("open");
-            }
-            this._dialog.textContent = "";
-          }
-        }
-      }
-      customElements.define("ct-music", CtMusic);
-    }
-
-    /* ---------- ct-channel (switch the room to another IRC channel) ---------- */
     if (!customElements.get("ct-channel")) {
       class CtChannel extends HTMLElement {
         connectedCallback() {

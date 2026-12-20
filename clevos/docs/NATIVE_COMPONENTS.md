@@ -49,7 +49,7 @@ Contract: [`SHELL_HOOK.md`](SHELL_HOOK.md) · stub UI [`../tips/clevos-stubs/fin
 
 ## Inbox dual-ship
 
-Shared Rust crate: [`../native/clevos-inbox`](../native/clevos-inbox) — multi-origin boxes + All filter; MCP `mail_*` / relay-ops; IRC-gated Bearer via Identity / `!mcp allow`. Widget: [`../web/assets/clevos-inbox-widget.js`](../web/assets/clevos-inbox-widget.js).
+Shared Rust crate: [`../native/clevos-inbox`](../native/clevos-inbox) — multi-origin boxes + All filter; MCP `mail_*` / relay-ops; IRC-gated Bearer via Identity / `!mcp allow`. Widget: [`../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js).
 
 ## Notepad dual-ship
 
@@ -68,7 +68,7 @@ flowchart LR
 | Target | Artifact |
 |--------|----------|
 | Linux OS | `cargo build -p clevos-notepad --bin clevos-notepad` → `target/.../clevos-notepad` |
-| Web | `wasm-pack` / `wasm-bindgen` → [`../web/assets/notepad-wasm/`](../web/assets/notepad-wasm/) + [`../web/assets/clevos-notepad-element.js`](../web/assets/clevos-notepad-element.js) |
+| Web | `scripts/build-notepad-wasm.sh` → [`../tips/clevos-home/assets/components/notepad/wasm/`](../tips/clevos-home/assets/components/notepad/wasm/) + [`../tips/clevos-home/assets/components/notepad/clevos-notepad-element.js`](../tips/clevos-home/assets/components/notepad/clevos-notepad-element.js) |
 
 Static HTML/textarea Notepad is a **preview stub** until WASM CE is loaded.
 
@@ -79,8 +79,8 @@ Shared Rust crate: [`../native/clevos-inbox`](../native/clevos-inbox) — `Inbox
 | Target | Artifact |
 |--------|----------|
 | Linux OS | `cargo build --manifest-path native/clevos-inbox/Cargo.toml --bin clevos-inbox` |
-| Web | `native/clevos-inbox/build-wasm.sh` → [`../web/assets/inbox-wasm/`](../web/assets/inbox-wasm/) + [`../web/assets/clevos-inbox-element.js`](../web/assets/clevos-inbox-element.js) |
-| Widget | [`../web/assets/clevos-inbox-widget.js`](../web/assets/clevos-inbox-widget.js) — unread + latest subject; opens `/inbox/` via `clevosWM.open` / `clevos:open-app` |
+| Web | `native/clevos-inbox/build-wasm.sh` → [`../tips/clevos-home/assets/components/inbox/wasm/`](../tips/clevos-home/assets/components/inbox/wasm/) + [`../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js) |
+| Widget | [`../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js) — unread + latest subject; opens `/inbox/` via `clevosWM.open` / `clevos:open-app` |
 
 Mail data: Clevertree MCP `mail_list` / `mail_read` / `mail_mark_*` (same as SI `<ct-mail>`), with relay-ops `GET /api/mail/list` fallback. Box chips = All + per-origin/domain present in the list.
 

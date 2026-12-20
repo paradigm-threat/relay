@@ -213,7 +213,7 @@
     return Promise.all([
       loadScript('/assets/clevos-associations.js'),
       loadScript('/assets/clevos-markdown.js'),
-      loadScript('/assets/clevos-notepad-element.js'),
+      loadScript('/assets/components/notepad/clevos-notepad-element.js'),
     ]).then(function () {
       var np = body.querySelector('clevos-notepad')
       var q = queryFromHref((opts && opts.href) || '')
@@ -237,7 +237,7 @@
       .then(function () {
         return Promise.all([
           loadScript('/assets/clevos-signin.js').catch(function () {}),
-          loadScript('/assets/clevos-inbox-element.js'),
+          loadScript('/assets/components/inbox/clevos-inbox-element.js'),
         ])
       })
       .then(function () {

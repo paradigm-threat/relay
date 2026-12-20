@@ -80,6 +80,6 @@ Lines are **1-based** (editor style). Inline tokens are not individually anchore
 | Path | Role |
 |------|------|
 | `tips/clevos-home/assets/clevos-markdown.js` | Shared engine + lineMap (park SoT) |
-| `tips/clevos-home/assets/clevos-notepad-element.js` | Dual-mode CE |
+| `tips/clevos-home/assets/components/notepad/clevos-notepad-element.js` | Dual-mode CE |
 | `tips/clevos-home/assets/clevos-associations.js` | MIME / open |
 | `scripts/sync-web.sh` | Mirrors tip `clevos-*.js` → `web/assets/` |
