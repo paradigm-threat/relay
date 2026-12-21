@@ -1,11 +1,15 @@
 package net.clevertree.clevos.ui
 
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import net.clevertree.clevos.ExternalOpen
 
 private val Slate = Color(0xFF0F172A)
 private val SlateLight = Color(0xFFF1F5F9)
@@ -40,9 +44,29 @@ private val LightColors = lightColorScheme(
     error = Color(0xFFDC2626)
 )
 
+/**
+ * Dark by default on television; the OS theme is always respected when the OS has one. Android
+ * reports light both for "user chose Light" and "never chosen", so on a TV only an explicit OS night
+ * mode (Settings.Secure ui_night_mode) can make this light. Same rule as ct-design's CtSystemTheme.
+ */
+fun systemDark(television: Boolean, osThemeSet: Boolean, configDark: Boolean): Boolean =
+    configDark || (television && !osThemeSet)
+
+@Composable
+fun isSystemDark(): Boolean {
+    LocalConfiguration.current // re-read when the OS theme changes
+    val context = LocalContext.current
+    val set = try {
+        Settings.Secure.getInt(context.contentResolver, "ui_night_mode", -1) >= 0
+    } catch (_: Exception) {
+        false
+    }
+    return systemDark(ExternalOpen.isTelevision(context), set, isSystemInDarkTheme())
+}
+
 @Composable
 fun ClevosTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val dark = isSystemDark()
     MaterialTheme(
         colorScheme = if (dark) DarkColors else LightColors,
         content = content
