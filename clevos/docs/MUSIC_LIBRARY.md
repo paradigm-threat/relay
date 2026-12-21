@@ -135,6 +135,10 @@ Songs you uploaded to YouTube Music belong, on YouTube, to the placeholder chann
 
 It never downloads what we already have. Anything that names an OC ReMix (title, album, or channel) is skipped outright, because `/media/ari/HD/OCRemix` and the OCR mirrors cover it. Everything else is matched by normalized title (plus the first artist as a whole word when known; titles under 10 characters need the artist) against audio files under `/media/ari/HD/Music` and `/media/ari/HD/OCRemix` and against catalog rows that are already `local`, `bunny`, or `mirror`. The index is rebuilt hourly, and each rebuild marks matching queued items `skipped` with the match in `reason`. Untitled stubs get their title from YouTube oEmbed (cached in `ytm-oembed.json`) just before download, and a finished download whose tags match is deleted rather than linked.
 
+## Content addresses and sync
+
+Each local track also carries `content_sha256`, `ipfs` (CIDv1) and `size_bytes`, filled by `scripts/music/hash-tracks.py` and never rewritten once set. Players check every download against the sha256, show per-song availability, and fetch missing songs from LAN peers or IPFS. The catalog record's `access` block (`owners`, `writers`) decides who may write or control. See [`MUSIC_SYNC.md`](https://gitlab.com/clevertree/clevertree-components/-/blob/main/docs/MUSIC_SYNC.md) and [`MUSIC_CONTROL.md`](https://gitlab.com/clevertree/clevertree-components/-/blob/main/docs/MUSIC_CONTROL.md) in clevertree-components and [`IPFS.md`](IPFS.md#music-sync).
+
 ## Shelves
 
 Review buckets, separate from YouTube playlists. No automatic genre pass.

@@ -51,6 +51,8 @@ Non-OS asks may still use general SI surfaces and optional backends; they must *
 
 ## Storage tiers — keep git lean
 
+**Music:** the catalog keeps sha256 and CID references and players fetch the bytes from LAN peers or IPFS, verified by hash. See [`IPFS.md`](IPFS.md#music-sync).
+
 **Principle:** The **OS distribution / desktop git repo holds references** (indexes, template ids, CIDs, small JSON seeds). **Bulky blobs** live in tip-local stores, LAN peers, or IPFS — same spirit as binary-via-IPFS ([`IPFS.md`](IPFS.md) · [`SI_OS_CURATION.md`](SI_OS_CURATION.md)).
 
 ```

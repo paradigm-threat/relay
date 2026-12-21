@@ -66,6 +66,10 @@ Same-subnet nodes also find each other via Kubo mDNS with no list. `Peering.Peer
 
 Profile A/B/C install notes ensure `ipfs` on PATH or document Kubo install. Gateway profile may pin shared fleet assets later.
 
+## Music sync
+
+The music apps use IPFS as the second route to a song, after the local cache, the catalog CDN and LAN peers. Each local track in `clevos-music` carries `content_sha256`, an `ipfs` CIDv1 and `size_bytes`. The CID only says where to look: every file is verified against the sha256 before it is kept. The fleet does not pin the library (`fleet_pin_ipfs: false`); players that opt in seed what they fetched. Desktop players probe the local Kubo API (`CT_IPFS_API`, default `http://127.0.0.1:5001`). Seeding is off by default because the full library is about 31 GB. LAN rules, device auth and control: [`MUSIC_SYNC.md`](https://gitlab.com/clevertree/clevertree-components/-/blob/main/docs/MUSIC_SYNC.md) and [`MUSIC_CONTROL.md`](https://gitlab.com/clevertree/clevertree-components/-/blob/main/docs/MUSIC_CONTROL.md) in clevertree-components.
+
 ## Finder: hosted list API (planned)
 
 Until IPFS trees browse like a local FS, the OS/gateway should expose **currently hosted / pinned** items so Finder can use IPFS like a file server place and search can include them. Contract sketch: `GET /api/ipfs/hosted` — see [`FINDER_SEARCH.md`](FINDER_SEARCH.md) Pass **D**. Pointer files (`.ipfs.json`) remain the git-side source of truth for assets in tips.
