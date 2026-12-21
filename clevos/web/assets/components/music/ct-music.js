@@ -273,6 +273,23 @@
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
 
+  /* Hosts that send no CORS headers (many public radio stations) cannot be played in CORS mode, and
+   * CORS mode is what lets WebAudio read the samples. Try CORS first (loudness + spectrum); when the
+   * browser refuses the stream, remember the URL and play it plainly (no loudness, no spectrum). */
+  var noCors = {};
+  function corsFor(url) {
+    return noCors[url] ? "" : "anonymous";
+  }
+  function crossOriginSource(el) {
+    var u = el.currentSrc || el.src || "";
+    if (!u || /^(blob|data):/i.test(u)) return false;
+    try {
+      return new URL(u, root.location.href).origin !== root.location.origin;
+    } catch (e) {
+      return false;
+    }
+  }
+
   /* WebAudio loudness + spectrum (optional; attaches lazily to active audio element). */
   var audioCtx = null;
   var wiredEls = typeof WeakMap !== "undefined" ? new WeakMap() : null;
@@ -280,6 +297,8 @@
   function ensureAudioGraph(el) {
     if (!el || !wiredEls) return null;
     if (wiredEls.has(el)) return wiredEls.get(el);
+    /* A cross-origin element without CORS mode would be muted by createMediaElementSource. */
+    if (!el.crossOrigin && crossOriginSource(el)) return null;
     var Ctx = root.AudioContext || root.webkitAudioContext;
     if (!Ctx) return null;
     try {
@@ -301,6 +320,44 @@
   }
 
   class CtMusic extends HTMLElement {
+    static get observedAttributes() { return ["layout"]; }
+
+    attributeChangedCallback(name, previous, layout) {
+      if (!this._built || previous === layout) return;
+      this._positionControls(layout === "player");
+      if (layout === "player" || layout === "standalone") {
+        this._expand();
+      } else {
+        this._closeSheet(true);
+      }
+    }
+
+    _positionControls(player) {
+      var expand = this.querySelector('[data-ct="expand"]');
+      var row = this.querySelector(".ct-music-row");
+      var top = this.querySelector(".ct-music-top");
+      var tools = this.querySelector(".ct-player-tools");
+      var channel = this.querySelector('[data-ct="chan-slot"]');
+      var volume = this.querySelector(".ct-music-vol-wrap");
+      var more = this.querySelector(".ct-music-more-wrap");
+      var volumeMenu = this.querySelector(".ct-player-volume");
+      var transport = this.querySelector(".ct-transport");
+      this._specCanvas.width = player ? 240 : 74;
+      this._specCanvas.height = player ? 56 : 18;
+      this._moreBtn.innerHTML = icon(player ? "settings" : "more");
+      if (player) {
+        volumeMenu.append(volume);
+        tools.append(channel, volumeMenu, more);
+        transport.prepend(this._shufBtn);
+        transport.append(this._repBtn);
+      } else {
+        top.insertBefore(channel, this._time);
+        row.insertBefore(volume, expand);
+        row.insertBefore(more, expand);
+        this._morePop.prepend(this._shufBtn, this._repBtn);
+      }
+    }
+
     connectedCallback() {
       if (this._built) return;
       this._built = true;
@@ -322,6 +379,9 @@
       this._spectrumOn = !!readJson(SPECTRUM_KEY, true);
 
       this.innerHTML =
+        '<div class="ct-player-frame">' +
+        '<header class="ct-player-head"><span>Clevertree Music</span><div class="ct-player-tools">' +
+        '<details class="ct-player-volume"><summary>Volume</summary></details></div></header>' +
         '<div class="ct-music-bar" role="group" aria-label="Music playback">' +
         '<div class="ct-music-top">' +
         '<div class="ct-music-meta">' +
@@ -332,6 +392,9 @@
         '<canvas class="ct-music-spec" data-ct="spec" width="74" height="18" aria-hidden="true"></canvas>' +
         '<span data-ct="chan-slot"></span>' +
         '<span class="ct-music-time" data-ct="time"></span>' +
+        '<div class="ct-player-rating" role="group" aria-label="Rate current track" hidden>' +
+        '<button type="button" class="ct-btn ct-icon" data-rate="up" aria-label="Thumbs up" aria-pressed="false">' + icon("thumb-up") + '</button>' +
+        '<button type="button" class="ct-btn ct-icon" data-rate="down" aria-label="Thumbs down" aria-pressed="false">' + icon("thumb-down") + '</button></div>' +
         "</div>" +
         '<div class="ct-music-row">' +
         '<div class="ct-transport">' +
@@ -345,11 +408,14 @@
         '<input type="range" class="ct-music-vol" data-ct="vol" min="0" max="100" value="' + Math.round(this._vol * 100) + '" aria-label="Volume">' +
         "</span>" +
         '<span class="ct-music-more-wrap">' +
-        '<button type="button" class="ct-btn ct-icon" data-ct="more" aria-label="Playback controls" title="Playback controls" aria-haspopup="dialog" aria-expanded="false">' + icon("more") + "</button>" +
-        '<div class="ct-music-more-pop" data-ct="more-pop" role="dialog" aria-label="Playback controls" hidden>' +
+        '<button type="button" class="ct-btn ct-icon" data-ct="more" aria-label="Playback settings" title="Playback settings" aria-haspopup="dialog" aria-expanded="false">' + icon("more") + "</button>" +
+        '<div class="ct-music-more-pop" data-ct="more-pop" role="dialog" aria-label="Playback settings" hidden>' +
         '<button type="button" class="ct-music-more-row" data-ct="shuffle" aria-pressed="false"><span class="ct-music-more-left">' + icon("shuffle") + '<span>Shuffle</span></span><span class="ct-music-more-val" data-ct="shuffle-val">Off</span></button>' +
         '<button type="button" class="ct-music-more-row" data-ct="repeat"><span class="ct-music-more-left">' + icon("repeat") + '<span>Repeat</span></span><span class="ct-music-more-val" data-ct="repeat-val">All</span></button>' +
-        '<button type="button" class="ct-music-more-row" data-ct="xfade" aria-pressed="false"><span class="ct-music-more-left">' + icon("fade") + '<span>Crossfade</span></span><span class="ct-music-more-val" data-ct="xfade-val">Off</span></button>' +
+        '<label class="ct-music-more-row"><span>Crossfade</span><select data-ct="xfade">' +
+        '<option value="0">Use playlist setting</option><option value="3">3 seconds</option>' +
+        '<option value="6">6 seconds</option><option value="10">10 seconds</option>' +
+        '<option value="15">15 seconds</option></select></label>' +
         '<button type="button" class="ct-music-more-row" data-ct="loudness" aria-pressed="true"><span class="ct-music-more-left">' + icon("loudness") + '<span>Loudness normalization</span></span><span class="ct-music-more-val" data-ct="loudness-val">On</span></button>' +
         '<button type="button" class="ct-music-more-row" data-ct="spectrum-toggle" aria-pressed="true"><span class="ct-music-more-left">' + icon("spectrum") + '<span>Spectrum visualizer</span></span><span class="ct-music-more-val" data-ct="spectrum-val">On</span></button>' +
         '<div class="ct-music-more-vol"><button type="button" class="ct-btn ct-icon" data-ct="mute2" aria-label="Mute" title="Mute">' + icon("volume-high") + '</button>' +
@@ -364,7 +430,7 @@
         '<video data-ct="video" controls playsinline></video>' +
         "</div>" +
         '<div class="ct-music-embed" data-ct="embed" hidden></div>' +
-        '<dialog class="ct-music-dialog" data-ct="dialog"></dialog>';
+        '<dialog class="ct-music-dialog" data-ct="dialog" aria-label="Music library"></dialog></div>';
 
       this._btn = this.querySelector('[data-ct="play"]');
       this._now = this.querySelector('[data-ct="now"]');
@@ -389,6 +455,9 @@
       this._video = this.querySelector('[data-ct="video"]');
       this._embed = this.querySelector('[data-ct="embed"]');
       this._dialog = this.querySelector('[data-ct="dialog"]');
+      this._shufBtn.setAttribute("aria-label", "Shuffle");
+      this._repBtn.setAttribute("aria-label", "Repeat");
+      if (this.getAttribute("layout") === "player") this._positionControls(true);
 
       this.querySelector('[data-ct="video-close"]').onclick = function () { self._closeVideo(); };
       this.querySelector('[data-ct="prev"]').onclick = function () { self._prev(); };
@@ -433,11 +502,25 @@
         self._morePop.hidden = false;
         self._moreBtn.setAttribute("aria-expanded", "true");
         document.addEventListener("click", self._closeMore, true);
+        self._morePop.querySelector("button, select").focus();
+      };
+      this._morePop.onkeydown = function (ev) {
+        if (ev.key !== "Escape" || self._morePop.hidden) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        self._closeMore();
+        self._moreBtn.focus();
       };
 
       this._shufBtn.onclick = function () { self._setShuffle(!self._shuf.on); };
       this._repBtn.onclick = function () { self._cycleRepeat(); };
-      this._xfBtn.onclick = function () { self._cycleCrossfade(); };
+      this._xfBtn.onchange = function () {
+        var seconds = Number(self._xfBtn.value);
+        self._xf = { v: 1, all: seconds > 0, s: seconds };
+        writeJson(XFADE_KEY, self._xf);
+        self._xfKey = "";
+        self._paintControls();
+      };
       this._loudBtn.onclick = function () {
         self._loudness = !self._loudness;
         writeJson(LOUDNESS_KEY, self._loudness);
@@ -448,6 +531,22 @@
         self._spectrumOn = !self._spectrumOn;
         writeJson(SPECTRUM_KEY, self._spectrumOn);
         self._paintControls();
+      };
+
+      this._rating = this.querySelector(".ct-player-rating");
+      this._ratings = readJson(THUMBS_KEY, {}) || {};
+      this._rating.querySelectorAll("button").forEach(function (button) {
+        button.onclick = function () {
+          var track = self._cur();
+          if (track && self._sheet) self._sheet.rate(track, button.getAttribute("data-rate"));
+        };
+      });
+      var volumeMenu = this.querySelector(".ct-player-volume");
+      volumeMenu.onkeydown = function (ev) {
+        if (ev.key !== "Escape" || !volumeMenu.open) return;
+        ev.stopPropagation();
+        volumeMenu.open = false;
+        volumeMenu.querySelector("summary").focus();
       };
 
       this._paintControls();
@@ -484,7 +583,8 @@
 
       this._restoreOrSeed().then(function () {
         self._sync();
-        if (self.getAttribute("layout") === "standalone" && self.isConnected && !self._sheet) {
+        var layout = self.getAttribute("layout");
+        if ((layout === "standalone" || layout === "player") && self.isConnected && !self._sheet) {
           self._expand();
         }
         var ap = self.getAttribute("autoplay");
@@ -646,7 +746,7 @@
           var ctx = c.getContext("2d");
           if (ctx) {
             ctx.clearRect(0, 0, c.width, c.height);
-            var bars = 12;
+            var bars = self.getAttribute("layout") === "player" ? 48 : 12;
             var gap = 2;
             var w = Math.floor((c.width - gap * (bars - 1)) / bars);
             ctx.fillStyle = getComputedStyle(self).getPropertyValue("--ct-spectrum-bar").trim() || "#83c99a";
@@ -672,6 +772,22 @@
 
     _paintControls() {
       this._paintVolume();
+      var track = this._cur();
+      var canRate = Boolean(track && this._sheet && coreIsReady() && this.getAttribute("layout") === "player");
+      this._rating.hidden = !canRate;
+      if (canRate) {
+        var key = core("thumbs.key", { track: track });
+        var rating = this._ratings[key];
+        this._rating.querySelectorAll("button").forEach(function (button) {
+          var direction = button.getAttribute("data-rate");
+          var selected = rating === direction;
+          button.setAttribute("aria-pressed", String(selected));
+          if (button.dataset.selected !== String(selected)) {
+            button.dataset.selected = String(selected);
+            button.innerHTML = icon("thumb-" + direction + (selected ? "-filled" : ""));
+          }
+        });
+      }
       var on = !!this._shuf.on;
       this._shufBtn.setAttribute("aria-pressed", on ? "true" : "false");
       this.querySelector('[data-ct="shuffle-val"]').textContent = on ? "On" : "Off";
@@ -679,9 +795,11 @@
       var repLabel = this._repeat === "one" ? "One" : this._repeat === "off" ? "Off" : "All";
       this.querySelector('[data-ct="repeat-val"]').textContent = repLabel;
 
-      var s = this._crossfadeSeconds();
-      this._xfBtn.setAttribute("aria-pressed", this._xf.all ? "true" : "false");
-      this.querySelector('[data-ct="xfade-val"]').textContent = s ? s + " s" : "Off";
+      var seconds = this._xf.all ? this._xf.s | 0 : 0;
+      if (seconds && !Array.from(this._xfBtn.options).some(function (option) { return Number(option.value) === seconds; })) {
+        this._xfBtn.add(new Option(seconds + " seconds", String(seconds)));
+      }
+      this._xfBtn.value = String(seconds);
 
       this._loudBtn.setAttribute("aria-pressed", this._loudness ? "true" : "false");
       this.querySelector('[data-ct="loudness-val"]').textContent = this._loudness ? "On" : "Off";
@@ -765,15 +883,6 @@
       this._paintControls();
     }
 
-    _cycleCrossfade() {
-      var cur = this._xf.all ? this._xf.s | 0 : 0;
-      var next = coreIsReady() ? core("crossfade.next_step", { current: cur }) : 0;
-      this._xf = next ? { v: 1, all: true, s: next } : { v: 1, all: false, s: this._xf.s | 0 };
-      writeJson(XFADE_KEY, this._xf);
-      this._xfKey = "";
-      this._paintControls();
-    }
-
     _crossfadeSeconds() {
       if (this._xf.all) return this._xf.s | 0;
       var t = this._cur();
@@ -801,7 +910,7 @@
       var posMs = isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
       if (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }) && typeof mc.preload === "function") {
         var nx = this._queue[this._peekNext()];
-        if (nx && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: "anonymous" });
+        if (nx && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
       }
       if (!secs || durMs === 0) return;
       var fadeMs = core("crossfade.length", { playlist_s: secs, duration_ms: durMs, queue_len: this._queue.length });
@@ -950,16 +1059,25 @@
           }
           self._dropBlob(fadeMs + 2000);
           if (src.blob) self._blobUrl = src.url;
-          return mc.play(src.url, {
-            owner: self,
-            kind: "audio",
-            role: "lobby",
-            volume: self._vol,
-            crossOrigin: "anonymous",
-            crossfadeMs: playOpts && playOpts.crossfadeMs,
-            onended: function () {
-              self._next({ fromEnd: true });
-            },
+          function start(cors) {
+            return mc.play(src.url, {
+              owner: self,
+              kind: "audio",
+              role: "lobby",
+              volume: self._vol,
+              crossOrigin: cors,
+              crossfadeMs: playOpts && playOpts.crossfadeMs,
+              onended: function () {
+                self._next({ fromEnd: true });
+              },
+            });
+          }
+          var cors = src.blob ? "anonymous" : corsFor(src.url);
+          return start(cors).then(function (res) {
+            var failed = res && !res.ok && !res.needsPlay && !res.superseded && res.error !== "play_timeout";
+            if (!failed || !cors || src.blob || seq !== self._playSeq) return res;
+            noCors[src.url] = true;
+            return start("");
           });
         })
         .then(function (res) {
@@ -1012,10 +1130,12 @@
 
     _expand() {
       var self = this;
-      var mode = String(this.getAttribute("open") || "popup").toLowerCase();
+      var layout = this.getAttribute("layout");
+      var mode = layout === "player" ? "embed" : String(this.getAttribute("open") || "popup").toLowerCase();
       if (mode !== "embed") mode = "popup";
       libraryReady(this.getAttribute("library-src"))
         .then(function (lib) {
+          if (!self.isConnected || layout !== self.getAttribute("layout")) return;
           if (!lib || !lib.mount) throw new Error("library missing");
           self._closeSheet(true);
           var host = mode === "embed" ? self._embed : document.createElement("div");
@@ -1029,10 +1149,14 @@
             catalogUrl: self.getAttribute("catalog") || DEFAULT_CATALOG,
             savedPlaylists: readJson(PLAYLISTS_KEY, []),
             pins: readJson(PINS_KEY, []),
-            thumbs: readJson(THUMBS_KEY, {}),
+            thumbs: self._ratings,
             hideDisliked: !!readJson(HIDE_DISLIKED_KEY, false),
             onPinsChange: function (list) { writeJson(PINS_KEY, list || []); },
-            onThumbsChange: function (th) { writeJson(THUMBS_KEY, th || {}); },
+            onThumbsChange: function (th) {
+              self._ratings = th || {};
+              writeJson(THUMBS_KEY, self._ratings);
+              self._paintControls();
+            },
             onHideDislikedChange: function (v) { writeJson(HIDE_DISLIKED_KEY, !!v); },
             onQueueChange: function (q, idx) {
               var resized = q.length !== self._queue.length;
@@ -1052,6 +1176,7 @@
             onPlaySource: function (req) { return self._playSource(req.src, req.title); },
             onPlayVideo: function (req) { return self._playVideo(req); },
           });
+          self._paintControls();
           if (mode === "popup") {
             self._dialog.textContent = "";
             self._dialog.appendChild(host);

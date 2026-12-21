@@ -186,7 +186,7 @@
   function trackStarted(track) {
     if (!track || !ws || ws.readyState !== 1 || !root.ClevertreeMusicCore || !root.ClevertreeMusicCore.isReady()) return;
     var key = String(track.id || track.url || track.title || "");
-    var out = core("channel.announce", { announcer: announcer, key: key, line: nowLine(track), now_ms: Date.now() });
+    var out = core("channel.announce", { announcer: announcer, key: key, line: nowLine(track), now_ms: Date.now(), started_at: Date.now() });
     announcer = out.announcer;
     if (!out.text) return;
     try {

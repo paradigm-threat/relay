@@ -93,6 +93,14 @@
     ".ct-music-list li:hover{background:color-mix(in srgb,currentColor 7%,transparent)}" +
     ".ct-music-list li.is-active{background:var(--ct-selection-fill,#21412e);color:var(--ct-selection-text,inherit)}" +
     ".ct-music-list li.is-unavailable{opacity:0.55}" +
+    ".ct-music-avail{display:inline-block;font-size:0.65rem;line-height:1;padding:2px 5px;margin-top:2px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);opacity:0.85}" +
+    ".ct-music-avail:empty{display:none}" +
+    ".ct-music-avail[data-s=ready]{border-color:#3f9b5f;color:#6ccf8c}" +
+    ".ct-music-avail[data-s=peer],.ct-music-avail[data-s=ipfs],.ct-music-avail[data-s=fetching]{border-color:#4a86c8;color:#8fbbe8}" +
+    ".ct-music-avail[data-s=missing]{border-color:#c0504d;color:#f08a87;opacity:1}" +
+    ".ct-music-avail-sum{display:flex;gap:8px;align-items:center;padding:4px 8px;font-size:0.75rem;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}" +
+    ".ct-music-avail-sum[hidden],.ct-music-avail-sum button[hidden]{display:none}" +
+    ".ct-music-avail-sum button{appearance:none;border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:transparent;color:inherit;border-radius:6px;padding:2px 8px;font:inherit;cursor:pointer}" +
     ".ct-music-list .ct-music-meta{flex:1;min-width:0}" +
     ".ct-music-list .ct-music-title{display:block;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".ct-music-list .ct-music-sub{display:block;font-size:0.75rem;opacity:0.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
@@ -415,16 +423,96 @@
     }
   }
 
+  /* ---------- availability (docs/MUSIC_SYNC.md) ----------
+   * Per track: ready (on this device), online (a catalog source answers), peer / ipfs (fetchable), fetching,
+   * missing. The ladder is the Rust core's `sync.resolve`; this file only gathers facts (cheap HEAD probes in the
+   * browser; the native app answers with its own cache, peers and Kubo via `ct_sync_facts`). */
+  var PROBE_TTL_MS = 10 * 60 * 1000;
+  var probeMemo = {};
+  var AVAIL_LABEL = { ready: "Ready", online: "Online", peer: "On a peer", ipfs: "On IPFS", fetching: "Fetching…", checking: "Checking…", missing: "Missing" };
+
+  function head(url, mode, ms) {
+    var ctl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, ms || 8000) : 0;
+    return fetch(url, { method: "HEAD", mode: mode, credentials: "omit", signal: ctl ? ctl.signal : undefined }).then(
+      function (r) { clearTimeout(timer); return mode === "no-cors" ? true : r.ok; },
+      function () { clearTimeout(timer); return null; }
+    );
+  }
+
+  /** true = answers, false = does not, memoised. A host without CORS headers is probed opaquely (best effort). */
+  function probeUrl(url) {
+    var m = probeMemo[url];
+    if (m && Date.now() - m.at < PROBE_TTL_MS) return m.p;
+    var p = head(url, "cors").then(function (ok) {
+      return ok === null ? head(url, "no-cors").then(function (o) { return !!o; }) : ok;
+    });
+    probeMemo[url] = { at: Date.now(), p: p };
+    return p;
+  }
+
+  function availKey(t) {
+    return str(t && (t.sha256 || t.url || t.id));
+  }
+
+  function nativeBridge() {
+    var N = root.ClevertreeNative;
+    return N && typeof N.invoke === "function" ? N : null;
+  }
+
+  /** Facts for `tracks` -> Promise<facts[]> (same order). */
+  function gatherFacts(tracks, isCachedFn) {
+    var N = nativeBridge();
+    if (N) {
+      return N.invoke("ct_sync_facts", { tracks: tracks }).catch(function () { return null; }).then(function (r) {
+        return Array.isArray(r) && r.length === tracks.length ? r : tracks.map(function () { return {}; });
+      });
+    }
+    return Promise.all(tracks.map(function (t) {
+      var facts = { cache: isCachedFn(t) ? "cached" : "none", probes: {} };
+      if (facts.cache === "cached") return facts;
+      var targets = core("sync.probe_targets", { track: t, config: {} });
+      return Promise.all(targets.map(function (u) {
+        return probeUrl(u).then(function (ok) { facts.probes[u] = !!ok; });
+      })).then(function () { return facts; });
+    }));
+  }
+
+  /** Browser-only last rung: a public IPFS gateway, tried just for tracks nothing else serves. */
+  function ipfsReachable(t) {
+    var cid = str(t && t.ipfs);
+    if (!cid || nativeBridge()) return Promise.resolve(false);
+    return probeUrl("https://ipfs.io/ipfs/" + cid);
+  }
+
+  function resolveTrack(t, facts) {
+    var r = core("sync.resolve", { track: t, config: {}, facts: facts });
+    if (r.status !== "missing") return Promise.resolve(r);
+    return ipfsReachable(t).then(function (ok) {
+      return ok ? core("sync.resolve", { track: t, config: {}, facts: Object.assign({}, facts, { ipfs_up: true }) }) : r;
+    });
+  }
+
+  /* Desktop app seam: the native player keeps the offline copies (song cache + pins) instead of
+   * Cache Storage, so there is no CORS or secure-context limit. Set by the host before this loads:
+   *   ClevertreeMusicNative = { offline: true, cachedUrls() → Promise<string[]>,
+   *                             keep(track) → Promise, drop(track) → Promise } */
+  function nativeOffline() {
+    var n = root.ClevertreeMusicNative;
+    return n && n.offline ? n : null;
+  }
+
   /** → { ok } or { ok: false, why } for the Keep offline button. */
   function cacheability(t) {
-    if (!root.caches || !root.caches.open) return { ok: false, why: "Offline copies need a secure (https) page" };
+    var native = nativeOffline();
+    if (!native && (!root.caches || !root.caches.open)) return { ok: false, why: "Offline copies need a secure (https) page" };
     var u = str(t && t.url);
     if (!u) return { ok: false, why: t && t.youtube_id ? "YouTube tracks can't be kept offline" : "No file to keep offline" };
     if (!/^https?:\/\//i.test(u)) return { ok: false, why: "Only web files can be kept offline" };
     var kind = core("media.kind", { url: u });
     if (kind !== "audio" && kind !== "video") return { ok: false, why: "Live streams can't be kept offline" };
     var host = hostOf(u);
-    var blocked = readStore(NOCORS_KEY, []);
+    var blocked = native ? [] : readStore(NOCORS_KEY, []);
     if (Array.isArray(blocked) && blocked.indexOf(host) >= 0) {
       return { ok: false, why: host + " doesn't allow offline copies (no CORS headers)" };
     }
@@ -486,6 +574,13 @@
       for (var i = 0; i < info.count; i++) rows.push(i);
       var tracks = core("catalog.tracks", { handle: url, rows: rows });
       registerCatalog(url, tracks);
+      // The native app may share only files the catalog lists; tell it which hashes those are.
+      var nb = nativeBridge();
+      if (nb && nb.op) {
+        var hs = [];
+        for (var h = 0; h < tracks.length; h++) if (tracks[h].sha256) hs.push(tracks[h].sha256);
+        if (hs.length) nb.op({ op: "catalog", hashes: hs });
+      }
       return { tracks: tracks, bunny: info.bunny };
     });
   }
@@ -662,6 +757,8 @@
   /**
    * Mounts once the core is ready; the handle queues setQueue / setIndex / render until then.
    */
+  var nextPanelID = 0;
+
   function mount(el, opts) {
     if (root.ClevertreeMusicCore && root.ClevertreeMusicCore.isReady()) return mountReady(el, opts);
     var real = null;
@@ -713,6 +810,13 @@
       return !!(t && t.url && cachedUrls[cacheKey(t.url)]);
     }
     function refreshCachedUrls() {
+      var native = nativeOffline();
+      if (native) {
+        return native.cachedUrls().then(function (urls) {
+          cachedUrls = {};
+          (urls || []).forEach(function (u) { cachedUrls[cacheKey(u)] = true; });
+        }).catch(function () {});
+      }
       if (!root.caches || !root.caches.open) return Promise.resolve();
       return root.caches.open(CACHE_NAME).then(function (c) { return c.keys(); }).then(function (reqs) {
         cachedUrls = {};
@@ -741,16 +845,18 @@
     function keepOffline(t) {
       var key = cacheKey(t.url);
       statusEl.textContent = "Saving offline: " + trackLabel(t) + "…";
-      fetch(t.url, { mode: "cors", credentials: "omit" })
+      var native = nativeOffline();
+      (native ? native.keep(t) : fetch(t.url, { mode: "cors", credentials: "omit" }))
         .then(
           function (r) {
+            if (native) return;
             if (!r.ok) throw new Error("HTTP " + r.status);
             return root.caches.open(CACHE_NAME).then(function (c) {
               return c.put(key, r);
             });
           },
           function (err) {
-            if (navigator.onLine !== false) {
+            if (!native && navigator.onLine !== false) {
               var blocked = readStore(NOCORS_KEY, []);
               if (!Array.isArray(blocked)) blocked = [];
               var host = hostOf(t.url);
@@ -776,20 +882,27 @@
           statusEl.textContent = "Couldn't keep " + trackLabel(t) + " offline (" + ((err && err.message) || "network") + ")";
         });
     }
-    function dropOffline(t) {
+    function removeOfflineCopy(t) {
       var key = cacheKey(t.url);
-      root.caches.open(CACHE_NAME).then(function (c) {
+      var native = nativeOffline();
+      return (native ? native.drop(t) : root.caches.open(CACHE_NAME).then(function (c) {
         return c.delete(key);
-      }).then(function () {
+      })).then(function () {
         delete cachedUrls[key];
         delete downloads[key];
         writeStore(DOWNLOADS_KEY, downloads);
         cacheChanged(key, false);
+      });
+    }
+    function dropOffline(t) {
+      removeOfflineCopy(t).then(function () {
         if (destroyed) return;
         renderQueue();
         renderBrowser();
         statusEl.textContent = "Removed offline copy: " + trackLabel(t);
-      }).catch(function () {});
+      }).catch(function () {
+        if (!destroyed) statusEl.textContent = "Couldn't remove offline copy: " + trackLabel(t);
+      });
     }
     var catalogUrl =
       opts.catalogUrl || "https://clevos-music.b-cdn.net/catalog/browse.jsonl";
@@ -800,11 +913,13 @@
     var pins = cleanPins(opts.pins);
     var scheduleUrl = opts.scheduleUrl || DEFAULT_SCHEDULE;
     var moviesUrl = opts.moviesUrl || "";
-    var isStandalone = opts.layout === "standalone";
+    var isPlayer = opts.layout === "player";
+    var isStandalone = isPlayer || opts.layout === "standalone";
+    var panelID = "ct-player-library-" + (++nextPanelID);
     var activeTab = "library"; // library | schedule | lan
     var libraryTab = "library"; // what the header Library tab returns to: library | schedule
-    var narrow = false;
-    var narrowPane = "browser"; // browser | queue (single-column layout below NARROW_PX)
+    var narrow = isPlayer;
+    var narrowPane = isPlayer ? "queue" : "browser"; // browser | queue (single-column layout below NARROW_PX)
     var schedDate = "";
     var schedFollowToday = true;
     var slotEls = [];
@@ -837,7 +952,16 @@
     var loaded = false;
 
     el.className = (el.className ? el.className + " " : "") + "ct-music-sheet";
+    el.classList.toggle("ct-player-library", isPlayer);
+    el.classList.toggle("is-narrow", narrow);
+    var playerModes = [["queue", "Queue", "queue"]].concat(BROWSE_TABS, [["lan", "Local Network", ""]]);
     el.innerHTML =
+      (isPlayer ? '<div class="ct-player-tabs" role="tablist" aria-label="Music library">' +
+        playerModes.map(function (tab, index) {
+          return '<button type="button" role="tab" id="' + panelID + '-' + tab[0] + '" data-player-tab="' +
+            tab[0] + '" aria-controls="' + panelID + '" aria-selected="' + (index === 0) +
+            '" tabindex="' + (index === 0 ? 0 : -1) + '">' + tab[1] + '</button>';
+        }).join("") + '</div>' : "") +
       '<div class="ct-music-sheet-head">' +
       (isStandalone ? "" : '<h3></h3><button type="button" data-act="close" aria-label="Close">Close</button>') +
       "</div>" +
@@ -846,13 +970,15 @@
       '<button type="button" role="tab" data-panesw="browser" aria-selected="true">Browse</button>' +
       '<button type="button" role="tab" data-panesw="queue" aria-selected="false">Queue</button>' +
       "</div>" +
-      '<div class="ct-music-panes">' +
+      '<div class="ct-music-panes"' + (isPlayer ? ' role="tabpanel" tabindex="0" id="' + panelID +
+        '" aria-labelledby="' + panelID + '-queue"' : "") + '>' +
       '<section class="ct-music-pane" data-pane="queue" aria-label="Current playlist">' +
       "<h4>Current playlist</h4>" +
       '<div class="ct-music-pane-tools">' +
       '<button type="button" data-act="save-queue">Save playlist</button>' +
       '<button type="button" data-act="clear-queue">Clear</button>' +
       "</div>" +
+      '<div class="ct-music-avail-sum" data-role="avail-sum" role="status" aria-live="polite" hidden><span data-role="avail-line"></span><button type="button" data-act="fetch-missing" hidden>Fetch missing</button></div>' +
       '<ul class="ct-music-list" data-role="queue-list" aria-label="Current playlist"></ul>' +
       "</section>" +
       '<section class="ct-music-pane" data-pane="browser" aria-label="Music browser">' +
@@ -892,11 +1018,25 @@
       "</nav>" +
       '<div class="ct-music-group-head" data-role="group-head" hidden></div>' +
       '<ul class="ct-music-list" data-role="browser-list" aria-label="Catalog results"></ul>' +
+      '<div class="ct-music-pane-tools" data-role="downloads-tools" hidden>' +
+      '<button type="button" data-act="remove-downloads">Remove downloads</button></div>' +
       '<div class="ct-music-status" data-role="status" role="status" aria-live="polite">Loading catalog…</div>' +
       '<div class="ct-music-detail" data-role="detail" hidden></div>' +
       "</section>" +
       "</div>";
 
+    var playerTabs = el.querySelector(".ct-player-tabs");
+    var playerButtons = playerTabs ? playerTabs.querySelectorAll("[data-player-tab]") : [];
+    function paintPlayerTabs() {
+      if (!playerTabs) return;
+      var selectedMode = narrowPane === "queue" ? "queue" : activeTab === "lan" ? "lan" : currentMode();
+      playerButtons.forEach(function (button) {
+        var active = button.getAttribute("data-player-tab") === selectedMode;
+        button.tabIndex = active ? 0 : -1;
+        button.setAttribute("aria-selected", String(active));
+        if (active) el.querySelector(".ct-music-panes").setAttribute("aria-labelledby", button.id);
+      });
+    }
     var queueList = el.querySelector('[data-role="queue-list"]');
     var browserList = el.querySelector('[data-role="browser-list"]');
     var statusEl = el.querySelector('[data-role="status"]');
@@ -949,6 +1089,95 @@
     function emitQueue() {
       if (typeof opts.onQueueChange === "function") opts.onQueueChange(queue.slice(), index);
     }
+
+    /* availability of the current playlist */
+    var avail = {};
+    var availTimer = 0;
+    var availBusy = false;
+    var availSumEl = el.querySelector('[data-role="avail-sum"]');
+    var availLineEl = el.querySelector('[data-role="avail-line"]');
+    var fetchBtn = el.querySelector('[data-act="fetch-missing"]');
+    function availFresh(t) {
+      var a = avail[availKey(t)];
+      return !!a && Date.now() - a.at < PROBE_TTL_MS && a.r.status !== "fetching";
+    }
+    function paintAvail() {
+      if (destroyed) return;
+      var items = [];
+      var fetchable = [];
+      queue.forEach(function (t, i) {
+        var a = avail[availKey(t)];
+        var r = a && a.r;
+        var chip = queueList.children[i] && queueList.children[i].querySelector('[data-role="avail"]');
+        var s = r ? r.status : "";
+        if (chip) {
+          chip.setAttribute("data-s", s);
+          chip.textContent = s && s !== "external" ? AVAIL_LABEL[s] || "" : "";
+        }
+        if (r) {
+          items.push(r);
+          if (r.status === "peer" || r.status === "ipfs") fetchable.push(t);
+        }
+      });
+      if (availSumEl) {
+        var sum = items.length ? core("sync.summary", { items: items }) : null;
+        availSumEl.hidden = !sum || !sum.line;
+        if (sum && availLineEl) availLineEl.textContent = sum.line;
+        if (fetchBtn) fetchBtn.hidden = !nativeBridge() || !fetchable.length;
+        availSumEl._fetchable = fetchable;
+      }
+    }
+    function runAvail() {
+      availTimer = 0;
+      if (destroyed || availBusy || navigator.onLine === false) return;
+      var todo = queue.filter(function (t) { return !availFresh(t); }).slice(0, 200);
+      if (!todo.length) return paintAvail();
+      availBusy = true;
+      var batch = nativeBridge() ? 20 : 6;
+      var chunks = [];
+      for (var i = 0; i < todo.length; i += batch) chunks.push(todo.slice(i, i + batch));
+      (function next(k) {
+        if (destroyed || k >= chunks.length) {
+          availBusy = false;
+          return paintAvail();
+        }
+        var tracks = chunks[k];
+        gatherFacts(tracks, isCached).then(function (facts) {
+          return Promise.all(tracks.map(function (t, j) {
+            return resolveTrack(t, facts[j] || {}).then(function (r) {
+              avail[availKey(t)] = { r: r, at: Date.now() };
+            });
+          }));
+        }).catch(function () {}).then(function () {
+          paintAvail();
+          next(k + 1);
+        });
+      })(0);
+    }
+    function scheduleAvail() {
+      if (destroyed) return;
+      clearTimeout(availTimer);
+      availTimer = setTimeout(runAvail, 300);
+    }
+    if (fetchBtn) fetchBtn.onclick = function () {
+      var N = nativeBridge();
+      var list = (availSumEl && availSumEl._fetchable) || [];
+      if (!N || !list.length) return;
+      list.forEach(function (t) { avail[availKey(t)] = { r: { status: "fetching" }, at: Date.now() }; });
+      paintAvail();
+      N.op({ op: "fetch", tracks: list });
+      var tries = 0;
+      (function poll() {
+        if (destroyed || tries++ > 120) return;
+        setTimeout(function () {
+          list.forEach(function (t) { delete avail[availKey(t)]; });
+          runAvail();
+          var still = list.some(function (t) { var a = avail[availKey(t)]; return a && a.r.status === "fetching"; });
+          if (tries < 120 && (still || availBusy)) poll();
+        }, 3000);
+      })();
+    };
+
 
     function emitPlaylists() {
       if (typeof opts.onPlaylistsChange === "function") opts.onPlaylistsChange(saved.slice());
@@ -1063,6 +1292,51 @@
       });
     }
 
+    function makeTrackSheet(track, li, playSelector) {
+      var actions = li.querySelector(".ct-music-acts");
+      var play = actions.querySelector(playSelector);
+      var more = document.createElement("button");
+      more.type = "button";
+      more.className = "ct-track-more";
+      more.textContent = "…";
+      more.setAttribute("aria-label", "Actions for " + trackLabel(track));
+      more.setAttribute("aria-haspopup", "dialog");
+      var originals = Array.from(actions.querySelectorAll("button")).filter(function (button) { return button !== play; });
+      originals.forEach(function (button) { button.hidden = true; });
+      more.onclick = function (event) {
+        event.stopPropagation();
+        var dialog = document.createElement("dialog");
+        dialog.className = "ct-playlist-dialog ct-track-sheet";
+        dialog.setAttribute("aria-label", trackLabel(track));
+        dialog.innerHTML = '<h3></h3><p></p><form method="dialog"><button>Close</button></form><div class="ct-track-sheet-actions"></div>';
+        dialog.querySelector("h3").textContent = trackLabel(track);
+        dialog.querySelector("p").textContent = trackSub(track);
+        var picked = null;
+        originals.forEach(function (original) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.textContent = original.getAttribute("aria-label") || original.textContent;
+          if (original.hasAttribute("aria-pressed")) button.setAttribute("aria-pressed", original.getAttribute("aria-pressed"));
+          if (original.hasAttribute("aria-disabled")) button.setAttribute("aria-disabled", original.getAttribute("aria-disabled"));
+          button.onclick = function () {
+            picked = original;
+            dialog.close();
+          };
+          dialog.querySelector(".ct-track-sheet-actions").append(button);
+        });
+        dialog.addEventListener("close", function () {
+          dialog.remove();
+          if (picked) picked.click();
+          var focus = more.isConnected ? more : playerTabs.querySelector('[aria-selected="true"]');
+          if (focus) focus.focus();
+        }, { once: true });
+        el.append(dialog);
+        dialog.showModal();
+        dialog.querySelector("form button").focus();
+      };
+      actions.append(more);
+    }
+
     function renderQueue() {
       queueList.textContent = "";
       paintPaneSwitch();
@@ -1070,6 +1344,7 @@
         var empty = document.createElement("li");
         empty.innerHTML = '<span class="ct-music-sub">Queue empty — add songs or a playlist from the browser.</span>';
         queueList.appendChild(empty);
+        paintAvail();
         return;
       }
       queue.forEach(function (t, i) {
@@ -1091,7 +1366,7 @@
           "</span>" +
           '<span class="ct-music-sub">' +
           esc(trackSub(t) + (isCached(t) ? " · offline" : "")) +
-          "</span></span>" +
+          '</span><span class="ct-music-avail" data-role="avail"></span></span>' +
           '<span class="ct-music-acts">' +
           '<button type="button" data-q="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
           (i > 0 ? '<button type="button" data-q="up" aria-label="Move ' + esc(trackLabel(t)) + ' up" title="Move up">↑</button>' : "") +
@@ -1122,12 +1397,12 @@
           var q = core("queue.remove", { queue: { tracks: queue, index: index }, at: i });
           queue = q.tracks; index = q.index; emitQueue(); renderQueue();
         };
-        li.onclick = function () {
-          selected = t;
-          renderDetail();
-        };
+        if (isPlayer) makeTrackSheet(t, li, '[data-q="play"]');
+        else li.onclick = function () { selected = t; renderDetail(); };
         queueList.appendChild(li);
       });
+      paintAvail();
+      scheduleAvail();
     }
 
     function basePath() {
@@ -1373,11 +1648,16 @@
       );
     }
 
+    /** Radio playlists: the SomaFM list and the public-station lists (`radio-*.m3u`). */
+    function isRadioSrc(src) {
+      return /somafm|\/radio-[a-z0-9-]+\.m3u/i.test(String(src || ""));
+    }
+
     function renderM3uRow(e) {
       var li = document.createElement("li");
-      var radio = /somafm/i.test(e.m3u);
+      var radio = isRadioSrc(e.m3u);
       var sub = radio
-        ? "SomaFM radio" + (e.count ? " · " + plural(e.count, "station", "stations") : "")
+        ? "Radio" + (e.count ? " · " + plural(e.count, "station", "stations") : "")
         : "Playlist" + (e.count ? " · " + plural(e.count, "track", "tracks") : "");
       li.innerHTML =
         '<span class="ct-music-meta"><span class="ct-music-title">' +
@@ -1414,6 +1694,12 @@
       renderSection("All playlists");
     }
 
+    function rate(track, direction) {
+      thumbs = core("thumbs.set", { thumbs: thumbs, track: track, tap: direction });
+      if (typeof opts.onThumbsChange === "function") opts.onThumbsChange(Object.assign({}, thumbs));
+      renderBrowser();
+    }
+
     function renderTracks(rows) {
       var slice = rows.slice(0, MAX_TRACK_ROWS);
       slice.forEach(function (t) {
@@ -1438,8 +1724,8 @@
                 : "Can't keep offline: " + can.why;
             return (
               '<span class="ct-music-acts">' +
-              '<button type="button" data-a="up" class="' + (tv === "up" ? "is-on" : "") + '" aria-label="Thumbs up" title="Thumbs up">👍</button>' +
-              '<button type="button" data-a="down" class="' + (tv === "down" ? "is-on" : "") + '" aria-label="Thumbs down" title="Thumbs down">👎</button>' +
+              '<button type="button" data-a="up" class="' + (tv === "up" ? "is-on" : "") + '" aria-pressed="' + (tv === "up") + '" aria-label="Thumbs up" title="Thumbs up">👍</button>' +
+              '<button type="button" data-a="down" class="' + (tv === "down" ? "is-on" : "") + '" aria-pressed="' + (tv === "down") + '" aria-label="Thumbs down" title="Thumbs down">👎</button>' +
               '<button type="button" data-a="next" aria-label="Play next" title="Play next">Next</button>' +
               '<button type="button" data-a="add" aria-label="Add ' + esc(trackLabel(t)) + ' to queue">Add</button>' +
               '<button type="button" data-a="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
@@ -1454,15 +1740,11 @@
         ;
         li.querySelector('[data-a="up"]').onclick = function (ev) {
           ev.stopPropagation();
-          thumbs = core("thumbs.set", { thumbs: thumbs, track: t, tap: "up" });
-          if (typeof opts.onThumbsChange === "function") opts.onThumbsChange(Object.assign({}, thumbs));
-          renderBrowser();
+          rate(t, "up");
         };
         li.querySelector('[data-a="down"]').onclick = function (ev) {
           ev.stopPropagation();
-          thumbs = core("thumbs.set", { thumbs: thumbs, track: t, tap: "down" });
-          if (typeof opts.onThumbsChange === "function") opts.onThumbsChange(Object.assign({}, thumbs));
-          renderBrowser();
+          rate(t, "down");
         };
         li.querySelector('[data-a="next"]').onclick = function (ev) {
           ev.stopPropagation();
@@ -1489,10 +1771,8 @@
           }
           keepOffline(t);
         };
-        li.onclick = function () {
-          selected = t;
-          renderDetail();
-        };
+        if (isPlayer) makeTrackSheet(t, li, '[data-a="play"]');
+        else li.onclick = function () { selected = t; renderDetail(); };
         browserList.appendChild(li);
       });
       statusEl.textContent =
@@ -1662,7 +1942,7 @@
             '<span class="ct-music-meta"><span class="ct-music-title">' +
             esc(p.title) +
             '</span><span class="ct-music-sub">' +
-            esc(yt ? "YouTube Music" : /somafm/i.test(p.src) ? "SomaFM radio" : "Library playlist") +
+            esc(yt ? "YouTube Music" : isRadioSrc(p.src) ? "Radio" : "Library playlist") +
             "</span></span>" +
             '<span class="ct-music-acts"><button type="button" data-s="play" aria-label="' +
             esc((yt ? "Open " : "Play ") + p.title) +
@@ -1743,6 +2023,10 @@
                 if (!line.trim()) return;
                 try { rows.push(JSON.parse(line)); } catch (e) {}
               });
+            }
+            if (!rows.length) {
+              tryNext(idx + 1);
+              return;
             }
             if (!rows.length) {
               tryNext(idx + 1);
@@ -2025,6 +2309,7 @@
     }
 
     function paintBrowseTabs() {
+      paintPlayerTabs();
       var cur = currentMode();
       browseBtns.forEach(function (b) {
         var on = b.getAttribute("data-mode") === cur;
@@ -2068,6 +2353,7 @@
       });
       queuePaneEl.classList.toggle("is-off", narrowPane !== "queue");
       browserPaneEl.classList.toggle("is-off", narrowPane !== "browser");
+      paintPlayerTabs();
     }
 
     function paintPaneSwitch() {
@@ -2076,6 +2362,7 @@
     }
 
     function syncNarrow() {
+      if (isPlayer) return;
       var w = el.clientWidth;
       if (!w) return;
       var n = w < NARROW_PX;
@@ -2092,6 +2379,7 @@
     }
 
     function renderBrowser() {
+      downloadTools.hidden = true;
       browserList.textContent = "";
       if (activeTab === "lan") return renderLan();
       if (activeTab === "schedule") {
@@ -2102,6 +2390,7 @@
       if (filterMode === "movies") return renderMovies();
       if (filterMode === "downloaded") {
         var dlRows = downloadedRows();
+        downloadTools.hidden = !dlRows.length;
         renderTracks(dlRows);
         statusEl.textContent = dlRows.length ? plural(dlRows.length, "downloaded track", "downloaded tracks") : "No downloaded tracks yet — tap ↓ on any track to keep it offline";
         return;
@@ -2181,8 +2470,11 @@
             sli.querySelector('[data-sp="play"]').onclick = function (ev) { ev.stopPropagation(); groupAction(sp.tracks || [], "play", sp.name); };
             sli.querySelector('[data-sp="ren"]').onclick = function (ev) {
               ev.stopPropagation();
-              var nn = root.prompt ? root.prompt("Rename playlist", sp.name) : "";
-              if (nn && nn.trim()) { saved = core("playlists.rename", { list: saved, id: sp.id, name: nn.trim() }); emitPlaylists(); renderBrowser(); }
+              playlistDialog("Rename playlist", sp.name, "Rename", ev.currentTarget, function (name) {
+                if (!name) return;
+                saved = core("playlists.rename", { list: saved, id: sp.id, name: name });
+                emitPlaylists(); renderBrowser();
+              });
             };
             sli.querySelector('[data-sp="exp"]').onclick = function (ev) {
               ev.stopPropagation();
@@ -2194,7 +2486,9 @@
             };
             sli.querySelector('[data-sp="del"]').onclick = function (ev) {
               ev.stopPropagation();
-              saved = core("playlists.delete", { list: saved, id: sp.id }); emitPlaylists(); renderBrowser();
+              playlistDialog("Delete " + sp.name + "?", null, "Delete", ev.currentTarget, function () {
+                saved = core("playlists.delete", { list: saved, id: sp.id }); emitPlaylists(); renderBrowser();
+              });
             };
             browserList.appendChild(sli);
           });
@@ -2287,6 +2581,18 @@
       };
     });
     rovingTabs(el.querySelector(".ct-music-panesw"), paneSwBtns, paneTab);
+    if (playerTabs) {
+      function playerTab(button) {
+        var mode = button.getAttribute("data-player-tab");
+        showPane(mode === "queue" ? "queue" : "browser");
+        if (mode === "lan") setActiveTab("lan");
+        else if (mode !== "queue") setMode(mode);
+      }
+      playerButtons.forEach(function (button) {
+        button.onclick = function () { playerTab(button); };
+      });
+      rovingTabs(playerTabs, playerButtons, playerTab);
+    }
     schedTodayEl.onclick = function () {
       schedFollowToday = true;
       renderBrowser();
@@ -2312,21 +2618,69 @@
         browseLanUrl(entry);
       };
     }
+    function playlistDialog(title, value, confirmLabel, opener, onConfirm) {
+      var dialog = document.createElement("dialog");
+      dialog.className = "ct-playlist-dialog";
+      dialog.setAttribute("aria-label", title);
+      dialog.innerHTML = '<form method="dialog"><h3></h3><label>Playlist name <input required></label>' +
+        '<div><button value="cancel" formnovalidate>Cancel</button><button value="confirm"></button></div></form>';
+      dialog.querySelector("h3").textContent = title;
+      var input = dialog.querySelector("input");
+      input.value = value;
+      if (value === null) { input.value = ""; input.closest("label").hidden = true; input.disabled = true; }
+      dialog.querySelector('[value="confirm"]').textContent = confirmLabel;
+      dialog.addEventListener("close", function () {
+        dialog.remove();
+        if (opener.isConnected) opener.focus();
+        if (dialog.returnValue === "confirm") onConfirm(input.value.trim());
+      }, { once: true });
+      el.append(dialog);
+      dialog.showModal();
+      if (value === null) dialog.querySelector('[value="cancel"]').focus();
+      else { input.focus(); input.select(); }
+    }
+
+    var downloadTools = el.querySelector('[data-role="downloads-tools"]');
+    var removeDownloads = el.querySelector('[data-act="remove-downloads"]');
+    removeDownloads.onclick = function () {
+      var tracks = downloadedRows();
+      if (!tracks.length || removeDownloads.disabled) return;
+      playlistDialog("Remove all downloaded tracks?", null, "Remove", removeDownloads, function () {
+        removeDownloads.disabled = true;
+        Promise.allSettled(tracks.map(removeOfflineCopy)).then(function (results) {
+          if (destroyed) return;
+          removeDownloads.disabled = false;
+          renderQueue();
+          renderBrowser();
+          var failed = results.filter(function (result) { return result.status === "rejected"; }).length;
+          statusEl.textContent = failed ? "Couldn't remove " + plural(failed, "download", "downloads") : "Downloads removed";
+          if (downloadTools.hidden && filterMode === "downloaded" && document.activeElement === document.body) {
+            var tab = el.querySelector('[data-player-tab="downloaded"], [data-mode="downloaded"]');
+            if (tab) tab.focus();
+          }
+        });
+      });
+    };
+
     var saveQBtn = el.querySelector('[data-act="save-queue"]');
     if (saveQBtn) saveQBtn.onclick = function () {
       if (!queue.length) return;
-      var name = root.prompt ? root.prompt("Playlist name", "My playlist") : "My playlist";
-      if (!name || !name.trim()) return;
-      saved = core("playlists.save", { list: saved, name: name.trim(), tracks: queue });
-      emitPlaylists();
-      statusEl.textContent = "Saved playlist: " + name.trim();
-      if (filterMode === "playlists") renderBrowser();
+      playlistDialog("Save queue", "My playlist", "Save", saveQBtn, function (name) {
+        if (!name) return;
+        saved = core("playlists.save", { list: saved, name: name, tracks: queue });
+        emitPlaylists();
+        statusEl.textContent = "Saved playlist: " + name;
+        if (filterMode === "playlists") renderBrowser();
+      });
     };
-    el.querySelector('[data-act="clear-queue"]').onclick = function () {
-      queue = [];
-      index = 0;
-      emitQueue();
-      renderQueue();
+    el.querySelector('[data-act="clear-queue"]').onclick = function (ev) {
+      if (!queue.length) return;
+      playlistDialog("Clear queue?", null, "Clear", ev.currentTarget, function () {
+        queue = [];
+        index = 0;
+        emitQueue();
+        renderQueue();
+      });
     };
     backEl.onclick = function () {
       if (activeTab === "lan") {
@@ -2378,6 +2732,7 @@
     return {
       destroy: function () {
         destroyed = true;
+        clearTimeout(availTimer);
         if (dropChannelDot) dropChannelDot();
         root.removeEventListener("online", syncOffline);
         root.removeEventListener("offline", syncOffline);
@@ -2386,6 +2741,7 @@
         el.classList.remove("is-narrow");
         el.textContent = "";
       },
+      rate: rate,
       setQueue: function (q, idx) {
         queue = Array.isArray(q) ? q.slice() : [];
         index = idx | 0;
