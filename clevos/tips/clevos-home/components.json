@@ -220,5 +220,20 @@
     "native": "clevertree-chat",
     "nativeHref": "clevertree://component/ct-chat",
     "platforms": ["windows", "macos", "linux", "android"]
+  },
+  {
+    "id": "notepad-native",
+    "title": "Notepad",
+    "subtitle": "Markdown editor (native)",
+    "kinds": ["app", "native", "native-app", "widget"],
+    "href": "clevertree://component/ct-notepad",
+    "external": true,
+    "icon": "/assets/ux-kit/assets/app-tiles/notepad-dark.svg",
+    "tag": "clevertree-notepad",
+    "schema": "ct-notepad.schema.json",
+    "native": "clevertree-notepad",
+    "nativeHref": "clevertree://component/ct-notepad",
+    "fileTypes": ["text/markdown", "text/x-markdown", ".md", ".markdown"],
+    "platforms": ["windows", "macos", "linux", "android"]
   }
 ]

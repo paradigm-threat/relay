@@ -55,7 +55,7 @@ Hardening:
 
 ## Music controls
 
-Hook items with `action` `music_prev` / `music_toggle` / `music_next` / `music_open` dispatch via MPRIS (`playerctl` targeting `clevertree-music`). If the player is not running, the tray starts `clevertree-music` (which resumes its persisted queue) and retries the command once.
+Hook items with `action` `music_prev` / `music_toggle` / `music_next` / `music_open` dispatch via MPRIS (`playerctl` targeting `clevertree-music`). If the player is not running, the tray starts `clevertree-music` (the Tauri app; it resumes its persisted queue, and a second launch just hands over to a running instance) and retries the command once.
 
 ## Quit
 

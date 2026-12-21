@@ -415,16 +415,26 @@
     }
   }
 
+  /* Desktop app seam: the native player keeps the offline copies (song cache + pins) instead of
+   * Cache Storage, so there is no CORS or secure-context limit. Set by the host before this loads:
+   *   ClevertreeMusicNative = { offline: true, cachedUrls() → Promise<string[]>,
+   *                             keep(track) → Promise, drop(track) → Promise } */
+  function nativeOffline() {
+    var n = root.ClevertreeMusicNative;
+    return n && n.offline ? n : null;
+  }
+
   /** → { ok } or { ok: false, why } for the Keep offline button. */
   function cacheability(t) {
-    if (!root.caches || !root.caches.open) return { ok: false, why: "Offline copies need a secure (https) page" };
+    var native = nativeOffline();
+    if (!native && (!root.caches || !root.caches.open)) return { ok: false, why: "Offline copies need a secure (https) page" };
     var u = str(t && t.url);
     if (!u) return { ok: false, why: t && t.youtube_id ? "YouTube tracks can't be kept offline" : "No file to keep offline" };
     if (!/^https?:\/\//i.test(u)) return { ok: false, why: "Only web files can be kept offline" };
     var kind = core("media.kind", { url: u });
     if (kind !== "audio" && kind !== "video") return { ok: false, why: "Live streams can't be kept offline" };
     var host = hostOf(u);
-    var blocked = readStore(NOCORS_KEY, []);
+    var blocked = native ? [] : readStore(NOCORS_KEY, []);
     if (Array.isArray(blocked) && blocked.indexOf(host) >= 0) {
       return { ok: false, why: host + " doesn't allow offline copies (no CORS headers)" };
     }
@@ -713,6 +723,13 @@
       return !!(t && t.url && cachedUrls[cacheKey(t.url)]);
     }
     function refreshCachedUrls() {
+      var native = nativeOffline();
+      if (native) {
+        return native.cachedUrls().then(function (urls) {
+          cachedUrls = {};
+          (urls || []).forEach(function (u) { cachedUrls[cacheKey(u)] = true; });
+        }).catch(function () {});
+      }
       if (!root.caches || !root.caches.open) return Promise.resolve();
       return root.caches.open(CACHE_NAME).then(function (c) { return c.keys(); }).then(function (reqs) {
         cachedUrls = {};
@@ -741,16 +758,18 @@
     function keepOffline(t) {
       var key = cacheKey(t.url);
       statusEl.textContent = "Saving offline: " + trackLabel(t) + "…";
-      fetch(t.url, { mode: "cors", credentials: "omit" })
+      var native = nativeOffline();
+      (native ? native.keep(t) : fetch(t.url, { mode: "cors", credentials: "omit" }))
         .then(
           function (r) {
+            if (native) return;
             if (!r.ok) throw new Error("HTTP " + r.status);
             return root.caches.open(CACHE_NAME).then(function (c) {
               return c.put(key, r);
             });
           },
           function (err) {
-            if (navigator.onLine !== false) {
+            if (!native && navigator.onLine !== false) {
               var blocked = readStore(NOCORS_KEY, []);
               if (!Array.isArray(blocked)) blocked = [];
               var host = hostOf(t.url);
@@ -778,9 +797,10 @@
     }
     function dropOffline(t) {
       var key = cacheKey(t.url);
-      root.caches.open(CACHE_NAME).then(function (c) {
+      var native = nativeOffline();
+      (native ? native.drop(t) : root.caches.open(CACHE_NAME).then(function (c) {
         return c.delete(key);
-      }).then(function () {
+      })).then(function () {
         delete cachedUrls[key];
         delete downloads[key];
         writeStore(DOWNLOADS_KEY, downloads);
