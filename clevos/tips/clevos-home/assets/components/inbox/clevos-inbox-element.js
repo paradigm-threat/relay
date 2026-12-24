@@ -28,22 +28,41 @@
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
-      const existing = document.querySelector('script[src="' + src + '"]')
+      const href = new URL(src, document.baseURI).href
+      const existing = [...document.scripts].find((script) => script.src === href)
+      const finish = (script) => {
+        script.dataset.loaded = '1'
+        resolve()
+      }
       if (existing) {
         if (existing.dataset.loaded === '1') return resolve()
-        existing.addEventListener('load', () => resolve(), { once: true })
+        existing.addEventListener('load', () => finish(existing), { once: true })
         existing.addEventListener('error', () => reject(new Error(src)), { once: true })
+        // Page scripts that already ran never fire load again.
+        const settled = () => {
+          if (existing.dataset.loaded === '1') return
+          const entry = performance.getEntriesByName(href).find((item) => item.responseEnd > 0)
+          if (document.readyState !== 'loading' && entry) finish(existing)
+        }
+        settled()
+        document.addEventListener('readystatechange', settled)
+        window.addEventListener('load', settled, { once: true })
         return
       }
       const script = document.createElement('script')
       script.src = src
-      script.onload = () => {
-        script.dataset.loaded = '1'
-        resolve()
-      }
+      script.onload = () => finish(script)
       script.onerror = () => reject(new Error(src))
       document.head.append(script)
     })
+  }
+
+  function adoptStyles(root, href) {
+    if ([...root.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.href === new URL(href, document.baseURI).href)) return
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = href
+    root.append(link)
   }
 
   class ClevosInbox extends HTMLElement {
@@ -363,6 +382,8 @@
         await loadScript('/assets/clevos-room-mount.js')
         await loadScript('/assets/clevos-fleet-hook.js')
         if (!window.clevosFleetHook) throw new Error('Fleet view unavailable')
+        adoptStyles(this.#root, '/assets/clevertree-room/tokens.css')
+        adoptStyles(this.#root, '/assets/clevertree-room/clevertree-room.css')
         await window.clevosFleetHook.mount(root, { showMeshLog: true })
         this.#fleetMounted = true
       } catch {

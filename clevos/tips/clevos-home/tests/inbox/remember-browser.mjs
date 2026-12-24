@@ -81,6 +81,32 @@ try {
   const fixture = () => {
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel' })
     window.fixtureCalls = []
+    const nativeFetch = window.fetch.bind(window)
+    window.fetch = async (input, init = {}) => {
+      const url = String(input)
+      if (!url.includes('/mcp')) return nativeFetch(input, init)
+      let body = {}
+      try { body = JSON.parse(init.body || '{}') } catch { body = {} }
+      const tool = body.params?.name || body.tool
+      const snapshot = { nodes: [{ host: 'pub1.relaygateway.net', healthy: true }], services: [] }
+      if (body.jsonrpc || body.method === 'tools/call') {
+        const structured = tool === 'list_mcp_services'
+          ? { ok: true, services: [{ id: 'relay', label: 'Relay fixture', authentication: 'anonymous' }] }
+          : tool === 'fleet_snapshot'
+            ? { ok: true, snapshot }
+            : { ok: false, error: 'fixture' }
+        return new Response(JSON.stringify({
+          jsonrpc: '2.0', id: 1, result: { structuredContent: structured, isError: structured.ok === false },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (tool === 'fleet_snapshot') {
+        return new Response(JSON.stringify({ ok: true, snapshot }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (tool === 'mesh_log') {
+        return new Response(JSON.stringify({ ok: true, lines: ['fixture mesh'] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      return nativeFetch(input, init)
+    }
     window.__TAURI__ = { core: { invoke: async (command, { request }) => {
       const { operation } = request
       window.fixtureCalls.push(operation)
@@ -141,6 +167,17 @@ try {
   assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
   assert.equal(await evaluate('r.querySelector("#public-reads").hidden'), false)
   assert.equal(await evaluate('!!r.querySelector("[data-window=close]")'), true)
+  await until(() => evaluate('r.querySelector("#public-reads-body").textContent.includes("Relay fixture")'))
+  assert.match(await evaluate('r.querySelector(".reader").getAttribute("aria-label")'), /Authentication/)
+  assert.match(await evaluate('r.querySelector(".connect").textContent'), /Connect with a passkey/)
+  await evaluate('r.querySelector("#tab-fleet").click()')
+  await until(() => evaluate('r.querySelector("#fleet-root").textContent.includes("pub1.relaygateway.net")'))
+  assert.equal(await evaluate('r.querySelector("#view-fleet").hidden'), false)
+  await evaluate('r.querySelector("#tab-settings").click()')
+  await until(() => evaluate('!!r.querySelector("#fleet-session clevos-signin")'))
+  assert.match(await evaluate('r.querySelector("#settings-panel").textContent'), /Mark as read when opened/)
+  await evaluate('r.querySelector("#tab-inbox").click()')
+  assert.equal(await evaluate('r.querySelector("#view-inbox").hidden'), false)
   await send('Accessibility.enable')
   const ax = await send('Accessibility.getFullAXTree')
   assert.ok(ax.nodes.some(node => node.role?.value === 'checkbox' && node.name?.value === 'Remember this Mac'))
@@ -148,6 +185,8 @@ try {
   await send('Page.bringToFront')
   await evaluate('r.querySelector("[data-action=passkey]").click()')
   await until(() => evaluate('r.activeElement?.id === "passkey-link"'))
+  assert.equal(await evaluate('r.querySelector("#passkey-link").href'), 'https://api.clevertree.chat/approve/012345abcdef')
+  assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
   await evaluate('r.querySelector("[data-action=redeem]").click()')
   await until(() => evaluate('window.fixtureCalls.filter(call => call === "mailbox_list").length === 2'))
   assert.deepEqual(await evaluate('window.fixtureCalls'), [
