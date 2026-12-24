@@ -27,34 +27,48 @@
   font: .9375rem/1.5 var(--font-ui, system-ui, sans-serif);
   overflow-wrap: anywhere;
 }
-.filters, .actions, .connect-row, .window-bar, .app-tabs, .window-controls {
+.filters, .actions, .connect-row, .window-controls {
   display: flex;
   align-items: center;
   gap: .625rem;
   flex-wrap: wrap;
 }
 .window-bar {
+  display: flex;
   flex: none;
-  justify-content: space-between;
+  align-items: stretch;
   gap: .5rem;
-  padding: .375rem .5rem;
+  min-block-size: 38px;
+  padding: 0 .25rem 0 .5rem;
   border-bottom: 1px solid var(--inbox-border);
   background: var(--inbox-panel);
 }
-.app-tabs { gap: 4px; padding: 4px; }
+.app-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: 3px 3px 0;
+  overflow-x: auto;
+}
 .app-tabs [role="tab"] {
   flex: none;
-  min-height: 2.25rem;
-  border-radius: 999px;
-  border-color: var(--inbox-border);
-  background: var(--inbox-bg);
+  min-height: 29px;
+  min-width: 0;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--inbox-text);
 }
+.app-tabs [role="tab"]:hover { background: var(--inbox-raised); }
 .app-tabs [aria-selected="true"] {
-  background: var(--inbox-text);
-  color: var(--inbox-bg);
-  border-color: var(--inbox-text);
+  background: var(--inbox-bg);
+  border-color: var(--inbox-border);
+  border-block-end: 2px solid var(--inbox-accent);
 }
-.window-controls { flex: none; gap: 2px; margin-inline-start: auto; }
+.window-controls { flex: none; align-items: center; gap: 2px; margin-inline-start: auto; padding-inline: 4px 8px; }
 .window-controls button {
   inline-size: 28px;
   block-size: 28px;

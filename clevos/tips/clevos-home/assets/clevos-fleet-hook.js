@@ -216,7 +216,7 @@
   /**
    * Mount Fleet into a wallpaper / desktop / window host.
    * @param {HTMLElement} el
-   * @param {{ showMeshLog?: boolean, poll?: boolean }} opts
+   * @param {{ showMeshLog?: boolean, poll?: boolean, hideTitle?: boolean }} opts
    */
   function mount(el, opts) {
     opts = opts || {}
@@ -224,8 +224,8 @@
     el.classList.add('clevos-fleet-hook')
     el.innerHTML =
       '<div class="cv-fleet-panel" style="display:flex;flex-direction:column;gap:12px;padding:12px;min-height:0;height:100%">' +
-      '<header style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
-      '<strong data-role="fleet-title">Fleet</strong>' +
+      '<header style="display:flex;align-items:center;justify-content:' + (opts.hideTitle ? 'flex-start' : 'space-between') + ';gap:8px">' +
+      (opts.hideTitle ? '' : '<strong data-role="fleet-title">Fleet</strong>') +
       '<span data-role="fleet-status" class="cv-muted">…</span></header>' +
       '<div data-role="viewer" class="cv-muted" style="font-size:12px"></div>' +
       '<section><h4 style="margin:0 0 4px">Nodes</h4>' +
@@ -291,7 +291,7 @@
       } catch (_) {}
       if (titleEl) titleEl.innerHTML = dot(state) + 'Fleet'
       if (!snap) {
-        if (statusEl) statusEl.textContent = 'offline · relay-ops and chat API unreachable'
+        if (statusEl) statusEl.innerHTML = (opts.hideTitle ? dot(state) : '') + 'offline · relay-ops and chat API unreachable'
         if (nodesEl) nodesEl.innerHTML = ''
         if (servicesEl) servicesEl.innerHTML = ''
         return
@@ -301,7 +301,7 @@
         return nodeState(n) === 'ok'
       }).length
       if (statusEl) {
-        statusEl.textContent =
+        statusEl.innerHTML = (opts.hideTitle ? dot(state) : '') +
           okNodes + '/' + nodes.length + ' nodes · via ' + (res.source === 'ops' ? 'relay-ops' : 'chat MCP')
       }
       if (nodesEl) {

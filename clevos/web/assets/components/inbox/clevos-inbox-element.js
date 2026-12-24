@@ -7,6 +7,7 @@
   const preview = import(new URL('mail-preview.mjs', base))
   const remoteContentKey = 'clevos.inbox.remote-content.v1'
   const autoReadKey = 'clevos.inbox.auto-read.v1'
+  const APPROVE_PAGE = 'https://api.clevertree.chat/approve'
 
   async function renderMarkdown(text) {
     if (!window.ClevertreeSiMarkdown) {
@@ -16,13 +17,52 @@
   }
   const APPROVAL_INTERVAL = 2500
   const APPROVAL_RETRY_INTERVAL = 8000
-  const WAITING_FOR_APPROVAL = 'Waiting for passkey approval. Inbox will connect automatically.'
+  const WAITING_FOR_APPROVAL = 'Waiting for approval. Inbox will connect automatically.'
 
   function node(tag, text, className) {
     const el = document.createElement(tag)
     el.textContent = text
     if (className) el.className = className
     return el
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const href = new URL(src, document.baseURI).href
+      const existing = [...document.scripts].find((script) => script.src === href)
+      const finish = (script) => {
+        script.dataset.loaded = '1'
+        resolve()
+      }
+      if (existing) {
+        if (existing.dataset.loaded === '1') return resolve()
+        existing.addEventListener('load', () => finish(existing), { once: true })
+        existing.addEventListener('error', () => reject(new Error(src)), { once: true })
+        // Page scripts that already ran never fire load again.
+        const settled = () => {
+          if (existing.dataset.loaded === '1') return
+          const entry = performance.getEntriesByName(href).find((item) => item.responseEnd > 0)
+          if (document.readyState !== 'loading' && entry) finish(existing)
+        }
+        settled()
+        document.addEventListener('readystatechange', settled)
+        window.addEventListener('load', settled, { once: true })
+        return
+      }
+      const script = document.createElement('script')
+      script.src = src
+      script.onload = () => finish(script)
+      script.onerror = () => reject(new Error(src))
+      document.head.append(script)
+    })
+  }
+
+  function adoptStyles(root, href) {
+    if ([...root.querySelectorAll('link[rel="stylesheet"]')].some((link) => link.href === new URL(href, document.baseURI).href)) return
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = href
+    root.append(link)
   }
 
   class ClevosInbox extends HTMLElement {
@@ -39,14 +79,17 @@
     #marking = new Set()
     #mailRevision = 0
     #selection = null
-    #panel = 'messages'
+    #view = 'inbox'
     #available = false
+    #canWrite = false
     #busy = false
     #mac = Boolean(window.__TAURI__?.core?.invoke && navigator.platform.startsWith('Mac'))
     #remembered = false
+    #fleetMounted = false
     #root = this.attachShadow({ mode: 'open' })
 
     connectedCallback() {
+      this.hideHostTitlebar()
       if (this.#root.childElementCount) {
         if (this.#mac) void this.reconnect()
         return
@@ -54,67 +97,92 @@
       this.#root.innerHTML = `
         <main class="inbox">
           <h1 class="sr-only">Inbox</h1>
-          <section class="connect" aria-labelledby="auth-title">
-            <h2 id="auth-title">Authentication</h2>
-            <p>Approve access to your assigned inboxes and permission to mark individual messages as read or unread.</p>
-            <div class="connect-row" id="sign-in">
-              <button type="button" data-action="passkey">Connect with a passkey</button>
-              <button type="button" data-action="resume" hidden>Retry reconnect</button>
+          <header class="window-bar">
+            <div class="app-tabs" role="tablist" aria-label="Fleet OS">
+              <button type="button" role="tab" id="tab-inbox" data-view="inbox" aria-controls="view-inbox" aria-selected="true">Inbox</button>
+              <button type="button" role="tab" id="tab-fleet" data-view="fleet" aria-controls="view-fleet" aria-selected="false">Fleet</button>
+              <button type="button" role="tab" id="tab-settings" data-view="settings" aria-controls="view-settings" aria-selected="false">Settings</button>
             </div>
-            <div id="remember-option" hidden>
-              <label><input type="checkbox" id="remember" checked aria-describedby="remember-help"> Remember this Mac</label>
-              <p id="remember-help">Reconnect for up to 30 days using macOS Keychain. Disconnect removes remembered access.</p>
+            <div class="window-controls" aria-label="Window">
+              <button type="button" data-window="minimize" aria-label="Minimize">−</button>
+              <button type="button" data-window="maximize" aria-label="Maximize">□</button>
+              <button type="button" data-window="close" aria-label="Close">×</button>
             </div>
-            <section id="passkey-request" aria-label="Passkey approval" hidden>
-              <p>Open the approval link or copy it to your phone. Match request <strong id="passkey-id"></strong> before approving.</p>
-              <div class="connect-row">
-                <a id="passkey-link" target="_blank" rel="noopener noreferrer">Open approval page</a>
-                <button type="button" data-action="copy-link">Copy approval link</button>
-                <button type="button" data-action="redeem">Check now</button>
-                <button type="button" data-action="cancel-passkey">Start over</button>
+          </header>
+          <p class="error" role="alert"></p>
+          <section class="view" id="view-inbox" role="tabpanel" aria-labelledby="tab-inbox">
+            <section class="mail" aria-label="Mailbox">
+              <header class="filters" aria-label="Inbox controls" hidden>
+                <label for="sources">Source</label>
+                <select id="sources"><option value="">All inboxes</option></select>
+                <label for="state">Status</label>
+                <select id="state">
+                  <option value="">All messages</option><option value="unread">Unread</option>
+                  <option value="read">Read</option>
+                </select>
+                <div class="actions" hidden>
+                  <button type="button" data-action="refresh">Refresh</button>
+                </div>
+              </header>
+              <div class="panes">
+                <section class="messages" aria-labelledby="message-list-title">
+                  <h2 id="message-list-title" class="sr-only">Messages</h2>
+                  <div id="public-reads" class="public-reads" aria-live="polite">
+                    <h2>Public Relay reads</h2>
+                    <p class="meta">Read-only MCP results. No sign-in required.</p>
+                    <div id="public-reads-body"></div>
+                  </div>
+                  <div id="message-list" hidden>
+                    <ul class="rows"></ul>
+                    <p class="empty" hidden>No messages match these filters.</p>
+                  </div>
+                </section>
+                <section class="reader" aria-label="Authentication" tabindex="-1">
+                  <button type="button" class="back" hidden>Back to messages</button>
+                  <section class="connect" aria-labelledby="auth-title">
+                    <h2 id="auth-title">Authentication</h2>
+                    <p>Personal mail stays private. Approve access with the Relay passkey on the Mac, or with an enrolled authenticator code. Public reads stay available without signing in.</p>
+                    <div class="connect-row" id="sign-in">
+                      <button type="button" data-action="passkey">Connect with a passkey or authenticator</button>
+                      <button type="button" data-action="resume" hidden>Retry reconnect</button>
+                    </div>
+                    <div id="remember-option" hidden>
+                      <label><input type="checkbox" id="remember" checked aria-describedby="remember-help"> Remember this Mac</label>
+                      <p id="remember-help">Reconnect for up to 30 days using macOS Keychain. Disconnect removes remembered access.</p>
+                    </div>
+                    <section id="passkey-request" aria-label="Inbox approval" hidden>
+                      <p>Open <a id="approve-home" href="${APPROVE_PAGE}">${APPROVE_PAGE}</a> and enter request <strong id="passkey-id"></strong>. Approve with the Mac passkey, or with the administrator account and authenticator code.</p>
+                      <div class="connect-row">
+                        <a id="passkey-link" target="_blank" rel="noopener noreferrer">Open approval page</a>
+                        <button type="button" data-action="copy-link">Copy approval link</button>
+                        <button type="button" data-action="redeem">Check now</button>
+                        <button type="button" data-action="cancel-passkey">Start over</button>
+                      </div>
+                    </section>
+                  </section>
+                  <div class="detail" hidden></div>
+                </section>
               </div>
             </section>
           </section>
-          <p class="error" role="alert"></p>
-          <section class="mail" aria-label="Mailbox" hidden>
-            <header class="filters" aria-label="Inbox controls">
-              <label for="sources">Source</label>
-              <select id="sources"><option value="">All inboxes</option></select>
-              <label for="state">Status</label>
-              <select id="state">
-                <option value="">All messages</option><option value="unread">Unread</option>
-                <option value="read">Read</option>
-              </select>
-              <div class="actions" hidden>
-                <button type="button" data-action="refresh">Refresh</button>
-                <button type="button" data-action="disconnect">Disconnect</button>
-              </div>
-            </header>
-            <div class="panes">
-              <section class="messages" aria-labelledby="message-list-title">
-                <div class="left-tabs" role="tablist" aria-label="Inbox panels">
-                  <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-controls="message-list" aria-selected="true">Messages</button>
-                  <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-panel" aria-selected="false">Settings</button>
-                </div>
-                <h2 id="message-list-title" class="sr-only">Messages</h2>
-                <div id="message-list">
-                  <ul class="rows"></ul>
-                  <p class="empty" hidden>No messages match these filters.</p>
-                </div>
-              </section>
-              <section class="reader" aria-label="Message detail" tabindex="-1">
-                <button type="button" class="back" hidden>Back to messages</button>
-                <div class="detail"></div>
-                <section class="settings-panel" id="settings-panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
-                  <h2>Settings</h2>
-                  <label><input type="checkbox" id="auto-read"> Mark as read when opened</label>
-                  <label><input type="checkbox" id="remote-content" aria-describedby="remote-help"> Load remote content</label>
-                  <p id="remote-help">Applies to all senders on this device. Loading remote content can tell senders you opened a message.</p>
-                </section>
-              </section>
-            </div>
+          <section class="view fleet-view" id="view-fleet" role="tabpanel" aria-labelledby="tab-fleet" hidden>
+            <div id="fleet-root"></div>
           </section>
-          <p class="status" role="status" aria-atomic="true">Connect to Relay to open your inbox.</p>
+          <section class="view settings-view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+            <section class="settings-panel" id="settings-panel">
+              <p id="account-status">Not signed in. Public reads stay available.</p>
+              <label><input type="checkbox" id="auto-read"> Mark as read when opened</label>
+              <label><input type="checkbox" id="remote-content" aria-describedby="remote-help"> Load remote content</label>
+              <p id="remote-help">Applies to all senders on this device. Loading remote content can tell senders you opened a message.</p>
+              <div class="connect-row">
+                <button type="button" data-action="disconnect" hidden>Disconnect inbox</button>
+              </div>
+              <h2>Fleet session</h2>
+              <p>Fleet reads need no login. Writes appear only for an account with fleet.manage.</p>
+              <div id="fleet-session"></div>
+            </section>
+          </section>
+          <p class="status" role="status" aria-atomic="true">Public Relay reads are available. Connect with a passkey or authenticator to open private mail.</p>
         </main>`
       const css = document.createElement('link')
       css.rel = 'stylesheet'
@@ -136,7 +204,7 @@
         if (!invoke) return
         event.preventDefault()
         void invoke('open_inbox_passkey', { challengeId: this.#challenge }).catch(() => {
-          this.error('Could not open the browser. Copy the approval link to open it on your phone.')
+          this.error('Could not open the browser. Open the approval page and approve with a passkey or authenticator code.')
         })
       })
       this.$('[data-action="refresh"]').addEventListener('click', () => void this.refresh())
@@ -172,19 +240,24 @@
         this.renderReader()
       })
       this.$('#state').addEventListener('change', () => this.renderMessages())
-      for (const tab of this.#root.querySelectorAll('[data-tab]')) {
-        tab.addEventListener('click', () => this.showPanel(tab.dataset.tab))
+      for (const tab of this.#root.querySelectorAll('[data-view]')) {
+        tab.addEventListener('click', () => this.showView(tab.dataset.view))
+      }
+      for (const button of this.#root.querySelectorAll('[data-window]')) {
+        button.addEventListener('click', () => this.windowAction(button.dataset.window))
       }
       this.$('.back').addEventListener('click', () => {
         const selected = this.#selection?.id
         this.#selection = null
         this.#read++
-        this.showPanel('messages')
         this.renderMessages()
+        this.renderReader()
         const rows = [...this.$('.rows').querySelectorAll('button')]
         ;(rows.find(row => row.dataset.messageId === selected) || rows[0] || this.$('#state')).focus()
       })
+      this.controls()
       this.renderReader()
+      void this.loadPublicReads()
       if (this.#mac) void this.reconnect()
     }
 
@@ -207,15 +280,132 @@
 
     controls() {
       this.$('.connect').hidden = this.#available
+      this.$('.detail').hidden = !this.#available
       this.$('#passkey-request').hidden = !this.#proof
       this.$('#sign-in').hidden = Boolean(this.#challenge)
       this.$('#remember').disabled = this.#busy || Boolean(this.#challenge)
       this.$('[data-action="resume"]').setAttribute('aria-disabled', String(this.#busy))
-      this.$('.mail').hidden = !this.#available
+      this.$('.filters').hidden = !this.#available
       this.$('.actions').hidden = !this.#available
+      this.$('#public-reads').hidden = this.#available
+      this.$('#message-list').hidden = !this.#available
+      this.$('[data-action="disconnect"]').hidden = !this.#available
+      this.$('#auto-read').disabled = !this.#canWrite
       this.$('[data-action="passkey"]').setAttribute('aria-disabled', String(this.#busy))
       this.$('[data-action="redeem"]').setAttribute('aria-disabled', String(this.#busy))
       this.$('[data-action="refresh"]').setAttribute('aria-disabled', String(this.#busy))
+      this.$('#account-status').textContent = this.#available
+        ? (this.#canWrite ? 'Signed in. This inbox session can mark messages read or unread.' : 'Signed in. This inbox session is read-only.')
+        : 'Not signed in. Public reads stay available.'
+      this.$('.reader').setAttribute('aria-label', this.#available ? 'Message detail' : 'Authentication')
+    }
+
+    showView(view) {
+      this.#view = ['fleet', 'settings'].includes(view) ? view : 'inbox'
+      for (const name of ['inbox', 'fleet', 'settings']) {
+        this.$('#tab-' + name).setAttribute('aria-selected', String(this.#view === name))
+        this.$('#view-' + name).hidden = this.#view !== name
+      }
+      if (this.#view === 'fleet') void this.mountFleet()
+      if (this.#view === 'settings') void this.mountFleetSession()
+    }
+
+    hideHostTitlebar() {
+      const win = this.closest('.cv-win') || window.frameElement?.closest?.('.cv-win')
+      const bar = win?.querySelector?.('.cv-win-titlebar')
+      if (bar) bar.hidden = true
+    }
+
+    windowAction(action) {
+      const host = window.parent !== window ? window.parent : window
+      const wm = host.clevosWM || host.clevosWm
+      const win = this.closest('.cv-win') || window.frameElement?.closest?.('.cv-win')
+      const id = win?.dataset?.winId
+      if (wm && id) {
+        if (action === 'close' && typeof wm.close === 'function') return wm.close(id)
+        if (action === 'minimize' && typeof wm.minimize === 'function') return wm.minimize(id)
+        if (action === 'maximize' && typeof wm.toggleMaximize === 'function') return wm.toggleMaximize(id)
+      }
+      if (action === 'close') window.close()
+      if (action === 'maximize') {
+        if (document.fullscreenElement) void document.exitFullscreen()
+        else void document.documentElement.requestFullscreen?.()
+      }
+    }
+
+    async publicCall(tool, args = {}) {
+      const response = await fetch('https://api.clevertree.chat/mcp', {
+        method: 'POST',
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+      })
+      const envelope = await response.json()
+      const text = envelope?.result?.content?.find(item => item.type === 'text')?.text
+      const data = envelope?.result?.structuredContent || (text ? JSON.parse(text) : null)
+      if (!response.ok || envelope.error || !data || data.ok === false) {
+        throw new Error(data?.error || envelope?.error?.message || 'Public read failed')
+      }
+      return data
+    }
+
+    async loadPublicReads() {
+      const body = this.$('#public-reads-body')
+      body.replaceChildren(node('p', 'Loading public Relay reads…', 'meta'))
+      try {
+        const [services, snapshot] = await Promise.all([
+          this.publicCall('list_mcp_services'),
+          this.publicCall('fleet_snapshot'),
+        ])
+        const list = node('ul', '', 'public-list')
+        for (const service of services.services || []) {
+          const item = node('li', '')
+          item.append(
+            node('span', service.label || service.id || 'Service', 'subject'),
+            node('span', [service.id, service.authentication].filter(Boolean).join(' · '), 'meta'),
+          )
+          list.append(item)
+        }
+        const nodes = snapshot.snapshot?.nodes || snapshot.nodes || []
+        body.replaceChildren(
+          node('p', `${(services.services || []).length} public services · ${nodes.length} fleet nodes`, 'meta'),
+          list,
+        )
+      } catch {
+        body.replaceChildren(node('p', 'Public Relay reads are unavailable right now.', 'meta'))
+      }
+    }
+
+    async mountFleet() {
+      if (this.#fleetMounted) return
+      const root = this.$('#fleet-root')
+      try {
+        await loadScript('/assets/clevos-mcp-session.js')
+        await loadScript('/assets/clevos-signin.js')
+        await loadScript('/assets/clevos-room-mount.js')
+        await loadScript('/assets/clevos-fleet-hook.js')
+        if (!window.clevosFleetHook) throw new Error('Fleet view unavailable')
+        adoptStyles(this.#root, '/assets/clevertree-room/tokens.css')
+        adoptStyles(this.#root, '/assets/clevertree-room/clevertree-room.css')
+        await window.clevosFleetHook.mount(root, { showMeshLog: true, hideTitle: true })
+        this.#fleetMounted = true
+      } catch {
+        root.replaceChildren(node('p', 'Fleet reads are unavailable right now.', 'meta'))
+      }
+    }
+
+    async mountFleetSession() {
+      const host = this.$('#fleet-session')
+      if (host.childElementCount) return
+      try {
+        await loadScript('/assets/clevos-mcp-session.js')
+        await loadScript('/assets/clevos-signin.js')
+        host.append(document.createElement('clevos-signin'))
+      } catch {
+        host.replaceChildren(node('p', 'Fleet sign-in is unavailable right now.', 'meta'))
+      }
     }
 
     disconnect(focus = true) {
@@ -230,19 +420,20 @@
       this.$('#passkey-link').removeAttribute('href')
       this.$('#passkey-id').textContent = ''
       this.#available = false
+      this.#canWrite = false
       this.#busy = false
       this.#rows = []
       this.#listScroll = 0
       this.#marking.clear()
       this.#selection = null
-      this.#panel = 'messages'
       this.$('#state').value = ''
       this.$('#sources').replaceChildren(new Option('All inboxes', ''))
       this.$('.rows').replaceChildren()
       this.renderReader()
       this.error()
-      this.status('Connect to Relay to open your inbox.')
+      this.status('Public Relay reads are available. Connect with a passkey or authenticator to open private mail.')
       this.controls()
+      this.showView('inbox')
       if (focus) this.$('[data-action="passkey"]').focus()
     }
 
@@ -274,7 +465,7 @@
         if (session !== this.#session) return
         retry.hidden = [404, 410].includes(error.status)
         if (retry.hidden && this.#root.activeElement === retry) this.$('[data-action="passkey"]').focus()
-        this.status('Connect to Relay to open your inbox.')
+        this.status('Public Relay reads are available. Connect with a passkey or authenticator to open private mail.')
         if (error.status !== 404) this.error(error.message)
       } finally {
         if (session === this.#session) {
@@ -315,7 +506,7 @@
       const restoreFocus = this.$('.mail').contains(focus) || this.$('.actions').contains(focus)
       this.disconnect(restoreFocus)
       if (remembered) void this.reconnect()
-      else this.error('Your Relay session expired. Connect with a passkey.')
+      else this.error('Your Relay session expired. Connect with a passkey or authenticator.')
     }
 
     async call(operation, args) {
@@ -331,7 +522,7 @@
       this.#busy = true
       this.error()
       this.$('[data-action="resume"]').hidden = true
-      this.status('Requesting passkey approval…')
+      this.status('Requesting approval…')
       this.controls()
       try {
         const result = await this.call('passkey_begin')
@@ -342,7 +533,7 @@
         this.#challenge = result.challenge_id
         this.#proof = result.request_proof
         this.$('#passkey-id').textContent = this.#challenge
-        this.$('#passkey-link').href = 'https://api.clevertree.chat/mcp/approve#request=' + this.#challenge
+        this.$('#passkey-link').href = APPROVE_PAGE + '/' + this.#challenge
         const expires = Date.parse(result.expires_at)
         this.#approvalDeadline = Number.isFinite(expires) ? expires : Date.now() + 600000
         this.status(WAITING_FOR_APPROVAL)
@@ -412,7 +603,7 @@
         }
         await this.acceptSession(result)
         if (session === this.#session && remember && !this.#remembered) {
-          this.error('Inbox connected. Remembered access is unavailable, so keep your passkey handy.')
+          this.error('Inbox connected. Remembered access is unavailable, so keep your passkey or authenticator handy.')
         }
       } catch (error) {
         if (session !== this.#session) return
@@ -434,6 +625,7 @@
     async acceptSession(result) {
       this.#token = result.access_token
       this.#remembered = result.remembered_mac === true
+      this.#canWrite = result.mail_mark_read === true
       this.#challenge = ''
       this.#proof = ''
       this.$('#passkey-link').removeAttribute('href')
@@ -493,6 +685,7 @@
     }
 
     renderMessages() {
+      if (!this.#available) return
       const list = this.$('.rows')
       const panel = this.$('.messages')
       const activeId = this.#root.activeElement?.dataset.messageId
@@ -526,26 +719,20 @@
       this.status(`${rows.length} shown · ${unread} unread · ${this.$('#sources').options.length - 1} sources`)
     }
 
-    showPanel(panel) {
-      this.#panel = panel === 'settings' ? 'settings' : 'messages'
-      this.renderReader()
-      if (this.#panel === 'settings') this.$('#tab-settings').focus()
-    }
-
     renderReader() {
       const reader = this.$('.detail')
-      const settings = this.#panel === 'settings'
       const selected = this.#selection
-      this.$('.panes').toggleAttribute('data-reading', Boolean(selected) && !settings)
-      this.$('.panes').toggleAttribute('data-settings', settings)
-      this.$('.back').hidden = !(settings || selected)
-      this.$('#tab-messages').setAttribute('aria-selected', String(!settings))
-      this.$('#tab-settings').setAttribute('aria-selected', String(settings))
-      this.$('.settings-panel').hidden = !settings
-      reader.hidden = settings
+      this.controls()
+      if (!this.#available) {
+        this.$('.panes').setAttribute('data-reading', '')
+        this.$('.back').hidden = true
+        return
+      }
+      this.$('.panes').toggleAttribute('data-reading', Boolean(selected))
+      this.$('.back').hidden = !selected
       const pane = this.$('.reader')
       const label = selected && this.#rows.find(message => message.id === selected.id)?.subject
-      pane.setAttribute('aria-label', settings ? 'Settings' : (label || 'Message detail'))
+      pane.setAttribute('aria-label', label || 'Message detail')
       if (!selected) {
         reader.replaceChildren(node('p', 'Select a message.', 'meta'))
         return
@@ -565,11 +752,13 @@
           })
           actions.append(show)
         }
-        const mark = node('button', '', 'mark-read')
-        mark.type = 'button'
-        this.updateMarkRead(mark, row)
-        mark.addEventListener('click', () => void this.setReadStatus(selected, !row.unread))
-        actions.append(mark)
+        if (this.#canWrite) {
+          const mark = node('button', '', 'mark-read')
+          mark.type = 'button'
+          this.updateMarkRead(mark, row)
+          mark.addEventListener('click', () => void this.setReadStatus(selected, !row.unread))
+          actions.append(mark)
+        }
         reader.append(actions)
         const render = node('div', '', 'message-preview')
         reader.append(render)
@@ -596,7 +785,7 @@
     async setReadStatus(selected, unread) {
       const id = selected.id
       const row = this.#rows.find(message => message.id === id)
-      if (!row || row.unread === unread || this.#marking.has(id)) return
+      if (!this.#canWrite || !row || row.unread === unread || this.#marking.has(id)) return
       const session = this.#session
       this.#marking.add(id)
       this.updateMarkRead(this.$('.mark-read'), row)
@@ -671,7 +860,6 @@
       const panel = this.$('.messages')
       if (panel.getClientRects().length) this.#listScroll = panel.scrollTop
       this.#selection = { id: row.id, loading: true }
-      this.#panel = 'messages'
       this.error()
       this.renderMessages()
       this.renderReader()
@@ -685,7 +873,7 @@
         if (current()) {
           this.#selection = { id: row.id, body, html }
           this.renderReader()
-          if (row.unread && this.$('#auto-read').checked) void this.setReadStatus(this.#selection, false)
+          if (this.#canWrite && row.unread && this.$('#auto-read').checked) void this.setReadStatus(this.#selection, false)
         }
       } catch (error) {
         if (!current()) return

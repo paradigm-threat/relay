@@ -89,6 +89,7 @@
     #root = this.attachShadow({ mode: 'open' })
 
     connectedCallback() {
+      this.hideHostTitlebar()
       if (this.#root.childElementCount) {
         if (this.#mac) void this.reconnect()
         return
@@ -169,7 +170,6 @@
           </section>
           <section class="view settings-view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
             <section class="settings-panel" id="settings-panel">
-              <h2>Settings</h2>
               <p id="account-status">Not signed in. Public reads stay available.</p>
               <label><input type="checkbox" id="auto-read"> Mark as read when opened</label>
               <label><input type="checkbox" id="remote-content" aria-describedby="remote-help"> Load remote content</label>
@@ -310,11 +310,16 @@
       if (this.#view === 'settings') void this.mountFleetSession()
     }
 
+    hideHostTitlebar() {
+      const win = this.closest('.cv-win') || window.frameElement?.closest?.('.cv-win')
+      const bar = win?.querySelector?.('.cv-win-titlebar')
+      if (bar) bar.hidden = true
+    }
+
     windowAction(action) {
       const host = window.parent !== window ? window.parent : window
       const wm = host.clevosWM || host.clevosWm
-      const frame = window.frameElement
-      const win = frame?.closest?.('.cv-win')
+      const win = this.closest('.cv-win') || window.frameElement?.closest?.('.cv-win')
       const id = win?.dataset?.winId
       if (wm && id) {
         if (action === 'close' && typeof wm.close === 'function') return wm.close(id)
@@ -384,7 +389,7 @@
         if (!window.clevosFleetHook) throw new Error('Fleet view unavailable')
         adoptStyles(this.#root, '/assets/clevertree-room/tokens.css')
         adoptStyles(this.#root, '/assets/clevertree-room/clevertree-room.css')
-        await window.clevosFleetHook.mount(root, { showMeshLog: true })
+        await window.clevosFleetHook.mount(root, { showMeshLog: true, hideTitle: true })
         this.#fleetMounted = true
       } catch {
         root.replaceChildren(node('p', 'Fleet reads are unavailable right now.', 'meta'))
