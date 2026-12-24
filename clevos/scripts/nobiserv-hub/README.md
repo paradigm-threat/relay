@@ -60,8 +60,9 @@ Replaces MultimediaConsole/QDMS. Device name **ClevOS Media** on `:8200` (dual-r
 
 | Root | Source |
 |------|--------|
-| House | `Public/{Videos,Music,Photos}` |
-| Library | `tips/clevos-music` (Artists / Albums / Playlists); bytes via local files or Bunny proxy |
+| Root | Music (Library), Videos, Photos, Folders (House), Library |
+| House | `Public/{Videos,Music,Photos}` (ObjectIDs percent-encoded; `+` / `%20` aliases accepted) |
+| Library | `tips/clevos-music` (Tracks / Artists / Albums / Genres / Playlists); bytes via local files or Bunny proxy |
 
 See [`dms/TREE.md`](dms/TREE.md). Build: `./build-dms.sh`.  
 Fast Library load: `python3 dms/build-library-index.py /path/to/clevos-music` → `library-index.jsonl` (ship with tip).

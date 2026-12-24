@@ -7,28 +7,32 @@ HTTP base: `http://<lan-host>:8200` (QNAP QDMS port after cutover)
 
 | ID | Container |
 |----|-----------|
-| `0` | Root |
-| `house` | House (Public disk) |
+| `0` | Root: Music (`library`), Videos, Photos, Folders (`house`), Library |
+| `house` | Folders (Public disk) |
 | `house/Videos`, `house/Music`, `house/Photos` | Top folders under Public |
-| `house/<relpath>` | Nested FS folder or item (`/` → encoded as path under Public) |
+| `house/<relpath>` | Nested FS folder or item (each path segment percent-encoded) |
 | `library` | Library (clevos-music) |
+| `library/tracks` | All tracks |
 | `library/artists` | Artists |
 | `library/artists/<artist>` | Albums for artist |
 | `library/artists/<artist>/<album>` | Tracks |
 | `library/albums` | Albums |
 | `library/albums/<album>` | Tracks |
+| `library/genres` | Genres |
+| `library/genres/<genre>` | Tracks |
 | `library/playlists` | Playlists |
 | `library/playlists/<name>` | Tracks |
 | `library/track/<track_id>` | Item |
 
-Object IDs use URL-safe segments (`%2F` not used; path separators stay `/`). Artist/album/playlist names are percent-encoded in IDs when they contain `/` or control chars.
+Object IDs use URL-safe segments (`%2F` not used; path separators stay `/`). House path segments and artist/album/genre/playlist names are percent-encoded. Browse accepts raw names, `%20` spaces, and `+` as a space when the literal `+` path is missing (Nova Video Player rewrites spaces to `+`).
 
 ## Browse
 
-- Action: `Browse` with `BrowseDirectChildren` (and `BrowseMetadata` for a single object).
-- Honor `StartingIndex` + `RequestedCount` (default page 50, max 200).
-- House children = `readdir` of the mapped directory (skip hidden `.` names).
+- Action: `Browse` with `BrowseDirectChildren` (and `BrowseMetadata` for a single object). `Search` matches library title/artist/album.
+- Honor `StartingIndex` + `RequestedCount` (default page 50, max 1000). `RequestedCount` 0 means a max-sized page.
+- House children = `readdir` of the mapped directory (skip hidden `.` names, empty folders, and media of the wrong kind under Music/Photos/Videos).
 - Library children = index lookups only; skip `availability` ∉ `{local,bunny}` and `content_kind != track`.
+- Browse replies echo the requested ObjectID as `parentID` so clients that rewrite spaces to `+` still attach tracks.
 
 ## `<res>` URLs (LAN only)
 

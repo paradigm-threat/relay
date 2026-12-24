@@ -13,6 +13,7 @@ pub struct Track {
     pub path: String,
     pub availability: String,
     pub playlists: Vec<String>,
+    pub genres: Vec<String>,
     pub duration_ms: u64,
     /// Public mirror URLs (availability "mirror"), tried in order.
     pub mirrors: Vec<String>,
@@ -29,6 +30,8 @@ pub struct LibraryIndex {
     pub by_album: BTreeMap<String, Vec<String>>,
     /// playlist -> track ids
     pub by_playlist: BTreeMap<String, Vec<String>>,
+    /// genre -> track ids
+    pub by_genre: BTreeMap<String, Vec<String>>,
     pub bunny_origin: String,
 }
 
@@ -47,10 +50,11 @@ impl LibraryIndex {
         if prebuilt.is_file() {
             let idx = Self::load_jsonl(&prebuilt);
             eprintln!(
-                "clevos-dms: library (jsonl) tracks={} artists={} albums={} playlists={}",
+                "clevos-dms: library (jsonl) tracks={} artists={} albums={} genres={} playlists={}",
                 idx.tracks.len(),
                 idx.by_artist.len(),
                 idx.by_album.len(),
+                idx.by_genre.len(),
                 idx.by_playlist.len()
             );
             let _ = std::io::Write::flush(&mut std::io::stderr());
@@ -106,10 +110,11 @@ impl LibraryIndex {
             }
         }
         eprintln!(
-            "clevos-dms: library tracks={} artists={} albums={} playlists={}",
+            "clevos-dms: library tracks={} artists={} albums={} genres={} playlists={}",
             idx.tracks.len(),
             idx.by_artist.len(),
             idx.by_album.len(),
+            idx.by_genre.len(),
             idx.by_playlist.len()
         );
         let _ = std::io::Write::flush(&mut std::io::stderr());
@@ -154,6 +159,14 @@ impl LibraryIndex {
                 continue;
             }
             let playlists = json_str_array(line, "playlists");
+            let mut genres = json_str_array(line, "genres");
+            if genres.is_empty() {
+                if let Some(g) = json_str(line, "genre") {
+                    if !g.is_empty() {
+                        genres.push(g);
+                    }
+                }
+            }
             let t = Track {
                 id,
                 title: json_str(line, "title").unwrap_or_default(),
@@ -162,6 +175,7 @@ impl LibraryIndex {
                 path: json_str(line, "path").unwrap_or_default(),
                 availability,
                 playlists,
+                genres,
                 duration_ms: json_u64(line, "duration_ms"),
                 mirrors,
                 local_path: json_str(line, "local_path").unwrap_or_default(),
@@ -197,9 +211,27 @@ impl LibraryIndex {
                     .push(t.id.clone());
             }
         }
-        // Indexes own playlist membership; drop per-track copies to cut RSS on 9k+ tips.
+        let genres = {
+            let split = split_genres(&t.genres);
+            if split.is_empty() {
+                vec!["Unknown".to_string()]
+            } else {
+                split
+            }
+        };
+        for g in &genres {
+            if !g.is_empty() {
+                self.by_genre
+                    .entry(g.clone())
+                    .or_default()
+                    .push(t.id.clone());
+            }
+        }
+        // Indexes own playlist/genre membership; drop per-track copies to cut RSS on 9k+ tips.
         t.playlists.clear();
         t.playlists.shrink_to_fit();
+        t.genres.clear();
+        t.genres.shrink_to_fit();
         self.tracks.insert(t.id.clone(), t);
     }
 
@@ -220,6 +252,21 @@ impl LibraryIndex {
 
     pub fn playlists(&self) -> Vec<&str> {
         self.by_playlist.keys().map(|s| s.as_str()).collect()
+    }
+
+    pub fn genres(&self) -> Vec<&str> {
+        self.by_genre.keys().map(|s| s.as_str()).collect()
+    }
+
+    pub fn all_tracks(&self) -> Vec<&Track> {
+        let mut v: Vec<&Track> = self.tracks.values().collect();
+        v.sort_by(|a, b| {
+            a.title
+                .to_lowercase()
+                .cmp(&b.title.to_lowercase())
+                .then(a.id.cmp(&b.id))
+        });
+        v
     }
 
     pub fn tracks_artist_album(&self, artist: &str, album: &str) -> Vec<&Track> {
@@ -243,6 +290,13 @@ impl LibraryIndex {
             .map(|ids| ids.iter().filter_map(|id| self.tracks.get(id)).collect())
             .unwrap_or_default()
     }
+
+    pub fn tracks_genre(&self, name: &str) -> Vec<&Track> {
+        self.by_genre
+            .get(name)
+            .map(|ids| ids.iter().filter_map(|id| self.tracks.get(id)).collect())
+            .unwrap_or_default()
+    }
 }
 
 struct TrackBuild {
@@ -253,6 +307,7 @@ struct TrackBuild {
     path: String,
     availability: String,
     playlists: Vec<String>,
+    genres: Vec<String>,
     duration_ms: u64,
     content_kind_is_video: bool,
 }
@@ -267,6 +322,7 @@ fn parse_meta(id: &str, path: &Path) -> Option<Track> {
         path: String::new(),
         availability: String::new(),
         playlists: Vec::new(),
+        genres: Vec::new(),
         duration_ms: 0,
         content_kind_is_video: false,
     };
@@ -296,6 +352,14 @@ fn parse_meta(id: &str, path: &Path) -> Option<Track> {
                     .map(|s| s.to_string())
                     .collect();
             }
+            "genre" | "genres" => {
+                b.genres = v
+                    .split(|c| c == '|' || c == ';' || c == '/')
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.to_string())
+                    .collect();
+            }
             _ => {}
         }
     }
@@ -313,6 +377,7 @@ fn parse_meta(id: &str, path: &Path) -> Option<Track> {
         path: b.path,
         availability: b.availability,
         playlists: b.playlists,
+        genres: b.genres,
         duration_ms: b.duration_ms,
         mirrors: Vec::new(),
         local_path: String::new(),
@@ -417,6 +482,23 @@ pub fn is_playable(availability: &str) -> bool {
     matches!(availability, "local" | "bunny" | "mirror")
 }
 
+/// Split compound ID3 genre strings so DLNA Genres are one tag per folder.
+pub fn split_genres(values: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in values {
+        for part in raw.split(|c| c == ',' || c == ';' || c == '/' || c == '|') {
+            let name = part.trim();
+            if name.len() < 2 {
+                continue;
+            }
+            if !out.iter().any(|g: &String| g.eq_ignore_ascii_case(name)) {
+                out.push(name.to_string());
+            }
+        }
+    }
+    out
+}
+
 /// Resolve library track bytes: local music_files root (path, then local_path for mirror
 /// tracks), then public mirrors, else Bunny.
 pub fn resolve_bytes(
@@ -487,7 +569,7 @@ mod tests {
         let mut f = fs::File::create(td.join("meta.yaml")).unwrap();
         writeln!(
             f,
-            "title: \"Song\"\nartist: \"Art\"\nalbum: \"Alb\"\navailability: local\ncontent_kind: track\npath: a/b.mp3\nplaylists: \"Casual Ambient|Hurtin'\"\n"
+            "title: \"Song\"\nartist: \"Art\"\nalbum: \"Alb\"\navailability: local\ncontent_kind: track\npath: a/b.mp3\nplaylists: \"Casual Ambient|Hurtin'\"\ngenre: \"Jazz\"\n"
         )
         .unwrap();
         let idx = LibraryIndex::load(&dir);
@@ -495,6 +577,7 @@ mod tests {
         assert!(idx.by_artist.contains_key("Art"));
         assert!(idx.by_playlist.contains_key("Casual Ambient"));
         assert!(idx.by_playlist.contains_key("Hurtin'"));
+        assert!(idx.by_genre.contains_key("Jazz"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -521,12 +604,18 @@ mod tests {
         fs::write(
             &path,
             "{\"_meta\": true, \"bunny\": \"https://cdn.example/\"}\n\
-             {\"id\": \"t1\", \"title\": \"T\", \"path\": \"Music/a b.mp3\", \"availability\": \"local\"}\n",
+             {\"id\": \"t1\", \"title\": \"T\", \"path\": \"Music/a b.mp3\", \"availability\": \"local\", \"genres\": [\"Soundtrack\"]}\n",
         )
         .unwrap();
         let idx = LibraryIndex::load_jsonl(&path);
         let _ = fs::remove_file(&path);
         assert_eq!(idx.bunny_origin, "https://cdn.example");
+        assert!(idx.by_genre.contains_key("Soundtrack"));
+        let split = split_genres(&[
+            "Ambient, Chillout, Downtempo".into(),
+            "Ambient".into(),
+        ]);
+        assert_eq!(split, vec!["Ambient", "Chillout", "Downtempo"]);
         match resolve_bytes(&idx.tracks["t1"], None, &idx.bunny_origin) {
             Resolve::Remote(urls) => assert_eq!(urls, ["https://cdn.example/Music/a%20b.mp3"]),
             _ => panic!("expected remote"),

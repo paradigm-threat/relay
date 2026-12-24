@@ -52,7 +52,7 @@ def read_tags(path):
     if f is None:
         return {}
     out = {}
-    for key in ("title", "artist", "album", "albumartist"):
+    for key in ("title", "artist", "album", "albumartist", "genre"):
         v = (f.tags or {}).get(key) if f.tags else None
         if v:
             out[key] = str(v[0]).strip()
@@ -79,7 +79,7 @@ def scan_rows(local_dir, prefix, seen_paths):
             tags = read_tags(full)
             stem = YT_ID_SUFFIX.sub("", os.path.splitext(name)[0])
             title = tags.get("title") or TRACK_NO_PREFIX.sub("", stem) or stem
-            yield {
+            row = {
                 "id": "lib-" + hashlib.sha1(nas_path.encode("utf-8")).hexdigest()[:24],
                 "title": title,
                 "artist": folder_artist or tags.get("albumartist") or tags.get("artist") or "",
@@ -89,6 +89,10 @@ def scan_rows(local_dir, prefix, seen_paths):
                 "playlists": ["Curated Library"],
                 "duration_ms": tags.get("duration_ms", 0),
             }
+            genre = tags.get("genre") or ""
+            if genre:
+                row["genres"] = [genre]
+            yield row
 
 
 if not os.path.isfile(BROWSE):
@@ -118,6 +122,9 @@ with open(OUT, "w", encoding="utf-8") as out:
                 "playlists": f.get("playlists") or [],
                 "duration_ms": int(f.get("duration_ms") or 0),
             }
+            genres = f.get("genres") or []
+            if genres:
+                row["genres"] = genres
             if f.get("mirror_urls"):
                 row["mirror_urls"] = f["mirror_urls"]
             if f.get("origin") == "ocremix" and row["path"]:
