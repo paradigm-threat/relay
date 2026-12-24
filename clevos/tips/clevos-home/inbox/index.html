@@ -10,6 +10,10 @@
     <script src="/assets/clevos-contain.js"></script>
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-mcp-session.js" defer></script>
+    <script src="/assets/clevos-signin.js" defer></script>
+    <script src="/assets/clevos-room-mount.js" defer></script>
+    <script src="/assets/clevos-fleet-hook.js" defer></script>
     <script src="/assets/components/inbox/clevos-inbox-element.js" defer></script>
     <link rel="stylesheet" href="/assets/components/inbox/inbox-shell.css" />
     <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
@@ -23,21 +27,6 @@
   </head>
   <body class="clevos-shell">
     <a class="inbox-skip" href="#inbox-main">Skip to inbox</a>
-    <header class="cv-status inbox-chrome">
-      <a class="cv-brand" href="/">
-        <img
-          data-clevos-mark="1"
-          src="/assets/ux-kit/assets/brand/mark-dark.svg"
-          alt=""
-          width="28"
-          height="28"
-        />
-        <span>clevos</span>
-      </a>
-      <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
-        <span data-theme-label>Light</span>
-      </button>
-    </header>
     <div class="inbox-shell" id="inbox-main" tabindex="-1">
       <clevos-inbox></clevos-inbox>
     </div>

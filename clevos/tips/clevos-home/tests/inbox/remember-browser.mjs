@@ -85,7 +85,7 @@ try {
       const { operation } = request
       window.fixtureCalls.push(operation)
       const remembered = sessionStorage.getItem('fixture-remembered')
-      const session = { ok: true, access_token: 'short-lived', role: 'inbox_mail_reader', expires_in: 3600 }
+      const session = { ok: true, access_token: 'short-lived', role: 'inbox_mail_reader', expires_in: 3600, mail_mark_read: true, mail_mark_unread: true }
       let data = {
         resume: remembered === 'true' ? session : {
           ok: false, error: remembered === 'revoked' ? 'remembered_mac_unavailable' : 'no_remembered_mac',
@@ -135,6 +135,12 @@ try {
   await send('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/inbox/' })
   await until(() => evaluate('r?.querySelector("#remember")?.checked && window.fixtureCalls.includes("resume")'))
   assert.equal(await evaluate('r.querySelector("#remember-option").hidden'), false)
+  assert.equal(await evaluate('r.querySelector("#tab-inbox").textContent'), 'Inbox')
+  assert.equal(await evaluate('r.querySelector("#tab-fleet").textContent'), 'Fleet')
+  assert.equal(await evaluate('r.querySelector("#tab-settings").textContent'), 'Settings')
+  assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
+  assert.equal(await evaluate('r.querySelector("#public-reads").hidden'), false)
+  assert.equal(await evaluate('!!r.querySelector("[data-window=close]")'), true)
   await send('Accessibility.enable')
   const ax = await send('Accessibility.getFullAXTree')
   assert.ok(ax.nodes.some(node => node.role?.value === 'checkbox' && node.name?.value === 'Remember this Mac'))
@@ -174,6 +180,7 @@ try {
     return false
   })
   assert.equal(await evaluate('r.querySelector(".bar") === null && !!r.querySelector(".filters .actions")'), true)
+  assert.equal(await evaluate('r.querySelector(".connect").hidden'), true)
   const headerTop = await evaluate('r.querySelector(".filters").getBoundingClientRect().top')
   const toolbarTop = await evaluate('r.querySelector(".reader-actions").getBoundingClientRect().top')
   assert.doesNotMatch(await evaluate('r.querySelector(".detail").textContent'), /Fixture mail|Sender fixture|reader@example.test/)
@@ -219,7 +226,7 @@ try {
   assert.equal(await evaluate('r.activeElement.id'), 'tab-settings')
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
-  await until(() => evaluate('!r.querySelector(".settings-panel").hidden'))
+  await until(() => evaluate('!r.querySelector("#view-settings").hidden'))
   for (const id of ['remote-content', 'auto-read']) {
     const size = await evaluate(`(() => {
       const input = r.getElementById(${JSON.stringify(id)})
@@ -243,6 +250,7 @@ try {
   assert.equal(await evaluate('r.querySelector("#remote-content").checked'), true)
   await evaluate('r.querySelector("#tab-settings").click()')
   await evaluate('r.querySelector("#remote-content").click()')
+  await evaluate('r.querySelector("#tab-inbox").click()')
   await evaluate('r.querySelector(".rows button").click()')
   await until(() => evaluate('r.querySelector("iframe")?.srcdoc.includes("HTML fixture")'))
   assert.equal(await evaluate('window.fixtureCalls.includes("mailbox_asset")'), false)
@@ -268,6 +276,7 @@ try {
   assert.equal(await evaluate('document.scrollingElement.scrollHeight === document.scrollingElement.clientHeight'), true)
   await evaluate('r.querySelector("#tab-settings").click()')
   await evaluate('r.querySelector("#auto-read").click()')
+  await evaluate('r.querySelector("#tab-inbox").click()')
   await send('Page.reload')
   await until(() => evaluate('r?.querySelector(".rows").textContent.includes("Fixture mail")'))
   assert.equal(await evaluate('r.querySelector("#auto-read").checked'), true)
@@ -275,12 +284,14 @@ try {
   await evaluate('r.querySelector(".rows button").click()')
   await until(() => evaluate('r.querySelector(".rows button .state").textContent === "Read"'))
   assert.equal(await evaluate('window.fixtureCalls.filter(call => call === "mailbox_mark_read").length'), 1)
+  await evaluate('r.querySelector("#tab-settings").click()')
   await evaluate('r.querySelector("[data-action=disconnect]").click()')
-  await until(() => evaluate('window.fixtureCalls.includes("forget") && r.querySelector(".mail").hidden'))
+  await until(() => evaluate('window.fixtureCalls.includes("forget") && r.querySelector(".connect").hidden === false'))
   await evaluate('sessionStorage.setItem("fixture-remembered", "revoked")')
   await send('Page.reload')
   await until(() => evaluate('r?.querySelector(".error").textContent.includes("Connect with a passkey")'))
-  assert.equal(await evaluate('r.querySelector(".mail").hidden'), true)
+  assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
+  assert.equal(await evaluate('r.querySelector("#message-list").hidden'), true)
   console.log('Inbox UI passed (remembering, isolated HTML, remote-content preferences, independent panes and narrow navigation)')
 } finally {
   ws?.close()
