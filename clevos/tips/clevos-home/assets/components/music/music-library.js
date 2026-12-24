@@ -391,6 +391,7 @@
   var CACHE_NAME = "ct-music-cache-v1";
   var DOWNLOADS_KEY = "ct.music.downloads.v1";
   var NOCORS_KEY = "ct.music.nocors.v1";
+  var PLAYER_TAB_ORDER_KEY = "clevertree.music.macos-tab-order.v1";
 
   function cacheKey(u) {
     try {
@@ -412,7 +413,222 @@
   function writeStore(key, v) {
     try {
       localStorage.setItem(key, JSON.stringify(v));
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+
+  function restorePlayerTabOrder(modes) {
+    var saved = readStore(PLAYER_TAB_ORDER_KEY, []);
+    if (!Array.isArray(saved)) return modes;
+    var remaining = new Map(modes.map(function (mode) { return [mode[0], mode]; }));
+    var ordered = [];
+    saved.forEach(function (id) {
+      if (remaining.has(id)) {
+        ordered.push(remaining.get(id));
+        remaining.delete(id);
+      }
+    });
+    return ordered.concat(Array.from(remaining.values()));
+  }
+
+  function enablePlayerTabReorder(host, rail, buttons) {
+    var status = document.createElement("span");
+    status.className = "ct-tab-order-status";
+    status.setAttribute("role", "status");
+    host.append(status);
+    var drag, target, frame, dialog, suppressClick;
+
+    function tabFrom(event) {
+      var tab = event.target.closest("[data-player-tab]");
+      return tab && rail.contains(tab) ? tab : null;
+    }
+
+    function move(tab, index) {
+      var from = buttons.indexOf(tab);
+      if (from === index || index < 0 || index >= buttons.length) return;
+      buttons.splice(from, 1);
+      buttons.splice(index, 0, tab);
+      rail.insertBefore(tab, buttons[index + 1] || null);
+      var saved = writeStore(PLAYER_TAB_ORDER_KEY, buttons.map(function (button) { return button.dataset.playerTab; }));
+      tab.focus({ preventScroll: true });
+      tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+      status.textContent = tab.textContent + " moved to " + (index + 1) + " of " + buttons.length +
+        (saved ? "." : ". The order could not be saved.");
+    }
+
+    function markDrop() {
+      if (target) delete target.dataset.tabDrop;
+      var siblings = buttons.filter(function (button) { return button !== drag.tab; });
+      var next = siblings.find(function (button) {
+        var rect = button.getBoundingClientRect();
+        return drag.x < rect.left + rect.width / 2;
+      });
+      target = next || siblings[siblings.length - 1];
+      target.dataset.tabDrop = next ? "before" : "after";
+      return next ? siblings.indexOf(next) : siblings.length;
+    }
+
+    function scrollWhileDragging() {
+      var bounds = rail.getBoundingClientRect();
+      var delta = drag.x < bounds.left + 24 ? -8 : drag.x > bounds.right - 24 ? 8 : 0;
+      var before = rail.scrollLeft;
+      if (delta) rail.scrollLeft += delta;
+      if (rail.scrollLeft === before) {
+        frame = 0;
+        return;
+      }
+      markDrop();
+      frame = requestAnimationFrame(scrollWhileDragging);
+    }
+
+    function clearDrop() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (target) delete target.dataset.tabDrop;
+      target = null;
+    }
+
+    function endDrag() {
+      clearDrop();
+      if (!drag) return;
+      var finished = drag;
+      drag = null;
+      finished.events.abort();
+      finished.tab.classList.remove("is-dragging");
+      if (finished.tab.hasPointerCapture(finished.id)) finished.tab.releasePointerCapture(finished.id);
+    }
+
+    function showMoveOptions(tab) {
+      if (dialog) return;
+      var index = buttons.indexOf(tab);
+      dialog = document.createElement("dialog");
+      dialog.className = "ct-playlist-dialog ct-tab-move-dialog";
+      dialog.setAttribute("aria-label", "Move " + tab.textContent);
+      dialog.innerHTML = '<h3 tabindex="-1"></h3><form method="dialog"><div>' +
+        '<button value="left">Move left</button><button value="right">Move right</button>' +
+        '<button value="cancel">Cancel</button></div></form>';
+      var title = dialog.querySelector("h3");
+      title.textContent = "Move " + tab.textContent;
+      dialog.querySelector('[value="left"]').disabled = index === 0;
+      dialog.querySelector('[value="right"]').disabled = index === buttons.length - 1;
+      dialog.addEventListener("close", function () {
+        var action = dialog.returnValue;
+        dialog.remove();
+        dialog = null;
+        tab.focus();
+        if (action === "left" || action === "right") move(tab, index + (action === "left" ? -1 : 1));
+      }, { once: true });
+      host.append(dialog);
+      dialog.showModal();
+      title.focus();
+    }
+
+    buttons.forEach(function (tab) {
+      tab.classList.add("ct-tab-reorderable");
+      tab.title = "Drag to reorder, or open the tab’s context menu";
+      tab.setAttribute("aria-keyshortcuts", "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Shift+F10");
+    });
+    rail.addEventListener("contextmenu", function (event) {
+      var tab = tabFrom(event);
+      if (!tab) return;
+      event.preventDefault();
+      showMoveOptions(tab);
+    });
+    rail.addEventListener("keydown", function (event) {
+      var tab = tabFrom(event);
+      if (!tab) return;
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        event.preventDefault();
+        showMoveOptions(tab);
+      } else if (event.altKey && event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        move(tab, buttons.indexOf(tab) + (event.key === "ArrowLeft" ? -1 : 1));
+      }
+    });
+    function insideRail(event) {
+      var bounds = rail.getBoundingClientRect();
+      return event.clientX >= bounds.left && event.clientX < bounds.right &&
+        event.clientY >= bounds.top && event.clientY < bounds.bottom;
+    }
+
+    // The desktop window owns native drag-and-drop for Finder file imports.
+    rail.addEventListener("pointerdown", function (event) {
+      suppressClick = false;
+      var tab = tabFrom(event);
+      if (!tab || drag || !event.isPrimary || event.pointerType === "touch" || event.button !== 0 || event.ctrlKey) return;
+      var events = new AbortController();
+      drag = { tab: tab, id: event.pointerId, startX: event.clientX, x: event.clientX, moving: false, events: events };
+      var options = { signal: events.signal };
+      root.addEventListener("pointermove", dragMove, options);
+      root.addEventListener("pointerup", dragRelease, options);
+      root.addEventListener("pointercancel", dragCancel, options);
+      root.addEventListener("lostpointercapture", dragCancel, options);
+      root.addEventListener("blur", cancelDrag, options);
+      tab.setPointerCapture(event.pointerId);
+    });
+    function dragMove(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (!(event.buttons & 1)) {
+        cancelDrag();
+        return;
+      }
+      drag.x = event.clientX;
+      if (!drag.moving) {
+        if (Math.abs(drag.x - drag.startX) < 5) return;
+        drag.moving = suppressClick = true;
+        drag.tab.classList.add("is-dragging");
+        status.textContent = "Moving " + drag.tab.textContent + " from position " + (buttons.indexOf(drag.tab) + 1) + ".";
+      }
+      if (!insideRail(event)) {
+        clearDrop();
+        return;
+      }
+      markDrop();
+      if (!frame) frame = requestAnimationFrame(scrollWhileDragging);
+    }
+
+    function cancelDrag() {
+      if (drag?.moving) status.textContent = "Tab move cancelled.";
+      endDrag();
+    }
+
+    function dragRelease(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (!drag.moving || !insideRail(event)) {
+        cancelDrag();
+        return;
+      }
+      drag.x = event.clientX;
+      var tab = drag.tab;
+      var index = markDrop();
+      endDrag();
+      if (index === buttons.indexOf(tab)) status.textContent = tab.textContent + " remains at position " + (index + 1) + ".";
+      else move(tab, index);
+    }
+
+    function dragCancel(event) {
+      if (drag && event.pointerId === drag.id) cancelDrag();
+    }
+
+    rail.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !drag) return;
+      event.preventDefault();
+      cancelDrag();
+    });
+    rail.addEventListener("click", function (event) {
+      if (!suppressClick || !event.detail) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+
+    return function () {
+      endDrag();
+      if (dialog) dialog.remove();
+    };
   }
 
   function hostOf(u) {
@@ -495,8 +711,7 @@
 
   /* Desktop app seam: the native player keeps the offline copies (song cache + pins) instead of
    * Cache Storage, so there is no CORS or secure-context limit. Set by the host before this loads:
-   *   ClevertreeMusicNative = { offline: true, cachedUrls() → Promise<string[]>,
-   *                             keep(track) → Promise, drop(track) → Promise } */
+   *   ClevertreeMusicNative = { offline: true, info, keep, drop, clearUnpinned } */
   function nativeOffline() {
     var n = root.ClevertreeMusicNative;
     return n && n.offline ? n : null;
@@ -793,10 +1008,14 @@
         });
       };
     }
-    return { destroy: later("destroy"), setQueue: later("setQueue"), setIndex: later("setIndex"), render: later("render") };
+    return {
+      destroy: later("destroy"), setQueue: later("setQueue"), setIndex: later("setIndex"), render: later("render"),
+      rate: later("rate"), openSavedPlaylists: later("openSavedPlaylists"),
+    };
   }
 
   function mountReady(el, opts) {
+    var offlineCopies = opts?.capabilities?.offlineCopies !== false;
     ensureStyle();
     opts = opts || {};
     var queue = Array.isArray(opts.queue) ? opts.queue.slice() : [];
@@ -804,49 +1023,100 @@
     var saved = Array.isArray(opts.savedPlaylists) ? opts.savedPlaylists.slice() : [];
     var thumbs = opts.thumbs && typeof opts.thumbs === "object" ? Object.assign({}, opts.thumbs) : {};
     var hideDisliked = !!opts.hideDisliked;
+    var thumbFilter = "all";
+    var cacheInfo = null;
     var cachedUrls = {};
+    var pinnedUrls = {};
+    var pendingUrls = {};
+    var cacheRequest = 0;
+    var cacheRefreshTimer = 0;
+    var staleCacheRows = false;
+    var webDownloadsReady = false;
     var downloads = readStore(DOWNLOADS_KEY, {});
     function isCached(t) {
       return !!(t && t.url && cachedUrls[cacheKey(t.url)]);
     }
     function refreshCachedUrls() {
+      if (!offlineCopies) return Promise.resolve(false);
       var native = nativeOffline();
       if (native) {
-        return native.cachedUrls().then(function (urls) {
-          cachedUrls = {};
-          (urls || []).forEach(function (u) { cachedUrls[cacheKey(u)] = true; });
-        }).catch(function () {});
+        var request = ++cacheRequest;
+        return native.info().then(function (info) {
+          if (destroyed || request !== cacheRequest) return false;
+          if (!info) throw new Error("Cache status unavailable");
+          var nextCached = {};
+          var nextPinned = {};
+          var nextPending = {};
+          (info.entries || []).forEach(function (entry) {
+            var key = cacheKey(entry.url);
+            nextCached[key] = true;
+            if (entry.pinned) nextPinned[key] = true;
+          });
+          (info.pending || []).forEach(function (entry) { nextPending[cacheKey(entry.url)] = true; });
+          var changed = JSON.stringify([cachedUrls, pinnedUrls, pendingUrls, cacheInfo && cacheInfo.usage, cacheInfo && cacheInfo.enabled]) !==
+            JSON.stringify([nextCached, nextPinned, nextPending, info.usage, info.enabled]);
+          cacheInfo = info;
+          cachedUrls = nextCached;
+          pinnedUrls = nextPinned;
+          pendingUrls = nextPending;
+          return changed;
+        });
       }
       if (!root.caches || !root.caches.open) return Promise.resolve();
       return root.caches.open(CACHE_NAME).then(function (c) { return c.keys(); }).then(function (reqs) {
         cachedUrls = {};
         reqs.forEach(function (r) { cachedUrls[r.url] = true; });
+        webDownloadsReady = true;
       }).catch(function () {});
     }
-    refreshCachedUrls().then(function () {
-      if (!destroyed && (filterMode === "downloaded" || loaded)) {
-        renderQueue();
-        renderBrowser();
+    function updateCacheView() {
+      return refreshCachedUrls().then(function (changed) {
+        if (destroyed) return;
+        if (changed !== false) staleCacheRows = true;
+        if (!staleCacheRows) return;
+        var focused = el.querySelector(".ct-music-list :focus");
+        if (!focused && !el.querySelector("dialog[open]")) {
+          staleCacheRows = false;
+          renderQueue();
+          renderBrowser();
+        } else if (filterMode === "downloaded") {
+          // Refresh usage without removing the focused row or an open track sheet.
+          updateDownloadTools();
+        }
+      });
+    }
+    function watchCache() {
+      clearInterval(cacheRefreshTimer);
+      if (!nativeOffline()) return;
+      updateCacheView().catch(function () {
+        if (!destroyed && filterMode === "downloaded") statusEl.textContent = "Couldn't load saved songs.";
+      });
+      if (activeTab === "library" && filterMode === "downloaded") {
+        cacheRefreshTimer = setInterval(function () { updateCacheView().catch(function () {}); }, 2500);
       }
-    });
+    }
     /** Catalog rows with an offline copy, plus downloaded rows the catalog no longer (or can't, offline) list. */
     function downloadedRows() {
       var seen = {};
-      var rows = allTracks.filter(function (t) {
-        if (!isCached(t)) return false;
-        seen[cacheKey(t.url)] = true;
+      var rows = allTracks.concat(queue, Object.values(downloads)).filter(function (t) {
+        if (!t || !t.url) return false;
+        var key = cacheKey(t.url);
+        if (seen[key] || (!cachedUrls[key] && !pendingUrls[key])) return false;
+        seen[key] = true;
         return true;
-      });
-      Object.keys(downloads).forEach(function (k) {
-        if (!seen[k] && cachedUrls[k] && downloads[k]) rows.push(downloads[k]);
       });
       return rows;
     }
-    function keepOffline(t) {
+    function keepOffline(t, quiet) {
       var key = cacheKey(t.url);
-      statusEl.textContent = "Saving offline: " + trackLabel(t) + "…";
+      if (!quiet) statusEl.textContent = "Saving offline: " + trackLabel(t) + "…";
       var native = nativeOffline();
-      (native ? native.keep(t) : fetch(t.url, { mode: "cors", credentials: "omit" }))
+      if (native) {
+        pendingUrls[key] = true;
+        downloads[key] = Object.assign({}, t);
+        writeStore(DOWNLOADS_KEY, downloads);
+      }
+      return (native ? native.keep(t) : fetch(t.url, { mode: "cors", credentials: "omit" }))
         .then(
           function (r) {
             if (native) return;
@@ -868,18 +1138,25 @@
         )
         .then(function () {
           cachedUrls[key] = true;
+          if (native) pinnedUrls[key] = true;
+          delete pendingUrls[key];
           downloads[key] = Object.assign({}, t);
           writeStore(DOWNLOADS_KEY, downloads);
           cacheChanged(key, true);
-          if (destroyed) return;
-          renderQueue();
-          renderBrowser();
-          statusEl.textContent = "Saved offline: " + trackLabel(t);
+          if (!quiet && !destroyed) {
+            renderQueue();
+            renderBrowser();
+            statusEl.textContent = "Saved offline: " + trackLabel(t);
+          }
+          return true;
         })
         .catch(function (err) {
-          if (destroyed) return;
-          renderBrowser();
-          statusEl.textContent = "Couldn't keep " + trackLabel(t) + " offline (" + ((err && err.message) || "network") + ")";
+          delete pendingUrls[key];
+          if (!quiet && !destroyed) {
+            renderBrowser();
+            statusEl.textContent = "Couldn't keep " + trackLabel(t) + " offline (" + ((err && err.message) || "network") + ")";
+          }
+          return false;
         });
     }
     function removeOfflineCopy(t) {
@@ -888,6 +1165,11 @@
       return (native ? native.drop(t) : root.caches.open(CACHE_NAME).then(function (c) {
         return c.delete(key);
       })).then(function () {
+        if (native) {
+          delete pinnedUrls[key];
+          delete pendingUrls[key];
+          return refreshCachedUrls();
+        }
         delete cachedUrls[key];
         delete downloads[key];
         writeStore(DOWNLOADS_KEY, downloads);
@@ -899,7 +1181,7 @@
         if (destroyed) return;
         renderQueue();
         renderBrowser();
-        statusEl.textContent = "Removed offline copy: " + trackLabel(t);
+        statusEl.textContent = (nativeOffline() ? "Offline pin removed: " : "Download removed: ") + trackLabel(t);
       }).catch(function () {
         if (!destroyed) statusEl.textContent = "Couldn't remove offline copy: " + trackLabel(t);
       });
@@ -954,13 +1236,40 @@
     el.className = (el.className ? el.className + " " : "") + "ct-music-sheet";
     el.classList.toggle("ct-player-library", isPlayer);
     el.classList.toggle("is-narrow", narrow);
-    var playerModes = [["queue", "Queue", "queue"]].concat(BROWSE_TABS, [["lan", "Local Network", ""]]);
+    var browseModes = offlineCopies ? BROWSE_TABS : BROWSE_TABS.filter(function (tab) { return tab[0] !== "downloaded"; });
+    var playerModes = [["queue", "Queue", "queue"]].concat(browseModes.slice(0, -1),
+      [["lan", "Local Network", ""], browseModes[browseModes.length - 1]]);
+    var macPlayer = isPlayer && el.closest("ct-music[data-macos-player]");
+    var settingsPane = opts.settingsPane;
+    var settingsHome = settingsPane?.parentNode;
+    if (settingsPane) playerModes.push(["settings", "Settings"]);
+    if (macPlayer) playerModes = restorePlayerTabOrder(playerModes);
+    function queueButton(action, label, glyph) {
+      return '<button type="button" data-act="' + action + '"' + (macPlayer
+        ? ' aria-label="' + label + '" title="' + label + '">' + icon(glyph)
+        : '>' + label) + '</button>';
+    }
+    var queueHeading = '<h4 data-role="queue-heading">' + (isPlayer ? "Queue" : "Current playlist") + '</h4>';
+    var queueActions = '<div class="' + (macPlayer ? 'ct-queue-header-actions' : 'ct-music-pane-tools') + '">' +
+      (isPlayer ? queueButton("saved-playlists", "Saved playlists", "playlist") : '') +
+      queueButton("save-queue", isPlayer ? "Save queue as playlist" : "Save playlist", "playlist-save") +
+      queueButton("clear-queue", isPlayer ? "Clear queue" : "Clear", "queue-clear") + '</div>';
+    var queueAvailability = '<div class="ct-music-avail-sum" data-role="avail-sum"' +
+      (macPlayer ? '' : ' role="status"') + ' hidden><span data-role="avail-line"' +
+      (macPlayer ? ' role="status"' : '') + '></span>' +
+      '<button type="button" data-act="fetch-missing" hidden' + (macPlayer
+        ? ' aria-label="Fetch missing tracks" title="Fetch missing tracks">' + icon("download")
+        : '>Fetch missing') + '</button></div>';
+    var queueToolbar = macPlayer
+      ? '<header class="ct-queue-header">' + queueHeading + queueAvailability + queueActions + '</header>'
+      : queueHeading + queueActions + queueAvailability;
     el.innerHTML =
       (isPlayer ? '<div class="ct-player-tabs" role="tablist" aria-label="Music library">' +
-        playerModes.map(function (tab, index) {
+        playerModes.map(function (tab) {
+          var selected = tab[0] === "queue";
           return '<button type="button" role="tab" id="' + panelID + '-' + tab[0] + '" data-player-tab="' +
-            tab[0] + '" aria-controls="' + panelID + '" aria-selected="' + (index === 0) +
-            '" tabindex="' + (index === 0 ? 0 : -1) + '">' + tab[1] + '</button>';
+            tab[0] + '" aria-controls="' + panelID + '" aria-selected="' + (selected) +
+            '" tabindex="' + (selected ? 0 : -1) + '">' + tab[1] + '</button>';
         }).join("") + '</div>' : "") +
       '<div class="ct-music-sheet-head">' +
       (isStandalone ? "" : '<h3></h3><button type="button" data-act="close" aria-label="Close">Close</button>') +
@@ -973,12 +1282,7 @@
       '<div class="ct-music-panes"' + (isPlayer ? ' role="tabpanel" tabindex="0" id="' + panelID +
         '" aria-labelledby="' + panelID + '-queue"' : "") + '>' +
       '<section class="ct-music-pane" data-pane="queue" aria-label="Current playlist">' +
-      "<h4>Current playlist</h4>" +
-      '<div class="ct-music-pane-tools">' +
-      '<button type="button" data-act="save-queue">Save playlist</button>' +
-      '<button type="button" data-act="clear-queue">Clear</button>' +
-      "</div>" +
-      '<div class="ct-music-avail-sum" data-role="avail-sum" role="status" aria-live="polite" hidden><span data-role="avail-line"></span><button type="button" data-act="fetch-missing" hidden>Fetch missing</button></div>' +
+      queueToolbar +
       '<ul class="ct-music-list" data-role="queue-list" aria-label="Current playlist"></ul>' +
       "</section>" +
       '<section class="ct-music-pane" data-pane="browser" aria-label="Music browser">' +
@@ -991,7 +1295,7 @@
       '<span data-role="channel-slot"></span>' +
       "</div>" +
       '<div class="ct-music-browse" role="tablist" aria-label="Browse by" data-role="browse-tabs">' +
-      BROWSE_TABS.map(function (b, i) {
+      browseModes.map(function (b, i) {
         return (
           '<button type="button" role="tab" data-mode="' + b[0] + '" aria-selected="' + (i ? "false" : "true") + '" tabindex="' + (i ? "-1" : "0") + '">' +
           icon(b[2]) + "<span>" + b[1] + "</span></button>"
@@ -1001,7 +1305,9 @@
       '<div class="ct-music-pane-tools">' +
       '<input type="search" data-role="search" placeholder="Search title, artist, album, genre…" aria-label="Search catalog" autocomplete="off">' +
       '<select data-role="facet" aria-label="Filter by playlist"><option value="">All playlists</option></select>' +
-      '<label class="ct-music-hide-disliked"><input type="checkbox" data-role="hide-disliked"' + (hideDisliked ? " checked" : "") + '> Hide disliked</label>' +
+      (isPlayer ? '<label class="ct-music-filter">Filter <select data-role="thumb-filter" aria-label="Filter by thumbs">' +
+        '<option value="all">All</option><option value="up">Thumbs up</option><option value="down">Thumbs down</option><option value="none">Unthumbed</option></select></label>' :
+        '<label class="ct-music-hide-disliked"><input type="checkbox" data-role="hide-disliked"' + (hideDisliked ? " checked" : "") + '> Hide disliked</label>') +
       "</div>" +
       '<div class="ct-music-sched-tools" data-role="sched-tools" hidden>' +
       '<button type="button" data-act="sched-today" aria-pressed="true">Today</button>' +
@@ -1019,22 +1325,27 @@
       '<div class="ct-music-group-head" data-role="group-head" hidden></div>' +
       '<ul class="ct-music-list" data-role="browser-list" aria-label="Catalog results"></ul>' +
       '<div class="ct-music-pane-tools" data-role="downloads-tools" hidden>' +
-      '<button type="button" data-act="remove-downloads">Remove downloads</button></div>' +
+      '<span data-role="download-usage"></span><button type="button" data-act="remove-downloads">' +
+      (nativeOffline() ? "Clear cache" : "Remove downloads") + '</button></div>' +
       '<div class="ct-music-status" data-role="status" role="status" aria-live="polite">Loading catalog…</div>' +
       '<div class="ct-music-detail" data-role="detail" hidden></div>' +
       "</section>" +
       "</div>";
 
+    var playerPanel = el.querySelector(".ct-music-panes");
+    if (settingsPane) playerPanel.append(settingsPane);
     var playerTabs = el.querySelector(".ct-player-tabs");
-    var playerButtons = playerTabs ? playerTabs.querySelectorAll("[data-player-tab]") : [];
+    var playerButtons = playerTabs ? Array.from(playerTabs.querySelectorAll("[data-player-tab]")) : [];
+    var stopTabReorder = macPlayer ? enablePlayerTabReorder(el, playerTabs, playerButtons) : null;
+    var unmountTabs = playerTabs && opts.mountTabs ? opts.mountTabs(playerTabs) : null;
     function paintPlayerTabs() {
       if (!playerTabs) return;
-      var selectedMode = narrowPane === "queue" ? "queue" : activeTab === "lan" ? "lan" : currentMode();
+      var selectedMode = narrowPane === "browser" ? (activeTab === "lan" ? "lan" : currentMode()) : narrowPane;
       playerButtons.forEach(function (button) {
         var active = button.getAttribute("data-player-tab") === selectedMode;
         button.tabIndex = active ? 0 : -1;
         button.setAttribute("aria-selected", String(active));
-        if (active) el.querySelector(".ct-music-panes").setAttribute("aria-labelledby", button.id);
+        if (active) playerPanel.setAttribute("aria-labelledby", button.id);
       });
     }
     var queueList = el.querySelector('[data-role="queue-list"]');
@@ -1062,6 +1373,11 @@
     var tabBtns = el.querySelectorAll('[data-tab]');
     var offlineBanner = el.querySelector('[data-role="offline-banner"]');
     var hideDislikedEl = el.querySelector('[data-role="hide-disliked"]');
+    var thumbFilterEl = el.querySelector('[data-role="thumb-filter"]');
+    if (thumbFilterEl) thumbFilterEl.onchange = function () {
+      thumbFilter = thumbFilterEl.value;
+      renderBrowser();
+    };
     function syncOffline() {
       if (offlineBanner) offlineBanner.hidden = navigator.onLine !== false;
     }
@@ -1069,9 +1385,15 @@
     root.addEventListener("online", syncOffline);
     root.addEventListener("offline", syncOffline);
     var viewDlBtn = el.querySelector('[data-act="view-downloads"]');
-    if (viewDlBtn) viewDlBtn.onclick = function () {
+    if (!offlineCopies && viewDlBtn) {
+      viewDlBtn.hidden = true;
+      offlineBanner.querySelector("span").textContent = "Offline · connect to play online tracks";
+    }
+    if (offlineCopies && viewDlBtn) viewDlBtn.onclick = function () {
       setMode("downloaded");
       showPane("browser");
+      watchCache();
+      if (isPlayer) playerTabs.querySelector('[aria-selected="true"]').focus();
     };
     if (hideDislikedEl) hideDislikedEl.onchange = function () {
       hideDisliked = !!hideDislikedEl.checked;
@@ -1122,7 +1444,13 @@
       if (availSumEl) {
         var sum = items.length ? core("sync.summary", { items: items }) : null;
         availSumEl.hidden = !sum || !sum.line;
-        if (sum && availLineEl) availLineEl.textContent = sum.line;
+        if (sum && availLineEl) {
+          var data = sum.summary;
+          var files = data ? data.total - data.external : 0;
+          var line = macPlayer && files ? (data.ready + data.online) + " of " + files + " ready" : sum.line;
+          if (availLineEl.textContent !== line) availLineEl.textContent = line;
+          if (macPlayer) availLineEl.title = sum.line;
+        }
         if (fetchBtn) fetchBtn.hidden = !nativeBridge() || !fetchable.length;
         availSumEl._fetchable = fetchable;
       }
@@ -1298,51 +1626,126 @@
       var more = document.createElement("button");
       more.type = "button";
       more.className = "ct-track-more";
-      more.textContent = "…";
-      more.setAttribute("aria-label", "Actions for " + trackLabel(track));
+      more.innerHTML = icon("more");
+      more.setAttribute("aria-label", "Track details: " + trackLabel(track));
       more.setAttribute("aria-haspopup", "dialog");
       var originals = Array.from(actions.querySelectorAll("button")).filter(function (button) { return button !== play; });
-      originals.forEach(function (button) { button.hidden = true; });
+      originals.forEach(function (button) { button.hidden = button.dataset.a !== "dl"; });
       more.onclick = function (event) {
         event.stopPropagation();
         var dialog = document.createElement("dialog");
         dialog.className = "ct-playlist-dialog ct-track-sheet";
         dialog.setAttribute("aria-label", trackLabel(track));
-        dialog.innerHTML = '<h3></h3><p></p><form method="dialog"><button>Close</button></form><div class="ct-track-sheet-actions"></div>';
+        dialog.innerHTML = '<h3 tabindex="-1"></h3><p></p><dl></dl><div class="ct-track-sheet-actions"></div><form method="dialog"><button>Close</button></form>';
         dialog.querySelector("h3").textContent = trackLabel(track);
-        dialog.querySelector("p").textContent = trackSub(track);
+        dialog.querySelector("p").textContent = track.artist || "";
+        var source = "Unavailable";
+        try {
+          var url = new URL(track.url || track.youtube_url);
+          source = url.host ? url.host + " · " + url.pathname.split("/").pop() : url.protocol;
+        } catch (_) {}
+        var duration = Number(track.duration_ms);
+        var seconds = Number.isFinite(duration) && duration > 0 ? Math.floor(duration / 1000) : 0;
+        var fields = [
+          ["Album", track.album || "Unknown album"],
+          ["Genre", (track.genres || []).filter(Boolean).join(", ") || "Unknown genre"],
+          ["Duration", seconds ? Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") : "Unknown"],
+          ["Playlists", (track.playlists || []).filter(Boolean).join(", ")],
+          ["Source", source],
+        ];
+        var list = dialog.querySelector("dl");
+        fields.forEach(function (field) {
+          if (!field[1]) return;
+          var label = document.createElement("dt");
+          var value = document.createElement("dd");
+          label.textContent = field[0];
+          value.textContent = field[1];
+          list.append(label, value);
+        });
         var picked = null;
-        originals.forEach(function (original) {
+        var buttons = originals.slice();
+        if (playSelector === '[data-q="play"]') {
+          ["up", "down"].forEach(function (direction) {
+            var button = document.createElement("button");
+            button.textContent = direction === "up" ? "Thumbs up" : "Thumbs down";
+            button.setAttribute("aria-pressed", String(thumbs[core("thumbs.key", { track: track })] === direction));
+            button.onclick = function () { rate(track, direction); };
+            buttons.unshift(button);
+          });
+        }
+        buttons.forEach(function (original) {
           var button = document.createElement("button");
           button.type = "button";
           button.textContent = original.getAttribute("aria-label") || original.textContent;
           if (original.hasAttribute("aria-pressed")) button.setAttribute("aria-pressed", original.getAttribute("aria-pressed"));
-          if (original.hasAttribute("aria-disabled")) button.setAttribute("aria-disabled", original.getAttribute("aria-disabled"));
+          if (original.disabled || original.getAttribute("aria-disabled") === "true") button.disabled = true;
           button.onclick = function () {
             picked = original;
             dialog.close();
           };
           dialog.querySelector(".ct-track-sheet-actions").append(button);
         });
+        var native = nativeOffline();
+        if (native?.exportTrack && cacheability(track).ok) {
+          var download = document.createElement("button");
+          download.type = "button";
+          download.textContent = "Download to device";
+          download.onclick = async function () {
+            download.disabled = true;
+            var report = dialog.querySelector("[data-export-status]");
+            report.textContent = "Saving audio…";
+            try {
+              var savedFile = await native.exportTrack(track);
+              report.textContent = savedFile ? "Saved to device." : "";
+              if (!dialog.open && savedFile) statusEl.textContent = "Saved to device: " + trackLabel(track);
+            } catch (error) {
+              var message = typeof error === "string" ? error : error.message;
+              (dialog.open ? report : statusEl).textContent = message || "Couldn’t save the track.";
+            } finally {
+              download.disabled = false;
+              if (dialog.open && !dialog.contains(document.activeElement)) download.focus();
+            }
+          };
+          dialog.querySelector(".ct-track-sheet-actions").append(download);
+          var report = document.createElement("p");
+          report.dataset.exportStatus = "";
+          report.setAttribute("role", "status");
+          dialog.querySelector("form").before(report);
+        }
         dialog.addEventListener("close", function () {
           dialog.remove();
           if (picked) picked.click();
-          var focus = more.isConnected ? more : playerTabs.querySelector('[aria-selected="true"]');
-          if (focus) focus.focus();
+          if (!el.contains(document.activeElement) || document.activeElement === more) {
+            var focus = more.isConnected ? more : playerTabs.querySelector('[aria-selected="true"]');
+            if (focus) focus.focus();
+          }
         }, { once: true });
         el.append(dialog);
         dialog.showModal();
-        dialog.querySelector("form button").focus();
+        dialog.querySelector("h3").focus();
       };
-      actions.append(more);
+      if (macPlayer) {
+        li.classList.add("ct-track-row");
+        actions.append(play, more);
+      } else {
+        actions.append(more);
+      }
     }
 
     function renderQueue() {
       queueList.textContent = "";
+      if (isPlayer) {
+        el.querySelector('[data-role="queue-heading"]').textContent = "Queue · " + plural(queue.length, "song", "songs");
+        el.querySelector('[data-act="save-queue"]').disabled = !queue.length;
+        el.querySelector('[data-act="clear-queue"]').disabled = !queue.length;
+      }
       paintPaneSwitch();
       if (!queue.length) {
         var empty = document.createElement("li");
-        empty.innerHTML = '<span class="ct-music-sub">Queue empty — add songs or a playlist from the browser.</span>';
+        empty.innerHTML = isPlayer
+          ? '<span class="ct-music-sub">The queue is empty.</span><button type="button">Browse songs</button>'
+          : '<span class="ct-music-sub">Queue empty — add songs or a playlist from the browser.</span>';
+        if (isPlayer) empty.querySelector("button").onclick = function () { openPlayerTab("songs"); };
         queueList.appendChild(empty);
         paintAvail();
         return;
@@ -1365,8 +1768,8 @@
           esc(trackLabel(t)) +
           "</span>" +
           '<span class="ct-music-sub">' +
-          esc(trackSub(t) + (isCached(t) ? " · offline" : "")) +
-          '</span><span class="ct-music-avail" data-role="avail"></span></span>' +
+          esc(trackSub(t)) +
+          "</span>" + cacheBadge(t) + '<span class="ct-music-avail" data-role="avail"></span></span>' +
           '<span class="ct-music-acts">' +
           '<button type="button" data-q="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
           (i > 0 ? '<button type="button" data-q="up" aria-label="Move ' + esc(trackLabel(t)) + ' up" title="Move up">↑</button>' : "") +
@@ -1412,6 +1815,12 @@
       return p;
     }
 
+    function withThumbFilter(rows) {
+      return isPlayer && thumbFilter !== "all"
+        ? core("thumbs.filter", { tracks: rows, thumbs: thumbs, filter: thumbFilter })
+        : rows;
+    }
+
     function filteredTracks() {
       var rows = applyPath(allTracks, basePath().concat(drill));
       if (hideDisliked && Object.keys(thumbs).length) {
@@ -1420,11 +1829,18 @@
           return thumbs[k] !== "down";
         });
       }
-      return rows;
+      return withThumbFilter(rows);
+    }
+
+    function tracksForQueue(rows) {
+      if (!isPlayer || (opts.excludeThumbsDown && !opts.excludeThumbsDown())) return rows;
+      var eligible = core("thumbs.queue_after_exclude", { tracks: rows, thumbs: thumbs, exclude: true }).tracks;
+      if (rows.length && !eligible.length) statusEl.textContent = "All selected songs are excluded by your thumbs-down setting.";
+      return eligible;
     }
 
     function addTrack(t, andPlay) {
-      if (!t) return;
+      if (!t || !tracksForQueue([t]).length) return;
       queue.push(Object.assign({}, t));
       emitQueue();
       renderQueue();
@@ -1441,7 +1857,8 @@
      * "add" (append).
      */
     function groupAction(tracks, action, label) {
-      var list = action === "shuffle" ? shuffled(tracks) : tracks.slice();
+      var eligible = tracksForQueue(tracks);
+      var list = action === "shuffle" ? shuffled(eligible) : eligible.slice();
       var capped = list.length > MAX_GROUP_QUEUE;
       if (capped) list = list.slice(0, MAX_GROUP_QUEUE);
       var copies = list.map(function (t) {
@@ -1492,6 +1909,54 @@
           groupAction(tracks, act, label);
         };
       });
+    }
+
+    var keepingGroup = false;
+    function keepGroupOffline(tracks, button) {
+      if (keepingGroup) return;
+      var native = nativeOffline();
+      var seen = new Set();
+      var eligible = tracks.filter(function (track) {
+        var key = cacheKey(track.url);
+        if (seen.has(key) || pendingUrls[key] || (native ? pinnedUrls[key] : cachedUrls[key]) || !cacheability(track).ok) return false;
+        seen.add(key);
+        return true;
+      });
+      var todo = eligible.slice(0, MAX_GROUP_QUEUE);
+      if (!todo.length) {
+        statusEl.textContent = "No new tracks can be kept offline.";
+        return;
+      }
+
+      async function download() {
+        keepingGroup = true;
+        var count = 0;
+        var next = 0;
+        statusEl.textContent = "Keeping " + plural(todo.length, "track", "tracks") + " offline…";
+        async function worker() {
+          while (next < todo.length) {
+            if (await keepOffline(todo[next++], true)) count++;
+          }
+        }
+        try {
+          await Promise.all(Array.from({ length: Math.min(4, todo.length) }, worker));
+        } finally {
+          keepingGroup = false;
+          if (!destroyed) {
+            var restore = document.activeElement === button;
+            renderQueue();
+            renderBrowser();
+            if (restore) groupHeadEl.querySelector('[data-g="keep"]')?.focus();
+            statusEl.textContent = "Kept " + count + " of " + plural(todo.length, "track", "tracks") + " offline." +
+              (eligible.length > todo.length ? " This batch was limited to " + MAX_GROUP_QUEUE + " tracks." : "");
+          }
+        }
+      }
+
+      if (todo.length > 25) {
+        playlistDialog("Keep " + plural(todo.length, "track", "tracks") + " offline?", null, "Keep offline", button, download,
+          "They download in the background and stay on this device until you remove the offline copies.");
+      } else download();
     }
 
     /** What the current level lists: "tracks" | "artists" | "albums" | "genres" | "playlists". */
@@ -1576,6 +2041,14 @@
         "</span></span>" +
         groupActsHtml(stepLabel(last));
       wireGroupActs(groupHeadEl, rows, stepLabel(last));
+      if (!offlineCopies) return;
+      var keep = document.createElement("button");
+      keep.type = "button";
+      keep.dataset.g = "keep";
+      keep.textContent = "Keep offline";
+      keep.setAttribute("aria-label", "Keep offline " + stepLabel(last));
+      keep.onclick = function () { keepGroupOffline(rows, keep); };
+      groupHeadEl.querySelector(".ct-music-acts").append(keep);
     }
 
     /** extra: { tag: "Featured" | "Pinned", pin: facet name offered a Pin/Unpin toggle }. */
@@ -1700,6 +2173,14 @@
       renderBrowser();
     }
 
+    function cacheBadge(track) {
+      if (!track.url) return "";
+      var key = cacheKey(track.url);
+      var label = pendingUrls[key] ? "Downloading" : pinnedUrls[key] ? "Kept offline" :
+        cachedUrls[key] ? (nativeOffline() ? "Saved" : "Downloaded") : "";
+      return label ? '<span class="ct-music-cache-badge">' + label + '</span>' : "";
+    }
+
     function renderTracks(rows) {
       var slice = rows.slice(0, MAX_TRACK_ROWS);
       slice.forEach(function (t) {
@@ -1710,15 +2191,16 @@
           '<span class="ct-music-meta"><span class="ct-music-title">' +
           esc(trackLabel(t)) +
           '</span><span class="ct-music-sub">' +
-          esc(trackSub(t) + (canPlay(t) ? "" : " · unavailable on web")) +
-          "</span></span>" +
+          esc(trackSub(t) + (canPlay(t) ? "" : " · Unavailable")) +
+          "</span>" + cacheBadge(t) + "</span>" +
           (function () {
             var tk = core("thumbs.key", { track: t });
             var tv = thumbs[tk] || "none";
-            var cached = isCached(t);
-            var can = cached ? { ok: true } : cacheability(t);
-            var dlLabel = cached
-              ? "Remove offline copy of " + trackLabel(t)
+            var offline = nativeOffline() ? pinnedUrls[cacheKey(t.url)] : isCached(t);
+            var pending = pendingUrls[cacheKey(t.url)];
+            var can = offline || pending ? { ok: true } : cacheability(t);
+            var dlLabel = offline || pending
+              ? (nativeOffline() ? "Remove offline pin for " : "Remove download of ") + trackLabel(t)
               : can.ok
                 ? "Keep " + trackLabel(t) + " offline"
                 : "Can't keep offline: " + can.why;
@@ -1729,11 +2211,11 @@
               '<button type="button" data-a="next" aria-label="Play next" title="Play next">Next</button>' +
               '<button type="button" data-a="add" aria-label="Add ' + esc(trackLabel(t)) + ' to queue">Add</button>' +
               '<button type="button" data-a="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
-              '<button type="button" data-a="dl" class="' + (cached ? "is-on" : "") + '"' +
-              (cached ? ' aria-pressed="true"' : "") +
+              (offlineCopies ? '<button type="button" data-a="dl" class="' + (offline ? "is-on" : "") + '"' +
+              (offline ? ' aria-pressed="true"' : "") +
               (can.ok ? "" : ' aria-disabled="true"') +
-              ' aria-label="' + esc(dlLabel) + '" title="' + esc(cached ? "Saved offline · tap to remove" : can.ok ? "Keep offline" : can.why) + '">' +
-              (cached ? "✓" : "↓") + "</button>" +
+              ' aria-label="' + esc(dlLabel) + '" title="' + esc(dlLabel) + '">' +
+              icon("pin") + "</button>" : "") +
               "</span>"
             );
           })()
@@ -1748,6 +2230,7 @@
         };
         li.querySelector('[data-a="next"]').onclick = function (ev) {
           ev.stopPropagation();
+          if (!tracksForQueue([t]).length) return;
           var q = core("queue.play_next", { queue: { tracks: queue, index: index }, track: t });
           queue = q.tracks; index = q.index; emitQueue(); renderQueue();
           statusEl.textContent = "Queued next: " + trackLabel(t);
@@ -1763,7 +2246,8 @@
         var dlBtn = li.querySelector('[data-a="dl"]');
         if (dlBtn) dlBtn.onclick = function (ev) {
           ev.stopPropagation();
-          if (isCached(t)) return dropOffline(t);
+          var key = cacheKey(t.url);
+          if (nativeOffline() ? pinnedUrls[key] || pendingUrls[key] : isCached(t)) return dropOffline(t);
           var can = cacheability(t);
           if (!can.ok) {
             statusEl.textContent = "Can't keep offline: " + can.why;
@@ -1990,9 +2474,51 @@
       } catch (e) {}
     }
 
+    async function loadFlashbackMovies() {
+      var base = "https://flashbackrepository.org/";
+      async function read(path) {
+        var response = await fetch(base + path, { credentials: "omit" });
+        if (!response.ok) throw new Error("Flashback catalog unavailable");
+        return response.json();
+      }
+      var [index, manifest] = await Promise.all([read("index.json"), read("assets.manifest.json")]);
+      var assets = new Set((manifest.assets || []).map(function (row) { return row.path; }));
+      function publishedPath(path) {
+        var parts = String(path || "").split("/").filter(Boolean);
+        if (!parts.length || parts.some(function (part) { return part === "." || part === ".."; })) return "";
+        return base + parts.map(encodeURIComponent).join("/");
+      }
+      return (index.projects || []).filter(function (project) { return project.status === "showing"; }).map(function (project) {
+        var file = [project.mediaWeb, project.mediaMobile, project.media].find(function (name) {
+          return /\.mp4$/i.test(name || "") && assets.has(project.path + "/" + name);
+        });
+        return {
+          id: "flashback:" + project.slug, title: project.title, library: "Flashback",
+          url: file ? publishedPath(project.path + "/" + file) : "",
+          website: publishedPath(project.slug),
+          subtitles: (Array.isArray(project.subtitles) ? project.subtitles : []).map(function (caption) {
+            return { src: publishedPath(caption.src), label: caption.label, lang: caption.lang };
+          }).filter(function (caption) { return caption.src; }),
+        };
+      });
+    }
+
     function loadMovies(force) {
       if (moviesState && !force) return;
-      moviesState = { loading: true };
+      var state = moviesState = { loading: true, personal: [], flashback: [], flashbackLoading: !moviesUrl };
+      function paint() {
+        if (moviesState !== state) return;
+        state.rows = state.personal.concat(state.flashback);
+        if (!destroyed && activeTab === "library" && filterMode === "movies") renderBrowser();
+      }
+      if (!moviesUrl) loadFlashbackMovies().then(function (rows) {
+        state.flashback = rows;
+      }, function () {
+        state.flashbackError = true;
+      }).finally(function () {
+        state.flashbackLoading = false;
+        paint();
+      });
       var candidates = [];
       if (moviesUrl) candidates.push(moviesUrl);
       // The gateway ignores offset, so one page asks for the whole catalog.
@@ -2001,8 +2527,9 @@
       candidates.push("https://pub1.relaygateway.net/clevos-movies?limit=5000");
       function tryNext(idx) {
         if (idx >= candidates.length) {
-          moviesState = { error: "Couldn't load clevos-movies catalog" };
-          if (!destroyed && activeTab === "library" && filterMode === "movies") renderBrowser();
+          state.loading = false;
+          state.personalError = true;
+          paint();
           return;
         }
         var u = candidates[idx];
@@ -2028,12 +2555,9 @@
               tryNext(idx + 1);
               return;
             }
-            if (!rows.length) {
-              tryNext(idx + 1);
-              return;
-            }
-            moviesState = { rows: rows };
-            if (!destroyed && activeTab === "library" && filterMode === "movies") renderBrowser();
+            state.loading = false;
+            state.personal = rows;
+            paint();
           })
           .catch(function () {
             tryNext(idx + 1);
@@ -2047,23 +2571,29 @@
       var smb = movieSmbUrl(m);
       var httpUrl = m.url && /^https?:\/\//i.test(m.url) ? m.url : "";
       var sub = [m.year, m.library, m.collection].filter(Boolean).join(" · ");
+      var track = { id: m.website ? m.id : "clevos-movies:" + (m.id || m.path || httpUrl), url: httpUrl,
+        title: m.title || m.path || "Untitled movie", content_kind: "movie",
+        duration_ms: Number(m.duration_ms) || 0, subtitles: m.subtitles || [] };
       li.innerHTML =
         '<div class="ct-music-meta">' +
         '<span class="ct-music-title">' + esc(m.title || m.path || "Untitled movie") + "</span>" +
         '<span class="ct-music-sub">' + esc(sub || m.path || "") + "</span>" +
         "</div>" +
         '<span class="ct-music-acts">' +
-        (httpUrl ? '<button type="button" data-mact="play">Play</button>' : "") +
-        '<button type="button" data-mact="vlc" title="Open in VLC">VLC</button>' +
-        '<button type="button" data-mact="copy" title="Copy SMB path">Copy SMB</button>' +
+        (httpUrl ? '<button type="button" data-mact="play">Play</button><button type="button" data-mact="queue">Add to queue</button>' : "") +
+        (m.website ? '<button type="button" data-mact="site">Open on Flashback</button>' :
+          '<button type="button" data-mact="vlc" title="Open in VLC">VLC</button>' +
+          '<button type="button" data-mact="copy" title="Copy SMB path">Copy SMB</button>') +
         "</span>";
       var playBtn = li.querySelector('[data-mact="play"]');
       if (playBtn) {
         playBtn.onclick = function (ev) {
           ev.stopPropagation();
-          if (typeof opts.onPlayVideo === "function") opts.onPlayVideo({ url: httpUrl, title: m.title || m.path });
+          addTrack(track, true);
         };
       }
+      var queueBtn = li.querySelector('[data-mact="queue"]');
+      if (queueBtn) queueBtn.onclick = function () { addTrack(track, false); };
       li.querySelector('[data-mact="vlc"]').onclick = function (ev) {
         ev.stopPropagation();
         openExternalMedia("vlc://" + (httpUrl || smb));
@@ -2077,14 +2607,16 @@
 
     function renderMovies() {
       loadMovies(false);
-      if (!moviesState || moviesState.loading) {
+      if (!moviesState || (!moviesState.rows?.length && (moviesState.loading || moviesState.flashbackLoading))) {
         statusEl.textContent = "Loading movies library…";
         return;
       }
-      if (moviesState.error) {
-        statusEl.textContent = moviesState.error;
+      if (!moviesState.rows?.length && (moviesState.personalError || moviesState.flashbackError)) {
+        statusEl.textContent = "Movie catalogs unavailable";
         return;
       }
+      var missingCatalogs = (moviesState.personalError ? " · Personal catalog unavailable" : "") +
+        (moviesState.flashbackError ? " · Flashback unavailable" : "");
       var q = str(query).trim().toLowerCase();
       var rows = (moviesState.rows || []).filter(function (m) {
         if (!q) return true;
@@ -2110,7 +2642,7 @@
           };
           browserList.appendChild(li);
         });
-        statusEl.textContent = plural(libs.length, "movie library", "movie libraries") + " · " + plural(rows.length, "movie", "movies");
+        statusEl.textContent = plural(libs.length, "movie library", "movie libraries") + " · " + plural(rows.length, "movie", "movies") + missingCatalogs;
         return;
       }
       var activeLib = drill.length && drill[0].movieLibrary ? drill[0].movieLibrary : "";
@@ -2118,7 +2650,7 @@
         ? rows.filter(function (m) { return (str(m.library).trim() || "Other Movies") === activeLib; })
         : rows;
       filtered.slice(0, MAX_GROUP_ROWS).forEach(renderMovieRow);
-      statusEl.textContent = plural(filtered.length, "movie", "movies") + (activeLib ? " in " + activeLib : "");
+      statusEl.textContent = plural(filtered.length, "movie", "movies") + (activeLib ? " in " + activeLib : "") + missingCatalogs;
     }
 
     function saveLanSources() {
@@ -2259,7 +2791,7 @@
           (!it.isDir ? '<span class="ct-music-acts"><button type="button" data-iact="play">Play</button><button type="button" data-iact="vlc">VLC</button></span>' : "");
         var act = function () {
           if (it.isDir) return browseLanUrl({ name: it.name, url: it.url, kind: "http" });
-          if (vid && typeof opts.onPlayVideo === "function") return opts.onPlayVideo({ url: it.url, title: it.name });
+          if (vid) return addTrack({ id: it.url, url: it.url, title: it.name, content_kind: "video" }, true);
           if (typeof opts.onPlaySource === "function") return opts.onPlaySource({ src: it.url, title: it.name });
           openExternalMedia(it.url);
         };
@@ -2293,6 +2825,7 @@
 
     function setMode(mode) {
       if (mode === "schedule") return setActiveTab("schedule");
+      if (mode === "downloaded" && !offlineCopies) mode = "songs";
       filterMode = MODE_LABELS[mode] ? mode : "songs";
       drill = [];
       selected = null;
@@ -2329,6 +2862,7 @@
     /** Roving focus for a tablist: arrows / Home / End move focus and activate. */
     function rovingTabs(listEl, btns, activate) {
       listEl.addEventListener("keydown", function (ev) {
+        if (ev.defaultPrevented) return;
         var list = Array.prototype.slice.call(btns);
         var at = list.indexOf(document.activeElement);
         if (at < 0) return;
@@ -2345,7 +2879,7 @@
     }
 
     function showPane(pane) {
-      narrowPane = pane === "queue" ? "queue" : "browser";
+      narrowPane = pane === "queue" || pane === "settings" ? pane : "browser";
       paneSwBtns.forEach(function (b) {
         var on = b.getAttribute("data-panesw") === narrowPane;
         b.setAttribute("aria-selected", on ? "true" : "false");
@@ -2353,6 +2887,13 @@
       });
       queuePaneEl.classList.toggle("is-off", narrowPane !== "queue");
       browserPaneEl.classList.toggle("is-off", narrowPane !== "browser");
+      if (settingsPane) {
+        var showSettings = narrowPane === "settings";
+        if (settingsPane.hidden === showSettings) {
+          settingsPane.hidden = !showSettings;
+          opts.onSettingsVisibility?.(showSettings);
+        }
+      }
       paintPlayerTabs();
     }
 
@@ -2380,6 +2921,9 @@
 
     function renderBrowser() {
       downloadTools.hidden = true;
+      facetEl.hidden = isPlayer && (filterMode === "downloaded" || filterMode === "movies");
+      searchEl.hidden = isPlayer && filterMode === "downloaded";
+      if (thumbFilterEl) thumbFilterEl.closest("label").hidden = filterMode === "movies";
       browserList.textContent = "";
       if (activeTab === "lan") return renderLan();
       if (activeTab === "schedule") {
@@ -2389,10 +2933,11 @@
       renderNav();
       if (filterMode === "movies") return renderMovies();
       if (filterMode === "downloaded") {
-        var dlRows = downloadedRows();
-        downloadTools.hidden = !dlRows.length;
+        var dlRows = withThumbFilter(downloadedRows());
+        updateDownloadTools();
         renderTracks(dlRows);
-        statusEl.textContent = dlRows.length ? plural(dlRows.length, "downloaded track", "downloaded tracks") : "No downloaded tracks yet — tap ↓ on any track to keep it offline";
+        statusEl.textContent = dlRows.length ? plural(dlRows.length, "saved song", "saved songs") :
+          thumbFilter !== "all" ? "No saved songs match this thumbs filter." : "No saved or offline songs yet.";
         return;
       }
       if (!loaded) return;
@@ -2444,54 +2989,10 @@
       if (kind === "playlists") {
         if (!drill.length && !query.trim() && !filterPl) {
           renderFeatured(rows);
-          var impLi = document.createElement("li");
-          impLi.innerHTML = '<span class="ct-music-meta"><span class="ct-music-title">Saved playlists (' + saved.length + ')</span></span><span class="ct-music-acts"><button type="button" data-sp="import">Import .m3u</button></span>';
-          impLi.querySelector('[data-sp="import"]').onclick = function (ev) {
-            ev.stopPropagation();
-            var inp = document.createElement("input");
-            inp.type = "file"; inp.accept = ".m3u,.m3u8,text/plain";
-            inp.onchange = function () {
-              var f = inp.files && inp.files[0]; if (!f) return;
-              f.text().then(function (txt) {
-                var tracks = core("playlists.import_m3u", { text: txt, base: "" });
-                if (!tracks.length) { statusEl.textContent = "No tracks found in M3U"; return; }
-                var name = f.name.replace(/\.m3u8?$/i, "") || "Imported";
-                saved = core("playlists.save", { list: saved, name: name, tracks: tracks });
-                emitPlaylists(); renderBrowser();
-              });
-            };
-            inp.click();
-          };
-          browserList.appendChild(impLi);
-          saved.forEach(function (sp) {
-            var sli = document.createElement("li");
-            sli.innerHTML = '<span class="ct-music-meta"><span class="ct-music-title">' + esc(sp.name) + '</span><span class="ct-music-sub">' + esc(plural((sp.tracks || []).length, "track", "tracks")) + ' · saved</span></span>' +
-              '<span class="ct-music-acts"><button type="button" data-sp="play">Play</button><button type="button" data-sp="ren">Rename</button><button type="button" data-sp="exp">Export</button><button type="button" data-sp="del">Delete</button></span>';
-            sli.querySelector('[data-sp="play"]').onclick = function (ev) { ev.stopPropagation(); groupAction(sp.tracks || [], "play", sp.name); };
-            sli.querySelector('[data-sp="ren"]').onclick = function (ev) {
-              ev.stopPropagation();
-              playlistDialog("Rename playlist", sp.name, "Rename", ev.currentTarget, function (name) {
-                if (!name) return;
-                saved = core("playlists.rename", { list: saved, id: sp.id, name: name });
-                emitPlaylists(); renderBrowser();
-              });
-            };
-            sli.querySelector('[data-sp="exp"]').onclick = function (ev) {
-              ev.stopPropagation();
-              var m3u = core("playlists.export_m3u", { playlist: sp });
-              var a = document.createElement("a");
-              a.href = URL.createObjectURL(new Blob([m3u], { type: "audio/x-mpegurl" }));
-              a.download = (sp.name || "playlist") + ".m3u";
-              a.click();
-            };
-            sli.querySelector('[data-sp="del"]').onclick = function (ev) {
-              ev.stopPropagation();
-              playlistDialog("Delete " + sp.name + "?", null, "Delete", ev.currentTarget, function () {
-                saved = core("playlists.delete", { list: saved, id: sp.id }); emitPlaylists(); renderBrowser();
-              });
-            };
-            browserList.appendChild(sli);
-          });
+          var savedLink = document.createElement("li");
+          savedLink.innerHTML = '<button type="button">Saved playlists</button>';
+          savedLink.firstChild.onclick = openSavedPlaylists;
+          browserList.appendChild(savedLink);
         }
         groups = playlists(rows);
         groups.slice(0, MAX_GROUP_ROWS).forEach(function (g) {
@@ -2581,13 +3082,123 @@
       };
     });
     rovingTabs(el.querySelector(".ct-music-panesw"), paneSwBtns, paneTab);
+    function openPlayerTab(mode) {
+      var tab = playerButtons.find(function (button) { return button.getAttribute("data-player-tab") === mode; });
+      if (tab) { tab.click(); tab.focus(); }
+    }
+
+    var savedDialog;
+    function openSavedPlaylists(eventOrButton) {
+      if (savedDialog && savedDialog.open) return;
+      var opener = (eventOrButton && (eventOrButton.currentTarget || eventOrButton)) || document.activeElement;
+      var dialog = document.createElement("dialog");
+      savedDialog = dialog;
+      dialog.className = "ct-playlist-dialog ct-saved-playlists";
+      dialog.setAttribute("aria-label", "Saved playlists");
+      dialog.innerHTML = '<header><h3 tabindex="-1">Saved playlists</h3><button type="button" data-sp="close">Close</button></header>' +
+        '<button type="button" data-sp="import">Import M3U</button><p role="status"></p><p data-sp="empty">No saved playlists yet. Save the queue or import an M3U file.</p>' +
+        '<ul class="ct-music-list" aria-label="Saved playlists"></ul>';
+      var list = dialog.querySelector("ul");
+      var message = dialog.querySelector('[role="status"]');
+      var importButton = dialog.querySelector('[data-sp="import"]');
+
+      function renderSaved() {
+        dialog.querySelector('[data-sp="empty"]').hidden = saved.length > 0;
+        list.replaceChildren(...saved.map(function (playlist) {
+          var row = document.createElement("li");
+          row.innerHTML = '<span class="ct-music-meta"><strong></strong><span class="ct-music-sub"></span></span><span class="ct-music-acts">' +
+            '<button type="button" data-sp="play">Play</button><button type="button" data-sp="add">Add to queue</button>' +
+            '<button type="button" data-sp="ren">Rename</button><button type="button" data-sp="exp">Export</button>' +
+            '<button type="button" data-sp="del">Delete</button></span>';
+          row.querySelector("strong").textContent = playlist.name;
+          row.querySelector(".ct-music-sub").textContent = plural((playlist.tracks || []).length, "track", "tracks");
+          var tracks = playlist.tracks || [];
+          function action(key, run) {
+            var b = row.querySelector('[data-sp="' + key + '"]');
+            b.setAttribute("aria-label", b.textContent + " " + playlist.name);
+            b.onclick = function () { run(b); };
+          }
+          action("play", function () { groupAction(tracks, "play", playlist.name); dialog.close(); });
+          action("add", function () { groupAction(tracks, "add", playlist.name); message.textContent = statusEl.textContent; });
+          action("ren", function (button) {
+            playlistDialog("Rename playlist", playlist.name, "Rename", button, function (name) {
+              if (!name || saved.some(function (other) { return other.id !== playlist.id && other.name === name; })) {
+                message.textContent = name ? "A playlist already uses that name." : "Enter a playlist name.";
+                return;
+              }
+              saved = core("playlists.rename", { list: saved, id: playlist.id, name: name });
+              emitPlaylists();
+              var index = saved.findIndex(function (other) { return other.id === playlist.id; });
+              renderSaved();
+              (list.children[index]?.querySelector('[data-sp="ren"]') || importButton).focus();
+            });
+          });
+          action("exp", function () {
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([core("playlists.export_m3u", { playlist: playlist })], { type: "audio/x-mpegurl" }));
+            a.download = (playlist.name || "playlist") + ".m3u";
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+          });
+          action("del", function (button) {
+            playlistDialog("Delete " + playlist.name + "?", null, "Delete", button, function () {
+              var index = saved.indexOf(playlist);
+              saved = core("playlists.delete", { list: saved, id: playlist.id });
+              emitPlaylists();
+              renderSaved();
+              (list.children[Math.min(index, list.children.length - 1)]?.querySelector('[data-sp="del"]') || importButton).focus();
+            });
+          });
+          return row;
+        }));
+      }
+
+      importButton.onclick = function () {
+        var input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".m3u,.m3u8,text/plain";
+        input.onchange = async function () {
+          var file = input.files[0];
+          if (!file) return;
+          try {
+            var tracks = core("playlists.import_m3u", { text: await file.text(), base: "" });
+            if (!tracks.length) { message.textContent = "No tracks found in M3U."; return; }
+            if (destroyed) return;
+            var base = file.name.replace(/\.m3u8?$/i, "").trim() || "Imported playlist";
+            var name = base;
+            for (var n = 2; saved.some(function (other) { return other.name === name; }); n++) name = base + " " + n;
+            saved = core("playlists.save", { list: saved, name: name, tracks: tracks });
+            emitPlaylists();
+            if (dialog.open) renderSaved();
+            (dialog.open ? message : statusEl).textContent = "Imported " + name + ".";
+          } catch (error) {
+            (dialog.open ? message : statusEl).textContent = "Couldn't import that M3U file.";
+          }
+        };
+        input.click();
+      };
+      dialog.querySelector('[data-sp="close"]').onclick = function () { dialog.close(); };
+      dialog.addEventListener("close", function () {
+        dialog.remove();
+        savedDialog = null;
+        if (opener && opener.isConnected) opener.focus();
+      }, { once: true });
+      renderSaved();
+      el.append(dialog);
+      dialog.showModal();
+      dialog.querySelector("h3").focus();
+    }
+
     if (playerTabs) {
       function playerTab(button) {
         var mode = button.getAttribute("data-player-tab");
+        if (mode === "settings") return showPane("settings");
         showPane(mode === "queue" ? "queue" : "browser");
         if (mode === "lan") setActiveTab("lan");
         else if (mode !== "queue") setMode(mode);
+        watchCache();
       }
+      el.querySelector('[data-act="saved-playlists"]').onclick = openSavedPlaylists;
       playerButtons.forEach(function (button) {
         button.onclick = function () { playerTab(button); };
       });
@@ -2618,23 +3229,30 @@
         browseLanUrl(entry);
       };
     }
-    function playlistDialog(title, value, confirmLabel, opener, onConfirm) {
+    function playlistDialog(title, value, confirmLabel, opener, onConfirm, explanation) {
       var dialog = document.createElement("dialog");
       dialog.className = "ct-playlist-dialog";
       dialog.setAttribute("aria-label", title);
       dialog.innerHTML = '<form method="dialog"><h3></h3><label>Playlist name <input required></label>' +
         '<div><button value="cancel" formnovalidate>Cancel</button><button value="confirm"></button></div></form>';
       dialog.querySelector("h3").textContent = title;
+      if (explanation) {
+        var note = document.createElement("p");
+        note.textContent = explanation;
+        note.id = panelID + "-confirmation";
+        dialog.setAttribute("aria-describedby", note.id);
+        dialog.querySelector("h3").after(note);
+      }
       var input = dialog.querySelector("input");
       input.value = value;
       if (value === null) { input.value = ""; input.closest("label").hidden = true; input.disabled = true; }
       dialog.querySelector('[value="confirm"]').textContent = confirmLabel;
       dialog.addEventListener("close", function () {
         dialog.remove();
-        if (opener.isConnected) opener.focus();
+        if (opener.isConnected && !opener.disabled) opener.focus();
         if (dialog.returnValue === "confirm") onConfirm(input.value.trim());
       }, { once: true });
-      el.append(dialog);
+      (opener.closest("dialog[open]") || el).append(dialog);
       dialog.showModal();
       if (value === null) dialog.querySelector('[value="cancel"]').focus();
       else { input.focus(); input.select(); }
@@ -2642,35 +3260,83 @@
 
     var downloadTools = el.querySelector('[data-role="downloads-tools"]');
     var removeDownloads = el.querySelector('[data-act="remove-downloads"]');
+    var usageEl = el.querySelector('[data-role="download-usage"]');
+    var clearing = false;
+    function updateDownloadTools() {
+      var native = nativeOffline();
+      var usage = cacheInfo && cacheInfo.usage;
+      downloadTools.hidden = !native && !webDownloadsReady && !downloadedRows().length;
+      removeDownloads.disabled = clearing || (native ? !usage || !usage.auto_count : !downloadedRows().length);
+      if (native) {
+        usageEl.textContent = usage ? "Saved songs: " + sizeLabel(usage.auto + usage.pinned) + " of " +
+          sizeLabel(usage.cap) + ", " + sizeLabel(usage.pinned) + " kept offline." +
+          (cacheInfo.enabled ? "" : " Saving played songs is off.") : "Checking saved songs…";
+      } else {
+        usageEl.textContent = plural(downloadedRows().length, "browser download", "browser downloads");
+      }
+    }
+
+    function sizeLabel(bytes) {
+      return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(1) + " GB" :
+        (bytes / 1048576).toFixed(bytes ? 1 : 0) + " MB";
+    }
+
     removeDownloads.onclick = function () {
-      var tracks = downloadedRows();
-      if (!tracks.length || removeDownloads.disabled) return;
-      playlistDialog("Remove all downloaded tracks?", null, "Remove", removeDownloads, function () {
-        removeDownloads.disabled = true;
-        Promise.allSettled(tracks.map(removeOfflineCopy)).then(function (results) {
-          if (destroyed) return;
-          removeDownloads.disabled = false;
-          renderQueue();
-          renderBrowser();
-          var failed = results.filter(function (result) { return result.status === "rejected"; }).length;
-          statusEl.textContent = failed ? "Couldn't remove " + plural(failed, "download", "downloads") : "Downloads removed";
-          if (downloadTools.hidden && filterMode === "downloaded" && document.activeElement === document.body) {
-            var tab = el.querySelector('[data-player-tab="downloaded"], [data-mode="downloaded"]');
-            if (tab) tab.focus();
-          }
-        });
-      });
+      var native = nativeOffline();
+      if (removeDownloads.disabled) return;
+      playlistDialog(native ? "Clear unpinned cache?" : "Remove all browser downloads?", null,
+        native ? "Clear cache" : "Remove", removeDownloads, function () {
+          if (clearing) return;
+          clearing = true;
+          updateDownloadTools();
+          var result = native ? native.clearUnpinned().then(refreshCachedUrls) :
+            Promise.allSettled(downloadedRows().map(removeOfflineCopy)).then(function (settled) {
+              var failed = settled.filter(function (item) { return item.status === "rejected"; }).length;
+              if (failed) throw new Error("Couldn't remove " + plural(failed, "download", "downloads") + ".");
+            });
+          result.then(function () {
+            return native ? "Unpinned cache cleared." : "Browser downloads removed.";
+          }, function (error) {
+            return native ? "Couldn't clear the cache. Try again." : error.message;
+          }).then(function (message) {
+            if (destroyed) return;
+            clearing = false;
+            renderQueue();
+            renderBrowser();
+            statusEl.textContent = message;
+            if (removeDownloads.disabled && filterMode === "downloaded" && document.activeElement === document.body) {
+              var tab = el.querySelector('[data-player-tab="downloaded"], [data-mode="downloaded"]');
+              if (tab) tab.focus();
+            }
+          });
+        }, native ? "Removes automatically saved songs. Songs kept offline stay on this device." : "");
     };
+
+    function savePlaylist(name, tracks, opener) {
+      if (!name) {
+        statusEl.textContent = "Enter a playlist name.";
+        return;
+      }
+      function save() {
+        saved = core("playlists.save", { list: saved, name: name, tracks: tracks });
+        emitPlaylists();
+        if (filterMode === "playlists") renderBrowser();
+        if (isPlayer && !el.contains(document.activeElement) && playerTabs) {
+          playerTabs.querySelector('[aria-selected="true"]').focus();
+        }
+        statusEl.textContent = "Saved playlist: " + name;
+      }
+      if (saved.some(function (playlist) { return playlist.name === name; })) {
+        playlistDialog("Replace " + name + "?", null, "Replace", opener, save);
+      } else save();
+    }
 
     var saveQBtn = el.querySelector('[data-act="save-queue"]');
     if (saveQBtn) saveQBtn.onclick = function () {
       if (!queue.length) return;
-      playlistDialog("Save queue", "My playlist", "Save", saveQBtn, function (name) {
-        if (!name) return;
-        saved = core("playlists.save", { list: saved, name: name, tracks: queue });
-        emitPlaylists();
-        statusEl.textContent = "Saved playlist: " + name;
-        if (filterMode === "playlists") renderBrowser();
+      var tracks = queue.slice();
+      playlistDialog("Save queue as playlist", "My playlist", "Save", saveQBtn, function (name) {
+        savePlaylist(name, tracks, saveQBtn);
       });
     };
     el.querySelector('[data-act="clear-queue"]').onclick = function (ev) {
@@ -2680,6 +3346,10 @@
         index = 0;
         emitQueue();
         renderQueue();
+        if (isPlayer) {
+          var browse = queueList.querySelector("button");
+          if (browse) browse.focus();
+        }
       });
     };
     backEl.onclick = function () {
@@ -2693,7 +3363,7 @@
       goUp(1);
     };
     el.addEventListener("keydown", function (ev) {
-      if (ev.key !== "Escape" || !drill.length) return;
+      if (ev.key !== "Escape" || narrowPane === "settings" || !drill.length || ev.target.closest(".ct-playlist-dialog[open]")) return;
       ev.preventDefault();
       ev.stopPropagation();
       goUp(1);
@@ -2711,6 +3381,7 @@
     showPane(narrowPane);
     syncNarrow();
     renderQueue();
+    updateCacheView().catch(function () {});
     Promise.all([loadCatalog(catalogUrl), loadFacets(facetsUrl), loadFeatured(featuredUrl)]).then(
       function (pair) {
         if (destroyed) return;
@@ -2724,7 +3395,7 @@
       function (err) {
         if (destroyed) return;
         console.warn("[ct-music] catalog", err);
-        if (navigator.onLine === false && activeTab === "library") setMode("downloaded");
+        if (offlineCopies && navigator.onLine === false && activeTab === "library") setMode("downloaded");
         if (!(activeTab === "library" && filterMode === "downloaded")) statusEl.textContent = "Couldn't load catalog";
       }
     );
@@ -2732,16 +3403,26 @@
     return {
       destroy: function () {
         destroyed = true;
+        if (stopTabReorder) stopTabReorder();
+        if (unmountTabs) unmountTabs();
         clearTimeout(availTimer);
         if (dropChannelDot) dropChannelDot();
         root.removeEventListener("online", syncOffline);
         root.removeEventListener("offline", syncOffline);
         if (scheduleTimer) clearInterval(scheduleTimer);
+        clearInterval(cacheRefreshTimer);
         if (resizeObs) resizeObs.disconnect();
         el.classList.remove("is-narrow");
+        if (settingsPane) {
+          settingsPane.hidden = true;
+          opts.onSettingsVisibility?.(false);
+          settingsHome.append(settingsPane);
+        }
         el.textContent = "";
       },
       rate: rate,
+      openPlayerTab: openPlayerTab,
+      openSavedPlaylists: openSavedPlaylists,
       setQueue: function (q, idx) {
         queue = Array.isArray(q) ? q.slice() : [];
         index = idx | 0;

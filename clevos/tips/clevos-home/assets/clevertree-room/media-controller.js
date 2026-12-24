@@ -1164,7 +1164,7 @@
       host.appendChild(el);
       if (cinema) {
         layoutCinemaVideo(el, host);
-      } else {
+      } else if (!host?.classList.contains("ct-music-video-frame")) {
         el.style.cssText =
           "display:block;width:100%;max-height:70vh;background:#000";
       }
