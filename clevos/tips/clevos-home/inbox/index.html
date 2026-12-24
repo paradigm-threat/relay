@@ -3,40 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>clevos Inbox</title>
+    <title>Clevertree Inbox</title>
     <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
     <script src="/assets/clevos-contain.js"></script>
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-wm.js" defer></script>
-    <script src="/assets/clevos-mcp-session.js" defer></script>
-    <script src="/assets/clevos-signin.js" defer></script>
     <script src="/assets/components/inbox/clevos-inbox-element.js" defer></script>
-    <style>
-      html,
-      body {
-        height: 100%;
-      }
-      body.clevos-shell {
-        display: flex;
-        flex-direction: column;
-        min-height: 100%;
-      }
-      .inbox-shell {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-      }
-      .inbox-shell clevos-inbox {
-        flex: 1;
-        min-height: 0;
-      }
-      html.cv-embed .inbox-chrome {
-        display: none;
-      }
-    </style>
+    <link rel="stylesheet" href="/assets/components/inbox/inbox-shell.css" />
     <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
     <link
       rel="icon"
@@ -47,6 +22,7 @@
     <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
   </head>
   <body class="clevos-shell">
+    <a class="inbox-skip" href="#inbox-main">Skip to inbox</a>
     <header class="cv-status inbox-chrome">
       <a class="cv-brand" href="/">
         <img
@@ -62,8 +38,7 @@
         <span data-theme-label>Light</span>
       </button>
     </header>
-    <clevos-signin></clevos-signin>
-    <div class="inbox-shell">
+    <div class="inbox-shell" id="inbox-main" tabindex="-1">
       <clevos-inbox></clevos-inbox>
     </div>
   </body>

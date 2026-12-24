@@ -1,0 +1,17 @@
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body, .inbox-shell { display: flex; flex-direction: column; min-height: 0; }
+body.clevos-shell { min-height: 0; }
+.inbox-shell, body > clevos-inbox, .inbox-shell > clevos-inbox { flex: 1; min-height: 0; }
+.inbox-skip {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  padding: .5rem;
+  background: var(--cv-surface);
+  color: var(--cv-text);
+  outline: 2px solid var(--cv-focus);
+}
+.inbox-skip:not(:focus) { clip-path: inset(50%); }
+html.cv-embed .inbox-skip,
+html.cv-embed .inbox-chrome { display: none; }

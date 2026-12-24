@@ -225,24 +225,11 @@
     })
   }
 
-  function mountInbox(body, opts) {
-    loadCss('/assets/clevos-shell.css')
-    body.innerHTML =
-      '<div class="inbox-shell" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
-      '<clevos-signin></clevos-signin>' +
-      '<clevos-inbox style="flex:1;min-height:0"></clevos-inbox></div>'
-
-    return loadScript('/assets/clevos-mcp-session.js')
-      .catch(function () {})
-      .then(function () {
-        return Promise.all([
-          loadScript('/assets/clevos-signin.js').catch(function () {}),
-          loadScript('/assets/components/inbox/clevos-inbox-element.js'),
-        ])
-      })
-      .then(function () {
-        return body.querySelector('clevos-inbox')
-      })
+  function mountInbox(body) {
+    body.replaceChildren(document.createElement('clevos-inbox'))
+    return loadScript('/assets/components/inbox/clevos-inbox-element.js').then(function () {
+      return body.querySelector('clevos-inbox')
+    })
   }
 
   function runInlineScripts(scripts) {

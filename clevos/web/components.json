@@ -28,8 +28,8 @@
     "kinds": ["app", "native"],
     "href": "/inbox/",
     "icon": "/assets/ux-kit/assets/app-tiles/inbox-dark.svg",
-    "native": "clevos-inbox",
-    "nativeHref": "native:clevos-inbox",
+    "native": "clevertree-inbox",
+    "nativeHref": "native:desktop:chat.clevertree.ct-inbox",
     "tag": "clevos-inbox",
     "platforms": ["web", "android", "tv"]
   },

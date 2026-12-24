@@ -1,699 +1,704 @@
-/**
- * <clevos-inbox> — web custom element backed by WASM (clevos-inbox core).
- * Falls back to an in-JS InboxState if WASM is unavailable.
- * Lists mail via ClevertreeMcp.call('mail_*') or relay-ops /api/mail/*.
- */
 ;(function () {
   'use strict'
 
-  var WASM_URL = '/assets/components/inbox/wasm/clevos_inbox.js'
-  var DEFAULT_OPS = 'http://127.0.0.1:7780'
+  if (customElements.get('clevos-inbox')) return
+  const base = new URL('.', document.currentScript.src)
+  const client = import(new URL('inbox-client.mjs', base))
+  const preview = import(new URL('mail-preview.mjs', base))
+  const remoteContentKey = 'clevos.inbox.remote-content.v1'
+  const autoReadKey = 'clevos.inbox.auto-read.v1'
 
-  function recipientDomain(to) {
-    var s = String(to || '').trim()
-    var at = s.lastIndexOf('@')
-    if (at < 0) return '(other)'
-    var host = s
-      .slice(at + 1)
-      .replace(/[>,;\s].*$/, '')
-      .toLowerCase()
-    if (host.indexOf('.') >= 0 && host.length >= 3) return host
-    return '(other)'
+  async function renderMarkdown(text) {
+    if (!window.ClevertreeSiMarkdown) {
+      await import(new URL('../../clevertree-room/ct-builtins.js', base))
+    }
+    return window.ClevertreeSiMarkdown.render(text, { widgets: false })
   }
+  const APPROVAL_INTERVAL = 2500
+  const APPROVAL_RETRY_INTERVAL = 8000
+  const WAITING_FOR_APPROVAL = 'Waiting for passkey approval. Inbox will connect automatically.'
 
-  function boxKey(m) {
-    if (!m) return '(other)'
-    if (m.origin) return String(m.origin)
-    if (m.box) return String(m.box)
-    if (m.host) return String(m.host)
-    return recipientDomain(m.to)
+  function node(tag, text, className) {
+    const el = document.createElement(tag)
+    el.textContent = text
+    if (className) el.className = className
+    return el
   }
-
-  function JsInbox() {
-    this._messages = []
-    this._status = 'all'
-    this._box = 'all'
-    this._selected = null
-    this._dirty = false
-    this._readerDirty = false
-    this._host = ''
-  }
-  JsInbox.prototype.setMessagesJson = function (json) {
-    try {
-      var parsed = typeof json === 'string' ? JSON.parse(json) : json
-      var mail = (parsed && parsed.mail) || parsed || {}
-      var msgs = mail.messages || (Array.isArray(mail) ? mail : []) || []
-      if (!Array.isArray(msgs)) msgs = []
-      this._host = String((parsed && (parsed.host || parsed.mx)) || mail.host || '') || this._host
-      this._messages = msgs
-        .map(function (m) {
-          return {
-            id: String(m.id || ''),
-            subject: String(m.subject || ''),
-            from: String(m.from || ''),
-            to: String(m.to || ''),
-            date: String(m.date || ''),
-            unread: !!m.unread,
-            body: String(m.body || ''),
-            origin: String(m.origin || ''),
-            box: String(m.box || ''),
-            host: String(m.host || ''),
-          }
-        })
-        .filter(function (m) {
-          return !!m.id
-        })
-      var sel = this._selected
-      if (
-        sel &&
-        !this._messages.some(function (m) {
-          return m.id === sel
-        })
-      ) {
-        this._selected = null
-        this._readerDirty = true
-      }
-      this._dirty = true
-      return true
-    } catch (e) {
-      return false
-    }
-  }
-  JsInbox.prototype.getMessagesJson = function () {
-    return JSON.stringify(this._messages)
-  }
-  JsInbox.prototype.getFilteredJson = function () {
-    var status = this._status
-    var box = this._box
-    var rows = this._messages.filter(function (m) {
-      if (status === 'unread' && !m.unread) return false
-      if (status === 'read' && m.unread) return false
-      if (box !== 'all' && boxKey(m) !== box) return false
-      return true
-    })
-    return JSON.stringify(rows)
-  }
-  JsInbox.prototype.getBoxKeysJson = function () {
-    var keys = []
-    var seen = {}
-    this._messages.forEach(function (m) {
-      var k = boxKey(m)
-      if (k && !seen[k]) {
-        seen[k] = true
-        keys.push(k)
-      }
-    })
-    keys.sort()
-    return JSON.stringify(keys)
-  }
-  JsInbox.prototype.setStatusFilter = function (f) {
-    this._status = String(f || 'all')
-    this._dirty = true
-  }
-  JsInbox.prototype.getStatusFilter = function () {
-    return this._status
-  }
-  JsInbox.prototype.setBoxFilter = function (b) {
-    this._box = String(b || 'all')
-    this._dirty = true
-  }
-  JsInbox.prototype.getBoxFilter = function () {
-    return this._box
-  }
-  JsInbox.prototype.setSelectedId = function (id) {
-    this._selected = id || null
-    this._readerDirty = true
-    this._dirty = true
-  }
-  JsInbox.prototype.getSelectedId = function () {
-    return this._selected
-  }
-  JsInbox.prototype.getSelectedJson = function () {
-    var id = this._selected
-    if (!id) return 'null'
-    for (var i = 0; i < this._messages.length; i++) {
-      if (this._messages[i].id === id) return JSON.stringify(this._messages[i])
-    }
-    return 'null'
-  }
-  JsInbox.prototype.setSelectedBody = function (body) {
-    var id = this._selected
-    if (!id) return
-    for (var i = 0; i < this._messages.length; i++) {
-      if (this._messages[i].id === id) {
-        this._messages[i].body = String(body || '')
-        this._readerDirty = true
-        this._dirty = true
-        return
-      }
-    }
-  }
-  JsInbox.prototype.markReadLocal = function (id) {
-    for (var i = 0; i < this._messages.length; i++) {
-      if (this._messages[i].id === id) {
-        if (this._messages[i].unread) {
-          this._messages[i].unread = false
-          this._dirty = true
-        }
-        return true
-      }
-    }
-    return false
-  }
-  JsInbox.prototype.markAllReadLocal = function () {
-    var any = false
-    for (var i = 0; i < this._messages.length; i++) {
-      if (this._messages[i].unread) {
-        this._messages[i].unread = false
-        any = true
-      }
-    }
-    if (any) this._dirty = true
-  }
-  JsInbox.prototype.unreadCount = function () {
-    var n = 0
-    for (var i = 0; i < this._messages.length; i++) if (this._messages[i].unread) n++
-    return n
-  }
-  JsInbox.prototype.isDirty = function () {
-    return this._dirty
-  }
-  JsInbox.prototype.isReaderDirty = function () {
-    return this._readerDirty
-  }
-  JsInbox.prototype.markClean = function () {
-    this._dirty = false
-    this._readerDirty = false
-  }
-  JsInbox.prototype.getHost = function () {
-    return this._host
-  }
-  JsInbox.prototype.setHost = function (h) {
-    this._host = String(h || '')
-  }
-  JsInbox.prototype.statusLine = function () {
-    var n = this._messages.length
-    var u = this.unreadCount()
-    var filt = JSON.parse(this.getFilteredJson()).length
-    return (
-      (this._dirty ? 'Updated' : 'Ready') +
-      ' · ' +
-      n +
-      ' msg · ' +
-      u +
-      ' unread · showing ' +
-      filt +
-      (this._host ? ' · ' + this._host : '')
-    )
-  }
-
-  async function createCore() {
-    try {
-      var mod = await import(WASM_URL)
-      if (mod.default) await mod.default()
-      if (mod.InboxWasm) return new mod.InboxWasm()
-    } catch (e) {
-      console.warn('clevos-inbox: WASM unavailable, using JS core', e)
-    }
-    return new JsInbox()
-  }
-
-  // relay-ops is a local service: loopback only in OS app mode (clevos-host/1 user agent).
-  function allowOps(u) {
-    if (!u) return ''
-    var host = false
-    try {
-      host = /clevos-host\//.test(navigator.userAgent || '')
-    } catch (_) {}
-    if (!host && /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/i.test(u)) return ''
-    return u
-  }
-
-  function opsBase() {
-    try {
-      var q = new URLSearchParams(location.search).get('ops')
-      if (q) return allowOps(q.replace(/\/$/, ''))
-      var ls = localStorage.getItem('clevos.fleet.opsUrl')
-      if (ls) return allowOps(ls.replace(/\/$/, ''))
-    } catch (_) {}
-    return allowOps(DEFAULT_OPS)
-  }
-
-  function storedToken() {
-    try {
-      if (typeof window !== 'undefined' && window.clevosMcpSession && window.clevosMcpSession.readToken) {
-        var t = window.clevosMcpSession.readToken()
-        if (t) return t
-      }
-      return (
-        sessionStorage.getItem('clevos.mcp.bearer.v1') ||
-        localStorage.getItem('clevertree.mcp.token') ||
-        sessionStorage.getItem('clevertree.mcp.token') ||
-        ''
-      )
-    } catch (_) {
-      return ''
-    }
-  }
-
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-  }
-
-  async function mailCall(tool, args) {
-    var M = typeof window !== 'undefined' ? window.ClevertreeMcp : null
-    if (M && typeof M.call === 'function') {
-      if (M.hasToken && !M.hasToken() && M.refresh) {
-        try {
-          await M.refresh()
-        } catch (_) {}
-      }
-      if (!M.hasToken || M.hasToken()) {
-        return M.call(tool, args || {})
-      }
-    }
-    // Fallback: relay-ops loopback HTTP (+ optional Bearer), OS app mode only.
-    var tok = storedToken()
-    var base = opsBase()
-    if (!base) {
-      return { ok: false, error: 'mail_unavailable', hint: 'Sign in to read mail.' }
-    }
-    var headers = { Accept: 'application/json' }
-    if (tok) headers.Authorization = 'Bearer ' + tok
-    try {
-      if (tool === 'mail_list') {
-        var lr = await fetch(base + '/api/mail/list', {
-          credentials: 'include',
-          headers: headers,
-        })
-        var lj = await lr.json().catch(function () {
-          return {}
-        })
-        if (!lr.ok) {
-          return {
-            ok: false,
-            error: lj.error || 'mail_list_failed',
-            hint: tok
-              ? String(lj.error || 'HTTP ' + lr.status)
-              : 'Sign in with your ClevOS account (Passkey, TOTP, or IRC DM) — then refresh.',
-            http_status: lr.status,
-          }
-        }
-        return { ok: true, mail: lj, host: lj.host || lj.mx, messages: lj.messages }
-      }
-      if (tool === 'mail_read') {
-        var id = args && args.id
-        var rr = await fetch(base + '/api/mail/message?id=' + encodeURIComponent(id), {
-          credentials: 'include',
-          headers: headers,
-        })
-        var rj = await rr.json().catch(function () {
-          return {}
-        })
-        if (!rr.ok) {
-          return { ok: false, error: rj.error || 'mail_read_failed', http_status: rr.status }
-        }
-        return { ok: true, message: rj }
-      }
-      if (tool === 'mail_mark_read') {
-        var mr = await fetch(base + '/api/mail/mark-read', {
-          method: 'POST',
-          credentials: 'include',
-          headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
-          body: JSON.stringify({ id: (args && args.id) || '' }),
-        })
-        var mj = await mr.json().catch(function () {
-          return {}
-        })
-        if (!mr.ok) {
-          return { ok: false, error: mj.error || 'mail_mark_read_failed' }
-        }
-        return { ok: true, message: mj }
-      }
-      if (tool === 'mail_mark_all_read') {
-        var ar = await fetch(base + '/api/mail/mark-read-all', {
-          method: 'POST',
-          credentials: 'include',
-          headers: headers,
-        })
-        var aj = await ar.json().catch(function () {
-          return {}
-        })
-        if (!ar.ok) {
-          return { ok: false, error: aj.error || 'mail_mark_all_failed' }
-        }
-        return { ok: true, result: aj }
-      }
-    } catch (eNet) {
-      return {
-        ok: false,
-        error: 'network_error',
-        hint:
-          'MCP unavailable and relay-ops unreachable (' +
-          base +
-          '). Unlock Identity in Console/Chat or start relay-ops.',
-        detail: String(eNet && eNet.message ? eNet.message : eNet),
-      }
-    }
-    return { ok: false, error: 'unknown_tool' }
-  }
-
-  var css = [
-    ':host{display:flex;flex-direction:column;min-height:100%;height:100%;',
-    'font-family:var(--cv-font,system-ui,sans-serif);color:var(--cv-text,#eaf2f8);',
-    'background:var(--cv-background,#0b141f);}',
-    '.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;',
-    'padding:8px 12px;border-bottom:1px solid var(--cv-border,#344658);',
-    'background:var(--cv-surface-raised,#233247);flex-shrink:0;}',
-    '.bar h1{margin:0;font-size:20px;font-weight:650;}',
-    '.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}',
-    'button{min-height:32px;padding:6px 12px;border-radius:8px;cursor:pointer;',
-    'border:1px solid var(--cv-border,#344658);background:var(--cv-surface-raised,#1b2b3b);',
-    'color:inherit;font:inherit;font-weight:600;}',
-    'button.primary{background:var(--cv-accent,#83d1fa);color:var(--cv-on-accent,#102536);',
-    'border-color:var(--cv-accent,#83d1fa);}',
-    'button.on,button[aria-pressed="true"]{outline:2px solid var(--cv-accent,#83d1fa);outline-offset:1px;}',
-    '.chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;',
-    'border-bottom:1px solid var(--cv-border,#344658);background:var(--cv-surface,#142130);',
-    'flex-shrink:0;}',
-    '.chips button{min-height:28px;padding:4px 10px;font-size:13px;font-weight:550;}',
-    '.chip-badge{margin-left:6px;opacity:0.85;font-size:11px;}',
-    '.body{flex:1;display:flex;min-height:0;}',
-    '.list{flex:0 0 min(42%,320px);overflow:auto;border-right:1px solid var(--cv-border,#344658);',
-    'background:var(--cv-surface-sunken,#101b27);}',
-    '.list button.row{display:block;width:100%;text-align:left;border:0;border-radius:0;',
-    'border-bottom:1px solid var(--cv-border,#344658);background:transparent;padding:10px 12px;',
-    'font-weight:500;}',
-    '.list button.row:hover{background:rgba(131,209,250,0.08);}',
-    '.list button.row.on{background:rgba(131,209,250,0.14);}',
-    '.list button.row.unread .subj{font-weight:700;}',
-    '.subj{font-size:14px;line-height:1.3;}',
-    '.from{font-size:12px;color:var(--cv-muted,#a4b6c7);margin-top:4px;}',
-    '.reader{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 16px;overflow:auto;}',
-    '.reader-meta{font-size:13px;color:var(--cv-muted,#a4b6c7);margin:0 0 8px;}',
-    '.reader-subj{margin:0 0 12px;font-size:18px;font-weight:650;}',
-    '.reader-body{margin:0;white-space:pre-wrap;font-family:var(--cv-font-mono,ui-monospace,monospace);',
-    'font-size:13px;line-height:1.45;flex:1;}',
-    '.auth,.empty{padding:24px 16px;color:var(--cv-muted,#a4b6c7);}',
-    '.auth code{font-size:12px;}',
-    '.err{color:#fca5a5;padding:8px 12px;margin:0;font-size:13px;}',
-    '.foot{display:flex;justify-content:space-between;padding:8px 12px;',
-    'border-top:1px solid var(--cv-border,#344658);background:var(--cv-surface,#142130);',
-    'font-size:12px;color:var(--cv-muted,#a4b6c7);flex-shrink:0;}',
-  ].join('')
 
   class ClevosInbox extends HTMLElement {
-    constructor() {
-      super()
-      this._root = this.attachShadow({ mode: 'open' })
-      this._core = null
-      this._engine = '…'
-      this._authNeeded = false
-      this._err = ''
-      this._onTok = this._onTok.bind(this)
-    }
+    #token = ''
+    #challenge = ''
+    #proof = ''
+    #expiry = null
+    #approvalTimer = null
+    #approvalDeadline = 0
+    #session = 0
+    #read = 0
+    #rows = []
+    #listScroll = 0
+    #marking = new Set()
+    #mailRevision = 0
+    #selection = null
+    #panel = 'messages'
+    #available = false
+    #busy = false
+    #mac = Boolean(window.__TAURI__?.core?.invoke && navigator.platform.startsWith('Mac'))
+    #remembered = false
+    #root = this.attachShadow({ mode: 'open' })
 
     connectedCallback() {
-      this._root.innerHTML =
-        '<style>' +
-        css +
-        '</style>' +
-        '<div class="bar"><h1>Inbox</h1><div class="actions">' +
-        '<button type="button" data-act="refresh">Refresh</button>' +
-        '<button type="button" data-act="markall">Mark all read</button>' +
-        '</div></div>' +
-        '<div class="chips" data-status-chips></div>' +
-        '<div class="chips" data-box-chips></div>' +
-        '<p class="err" data-err hidden></p>' +
-        '<div class="body">' +
-        '<div class="list" data-list></div>' +
-        '<div class="reader" data-reader>' +
-        '<p class="empty">Select a message</p></div></div>' +
-        '<div class="foot"><span data-status>Loading…</span>' +
-        '<span data-engine></span></div>'
-
-      this._statusChips = this._root.querySelector('[data-status-chips]')
-      this._boxChips = this._root.querySelector('[data-box-chips]')
-      this._list = this._root.querySelector('[data-list]')
-      this._reader = this._root.querySelector('[data-reader]')
-      this._status = this._root.querySelector('[data-status]')
-      this._engineEl = this._root.querySelector('[data-engine]')
-      this._errEl = this._root.querySelector('[data-err]')
-
-      this._root.querySelector('.actions').addEventListener('click', (e) => {
-        var btn = e.target.closest('[data-act]')
-        if (!btn) return
-        var act = btn.getAttribute('data-act')
-        if (act === 'refresh') void this.refresh()
-        if (act === 'markall') void this.markAllRead()
+      if (this.#root.childElementCount) {
+        if (this.#mac) void this.reconnect()
+        return
+      }
+      this.#root.innerHTML = `
+        <main class="inbox">
+          <h1 class="sr-only">Inbox</h1>
+          <section class="connect" aria-labelledby="auth-title">
+            <h2 id="auth-title">Authentication</h2>
+            <p>Approve access to your assigned inboxes and permission to mark individual messages as read or unread.</p>
+            <div class="connect-row" id="sign-in">
+              <button type="button" data-action="passkey">Connect with a passkey</button>
+              <button type="button" data-action="resume" hidden>Retry reconnect</button>
+            </div>
+            <div id="remember-option" hidden>
+              <label><input type="checkbox" id="remember" checked aria-describedby="remember-help"> Remember this Mac</label>
+              <p id="remember-help">Reconnect for up to 30 days using macOS Keychain. Disconnect removes remembered access.</p>
+            </div>
+            <section id="passkey-request" aria-label="Passkey approval" hidden>
+              <p>Open the approval link or copy it to your phone. Match request <strong id="passkey-id"></strong> before approving.</p>
+              <div class="connect-row">
+                <a id="passkey-link" target="_blank" rel="noopener noreferrer">Open approval page</a>
+                <button type="button" data-action="copy-link">Copy approval link</button>
+                <button type="button" data-action="redeem">Check now</button>
+                <button type="button" data-action="cancel-passkey">Start over</button>
+              </div>
+            </section>
+          </section>
+          <p class="error" role="alert"></p>
+          <section class="mail" aria-label="Mailbox" hidden>
+            <header class="filters" aria-label="Inbox controls">
+              <label for="sources">Source</label>
+              <select id="sources"><option value="">All inboxes</option></select>
+              <label for="state">Status</label>
+              <select id="state">
+                <option value="">All messages</option><option value="unread">Unread</option>
+                <option value="read">Read</option>
+              </select>
+              <div class="actions" hidden>
+                <button type="button" data-action="refresh">Refresh</button>
+                <button type="button" data-action="disconnect">Disconnect</button>
+              </div>
+            </header>
+            <div class="panes">
+              <section class="messages" aria-labelledby="message-list-title">
+                <div class="left-tabs" role="tablist" aria-label="Inbox panels">
+                  <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-controls="message-list" aria-selected="true">Messages</button>
+                  <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-panel" aria-selected="false">Settings</button>
+                </div>
+                <h2 id="message-list-title" class="sr-only">Messages</h2>
+                <div id="message-list">
+                  <ul class="rows"></ul>
+                  <p class="empty" hidden>No messages match these filters.</p>
+                </div>
+              </section>
+              <section class="reader" aria-label="Message detail" tabindex="-1">
+                <button type="button" class="back" hidden>Back to messages</button>
+                <div class="detail"></div>
+                <section class="settings-panel" id="settings-panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
+                  <h2>Settings</h2>
+                  <label><input type="checkbox" id="auto-read"> Mark as read when opened</label>
+                  <label><input type="checkbox" id="remote-content" aria-describedby="remote-help"> Load remote content</label>
+                  <p id="remote-help">Applies to all senders on this device. Loading remote content can tell senders you opened a message.</p>
+                </section>
+              </section>
+            </div>
+          </section>
+          <p class="status" role="status" aria-atomic="true">Connect to Relay to open your inbox.</p>
+        </main>`
+      const css = document.createElement('link')
+      css.rel = 'stylesheet'
+      css.href = new URL('inbox.css', base)
+      this.#root.prepend(css)
+      this.$('[data-action="passkey"]').addEventListener('click', () => void this.beginPasskey())
+      this.$('[data-action="redeem"]').addEventListener('click', () => void this.checkApproval())
+      this.$('[data-action="cancel-passkey"]').addEventListener('click', () => this.disconnect())
+      this.$('[data-action="copy-link"]').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(this.$('#passkey-link').href)
+          this.status('Approval link copied.')
+        } catch {
+          this.error('Could not copy the link. Open the approval page to continue.')
+        }
       })
-      this._statusChips.addEventListener('click', (e) => {
-        var btn = e.target.closest('[data-status]')
-        if (!btn || !this._core) return
-        this._core.setStatusFilter(btn.getAttribute('data-status'))
-        this._paint()
+      this.$('#passkey-link').addEventListener('click', event => {
+        const invoke = window.__TAURI__?.core?.invoke
+        if (!invoke) return
+        event.preventDefault()
+        void invoke('open_inbox_passkey', { challengeId: this.#challenge }).catch(() => {
+          this.error('Could not open the browser. Copy the approval link to open it on your phone.')
+        })
       })
-      this._boxChips.addEventListener('click', (e) => {
-        var btn = e.target.closest('[data-box]')
-        if (!btn || !this._core) return
-        this._core.setBoxFilter(btn.getAttribute('data-box'))
-        this._paint()
+      this.$('[data-action="refresh"]').addEventListener('click', () => void this.refresh())
+      this.$('[data-action="disconnect"]').addEventListener('click', () => void this.signOut())
+      this.$('[data-action="resume"]').addEventListener('click', () => void this.reconnect())
+      this.$('#remember-option').hidden = !this.#mac
+      const messages = this.$('.messages')
+      messages.addEventListener('scroll', () => {
+        if (messages.getClientRects().length) this.#listScroll = messages.scrollTop
       })
-      this._list.addEventListener('click', (e) => {
-        var row = e.target.closest('[data-id]')
-        if (!row) return
-        void this.openMessage(row.getAttribute('data-id'))
+      this.$('#sources').addEventListener('change', () => this.renderMessages())
+      const autoRead = this.$('#auto-read')
+      try {
+        autoRead.checked = localStorage.getItem(autoReadKey) === '1'
+      } catch { /* Keep auto-read off where storage is unavailable. */ }
+      autoRead.addEventListener('change', () => {
+        try {
+          localStorage.setItem(autoReadKey, autoRead.checked ? '1' : '0')
+        } catch {
+          this.error('The auto-read setting could not be saved on this device.')
+        }
       })
-
-      window.addEventListener('clevertree-mcp-token', this._onTok)
-
-      createCore().then((core) => {
-        this._core = core
-        this._engine =
-          core.constructor && core.constructor.name === 'InboxWasm' ? 'WASM' : 'JS'
-        this._engineEl.textContent = this._engine + ' core'
-        void this.refresh()
+      const remote = this.$('#remote-content')
+      try {
+        remote.checked = localStorage.getItem(remoteContentKey) === '1'
+      } catch { /* Remain blocked where storage is unavailable. */ }
+      remote.addEventListener('change', () => {
+        try {
+          localStorage.setItem(remoteContentKey, remote.checked ? '1' : '0')
+        } catch {
+          this.error('The remote content setting could not be saved on this device.')
+        }
+        this.renderReader()
       })
+      this.$('#state').addEventListener('change', () => this.renderMessages())
+      for (const tab of this.#root.querySelectorAll('[data-tab]')) {
+        tab.addEventListener('click', () => this.showPanel(tab.dataset.tab))
+      }
+      this.$('.back').addEventListener('click', () => {
+        const selected = this.#selection?.id
+        this.#selection = null
+        this.#read++
+        this.showPanel('messages')
+        this.renderMessages()
+        const rows = [...this.$('.rows').querySelectorAll('button')]
+        ;(rows.find(row => row.dataset.messageId === selected) || rows[0] || this.$('#state')).focus()
+      })
+      this.renderReader()
+      if (this.#mac) void this.reconnect()
     }
 
     disconnectedCallback() {
-      window.removeEventListener('clevertree-mcp-token', this._onTok)
+      if (this.#root.childElementCount) this.disconnect(false)
     }
 
-    _onTok() {
-      void this.refresh()
+    $(selector) {
+      return this.#root.querySelector(selector)
     }
 
-    _setErr(msg) {
-      this._err = msg || ''
-      if (!this._errEl) return
-      if (!msg) {
-        this._errEl.hidden = true
-        this._errEl.textContent = ''
+    status(text) {
+      const status = this.$('.status')
+      if (status.textContent !== text) status.textContent = text
+    }
+
+    error(text = '') {
+      this.$('.error').textContent = text
+    }
+
+    controls() {
+      this.$('.connect').hidden = this.#available
+      this.$('#passkey-request').hidden = !this.#proof
+      this.$('#sign-in').hidden = Boolean(this.#challenge)
+      this.$('#remember').disabled = this.#busy || Boolean(this.#challenge)
+      this.$('[data-action="resume"]').setAttribute('aria-disabled', String(this.#busy))
+      this.$('.mail').hidden = !this.#available
+      this.$('.actions').hidden = !this.#available
+      this.$('[data-action="passkey"]').setAttribute('aria-disabled', String(this.#busy))
+      this.$('[data-action="redeem"]').setAttribute('aria-disabled', String(this.#busy))
+      this.$('[data-action="refresh"]').setAttribute('aria-disabled', String(this.#busy))
+    }
+
+    disconnect(focus = true) {
+      this.#session++
+      this.#read++
+      clearTimeout(this.#expiry)
+      clearTimeout(this.#approvalTimer)
+      this.#token = ''
+      this.#remembered = false
+      this.#challenge = ''
+      this.#proof = ''
+      this.$('#passkey-link').removeAttribute('href')
+      this.$('#passkey-id').textContent = ''
+      this.#available = false
+      this.#busy = false
+      this.#rows = []
+      this.#listScroll = 0
+      this.#marking.clear()
+      this.#selection = null
+      this.#panel = 'messages'
+      this.$('#state').value = ''
+      this.$('#sources').replaceChildren(new Option('All inboxes', ''))
+      this.$('.rows').replaceChildren()
+      this.renderReader()
+      this.error()
+      this.status('Connect to Relay to open your inbox.')
+      this.controls()
+      if (focus) this.$('[data-action="passkey"]').focus()
+    }
+
+    fail(error, initial = false) {
+      if (!initial && error.status === 401 && this.#remembered) {
+        this.expireSession()
         return
       }
-      this._errEl.hidden = false
-      this._errEl.textContent = msg
+      if (initial || error.status === 401) this.disconnect()
+      this.error(error.message || 'The inbox request failed. Try again.')
     }
 
-    async refresh() {
-      if (!this._core) return
-      if (this._status) this._status.textContent = 'Loading…'
-      var data = await mailCall('mail_list', {})
-      if (!data || data.ok === false) {
-        this._authNeeded =
-          !data ||
-          data.error === 'authentication_required' ||
-          data.error === 'mcp_unavailable' ||
-          data.http_status === 401 ||
-          data.http_status === 403
-        this._core.setMessagesJson(JSON.stringify({ messages: [] }))
-        this._setErr(
-          String(
-            (data && (data.hint || data.error)) ||
-              'Sign in above (Passkey, authenticator code, or IRC approval) to open Inbox.'
-          )
-        )
-        this._paint()
-        return
-      }
-      this._authNeeded = false
-      this._setErr('')
-      var payload = {
-        host: data.host || (data.mail && data.mail.host) || '',
-        mx: data.mx || (data.mail && data.mail.mx) || '',
-        messages: (data.mail && data.mail.messages) || data.messages || [],
-      }
-      if (!Array.isArray(payload.messages) && data.mail && Array.isArray(data.mail)) {
-        payload.messages = data.mail
-      }
-      this._core.setMessagesJson(JSON.stringify(payload))
-      if (payload.host) this._core.setHost(String(payload.host))
-      this._paint()
-    }
-
-    async openMessage(id) {
-      if (!this._core || !id) return
-      this._core.setSelectedId(id)
-      this._paint()
-      var data = await mailCall('mail_read', { id: id })
-      if (!data || data.ok === false) {
-        this._setErr(String((data && (data.hint || data.error)) || 'read_failed'))
-        return
-      }
-      this._setErr('')
-      var msg = data.message || {}
-      if (msg.body != null) this._core.setSelectedBody(String(msg.body))
-      this._core.markReadLocal(id)
-      void mailCall('mail_mark_read', { id: id })
-      this._paint()
-    }
-
-    async markAllRead() {
-      var data = await mailCall('mail_mark_all_read', {})
-      if (!data || data.ok === false) {
-        this._setErr(String((data && (data.hint || data.error)) || 'mark_all_failed'))
-        return
-      }
-      if (this._core) this._core.markAllReadLocal()
-      void this.refresh()
-    }
-
-    _paint() {
-      if (!this._core) return
-      var status = this._core.getStatusFilter()
-      var box = this._core.getBoxFilter()
-      var statusDefs = [
-        { id: 'all', label: 'All' },
-        { id: 'unread', label: 'Unread' },
-        { id: 'read', label: 'Read' },
-      ]
-      this._statusChips.innerHTML = statusDefs
-        .map(function (c) {
-          return (
-            '<button type="button" data-status="' +
-            c.id +
-            '" class="' +
-            (status === c.id ? 'on' : '') +
-            '" aria-pressed="' +
-            (status === c.id ? 'true' : 'false') +
-            '">' +
-            c.label +
-            '</button>'
-          )
-        })
-        .join('')
-
-      var boxKeys = []
+    async reconnect() {
+      if (!this.#mac || this.#busy || this.#challenge || this.#token) return
+      const session = this.#session
+      const retry = this.$('[data-action="resume"]')
+      this.#busy = true
+      this.error()
+      this.status('Checking remembered access…')
+      this.controls()
       try {
-        boxKeys = JSON.parse(this._core.getBoxKeysJson()) || []
-      } catch (_) {}
-      var boxChips = [{ id: 'all', label: 'All boxes' }].concat(
-        boxKeys.map(function (k) {
-          return { id: k, label: k }
-        })
-      )
-      var msgsAll = []
+        const result = await this.call('resume')
+        if (session !== this.#session) return
+        if (!result.access_token || result.role !== 'inbox_mail_reader') throw new Error('Relay did not grant mailbox access.')
+        if (this.#root.activeElement === retry) this.$('[data-action="passkey"]').focus()
+        retry.hidden = true
+        await this.acceptSession({ ...result, remembered_mac: true })
+      } catch (error) {
+        if (session !== this.#session) return
+        retry.hidden = [404, 410].includes(error.status)
+        if (retry.hidden && this.#root.activeElement === retry) this.$('[data-action="passkey"]').focus()
+        this.status('Connect to Relay to open your inbox.')
+        if (error.status !== 404) this.error(error.message)
+      } finally {
+        if (session === this.#session) {
+          this.#busy = false
+          this.controls()
+        }
+      }
+    }
+
+    async signOut() {
+      const remembered = this.#remembered
+      this.disconnect()
+      if (!remembered) return
+      const session = this.#session
+      this.#busy = true
+      this.controls()
       try {
-        msgsAll = JSON.parse(this._core.getMessagesJson()) || []
-      } catch (_) {}
-      var self = this
-      this._boxChips.innerHTML = boxChips
-        .map(function (c) {
-          var unread = 0
-          if (c.id === 'all') unread = self._core.unreadCount()
-          else {
-            msgsAll.forEach(function (m) {
-              if (m.unread && boxKey(m) === c.id) unread++
-            })
+        const result = await this.call('forget')
+        if (session !== this.#session) return
+        if (result.relay_revoked === false) {
+          this.error('This Mac forgot your sign-in. Revoke its remaining access on the Relay approval page.')
+        }
+      } catch (error) {
+        if (session !== this.#session) return
+        this.$('[data-action="resume"]').hidden = false
+        this.error('Inbox could not remove the Keychain credential. Revoke this Mac on the Relay approval page.')
+      } finally {
+        if (session === this.#session) {
+          this.#busy = false
+          this.controls()
+        }
+      }
+    }
+
+    expireSession() {
+      const remembered = this.#remembered
+      const focus = this.#root.activeElement
+      const restoreFocus = this.$('.mail').contains(focus) || this.$('.actions').contains(focus)
+      this.disconnect(restoreFocus)
+      if (remembered) void this.reconnect()
+      else this.error('Your Relay session expired. Connect with a passkey.')
+    }
+
+    async call(operation, args) {
+      const token = this.#token
+      const { createMailClient } = await client
+      const invoke = window.__TAURI__?.core?.invoke
+      return createMailClient({ invoke })(operation, args, token)
+    }
+
+    async beginPasskey() {
+      if (this.#busy || this.#challenge) return
+      const session = this.#session
+      this.#busy = true
+      this.error()
+      this.$('[data-action="resume"]').hidden = true
+      this.status('Requesting passkey approval…')
+      this.controls()
+      try {
+        const result = await this.call('passkey_begin')
+        if (session !== this.#session) return
+        if (!/^[a-f0-9]{12}$/.test(result.challenge_id) || !/^[A-Za-z0-9_-]{43}$/.test(result.request_proof)) {
+          throw new Error('Relay sent an invalid approval request.')
+        }
+        this.#challenge = result.challenge_id
+        this.#proof = result.request_proof
+        this.$('#passkey-id').textContent = this.#challenge
+        this.$('#passkey-link').href = 'https://api.clevertree.chat/mcp/approve#request=' + this.#challenge
+        const expires = Date.parse(result.expires_at)
+        this.#approvalDeadline = Number.isFinite(expires) ? expires : Date.now() + 600000
+        this.status(WAITING_FOR_APPROVAL)
+      } catch (error) {
+        if (session === this.#session) this.fail(error)
+      } finally {
+        if (session === this.#session) {
+          this.#busy = false
+          this.controls()
+          if (this.#proof) {
+            this.$('#passkey-link').focus()
+            this.scheduleApprovalCheck(APPROVAL_INTERVAL)
           }
-          return (
-            '<button type="button" data-box="' +
-            esc(c.id) +
-            '" class="' +
-            (box === c.id ? 'on' : '') +
-            '" aria-pressed="' +
-            (box === c.id ? 'true' : 'false') +
-            '">' +
-            esc(c.label) +
-            (unread
-              ? '<span class="chip-badge">' + unread + '</span>'
-              : '') +
-            '</button>'
-          )
-        })
-        .join('')
+        }
+      }
+    }
 
-      if (this._authNeeded) {
-        this._list.innerHTML =
-          '<div class="auth"><p><strong>Authentication required</strong></p>' +
-          '<p>Sign in with the panel above: Passkey, a 6-digit authenticator code, or ' +
-          '<strong>Approve via IRC</strong> (send the shown <code>!auth approve</code> line to relay-ops).</p>' +
-          '<p>The inbox loads once you are signed in.</p></div>'
-        this._reader.innerHTML = ''
-        this._status.textContent = this._core.statusLine()
+    scheduleApprovalCheck(delay) {
+      clearTimeout(this.#approvalTimer)
+      if (!this.#proof) return
+      this.#approvalTimer = setTimeout(
+        () => void this.checkApproval(), Math.max(0, Math.min(delay, this.#approvalDeadline - Date.now())),
+      )
+    }
+
+    endApproval(message) {
+      const restoreFocus = this.$('.connect').contains(this.#root.activeElement)
+      this.disconnect(restoreFocus)
+      this.error(message)
+    }
+
+    async checkApproval() {
+      if (this.#busy || !this.#proof) return
+      clearTimeout(this.#approvalTimer)
+      if (Date.now() >= this.#approvalDeadline) {
+        this.endApproval('This approval request has expired. Start a new request.')
         return
       }
-
-      var filtered = []
+      const session = this.#session
+      this.#busy = true
+      this.error()
+      this.controls()
+      let nextCheck = APPROVAL_INTERVAL
       try {
-        filtered = JSON.parse(this._core.getFilteredJson()) || []
-      } catch (_) {}
-      var selected = this._core.getSelectedId()
-      if (!filtered.length) {
-        this._list.innerHTML = '<div class="empty">No messages in this filter.</div>'
-      } else {
-        this._list.innerHTML = filtered
-          .map(function (m) {
-            return (
-              '<button type="button" class="row' +
-              (m.unread ? ' unread' : '') +
-              (selected === m.id ? ' on' : '') +
-              '" data-id="' +
-              esc(m.id) +
-              '"><div class="subj">' +
-              esc(m.subject || '(no subject)') +
-              '</div><div class="from">' +
-              esc(m.from || '') +
-              (m.date ? ' · ' + esc(m.date) : '') +
-              (boxKey(m) ? ' · ' + esc(boxKey(m)) : '') +
-              '</div></button>'
-            )
+        const args = { challenge_id: this.#challenge }
+        const state = await this.call('passkey_status', args)
+        if (session !== this.#session) return
+        if (state.status === 'awaiting_passkey') {
+          this.status(WAITING_FOR_APPROVAL)
+          return
+        }
+        if (state.status !== 'passkey_approved') {
+          this.endApproval(state.status === 'denied'
+            ? 'This request was denied. Start a new request to connect.'
+            : 'This approval request is no longer active. Start a new request.')
+          return
+        }
+        this.status('Approved. Connecting to your inbox…')
+        const remember = this.#mac && this.$('#remember').checked
+        const result = await this.call('redeem', {
+          ...args, request_proof: this.#proof, remember_mac: remember,
+        })
+        if (session !== this.#session) return
+        if (!result.access_token || result.role !== 'inbox_mail_reader') {
+          this.endApproval('Relay did not grant mailbox access. Start a new request.')
+          return
+        }
+        await this.acceptSession(result)
+        if (session === this.#session && remember && !this.#remembered) {
+          this.error('Inbox connected. Remembered access is unavailable, so keep your passkey handy.')
+        }
+      } catch (error) {
+        if (session !== this.#session) return
+        if ([401, 403, 410].includes(error.status)) {
+          this.endApproval(error.message)
+          return
+        }
+        this.status('Could not check Relay. Inbox will retry automatically.')
+        nextCheck = APPROVAL_RETRY_INTERVAL
+      } finally {
+        if (session === this.#session) {
+          this.#busy = false
+          this.controls()
+          this.scheduleApprovalCheck(nextCheck)
+        }
+      }
+    }
+
+    async acceptSession(result) {
+      this.#token = result.access_token
+      this.#remembered = result.remembered_mac === true
+      this.#challenge = ''
+      this.#proof = ''
+      this.$('#passkey-link').removeAttribute('href')
+      this.$('#passkey-id').textContent = ''
+      const lifetime = Number(result.expires_in)
+      if (Number.isFinite(lifetime) && lifetime > 0 && lifetime <= 86400) {
+        this.#expiry = setTimeout(() => this.expireSession(), lifetime * 1000)
+      }
+      this.#busy = false
+      await this.refresh(true)
+    }
+
+    async refresh(initial = false) {
+      if (this.#busy || !this.#token) return
+      const session = this.#session
+      const revision = this.#mailRevision
+      this.#busy = true
+      this.error()
+      this.status('Loading messages…')
+      this.controls()
+      try {
+        const payload = await this.call('mailbox_list')
+        const { listMessages } = await client
+        if (session !== this.#session || revision !== this.#mailRevision) return
+        this.#rows = listMessages(payload)
+        this.#available = true
+        this.updateSources()
+        if (!this.#rows.some(row => row.id === this.#selection?.id)) {
+          this.#selection = null
+          this.#read++
+          this.renderReader()
+        }
+        this.renderMessages()
+        if (initial) {
+          const restoreFocus = this.$('.connect').contains(this.#root.activeElement)
+          this.controls()
+          if (restoreFocus) this.$('[data-action="refresh"]').focus()
+        }
+      } catch (error) {
+        if (session !== this.#session) return
+        this.fail(error, initial)
+        if (!initial && this.#available) this.status('Inbox refresh failed.')
+      } finally {
+        if (session === this.#session) {
+          this.#busy = false
+          this.controls()
+        }
+      }
+    }
+
+    updateSources() {
+      const select = this.$('#sources')
+      const previous = select.value
+      const names = [...new Set(this.#rows.map(row => row.source))].sort()
+      select.replaceChildren(new Option('All inboxes', ''), ...names.map(name => new Option(name, name)))
+      select.value = names.includes(previous) ? previous : ''
+    }
+
+    renderMessages() {
+      const list = this.$('.rows')
+      const panel = this.$('.messages')
+      const activeId = this.#root.activeElement?.dataset.messageId
+      const source = this.$('#sources').value
+      const state = this.$('#state').value
+      const rows = this.#rows.filter(row =>
+        (!source || row.source === source) && (!state || row.unread === (state === 'unread'))
+      )
+      let restoreFocus
+      list.replaceChildren(...rows.map(row => {
+        const item = document.createElement('li')
+        const button = node('button', '', 'message')
+        button.type = 'button'
+        button.dataset.messageId = row.id
+        if (row.id === this.#selection?.id) button.setAttribute('aria-current', 'true')
+        button.append(
+          node('span', row.subject, 'subject'),
+          node('span', [row.from, row.source, row.date].filter(Boolean).join(' · '), 'meta'),
+          node('span', row.unread ? 'Unread' : 'Read', 'state')
+        )
+        button.addEventListener('click', () => void this.openMessage(row))
+        if (row.id === activeId) restoreFocus = button
+        item.append(button)
+        return item
+      }))
+      this.$('.empty').hidden = rows.length > 0
+      if (panel.getClientRects().length) panel.scrollTop = this.#listScroll
+      if (restoreFocus) restoreFocus.focus({ preventScroll: true })
+      else if (activeId) (list.querySelector('button') || this.$('#state')).focus()
+      const unread = this.#rows.filter(row => row.unread).length
+      this.status(`${rows.length} shown · ${unread} unread · ${this.$('#sources').options.length - 1} sources`)
+    }
+
+    showPanel(panel) {
+      this.#panel = panel === 'settings' ? 'settings' : 'messages'
+      this.renderReader()
+      if (this.#panel === 'settings') this.$('#tab-settings').focus()
+    }
+
+    renderReader() {
+      const reader = this.$('.detail')
+      const settings = this.#panel === 'settings'
+      const selected = this.#selection
+      this.$('.panes').toggleAttribute('data-reading', Boolean(selected) && !settings)
+      this.$('.panes').toggleAttribute('data-settings', settings)
+      this.$('.back').hidden = !(settings || selected)
+      this.$('#tab-messages').setAttribute('aria-selected', String(!settings))
+      this.$('#tab-settings').setAttribute('aria-selected', String(settings))
+      this.$('.settings-panel').hidden = !settings
+      reader.hidden = settings
+      const pane = this.$('.reader')
+      const label = selected && this.#rows.find(message => message.id === selected.id)?.subject
+      pane.setAttribute('aria-label', settings ? 'Settings' : (label || 'Message detail'))
+      if (!selected) {
+        reader.replaceChildren(node('p', 'Select a message.', 'meta'))
+        return
+      }
+      const row = this.#rows.find(message => message.id === selected.id)
+      reader.replaceChildren()
+      if (selected.loading) reader.append(node('p', 'Loading message…', 'meta'))
+      if (selected.body !== undefined) {
+        const actions = node('div', '', 'reader-actions')
+        if (selected.html && selected.body) {
+          const show = node('button', selected.plain ? 'Show formatted email' : 'Show plain text', 'preview-format')
+          show.type = 'button'
+          show.addEventListener('click', () => {
+            selected.plain = !selected.plain
+            this.renderReader()
+            this.$('.preview-format').focus()
           })
-          .join('')
+          actions.append(show)
+        }
+        const mark = node('button', '', 'mark-read')
+        mark.type = 'button'
+        this.updateMarkRead(mark, row)
+        mark.addEventListener('click', () => void this.setReadStatus(selected, !row.unread))
+        actions.append(mark)
+        reader.append(actions)
+        const render = node('div', '', 'message-preview')
+        reader.append(render)
+        void this.renderBody(render, selected)
       }
+      if (selected.failed) {
+        const retry = node('button', 'Retry message')
+        retry.type = 'button'
+        retry.addEventListener('click', () => {
+          this.$('.reader').focus()
+          void this.openMessage(row)
+        })
+        reader.append(retry)
+      }
+    }
 
-      var sel = null
+    updateMarkRead(button, row) {
+      if (!button || !row) return
+      const marking = this.#marking.has(row.id)
+      button.textContent = marking ? 'Updating…' : row.unread ? 'Mark as read' : 'Mark as unread'
+      button.setAttribute('aria-disabled', String(marking))
+    }
+
+    async setReadStatus(selected, unread) {
+      const id = selected.id
+      const row = this.#rows.find(message => message.id === id)
+      if (!row || row.unread === unread || this.#marking.has(id)) return
+      const session = this.#session
+      this.#marking.add(id)
+      this.updateMarkRead(this.$('.mark-read'), row)
+      this.error()
       try {
-        sel = JSON.parse(this._core.getSelectedJson())
-      } catch (_) {}
-      if (!sel) {
-        this._reader.innerHTML = '<p class="empty">Select a message</p>'
-      } else {
-        this._reader.innerHTML =
-          '<h2 class="reader-subj">' +
-          esc(sel.subject || '(no subject)') +
-          '</h2>' +
-          '<p class="reader-meta">' +
-          esc(sel.from || '') +
-          (sel.date ? ' · ' + esc(sel.date) : '') +
-          (sel.to ? ' → ' + esc(sel.to) : '') +
-          '</p>' +
-          '<pre class="reader-body">' +
-          esc(sel.body || '…') +
-          '</pre>'
+        const result = await this.call(unread ? 'mailbox_mark_unread' : 'mailbox_mark_read', { id })
+        if (session !== this.#session) return
+        if (typeof result.id !== 'string' || !result.id || result.unread !== unread) {
+          throw new Error('Relay did not confirm the read status.')
+        }
+        this.#mailRevision++
+        for (const message of this.#rows) {
+          if (message.id === id) Object.assign(message, { id: result.id, unread })
+        }
+        if (this.#selection?.id === id) this.#selection.id = result.id
+        this.renderMessages()
+        this.status(unread ? 'Message marked as unread.' : 'Message marked as read.')
+      } catch (error) {
+        if (session === this.#session) this.fail(error)
+      } finally {
+        if (session === this.#session) {
+          this.#marking.delete(id)
+          this.updateMarkRead(this.$('.mark-read'), this.#rows.find(message => message.id === this.#selection?.id))
+        }
       }
+    }
 
-      this._status.textContent = this._core.statusLine()
-      this._core.markClean()
+    async renderBody(container, selected) {
+      const fallback = () => {
+        container.replaceChildren(node('p', selected.body || '(Empty message)', 'body'))
+        if (selected.body) {
+          container.tabIndex = 0
+          container.setAttribute('aria-label', 'Email body')
+          container.setAttribute('role', 'region')
+        }
+      }
+      fallback()
+      if (selected.plain || (!selected.body && !selected.html)) return
+      try {
+        const { preparePreview } = await preview
+        const markup = selected.html || await renderMarkdown(selected.body)
+        if (!container.isConnected) return
+        const content = preparePreview(markup)
+        const frame = document.createElement('iframe')
+        frame.title = 'Email body'
+        frame.className = 'email-frame'
+        frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox')
+        frame.referrerPolicy = 'no-referrer'
+        frame.srcdoc = content.render()
+        container.removeAttribute('tabindex')
+        container.removeAttribute('aria-label')
+        container.removeAttribute('role')
+        container.replaceChildren(frame)
+        if (this.$('#remote-content').checked) {
+          const current = () => frame.isConnected && this.$('#remote-content').checked
+          const loaded = await content.load(
+            (kind, url) => this.call('mailbox_asset', { id: selected.id, kind, url }),
+            current,
+          )
+          if (current() && loaded !== frame.srcdoc) frame.srcdoc = loaded
+        }
+      } catch {
+        if (container.isConnected) fallback()
+      }
+    }
+
+    async openMessage(row) {
+      const session = this.#session
+      const read = ++this.#read
+      const active = () => session === this.#session
+      const current = () => active() && read === this.#read
+      const panel = this.$('.messages')
+      if (panel.getClientRects().length) this.#listScroll = panel.scrollTop
+      this.#selection = { id: row.id, loading: true }
+      this.#panel = 'messages'
+      this.error()
+      this.renderMessages()
+      this.renderReader()
+      if (!this.$('.messages').getClientRects().length) this.$('.reader').focus()
+      this.status('Loading message…')
+      try {
+        const payload = await this.call('mailbox_read', { id: row.id, include_html: true })
+        const { messagePreview } = await client
+        if (!active()) return
+        const { text: body, html } = messagePreview(payload, row.id)
+        if (current()) {
+          this.#selection = { id: row.id, body, html }
+          this.renderReader()
+          if (row.unread && this.$('#auto-read').checked) void this.setReadStatus(this.#selection, false)
+        }
+      } catch (error) {
+        if (!current()) return
+        this.#selection.loading = false
+        this.#selection.failed = true
+        this.renderReader()
+        this.fail(error)
+        if (this.#available) this.status('Message could not be loaded.')
+        return
+      }
+      this.renderMessages()
     }
   }
 
-  if (!customElements.get('clevos-inbox')) {
-    customElements.define('clevos-inbox', ClevosInbox)
-  }
+  customElements.define('clevos-inbox', ClevosInbox)
 })()

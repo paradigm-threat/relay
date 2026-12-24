@@ -1,6 +1,6 @@
 /**
  * clevos-inbox — thin CleverScript host.
- * Mail UI is native/WASM via <clevos-inbox>; do not reimplement in CS.
+ * Web and Tauri share the <clevos-inbox> component.
  */
 import React, { useEffect } from 'react'
 import StyleContext from '@clevertree/style'
@@ -23,7 +23,7 @@ export default function ClevosInbox() {
           <a href="/" className="text-xs text-sky-400 no-underline">
             ← Home
           </a>
-          <span className="text-xs text-slate-400">Native / WASM Inbox</span>
+          <span className="text-xs text-slate-400">Inbox</span>
         </header>
         <div className="flex-1 min-h-0" style={{ display: 'flex' }}>
           <clevos-inbox style={{ flex: 1, minHeight: '100%' }} />

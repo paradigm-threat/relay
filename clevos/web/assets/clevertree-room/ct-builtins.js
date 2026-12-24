@@ -223,7 +223,7 @@
     return text;
   }
 
-  function renderMarkdown(md) {
+  function renderMarkdown(md, options) {
     var ctStash = [];
     var src = String(md == null ? "" : md).replace(/\r\n?/g, "\n");
 
@@ -236,7 +236,7 @@
     // ct-affirm open/close tags are both emitted (balanced) so its inner markdown
     // renders as normal sanitized content; other ct-* tags carry no inner text.
     var affirmDepth = 0;
-    src = src.replace(CT_TAG_RE, function (_, slash, tag, attrs, selfClose) {
+    if (!options || options.widgets !== false) src = src.replace(CT_TAG_RE, function (_, slash, tag, attrs, selfClose) {
       tag = tag.toLowerCase();
       if (tag === "ct-affirm") {
         if (slash) {

@@ -22,9 +22,9 @@
     "subtitle": "Mail · MCP / relay-ops",
     "href": "/inbox/",
     "icon": "/assets/ux-kit/assets/app-tiles/inbox-dark.svg",
-    "native": "clevos-inbox",
-    "nativeHref": "native:clevos-inbox",
-    "note": "Native/WASM Inbox — multi-box filter; unlock Identity or IRC !mcp allow."
+    "native": "clevertree-inbox",
+    "nativeHref": "native:desktop:chat.clevertree.ct-inbox",
+    "note": "Read-only Relay Inbox with passkey authentication."
   },
   {
     "id": "music",
