@@ -116,7 +116,7 @@ try {
         resume: remembered === 'true' ? session : {
           ok: false, error: remembered === 'revoked' ? 'remembered_mac_unavailable' : 'no_remembered_mac',
         },
-        passkey_begin: { ok: true, challenge_id: '012345abcdef', request_proof: 'x'.repeat(43) },
+        passkey_begin: { ok: true, challenge_id: 'a1b2c3', request_proof: 'x'.repeat(43) },
         passkey_status: { ok: true, status: 'passkey_approved' },
         mailbox_list: { ok: true, messages: [
           { id: 'one', subject: 'Fixture mail', from: 'Sender fixture', recipient: 'reader@example.test', unread: true },
@@ -185,7 +185,7 @@ try {
   await send('Page.bringToFront')
   await evaluate('r.querySelector("[data-action=passkey]").click()')
   await until(() => evaluate('r.activeElement?.id === "passkey-link"'))
-  assert.equal(await evaluate('r.querySelector("#passkey-link").href'), 'https://api.clevertree.chat/approve/012345abcdef')
+  assert.equal(await evaluate('r.querySelector("#passkey-link").href'), 'https://api.clevertree.chat/approve/a1b2c3')
   assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
   await evaluate('r.querySelector("[data-action=redeem]").click()')
   await until(() => evaluate('window.fixtureCalls.filter(call => call === "mailbox_list").length === 2'))

@@ -336,7 +336,7 @@
       try {
         const result = await this.call('passkey_begin')
         if (session !== this.#session) return
-        if (!/^[a-f0-9]{12}$/.test(result.challenge_id) || !/^[A-Za-z0-9_-]{43}$/.test(result.request_proof)) {
+        if (!/^(?:[a-f0-9]{6}|[a-f0-9]{12})$/.test(result.challenge_id) || !/^[A-Za-z0-9_-]{43}$/.test(result.request_proof)) {
           throw new Error('Relay sent an invalid approval request.')
         }
         this.#challenge = result.challenge_id
