@@ -36,6 +36,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from proc_watchdog import run_watched  # noqa: E402
 from audio_ext import MEDIA_EXT, fix_ext  # noqa: E402
+from artist_credit import dedupe_artist  # noqa: E402
 
 HOME = Path.home()
 MERGED = Path("/media/ari/HD/Music/ytm-metadata-export/library/merged")
@@ -100,7 +101,7 @@ def artist_str(track: dict[str, Any]) -> str:
             names.append(str(a["name"]))
         elif isinstance(a, str):
             names.append(a)
-    return ", ".join(names) if names else "Unknown"
+    return dedupe_artist(", ".join(names)) if names else "Unknown"
 
 
 def album_artist_for(tracks: list[dict[str, Any]]) -> str:

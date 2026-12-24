@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Move video-game rendered / OST metas from clevos-music into clevos-vgm.
 
-Selection (v1): playlists include VGM, Katie VGM, or vgm+; OR album is
-"Video Game OST". Skips origin:ocremix / availability:mirror (OCR tip).
+Selection: playlists include VGM, Katie VGM, or vgm+; OR the row is a local
+SPC / rendered rip (album "Video Game OST", path under Video Game OST, or a
+canonical rip album from vgm_identity). Skips origin:ocremix / availability:mirror.
 
 Reassigns permanent ids in the destination tip. Does not touch audio files.
 
@@ -18,6 +19,7 @@ from collections import Counter
 from pathlib import Path
 
 import music_ids
+import vgm_identity
 
 MAIN = Path("/home/ari/dev/relay/clevos-music")
 VGM = Path("/home/ari/dev/relay/clevos-vgm")
@@ -49,7 +51,9 @@ def should_move(fields: dict[str, str]) -> bool:
     pls = set(playlist_names(fields))
     if pls & VGM_PLAYLISTS:
         return True
-    return (fields.get("album") or "").strip() == VGM_ALBUM
+    if (fields.get("album") or "").strip() == VGM_ALBUM:
+        return True
+    return vgm_identity.is_vgm_rip(fields)
 
 
 def main() -> int:

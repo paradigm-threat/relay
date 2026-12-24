@@ -27,6 +27,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import music_ids  # noqa: E402
+from artist_credit import dedupe_artist  # noqa: E402
 
 REPO = Path("/home/ari/dev/relay/clevos-music")
 DATA = REPO / "data"
@@ -97,7 +98,7 @@ def load_export(path: Path) -> dict[str, dict]:
                 continue
             tracks.setdefault(vid, {
                 "title": t["title"],
-                "artist": ", ".join(a.get("name", "") for a in t.get("artists") or [] if a.get("name")),
+                "artist": dedupe_artist(", ".join(a.get("name", "") for a in t.get("artists") or [] if a.get("name"))),
                 "album": (t.get("album") or {}).get("name") or "",
                 "duration_ms": duration_ms(t),
             })

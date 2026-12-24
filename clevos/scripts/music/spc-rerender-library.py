@@ -30,6 +30,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import vgm_identity
+
 MUSIC = Path("/media/ari/HD/Music")
 LIBRARY = MUSIC / "Library"
 DOWNLOADS = MUSIC / "slskd-downloads"
@@ -313,15 +315,28 @@ def library_game_dirs(game: str) -> list[Path]:
 
 
 def library_tracks(game: str) -> list[Path]:
-    out: list[Path] = []
+    """Find rendered rip files under the game folder or the composer/album folder."""
+    audio = {".mp3", ".flac", ".ogg", ".m4a", ".wav"}
+    found: list[Path] = []
+    seen: set[Path] = set()
+
+    def add_dir(folder: Path) -> None:
+        if not folder.is_dir():
+            return
+        for p in sorted(folder.iterdir()):
+            if p.suffix.lower() in audio and p.is_file() and p not in seen:
+                seen.add(p)
+                found.append(p)
+
     for base in library_game_dirs(game):
-        d = base / "Video Game OST"
-        if not d.is_dir():
-            d = base
-        for p in sorted(d.iterdir()):
-            if p.suffix.lower() in {".mp3", ".flac", ".ogg", ".m4a", ".wav"} and p.is_file():
-                out.append(p)
-    return out
+        add_dir(base / "Video Game OST")
+        add_dir(base / vgm_identity.album_for(game))
+        add_dir(base)
+    artist = vgm_identity.artist_for(game)
+    album = vgm_identity.album_for(game)
+    if artist and artist != game:
+        add_dir(LIBRARY / artist / album)
+    return found
 
 
 def _tokens(s: str) -> set[str]:
@@ -496,8 +511,8 @@ def render_one(job: Job, *, dry: bool, keep_wav: bool) -> dict:
                 FFMPEG, "-y", "-hide_banner", "-loglevel", "error",
                 "-i", str(a432),
                 "-c:a", "flac",
-                "-metadata", f"artist={job.game}",
-                "-metadata", "album=Video Game OST",
+                "-metadata", f"artist={vgm_identity.artist_for(job.game)}",
+                "-metadata", f"album={vgm_identity.album_for(job.game)}",
                 "-metadata", f"title={job.lib.stem}",
                 "-metadata", "comment=spc_render loops=1 fade_ms=8000 a4=432 (from 440)",
                 str(out_flac),

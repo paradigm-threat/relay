@@ -21,6 +21,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import music_ids
+from artist_credit import dedupe_artist
 
 try:
     from mutagen import File as mutagen_file
@@ -190,7 +191,7 @@ def load_uploads() -> list[dict]:
                 {
                     "title": (row.get("Song Title") or "").strip(),
                     "album": (row.get("Album Title") or "").strip(),
-                    "artist": ", ".join(a for a in artists if a.strip()),
+                    "artist": dedupe_artist(", ".join(a for a in artists if a.strip())),
                     "duration_ms": parse_duration_ms(row.get("Duration") or ""),
                     "key": norm(row.get("Song Title") or ""),
                 }
@@ -224,7 +225,7 @@ def load_merged_tables() -> (
             "video_id": vid,
             "title": title,
             "album": (row.get("album") or "").strip(),
-            "artist": ", ".join(artists),
+            "artist": dedupe_artist(", ".join(artists)),
             "key": norm(title),
             "account_labels": list(row.get("accountLabels") or []),
         }
@@ -256,7 +257,7 @@ def load_library_songs() -> dict[str, list[dict]]:
                 "video_id": (row.get("Video ID") or "").strip(),
                 "title": (row.get("Song Title") or "").strip(),
                 "album": (row.get("Album Title") or "").strip(),
-                "artist": ", ".join(artists),
+                "artist": dedupe_artist(", ".join(artists)),
                 "key": norm(row.get("Song Title") or ""),
                 "account_labels": ["ari"],
             }

@@ -204,7 +204,8 @@ async function runQueue(scope) {
     const { result } = await toBackground({ type: "queue-tracks", tracks });
     log(
       `Queued ${result.queued}; skipped ${result.skipped_upload} uploads, ` +
-        `${result.skipped_playable} already playable, ${result.already_queued} already queued.`
+        `${result.skipped_playable} already playable, ${result.skipped_vgm || 0} video game, ` +
+        `${result.already_queued} already queued.`
     );
     await refreshQueueStatus();
   } catch (err) {

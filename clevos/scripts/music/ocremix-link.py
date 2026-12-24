@@ -41,6 +41,7 @@ import urllib.request
 from pathlib import Path
 
 import music_ids  # noqa: E402
+from artist_credit import dedupe_artist  # noqa: E402
 
 MAIN_REPO = Path("/home/ari/dev/relay/clevos-music")
 OCR_REPO = Path(os.environ.get("CLEVOS_OCREMIX_REPO", "/home/ari/dev/relay/clevos-ocremix"))
@@ -364,7 +365,7 @@ def all_site(args: argparse.Namespace) -> int:
             meta_path, key, pairs = DATA / tid / "meta.yaml", "created", []
             updates = {
                 "title": page.get("title") or ocr,
-                "artist": ", ".join(page.get("artists") or []),
+                "artist": dedupe_artist(", ".join(page.get("artists") or [])),
                 "album": page.get("game") or "",
                 "duration_ms": page.get("duration_ms") or 0,
                 "content_kind": "track",

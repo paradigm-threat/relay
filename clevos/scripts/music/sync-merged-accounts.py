@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import music_ids  # noqa: E402
+from artist_credit import dedupe_artist  # noqa: E402
 
 from merged_ytm import (  # noqa: E402
     MERGED,
@@ -101,7 +102,7 @@ def artists_str(track: dict) -> str:
             names.append(str(a["name"]))
         elif isinstance(a, str) and a.strip():
             names.append(a.strip())
-    return ", ".join(names)
+    return dedupe_artist(", ".join(names))
 
 
 def split_pipe(raw: str) -> list[str]:

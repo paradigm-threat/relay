@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from artist_credit import dedupe_artist
 from merged_ytm import MERGED, load_merged, tracks_by_id, video_playlist_map
 
 REPO = Path("/home/ari/dev/relay/clevos-music")
@@ -62,7 +63,7 @@ def artists_str(track: dict) -> str:
     for a in track.get("artists") or []:
         if isinstance(a, dict) and a.get("name"):
             names.append(str(a["name"]))
-    return ", ".join(names)
+    return dedupe_artist(", ".join(names))
 
 
 def main() -> int:

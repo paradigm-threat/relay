@@ -55,6 +55,9 @@ from pathlib import Path
 from typing import Any
 
 import music_ids
+import vgm_identity
+import yt_category
+from artist_credit import dedupe_artist
 from proc_watchdog import duration_cap, run_watched
 
 HOME = Path.home()
@@ -63,6 +66,13 @@ REPO = Path("/home/ari/dev/relay/clevos-music")
 VGM_REPO = Path("/home/ari/dev/relay/clevos-vgm")
 DATA = REPO / "data"
 VGM_PLAYLISTS = {"VGM", "Katie VGM", "vgm+"}
+# Game-soundtrack playlists. Fan remixes in VG Remixes are judged by title, because that list also has unrelated tracks.
+GAME_PLAYLISTS = VGM_PLAYLISTS | {
+    "Dragon Quest",
+    "Capcombing", "Breath of Fire", "Lufia", "Konami", "SNES Mixtape", "SNESology",
+    "Earthbound ' Mother ' Kirby", "Earthbound / Mother / Kirby",
+    "Teenage Mutant Ninja Turtles (1990) Soundtrack", "MMX - SF +", "Brandish", "Metal Slug 5",
+}
 HD = Path("/media/ari/HD")
 OUT_ROOT = HD / "Music/Library"
 UNKNOWN_ARTIST = "_Unknown Artist"
@@ -82,7 +92,7 @@ OCR_RE = re.compile(r"\bOC ?ReMix\b|\bOCR\d{5}\b|ocremix\.org|OverClocked ReMix"
 ALBUM_QUEUE = HOME / ".local/share/clevos/music/album-queue.json"
 ALBUM_INBOX = HOME / ".local/share/clevos/music/album-queue-inbox.jsonl"
 FINDER_PID = HOME / ".local/share/clevos/music/album-finder.pid"
-VERSION = "1.5.2"
+VERSION = "1.5.4"
 PUBLISH_MAX_SECS = 7200
 DEFAULT_PORT = 5041
 SWEEP_GAP = 0.6  # seconds between oEmbed checks of the backlog
@@ -91,7 +101,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     # playlist follows (most YouTube-only rows first), then rows in no playlist.
     "priority_playlists": [
         "Thumbs", "Casual", ["Ambient guitar textures, relaxing, meditative, inspiring.", "Ambient"],
-        "Sleep", "Calm", "Christmas", "Biking", "Favorites", "VGM", "Capcombing",
+        "Sleep", "Calm", "Christmas", "Biking", "Favorites",
     ],
     "seed_rest": True,
     "auto_seed": True,
@@ -118,6 +128,141 @@ ORDER = [
     "title", "artist", "album", "duration_ms", "content_kind", "availability", "shelf", "source",
     "path", "origin", "content_sha256", "ipfs", "youtube_id", "ocr_id", "playlists", "account_labels",
 ]
+
+
+_SKIP_KINDS: dict | None = None
+_SKIP_KINDS_MTIME = 0.0
+_SKIP_CATS: dict | None = None
+_SKIP_CATS_MTIME = 0.0
+
+
+def _cached_json(path: Path, cached: dict | None, mtime: float) -> tuple[dict, float]:
+    current = path.stat().st_mtime if path.is_file() else 0.0
+    if cached is not None and current == mtime:
+        return cached, mtime
+    data = {}
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            data = loaded if isinstance(loaded, dict) else {}
+        except json.JSONDecodeError:
+            data = {}
+    return data, current
+
+
+def video_skip_reason(video_id: str, playlists: list[str] | None) -> str:
+    """Why the music queue must not download this id. Empty means keep it."""
+    global _SKIP_KINDS, _SKIP_KINDS_MTIME, _SKIP_CATS, _SKIP_CATS_MTIME
+    names = [p for p in (playlists or []) if p]
+    _SKIP_KINDS, _SKIP_KINDS_MTIME = _cached_json(yt_category.KINDS, _SKIP_KINDS, _SKIP_KINDS_MTIME)
+    video = {name for name, row in _SKIP_KINDS.items() if isinstance(row, dict) and row.get("kind") == "video"}
+    if names and all(name in video for name in names):
+        return "video playlist"
+    _SKIP_CATS, _SKIP_CATS_MTIME = _cached_json(yt_category.CACHE, _SKIP_CATS, _SKIP_CATS_MTIME)
+    category = yt_category.category_of(video_id, _SKIP_CATS)
+    if category and not yt_category.is_music(category) and (not names or any(name in video for name in names)):
+        return f"video category {category}"
+    return ""
+
+
+FILM_SCORE_RE = re.compile(
+    r"motion picture|lost world:\s*jurassic park|jurassic park.{0,24}soundtrack|ghost in the shell",
+    re.I,
+)
+GAME_COMPOSER_RE = re.compile(
+    r"\b(Koji Kondo|Nobuo Uematsu|Yasunori Mitsuda|Hiroki Kikuta|Yuzo Koshiro|Koichi Sugiyama|"
+    r"Manami Matsumae|Yoko Shimomura|Hitoshi Sakimoto|Motoi Sakuraba|Michiru Yamane|David Wise|"
+    r"Grant Kirkhope|Shoji Meguro|Kenji Ito|Toby Fox|ConcernedApe)\b",
+    re.I,
+)
+GAME_TEXT_RE = re.compile(
+    r"\b("
+    r"SNES|Super Nintendo|NES|Famicom|N64|Nintendo|Game Boy|GameBoy|GBA|Sega|Mega Drive|Dreamcast|"
+    r"Saturn|PlayStation|PS1|PSX|PC-Engine|Mega Man|Megaman|Rockman|Castlevania|Zelda|TLoZ|OoT|"
+    r"Metroid|Pokemon|Final Fantasy|Chrono|Earthbound|Mother ?[123]|Kirby|"
+    r"Street Fighter|Resident Evil|Silent Hill|ActRaiser|Secret of Mana|Breath of Fire|Lufia|"
+    r"Metal Slug|Brandish|Goof Troop|Magic Sword|Demon'?s Crest|Duck Hunt|Super Mario|Mario Kart|"
+    r"Mario Bros|Donkey Kong|Star Fox|Contra|Dragon Quest|Dragon Warrior|Ultima|Paladin'?s Quest|"
+    r"Captain Commando|Sakura Wars|Animal Crossing|Stardew|Undertale|Crysis|MechWarrior|"
+    r"Three Kingdoms|Video Game|VGM|chiptune|Tetris|Yoshi|Bomberman|DuckTales|"
+    r"Demon'?s Souls|Dark Souls|Bloodborne|Elden Ring|Game Soundtrack|Epona|Steel Beast|"
+    r"R-Type|SimCity"
+    r")\b",
+    re.I,
+)
+SEGA_GENESIS_RE = re.compile(r"\b(Sega\s+Genesis|Mega Drive)\b", re.I)
+_VGM_IDS: set[str] | None = None
+_VGM_IDS_AT = 0.0
+_BROWSE_ROWS: dict[str, dict] | None = None
+_BROWSE_AT = 0.0
+_GAME_ALBUMS = tuple(sorted(
+    (name for name in vgm_identity.VGM_ALBUMS if len(name) >= 6 and name not in {"Jurassic Park", "Video Game OST"}),
+    key=len,
+    reverse=True,
+))
+
+
+def _game_text(*parts: str | None) -> str:
+    text = unicodedata.normalize("NFKC", " ".join(part or "" for part in parts))
+    return text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+
+
+def vgm_catalog_ids() -> set[str]:
+    """YouTube ids whose metadata already lives in the VGM tip."""
+    global _VGM_IDS, _VGM_IDS_AT
+    now = time.time()
+    if _VGM_IDS is not None and now - _VGM_IDS_AT < 60:
+        return _VGM_IDS
+    root = VGM_REPO / "data"
+    ids = {path.name for path in root.iterdir() if path.is_dir()} if root.is_dir() else set()
+    _VGM_IDS, _VGM_IDS_AT = ids, now
+    return ids
+
+
+def catalog_row(video_id: str) -> dict:
+    """Browse row for a YouTube id, used when a queued stub has no album yet."""
+    global _BROWSE_ROWS, _BROWSE_AT
+    now = time.time()
+    if _BROWSE_ROWS is None or now - _BROWSE_AT > 300:
+        rows: dict[str, dict] = {}
+        if BROWSE.is_file():
+            with BROWSE.open(encoding="utf-8") as handle:
+                for line in handle:
+                    row = json.loads(line)
+                    vid = row.get("youtube_id") or row.get("id") or ""
+                    if vid:
+                        rows[vid] = row
+        _BROWSE_ROWS, _BROWSE_AT = rows, now
+    return (_BROWSE_ROWS or {}).get(video_id) or {}
+
+
+def vgm_skip_reason(video_id: str, playlists: list[str] | None, title: str = "",
+                    artist: str = "", album: str = "") -> str:
+    """Video-game songs are sourced from public rips or local renders, not this YouTube queue."""
+    row = catalog_row(video_id) if video_id else {}
+    text = _game_text(title or row.get("title"), artist or row.get("artist"), album or row.get("album"))
+    if FILM_SCORE_RE.search(text) and not re.search(r"\b(SNES|NES|Nintendo|Game Boy|Sega)\b", text, re.I):
+        return ""
+    names = {p.strip() for p in (playlists or []) if p and str(p).strip()}
+    if video_id and ((VGM_REPO / "data" / video_id).is_dir() or video_id in vgm_catalog_ids()):
+        return "video game song"
+    if names & GAME_PLAYLISTS:
+        return "video game song"
+    if GAME_TEXT_RE.search(text) or SEGA_GENESIS_RE.search(text) or GAME_COMPOSER_RE.search(text):
+        return "video game song"
+    low = text.lower()
+    if any(album_name.lower() in low for album_name in _GAME_ALBUMS):
+        return "video game song"
+    if "VG Remixes" in names and re.search(r"\b(remix|cover|ost|theme|soundtrack)\b", text, re.I):
+        return "video game song"
+    if re.search(r"flashback:\s*iconic themes|from \"flashback\"", text, re.I):
+        return "video game song"
+    return ""
+
+
+def queue_skip_reason(video_id: str, playlists: list[str] | None, title: str = "",
+                      artist: str = "", album: str = "") -> str:
+    return video_skip_reason(video_id, playlists) or vgm_skip_reason(video_id, playlists, title, artist, album)
 
 
 def load_fetch_module():
@@ -304,6 +449,7 @@ def soulseek_entry(item: dict[str, Any], row: dict[str, Any], reason: str = "") 
     """An album-queue.json entry (slskd-album-finder schema, kind "track") for a locked video."""
     title = item.get("title") or row.get("title") or ""
     artist = topic_artist(row.get("author", "")) or ("" if is_uploads_channel(item.get("artist")) else item.get("artist") or "")
+    artist = dedupe_artist(artist)
     if not title:
         return None
     primary = re.split(r",|&|/|;", artist)[0].strip() if artist else ""
@@ -540,11 +686,16 @@ class Queue:
                         sizes[p] = sizes.get(p, 0) + 1
                     if not rest and not prio.intersection(pls):
                         continue
+                    title = "" if row.get("title") == vid else row.get("title") or ""
+                    artist = dedupe_artist(row.get("artist") or "")
+                    album = row.get("album") or ""
+                    if queue_skip_reason(vid, pls, title, artist, album):
+                        continue
                     tracks.append({
                         "videoId": vid,
-                        "title": "" if row.get("title") == vid else row.get("title") or "",
-                        "artist": row.get("artist") or "",
-                        "album": row.get("album") or "",
+                        "title": title,
+                        "artist": artist,
+                        "album": album,
                         "duration_ms": row.get("duration_ms") or 0,
                         "playlists": pls,
                     })
@@ -558,7 +709,38 @@ class Queue:
             self.save()
         scope = "all playlists" if rest else sorted(prio)
         log(f"seeded from catalog ({len(tracks)} youtube-only, {scope}): {counts}")
+        self.park_videos()
         return counts
+
+    def park_videos(self) -> int:
+        """Drop queued videos and video-game songs so the music queue does not download them."""
+        with self.lock:
+            pending = [
+                (item, item["videoId"], list(item.get("playlists") or []), item.get("title") or "",
+                 item.get("artist") or "", item.get("album") or "")
+                for item in self.state["items"] if item.get("status") == "queued"
+            ]
+        decided = []
+        for item, vid, playlists, title, artist, album in pending:
+            reason = queue_skip_reason(vid, playlists, title, artist, album)
+            if reason:
+                decided.append((item, reason))
+        n = 0
+        games = 0
+        with self.lock:
+            for item, reason in decided:
+                if item.get("status") != "queued":
+                    continue
+                item["status"] = "skipped"
+                item["reason"] = reason
+                n += 1
+                if reason == "video game song":
+                    games += 1
+            if n:
+                self.save()
+        if n:
+            log(f"skipped {n} queued videos or game songs ({games} video game)")
+        return n
 
     def ranks(self) -> dict[str, int]:
         if self._ranks is None:
@@ -580,7 +762,8 @@ class Queue:
 
     # ---- API ----
     def enqueue(self, tracks: list[dict], quiet: bool = False) -> dict[str, int]:
-        counts = {"queued": 0, "skipped_upload": 0, "skipped_playable": 0, "already_queued": 0}
+        counts = {"queued": 0, "skipped_upload": 0, "skipped_playable": 0, "skipped_video": 0,
+                  "skipped_vgm": 0, "already_queued": 0}
         with self.lock:
             index = {i["videoId"]: i for i in self.state["items"]}
             for t in tracks:
@@ -601,13 +784,19 @@ class Queue:
                 if catalog_playable(vid):
                     counts["skipped_playable"] += 1
                     continue
+                if video_skip_reason(vid, playlists):
+                    counts["skipped_video"] += 1
+                    continue
+                if vgm_skip_reason(vid, playlists, t.get("title") or "", t.get("artist") or "", t.get("album") or ""):
+                    counts["skipped_vgm"] += 1
+                    continue
                 if self.local.match(t):
                     counts["skipped_local"] = counts.get("skipped_local", 0) + 1
                     continue
                 item = {
                     "videoId": vid,
                     "title": t.get("title") or "",
-                    "artist": t.get("artist") or "",
+                    "artist": dedupe_artist(t.get("artist") or ""),
                     "album": t.get("album") or "",
                     "duration_ms": int(t.get("duration_ms") or 0),
                     "playlists": playlists,
@@ -633,7 +822,7 @@ class Queue:
                 if not re.fullmatch(r"[\w-]{11}", vid):
                     continue
                 counts["received"] += 1
-                artist = (t.get("artist") or "").strip()
+                artist = dedupe_artist(t.get("artist") or "")
                 if not artist or is_uploads_channel(artist):
                     continue
                 counts["with_artist"] += 1
@@ -688,7 +877,7 @@ class Queue:
         up = self.uploads.get(item["videoId"])
         if not up or (item["artist"] and not is_uploads_channel(item["artist"])):
             return False
-        item["artist"] = up["artist"]
+        item["artist"] = dedupe_artist(up["artist"])
         item["album"] = up["album"] or item["album"]
         item["title"] = up["title"] or item["title"]
         return True
@@ -703,7 +892,8 @@ class Queue:
         if not old.is_file():
             return False
         title = up["title"] or fields.get("title") or item["title"]
-        first_artist = up["artist"].split(",")[0].split(";")[0].strip()
+        credit = dedupe_artist(up["artist"])
+        first_artist = credit.split(",")[0].split(";")[0].strip()
         slug = self.fetch.slug_path
         new = OUT_ROOT / slug(first_artist) / slug(up["album"] or UNKNOWN_ALBUM) / (
             f"{slug(title)[:180]} [{item['videoId']}]{old.suffix}"
@@ -723,7 +913,7 @@ class Queue:
             if audio is not None:
                 if audio.tags is None:
                     audio.add_tags()
-                audio["title"], audio["artist"] = title, up["artist"]
+                audio["title"], audio["artist"] = title, credit
                 if up["album"]:
                     audio["album"] = up["album"]
                 audio.save()
@@ -731,13 +921,13 @@ class Queue:
             log(f"retag {item['videoId']}: {exc}")
         fields.update({
             "title": title,
-            "artist": up["artist"],
+            "artist": credit,
             "album": up["album"] or fields.get("album", ""),
             "path": str(new.relative_to(HD)),
             "content_sha256": sha256_file(new),
         })
         write_meta(meta_path, fields)
-        item.update({"title": title, "artist": up["artist"], "album": fields["album"], "path": str(new)})
+        item.update({"title": title, "artist": credit, "album": fields["album"], "path": str(new)})
         log(f"refiled {item['videoId']} -> {new}")
         return True
 
@@ -899,6 +1089,7 @@ class Queue:
         node = shutil.which("node") or str(HOME / ".nvm/versions/node/v24.11.1/bin/node")
         js_runtime = f"node:{node}" if Path(node).exists() else None
         self.reclassify()
+        self.park_videos()
         self.route_locked()
         while True:
             self.heartbeat = time.time()
@@ -929,13 +1120,18 @@ class Queue:
                 info = oembed(item["videoId"])
                 time.sleep(1)
                 item["title"] = probe["title"] = info.get("title", "")
-                probe["artist"] = item["artist"] or topic_artist(info.get("author", ""))
+                probe["artist"] = dedupe_artist(item["artist"] or topic_artist(info.get("author", "")))
+            video_reason = queue_skip_reason(
+                item["videoId"], item.get("playlists"), item.get("title") or "",
+                item.get("artist") or "", item.get("album") or "",
+            )
             have = "already playable in the catalog" if catalog_playable(item["videoId"]) else self.local.match(probe)
-            if have:
+            if video_reason or have:
+                reason = video_reason or f"have it: {have}"
                 with self.lock:
-                    item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
+                    item["status"], item["reason"] = "skipped", reason[:300]
                     self.save()
-                log(f"skip {item['videoId']} {item['title'] or '?'}: {have}")
+                log(f"skip {item['videoId']} {item['title'] or '?'}: {reason}")
                 continue
             with self.lock:
                 item["status"] = "downloading"
@@ -960,7 +1156,8 @@ class Queue:
             info = res.get("info") or {}
             for key in ("title", "artist", "album"):
                 if not item[key] and info.get(key):
-                    item[key] = info[key]
+                    item[key] = dedupe_artist(info[key]) if key == "artist" else info[key]
+            item["artist"] = dedupe_artist(item.get("artist") or "")
             if not item["duration_ms"] and info.get("duration"):
                 item["duration_ms"] = int(float(info["duration"]) * 1000)
             verdict, row = "failed", {}
@@ -976,7 +1173,8 @@ class Queue:
                 have = None
                 if res.get("ok") and Path(res.get("path", "")).is_file():
                     have = self.local.match(
-                        {"title": info.get("title") or item["title"], "artist": info.get("artist") or item["artist"],
+                        {"title": info.get("title") or item["title"],
+                         "artist": dedupe_artist(info.get("artist") or item["artist"]),
                          "album": info.get("album") or item["album"]},
                         ignore=item["videoId"],
                     )
@@ -985,7 +1183,9 @@ class Queue:
                     item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
                     log(f"discarded {item['videoId']} {item['title']}: {have}")
                 elif res.get("ok") and Path(res.get("path", "")).is_file():
-                    self.link(item, Path(res["path"]))
+                    placed = self.place_download(item, Path(res["path"]))
+                    res["path"] = str(placed)
+                    self.link(item, placed)
                     item["status"], item["path"] = "done", res["path"]
                     item["done_at"] = int(time.time())
                     st["done_today"] += 1
@@ -1136,6 +1336,33 @@ class Queue:
                         log(f"oEmbed sweep: {checked} checked")
                 time.sleep(SWEEP_GAP)
 
+    def place_download(self, item: dict, path: Path) -> Path:
+        """yt-dlp files stub downloads under YouTube's artist string, repeats included."""
+        credit = dedupe_artist(item.get("artist") or "")
+        if not credit or not path.is_file():
+            return path
+        try:
+            rel = path.resolve().relative_to(OUT_ROOT.resolve())
+        except ValueError:
+            return path
+        if len(rel.parts) < 3:
+            return path
+        folder = rel.parts[0]
+        want = self.fetch.slug_path(credit)
+        if folder == want or dedupe_artist(folder) == folder:
+            return path
+        new = OUT_ROOT / want / rel.parts[1] / path.name
+        new.parent.mkdir(parents=True, exist_ok=True)
+        if new != path and not new.exists():
+            shutil.move(str(path), str(new))
+            for parent in (path.parent, path.parent.parent):
+                try:
+                    parent.rmdir()
+                except OSError:
+                    break
+            return new
+        return path
+
     def link(self, item: dict, path: Path) -> None:
         meta_path = meta_path_for(item["videoId"], item.get("playlists"))
         fields: dict[str, Any] = read_meta(meta_path) if meta_path.exists() else {}
@@ -1150,7 +1377,7 @@ class Queue:
             pass
         fields.update({
             "title": fields.get("title") if fields.get("title") not in ("", item["videoId"]) else item["title"],
-            "artist": fields.get("artist") or item["artist"],
+            "artist": dedupe_artist(fields.get("artist") or item["artist"]),
             "album": fields.get("album") or item["album"],
             "duration_ms": duration,
             "content_kind": fields.get("content_kind") or "track",

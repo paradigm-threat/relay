@@ -64,7 +64,7 @@ class PriorityTest(unittest.TestCase):
     def test_default_has_ambient_slot(self):
         self.assertEqual(self.slots[:2], [["Thumbs"], ["Casual"]])
         self.assertIn("Ambient", self.slots[2])
-        self.assertEqual(self.slots[-1], ["Capcombing"])
+        self.assertEqual(self.slots[-1], ["Favorites"])
 
     def test_ranks_slots_then_rest_by_size(self):
         sizes = {"Casual": 1000, "Ambient": 264, "Other": 396, "Tiny": 3, "Big": 900}
@@ -87,6 +87,52 @@ class PriorityTest(unittest.TestCase):
         self.assertEqual(shown[:3], ["Thumbs", "Casual", "Ambient"])
         self.assertEqual(shown[-2:], [f"+{len(self.slots) - 5} more", "rest by size"])
         self.assertEqual(helper.priority_display([["Thumbs"], ["Casual"]], False), ["Thumbs", "Casual"])
+
+
+class VideoGameSkipTest(unittest.TestCase):
+    def test_game_playlist_and_title_are_skipped(self):
+        self.assertEqual(helper.vgm_skip_reason("aaaaaaaaaaa", ["VGM"], "Ocean Song"), "video game song")
+        self.assertEqual(
+            helper.vgm_skip_reason("bbbbbbbbbbb", ["Intense"], "ActRaiser (SNES) - Opening"),
+            "video game song",
+        )
+        self.assertEqual(
+            helper.vgm_skip_reason("ccccccccccc", ["Relax"], "Lightning’s Theme (Final Fantasy XIII)"),
+            "video game song",
+        )
+
+    def test_ordinary_songs_and_film_scores_stay(self):
+        self.assertEqual(helper.vgm_skip_reason("ddddddddddd", ["Katie"], "Genesis - Mama", "Genesis"), "")
+        self.assertEqual(
+            helper.vgm_skip_reason(
+                "eeeeeeeeeee", ["VGM"], 'Malcolm\'s Journey (From "The Lost World: Jurassic Park" Soundtrack)',
+            ),
+            "",
+        )
+        self.assertEqual(
+            helper.vgm_skip_reason("fffffffffff", ["VG Remixes", "Time lapse"], "Crystal Skies - Nigel Stanford - 4k TimeLapse"),
+            "",
+        )
+        self.assertEqual(
+            helper.vgm_skip_reason(
+                "ggggggggggg", ["Teenage Mutant Ninja Turtles (1990) Soundtrack"],
+                "Hidden Turtles", "John DuPrez", "Teenage Mutant Ninja Turtles Original 1990 Motion Picture Soundtrack",
+            ),
+            "",
+        )
+        self.assertEqual(
+            helper.vgm_skip_reason("hhhhhhhhhhh", ["Barbarbar"], "Return to Slumber", "SIE Sound Team",
+                                   "Demon's Souls Original Soundtrack"),
+            "video game song",
+        )
+        self.assertEqual(
+            helper.vgm_skip_reason("iiiiiiiiiii", ["Biking"], "Chain Reaction", "", "SimCity 4 (Original Soundtrack)"),
+            "video game song",
+        )
+        self.assertEqual(
+            helper.vgm_skip_reason("jjjjjjjjjjj", ["VG Remixes"], "R-Type Final - Original soundtrack"),
+            "video game song",
+        )
 
 
 class SoulseekRoutingTest(unittest.TestCase):

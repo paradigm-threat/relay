@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import music_ids
+from artist_credit import dedupe_artist
 
 REPO = Path("/home/ari/dev/relay/clevos-music")
 MIRRORS = REPO / "mirrors.yaml"
@@ -401,7 +402,7 @@ def main() -> int:
             except ValueError:
                 duration_ms = 0
             tags = tag_cache.get(f.get("content_sha256") or "", {}) if f.get("availability") == "local" else {}
-            artist = f.get("artist") or (tags.get("artist") or [""])[0]
+            artist = dedupe_artist(f.get("artist") or (tags.get("artist") or [""])[0])
             album = f.get("album") or (tags.get("album") or [""])[0]
             album_artist = (tags.get("albumartist") or [""])[0].strip()
             genres = normalize_genres(tags.get("genre") or [])
@@ -425,6 +426,15 @@ def main() -> int:
                 "url": url,
                 "genres": genres,
             }
+            # Content address for sync (docs/MUSIC_SYNC.md): lets an app match a cached or peer-held file
+            # and verify it. Only rows whose file exists on the HDD carry them.
+            if f.get("availability") == "local":
+                if re.fullmatch(r"[0-9a-f]{64}", f.get("content_sha256") or ""):
+                    row["sha256"] = f["content_sha256"]
+                if f.get("ipfs"):
+                    row["ipfs"] = f["ipfs"]
+                if (f.get("size_bytes") or "").isdigit():
+                    row["size"] = int(f["size_bytes"])
             # Permanent id: `id` above stays the storage key; `pid` + `ref` are the permanent address.
             pid = music_ids.parse_id_text("id: " + str(f.get("id") or ""))
             if pid:
