@@ -968,3 +968,64 @@ ct-music .ct-player-volume .ct-music-vol-wrap {
   border-radius: 8px;
 }
 ct-music .ct-player-volume .ct-music-vol { display: block; flex: 1; }
+
+.ct-player-now-label,
+.ct-player-volume-label { display: none; }
+ct-music[layout="player"][data-macos-player] .ct-player-head { display: none; }
+ct-music[layout="player"][data-macos-player] .ct-player-frame {
+  grid-template-areas: "playing" "library";
+  padding: 10px;
+  gap: 10px;
+}
+ct-music[layout="player"][data-macos-player] .ct-player-frame:has(.ct-music-video-stage:not([hidden])) {
+  grid-template-areas: "playing" "video" "library";
+}
+ct-music[layout="player"][data-macos-player] .ct-player-now-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--ct-content-secondary);
+}
+ct-music[layout="player"][data-macos-player] .ct-music-top { height: auto; }
+ct-music[layout="player"][data-macos-player] .ct-music-meta { display: block; }
+ct-music[layout="player"][data-macos-player] .ct-transport {
+  flex: 0 1 100%;
+  min-inline-size: 0;
+}
+ct-music[layout="player"][data-macos-player] .ct-player-crossfade {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 48px;
+  flex-wrap: wrap;
+}
+ct-music[layout="player"][data-macos-player] .ct-player-crossfade select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 40px;
+}
+ct-music[layout="player"][data-macos-player] .ct-music-vol-wrap {
+  display: grid;
+  grid-template-columns: 44px auto minmax(48px, 1fr);
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 44px;
+  gap: 8px;
+}
+ct-music[layout="player"][data-macos-player] .ct-player-volume-label { display: inline; }
+ct-music[layout="player"][data-macos-player] [data-ct="mute"] { width: 44px; height: 44px; }
+ct-music[layout="player"][data-macos-player] .ct-music-vol {
+  inline-size: 100%;
+  min-block-size: 32px;
+  margin-inline: 0;
+}
+@container ct-player (min-width: 720px) {
+  ct-music[layout="player"][data-macos-player] .ct-player-frame {
+    grid-template-areas: "playing library";
+  }
+  ct-music[layout="player"][data-macos-player] .ct-player-frame:has(.ct-music-video-stage:not([hidden])) {
+    grid-template-areas: "playing library" "video library";
+  }
+}

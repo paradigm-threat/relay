@@ -342,19 +342,28 @@
       var more = this.querySelector(".ct-music-more-wrap");
       var volumeMenu = this.querySelector(".ct-player-volume");
       var transport = this.querySelector(".ct-transport");
+      var mac = this.hasAttribute("data-macos-player");
+      var crossfade = this._xfBtn.closest("label");
       this._specCanvas.width = player ? 240 : 74;
       this._specCanvas.height = player ? 56 : 18;
       this._moreBtn.innerHTML = icon(player ? "settings" : "more");
       if (player) {
-        volumeMenu.append(volume);
-        tools.append(channel, volumeMenu, more);
-        transport.prepend(this._shufBtn);
-        transport.append(this._repBtn);
+        if (mac) {
+          tools.append(more);
+          row.append(volume);
+          this.querySelector(".ct-player-now-label").append(channel);
+          transport.append(this._shufBtn, this._repBtn, crossfade, this._loudBtn);
+        } else {
+          volumeMenu.append(volume);
+          tools.append(channel, volumeMenu, more);
+          transport.prepend(this._shufBtn);
+          transport.append(this._repBtn);
+        }
       } else {
         top.insertBefore(channel, this._time);
         row.insertBefore(volume, expand);
         row.insertBefore(more, expand);
-        this._morePop.prepend(this._shufBtn, this._repBtn);
+        this._morePop.prepend(this._shufBtn, this._repBtn, crossfade, this._loudBtn);
       }
     }
 
@@ -385,6 +394,7 @@
         '<div class="ct-music-bar" role="group" aria-label="Music playback">' +
         '<div class="ct-music-top">' +
         '<div class="ct-music-meta">' +
+        '<span class="ct-player-now-label"><span>Now playing</span></span>' +
         '<span class="ct-music-now is-idle" data-ct="now">Nothing playing</span>' +
         '<span class="ct-music-artist" data-ct="artist"></span>' +
         '<span class="ct-music-sub" data-ct="sub"></span>' +
@@ -405,6 +415,7 @@
         '<input type="range" class="ct-music-seek" data-ct="seek" min="0" max="1000" value="0" aria-label="Seek" disabled>' +
         '<span class="ct-music-vol-wrap">' +
         '<button type="button" class="ct-btn ct-icon" data-ct="mute" aria-label="Mute" title="Mute">' + icon("volume-high") + "</button>" +
+        '<span class="ct-player-volume-label" aria-hidden="true">Volume</span>' +
         '<input type="range" class="ct-music-vol" data-ct="vol" min="0" max="100" value="' + Math.round(this._vol * 100) + '" aria-label="Volume">' +
         "</span>" +
         '<span class="ct-music-more-wrap">' +
@@ -412,7 +423,7 @@
         '<div class="ct-music-more-pop" data-ct="more-pop" role="dialog" aria-label="Playback settings" hidden>' +
         '<button type="button" class="ct-music-more-row" data-ct="shuffle" aria-pressed="false"><span class="ct-music-more-left">' + icon("shuffle") + '<span>Shuffle</span></span><span class="ct-music-more-val" data-ct="shuffle-val">Off</span></button>' +
         '<button type="button" class="ct-music-more-row" data-ct="repeat"><span class="ct-music-more-left">' + icon("repeat") + '<span>Repeat</span></span><span class="ct-music-more-val" data-ct="repeat-val">All</span></button>' +
-        '<label class="ct-music-more-row"><span>Crossfade</span><select data-ct="xfade">' +
+        '<label class="ct-music-more-row ct-player-crossfade"><span>Crossfade</span><select data-ct="xfade">' +
         '<option value="0">Use playlist setting</option><option value="3">3 seconds</option>' +
         '<option value="6">6 seconds</option><option value="10">10 seconds</option>' +
         '<option value="15">15 seconds</option></select></label>' +
