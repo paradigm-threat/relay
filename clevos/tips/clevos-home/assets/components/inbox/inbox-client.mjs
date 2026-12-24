@@ -79,7 +79,7 @@ export function unwrapMailReply(status, body, operation) {
   if (result.isError || !data || data.ok === false || data.error) {
     const failure = data || result
     if (failure.error === 'invalid_status' && failure.status === 'awaiting_passkey') {
-      throw new InboxError('Still waiting for passkey approval. Approve the request, then check again.')
+      throw new InboxError('Still waiting for approval. Approve the request with a passkey or authenticator, then check again.')
     }
     if (failure.error === 'mail_mark_read_approval_required') {
       throw new InboxError('Disconnect and approve Inbox again to change a message’s read status.', 403)
@@ -99,9 +99,9 @@ export function unwrapMailReply(status, body, operation) {
     if (['expired', 'not_found', 'invalid_status', 'approval_revoked', 'invalid_request_proof'].includes(failure.error)) {
       throw new InboxError('This approval request is no longer active. Start a new request.', 410)
     }
-    if (failure.error === 'no_remembered_mac') throw new InboxError('Connect with a passkey.', 404)
+    if (failure.error === 'no_remembered_mac') throw new InboxError('Connect with a passkey or authenticator.', 404)
     if (failure.error === 'remembered_mac_unavailable') {
-      throw new InboxError('This Mac’s remembered access ended. Connect with a passkey.', 410)
+      throw new InboxError('This Mac’s remembered access ended. Connect with a passkey or authenticator.', 410)
     }
     if (failure.error === 'rate_limited') throw new InboxError('Relay is limiting approval requests. Wait and try again.')
     throw requestError(failureStatus(failure))

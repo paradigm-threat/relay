@@ -17,7 +17,7 @@
   }
   const APPROVAL_INTERVAL = 2500
   const APPROVAL_RETRY_INTERVAL = 8000
-  const WAITING_FOR_APPROVAL = 'Waiting for passkey approval. Inbox will connect automatically.'
+  const WAITING_FOR_APPROVAL = 'Waiting for approval. Inbox will connect automatically.'
 
   function node(tag, text, className) {
     const el = document.createElement(tag)
@@ -140,17 +140,17 @@
                   <button type="button" class="back" hidden>Back to messages</button>
                   <section class="connect" aria-labelledby="auth-title">
                     <h2 id="auth-title">Authentication</h2>
-                    <p>Personal mail stays private. Approve access with the Relay passkey on the Mac that already holds it. Public reads stay available without signing in.</p>
+                    <p>Personal mail stays private. Approve access with the Relay passkey on the Mac, or with an enrolled authenticator code. Public reads stay available without signing in.</p>
                     <div class="connect-row" id="sign-in">
-                      <button type="button" data-action="passkey">Connect with a passkey</button>
+                      <button type="button" data-action="passkey">Connect with a passkey or authenticator</button>
                       <button type="button" data-action="resume" hidden>Retry reconnect</button>
                     </div>
                     <div id="remember-option" hidden>
                       <label><input type="checkbox" id="remember" checked aria-describedby="remember-help"> Remember this Mac</label>
                       <p id="remember-help">Reconnect for up to 30 days using macOS Keychain. Disconnect removes remembered access.</p>
                     </div>
-                    <section id="passkey-request" aria-label="Passkey approval" hidden>
-                      <p>On the Mac, open <a id="approve-home" href="${APPROVE_PAGE}">${APPROVE_PAGE}</a> and enter request <strong id="passkey-id"></strong>.</p>
+                    <section id="passkey-request" aria-label="Inbox approval" hidden>
+                      <p>Open <a id="approve-home" href="${APPROVE_PAGE}">${APPROVE_PAGE}</a> and enter request <strong id="passkey-id"></strong>. Approve with the Mac passkey, or with the administrator account and authenticator code.</p>
                       <div class="connect-row">
                         <a id="passkey-link" target="_blank" rel="noopener noreferrer">Open approval page</a>
                         <button type="button" data-action="copy-link">Copy approval link</button>
@@ -182,7 +182,7 @@
               <div id="fleet-session"></div>
             </section>
           </section>
-          <p class="status" role="status" aria-atomic="true">Public Relay reads are available. Connect with a passkey to open private mail.</p>
+          <p class="status" role="status" aria-atomic="true">Public Relay reads are available. Connect with a passkey or authenticator to open private mail.</p>
         </main>`
       const css = document.createElement('link')
       css.rel = 'stylesheet'
@@ -204,7 +204,7 @@
         if (!invoke) return
         event.preventDefault()
         void invoke('open_inbox_passkey', { challengeId: this.#challenge }).catch(() => {
-          this.error('Could not open the browser. Open the approval page on the Mac that holds the passkey.')
+          this.error('Could not open the browser. Open the approval page and approve with a passkey or authenticator code.')
         })
       })
       this.$('[data-action="refresh"]').addEventListener('click', () => void this.refresh())
@@ -426,7 +426,7 @@
       this.$('.rows').replaceChildren()
       this.renderReader()
       this.error()
-      this.status('Public Relay reads are available. Connect with a passkey to open private mail.')
+      this.status('Public Relay reads are available. Connect with a passkey or authenticator to open private mail.')
       this.controls()
       this.showView('inbox')
       if (focus) this.$('[data-action="passkey"]').focus()
@@ -460,7 +460,7 @@
         if (session !== this.#session) return
         retry.hidden = [404, 410].includes(error.status)
         if (retry.hidden && this.#root.activeElement === retry) this.$('[data-action="passkey"]').focus()
-        this.status('Public Relay reads are available. Connect with a passkey to open private mail.')
+        this.status('Public Relay reads are available. Connect with a passkey or authenticator to open private mail.')
         if (error.status !== 404) this.error(error.message)
       } finally {
         if (session === this.#session) {
@@ -501,7 +501,7 @@
       const restoreFocus = this.$('.mail').contains(focus) || this.$('.actions').contains(focus)
       this.disconnect(restoreFocus)
       if (remembered) void this.reconnect()
-      else this.error('Your Relay session expired. Connect with a passkey.')
+      else this.error('Your Relay session expired. Connect with a passkey or authenticator.')
     }
 
     async call(operation, args) {
@@ -517,7 +517,7 @@
       this.#busy = true
       this.error()
       this.$('[data-action="resume"]').hidden = true
-      this.status('Requesting passkey approval…')
+      this.status('Requesting approval…')
       this.controls()
       try {
         const result = await this.call('passkey_begin')
@@ -598,7 +598,7 @@
         }
         await this.acceptSession(result)
         if (session === this.#session && remember && !this.#remembered) {
-          this.error('Inbox connected. Remembered access is unavailable, so keep your passkey handy.')
+          this.error('Inbox connected. Remembered access is unavailable, so keep your passkey or authenticator handy.')
         }
       } catch (error) {
         if (session !== this.#session) return
