@@ -22,10 +22,8 @@ Do **not** implement full text editors or video pipelines in CleverScript. Tip c
 | **SI panel (Android)** | **Native default**; Clevertree room **WebView SI = Settings alternate** | Console/Chat SI; tabs + Markdown recognition |
 | Notepad (OS) | Local OS binary `clevos-notepad` | Launcher / catalog / WM entry |
 | Notepad (web) | Custom element `<clevos-notepad>` + **WASM** (same core) | Home tile, WM in-document mount |
-| Inbox (OS) | Local OS binary `clevos-inbox` | Launcher / catalog / WM entry |
+| Inbox (OS) | Tauri `clevertree-inbox` | Launcher / catalog / WM entry |
 | Inbox (web) | Custom element `<clevos-inbox>` + **WASM** (same core) + widget | Home tile, Fleet hook, WM mount |
-| Inbox (OS) | Local OS binary `clevos-inbox` (thin egui shell) | Launcher / catalog / WM entry |
-| Inbox (web) | Custom element `<clevos-inbox>` + **WASM** (same core); widget `<clevos-inbox-widget>` / `clevosInboxWidget.mount` | Home tile, WM mount, Fleet hook unread chip |
 | **Finder** | Native **virtualized file list** (OS/WASM CE scaffold) | Chrome, sidebar, path bar, git/IPFS badges |
 | **Music catalog** | Gateway SQLite index rebuilt from the thin `clevos-music` repo | Search chrome. Rows are links, not audio bytes. A `music.youtube.com/playlist` row is handed to the external app; it is not fetched as an in-page playlist |
 | **Playlist engine** | Android `ACTION_VIEW`: on TV prefer `com.google.android.youtube.tvmusic`; use `com.google.android.apps.youtube.music` when that package is installed; otherwise the system resolver (Chrome is an acceptable fallback). No iframe. The WebView does not load `intent:` or other unknown schemes | Tip chrome, queue, `play` / `stop` via `invokeAction`. Play leaves ClevOS for that app |
@@ -78,7 +76,7 @@ Shared Rust crate: [`../native/clevos-inbox`](../native/clevos-inbox) — `Inbox
 
 | Target | Artifact |
 |--------|----------|
-| Linux OS | `cargo build --manifest-path native/clevos-inbox/Cargo.toml --bin clevos-inbox` |
+| Linux OS | `cargo build --manifest-path ../clevertree-components/apps/inbox-tauri/Cargo.toml --release` → `clevertree-inbox` |
 | Web | `native/clevos-inbox/build-wasm.sh` → [`../tips/clevos-home/assets/components/inbox/wasm/`](../tips/clevos-home/assets/components/inbox/wasm/) + [`../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js) |
 | Widget | [`../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js) — unread + latest subject; opens `/inbox/` via `clevosWM.open` / `clevos:open-app` |
 
@@ -101,7 +99,7 @@ Iterable apps + widgets + CE + natives: [`COMPONENTS.md`](COMPONENTS.md) · tip 
 }
 ```
 
-Inbox uses the same contract (`id: "inbox"`, `href: "/inbox/"`, `native: "clevos-inbox"`).
+Inbox uses the same contract (`id: "inbox"`, `href: "/inbox/"`, `native: "clevertree-inbox"`).
 
 | Field | Meaning |
 |-------|---------|

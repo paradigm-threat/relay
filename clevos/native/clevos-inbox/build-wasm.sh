@@ -10,8 +10,7 @@ if ! command -v wasm-pack >/dev/null 2>&1; then
   cargo install wasm-pack --locked 2>/dev/null || cargo install wasm-pack
 fi
 
-# Library-only build for wasm (no native-ui)
-wasm-pack build --target web --release --out-dir "$OUT" -- --no-default-features
+wasm-pack build --target web --release --out-dir "$OUT"
 
 # Drop .gitignore that wasm-pack may add inside assets
 rm -f "$OUT/.gitignore"
