@@ -1,4 +1,10 @@
 html, body { height: 100%; margin: 0; overflow: hidden; }
+html.tauri-round, html.tauri-round body { background: transparent; }
+html.tauri-round:not(.is-maximized) body {
+  border-radius: 12px 12px 0 0;
+  background: #0b1220;
+}
+html.tauri-round.is-maximized body { background: #0b1220; }
 body, .inbox-shell { display: flex; flex-direction: column; min-height: 0; }
 body.clevos-shell { min-height: 0; }
 .inbox-shell, body > clevos-inbox, .inbox-shell > clevos-inbox { flex: 1; min-height: 0; }

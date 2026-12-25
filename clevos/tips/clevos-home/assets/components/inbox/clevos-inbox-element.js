@@ -86,23 +86,31 @@
     #mac = Boolean(window.__TAURI__?.core?.invoke && navigator.platform.startsWith('Mac'))
     #remembered = false
     #fleetMounted = false
+    #cornersRounded = false
+    #mcpPoll = null
+    #mcpServices = []
+    #mcpSelected = ''
+    #mcpLoad = 0
     #root = this.attachShadow({ mode: 'open' })
 
     connectedCallback() {
       this.hideHostTitlebar()
+      this.roundNativeCorners()
       if (this.#root.childElementCount) {
         if (this.#mac) void this.reconnect()
         return
       }
       this.#root.innerHTML = `
         <main class="inbox">
-          <h1 class="sr-only">Inbox</h1>
-          <header class="window-bar">
+          <h1 class="sr-only">Inbox &amp; Fleet Manager</h1>
+          <header class="window-bar" data-tauri-drag-region="deep">
             <div class="app-tabs" role="tablist" aria-label="Fleet OS">
               <button type="button" role="tab" id="tab-inbox" data-view="inbox" aria-controls="view-inbox" aria-selected="true">Inbox</button>
+              <button type="button" role="tab" id="tab-mcp" data-view="mcp" aria-controls="view-mcp" aria-selected="false">MCP</button>
               <button type="button" role="tab" id="tab-fleet" data-view="fleet" aria-controls="view-fleet" aria-selected="false">Fleet</button>
               <button type="button" role="tab" id="tab-settings" data-view="settings" aria-controls="view-settings" aria-selected="false">Settings</button>
             </div>
+            <div class="window-title">Inbox &amp; Fleet Manager</div>
             <div class="window-controls" aria-label="Window">
               <button type="button" data-window="minimize" aria-label="Minimize">−</button>
               <button type="button" data-window="maximize" aria-label="Maximize">□</button>
@@ -127,11 +135,7 @@
               <div class="panes">
                 <section class="messages" aria-labelledby="message-list-title">
                   <h2 id="message-list-title" class="sr-only">Messages</h2>
-                  <div id="public-reads" class="public-reads" aria-live="polite">
-                    <h2>Public Relay reads</h2>
-                    <p class="meta">Read-only MCP results. No sign-in required.</p>
-                    <div id="public-reads-body"></div>
-                  </div>
+                  <p id="mail-closed" class="mail-closed">Private mail stays closed until you connect.</p>
                   <div id="message-list" hidden>
                     <ul class="rows"></ul>
                     <p class="empty" hidden>No messages match these filters.</p>
@@ -141,7 +145,7 @@
                   <button type="button" class="back" hidden>Back to messages</button>
                   <section class="connect" aria-labelledby="auth-title">
                     <h2 id="auth-title">Authentication</h2>
-                    <p>Personal mail stays private. Approve access with the Relay passkey on the Mac, or with an enrolled authenticator code. Public reads stay available without signing in.</p>
+                    <p>Personal mail stays private. Approve access with the Relay passkey on the Mac, or with an enrolled authenticator code. MCP endpoints stay available on the MCP tab without signing in.</p>
                     <div class="connect-row" id="sign-in">
                       <button type="button" data-action="passkey">Connect with a passkey or authenticator</button>
                       <button type="button" data-action="resume" hidden>Retry reconnect</button>
@@ -165,12 +169,26 @@
               </div>
             </section>
           </section>
+          <section class="view mcp-view" id="view-mcp" role="tabpanel" aria-labelledby="tab-mcp" hidden>
+            <div class="mcp-panes">
+              <section class="mcp-endpoints" aria-labelledby="mcp-endpoints-title">
+                <h2 id="mcp-endpoints-title">Endpoints</h2>
+                <p id="mcp-registry-status" class="meta">Loading registered MCP services…</p>
+                <div id="mcp-endpoints" class="mcp-list" role="listbox" aria-label="Registered MCP endpoints"></div>
+              </section>
+              <section class="mcp-commands" aria-labelledby="mcp-commands-title">
+                <h2 id="mcp-commands-title">Commands</h2>
+                <p id="mcp-command-status" class="meta">Select an endpoint to list its commands.</p>
+                <div id="mcp-commands" class="mcp-list" aria-live="polite"></div>
+              </section>
+            </div>
+          </section>
           <section class="view fleet-view" id="view-fleet" role="tabpanel" aria-labelledby="tab-fleet" hidden>
             <div id="fleet-root"></div>
           </section>
           <section class="view settings-view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
             <section class="settings-panel" id="settings-panel">
-              <p id="account-status">Not signed in. Public reads stay available.</p>
+              <p id="account-status">Not signed in. MCP endpoints stay available on the MCP tab.</p>
               <label><input type="checkbox" id="auto-read"> Mark as read when opened</label>
               <label><input type="checkbox" id="remote-content" aria-describedby="remote-help"> Load remote content</label>
               <p id="remote-help">Applies to all senders on this device. Loading remote content can tell senders you opened a message.</p>
@@ -182,7 +200,7 @@
               <div id="fleet-session"></div>
             </section>
           </section>
-          <p class="status" role="status" aria-atomic="true">Public Relay reads are available. Connect with a passkey or authenticator to open private mail.</p>
+          <p class="status" role="status" aria-atomic="true">Connect with a passkey or authenticator to open private mail.</p>
         </main>`
       const css = document.createElement('link')
       css.rel = 'stylesheet'
@@ -257,11 +275,11 @@
       })
       this.controls()
       this.renderReader()
-      void this.loadPublicReads()
       if (this.#mac) void this.reconnect()
     }
 
     disconnectedCallback() {
+      this.stopMcpPoll()
       if (this.#root.childElementCount) this.disconnect(false)
     }
 
@@ -287,7 +305,7 @@
       this.$('[data-action="resume"]').setAttribute('aria-disabled', String(this.#busy))
       this.$('.filters').hidden = !this.#available
       this.$('.actions').hidden = !this.#available
-      this.$('#public-reads').hidden = this.#available
+      this.$('#mail-closed').hidden = this.#available
       this.$('#message-list').hidden = !this.#available
       this.$('[data-action="disconnect"]').hidden = !this.#available
       this.$('#auto-read').disabled = !this.#canWrite
@@ -296,18 +314,34 @@
       this.$('[data-action="refresh"]').setAttribute('aria-disabled', String(this.#busy))
       this.$('#account-status').textContent = this.#available
         ? (this.#canWrite ? 'Signed in. This inbox session can mark messages read or unread.' : 'Signed in. This inbox session is read-only.')
-        : 'Not signed in. Public reads stay available.'
+        : 'Not signed in. MCP endpoints stay available on the MCP tab.'
       this.$('.reader').setAttribute('aria-label', this.#available ? 'Message detail' : 'Authentication')
     }
 
     showView(view) {
-      this.#view = ['fleet', 'settings'].includes(view) ? view : 'inbox'
-      for (const name of ['inbox', 'fleet', 'settings']) {
+      this.#view = ['mcp', 'fleet', 'settings'].includes(view) ? view : 'inbox'
+      for (const name of ['inbox', 'mcp', 'fleet', 'settings']) {
         this.$('#tab-' + name).setAttribute('aria-selected', String(this.#view === name))
         this.$('#view-' + name).hidden = this.#view !== name
       }
+      if (this.#view === 'mcp') this.startMcpPoll()
+      else this.stopMcpPoll()
       if (this.#view === 'fleet') void this.mountFleet()
       if (this.#view === 'settings') void this.mountFleetSession()
+    }
+
+    roundNativeCorners() {
+      if (!window.__TAURI__ || !/Linux/.test(navigator.userAgent) || this.#cornersRounded) return
+      this.#cornersRounded = true
+      document.documentElement.classList.add('tauri-round')
+      const sync = async () => {
+        const current = window.__TAURI__?.window?.getCurrentWindow?.()
+        let maximized = false
+        try { maximized = Boolean(await current?.isMaximized?.()) } catch { /* Keep the rounded corners. */ }
+        document.documentElement.classList.toggle('is-maximized', maximized)
+      }
+      window.addEventListener('resize', () => { void sync() })
+      void sync()
     }
 
     hideHostTitlebar() {
@@ -317,6 +351,14 @@
     }
 
     windowAction(action) {
+      const invoke = window.__TAURI__?.core?.invoke
+      if (invoke) return invoke('inbox_window', { action })
+      const native = window.__TAURI__?.window?.getCurrentWindow?.()
+      if (native) {
+        if (action === 'close') return native.close()
+        if (action === 'minimize') return native.minimize()
+        if (action === 'maximize') return native.toggleMaximize()
+      }
       const host = window.parent !== window ? window.parent : window
       const wm = host.clevosWM || host.clevosWm
       const win = this.closest('.cv-win') || window.frameElement?.closest?.('.cv-win')
@@ -351,30 +393,111 @@
       return data
     }
 
-    async loadPublicReads() {
-      const body = this.$('#public-reads-body')
-      body.replaceChildren(node('p', 'Loading public Relay reads…', 'meta'))
-      try {
-        const [services, snapshot] = await Promise.all([
-          this.publicCall('list_mcp_services'),
-          this.publicCall('fleet_snapshot'),
-        ])
-        const list = node('ul', '', 'public-list')
-        for (const service of services.services || []) {
-          const item = node('li', '')
-          item.append(
-            node('span', service.label || service.id || 'Service', 'subject'),
-            node('span', [service.id, service.authentication].filter(Boolean).join(' · '), 'meta'),
-          )
-          list.append(item)
-        }
-        const nodes = snapshot.snapshot?.nodes || snapshot.nodes || []
-        body.replaceChildren(
-          node('p', `${(services.services || []).length} public services · ${nodes.length} fleet nodes`, 'meta'),
-          list,
+    startMcpPoll() {
+      this.stopMcpPoll()
+      void this.loadMcpBrowser()
+      this.#mcpPoll = setInterval(() => { void this.loadMcpBrowser() }, 15000)
+    }
+
+    stopMcpPoll() {
+      if (this.#mcpPoll) clearInterval(this.#mcpPoll)
+      this.#mcpPoll = null
+      this.#mcpLoad++
+    }
+
+    accessLabel(access) {
+      if (access === 'public' || access === 'read-only') return 'public / read-only'
+      return 'needs auth'
+    }
+
+    renderMcpEndpoints() {
+      const list = this.$('#mcp-endpoints')
+      const active = this.#root.activeElement?.dataset.serviceId
+      list.replaceChildren(...this.#mcpServices.map(service => {
+        const button = node('button', '', 'mcp-row')
+        button.type = 'button'
+        button.dataset.serviceId = service.id
+        button.setAttribute('role', 'option')
+        button.setAttribute('aria-selected', String(service.id === this.#mcpSelected))
+        if (service.id === this.#mcpSelected) button.setAttribute('aria-current', 'true')
+        button.append(
+          node('span', service.label || service.id || 'Service', 'subject'),
+          node('span', service.id || '', 'meta'),
+          node('span', service.endpoint || '', 'meta'),
+          node('span', service.authentication || '', 'meta'),
         )
+        button.addEventListener('click', () => {
+          if (this.#mcpSelected === service.id) return
+          this.#mcpSelected = service.id
+          this.renderMcpEndpoints()
+          void this.loadMcpCommands()
+        })
+        return button
+      }))
+      if (active) list.querySelector(`[data-service-id="${CSS.escape(active)}"]`)?.focus({ preventScroll: true })
+    }
+
+    renderMcpCommands(result) {
+      const host = this.$('#mcp-commands')
+      const tools = result?.tools || []
+      if (!tools.length) {
+        host.replaceChildren(node('p', result?.remote_error ? 'No registry commands are published for this endpoint.' : 'This endpoint published no commands.', 'meta'))
+        return
+      }
+      host.replaceChildren(...tools.map(tool => {
+        const row = node('div', '', 'mcp-command')
+        row.append(
+          node('span', tool.name || 'command', 'subject'),
+          node('span', tool.description || 'No description published.', 'meta'),
+          node('span', this.accessLabel(tool.access), 'state'),
+        )
+        return row
+      }))
+    }
+
+    async loadMcpBrowser() {
+      if (this.#view !== 'mcp') return
+      const load = ++this.#mcpLoad
+      const registry = this.$('#mcp-registry-status')
+      try {
+        const listed = await this.publicCall('list_mcp_services')
+        if (load !== this.#mcpLoad || this.#view !== 'mcp') return
+        this.#mcpServices = listed.services || []
+        if (!this.#mcpServices.some(service => service.id === this.#mcpSelected)) {
+          this.#mcpSelected = this.#mcpServices[0]?.id || ''
+        }
+        registry.textContent = `${this.#mcpServices.length} registered endpoints`
+        this.renderMcpEndpoints()
+        await this.loadMcpCommands(load)
       } catch {
-        body.replaceChildren(node('p', 'Public Relay reads are unavailable right now.', 'meta'))
+        if (load !== this.#mcpLoad || this.#view !== 'mcp') return
+        registry.textContent = 'Registered MCP services are unavailable right now.'
+        this.$('#mcp-endpoints').replaceChildren()
+        this.$('#mcp-command-status').textContent = 'Command listing is unavailable right now.'
+        this.$('#mcp-commands').replaceChildren()
+      }
+    }
+
+    async loadMcpCommands(load = ++this.#mcpLoad) {
+      const status = this.$('#mcp-command-status')
+      if (!this.#mcpSelected) {
+        status.textContent = 'Select an endpoint to list its commands.'
+        this.$('#mcp-commands').replaceChildren()
+        return
+      }
+      status.textContent = 'Loading commands…'
+      try {
+        const result = await this.publicCall('list_mcp_service_tools', { service_id: this.#mcpSelected })
+        if (load !== this.#mcpLoad || this.#view !== 'mcp') return
+        const updated = result.updated_at ? new Date(result.updated_at).toLocaleTimeString() : new Date().toLocaleTimeString()
+        const source = result.source === 'live' ? 'live tools/list' : 'registry fallback'
+        const failure = result.remote_error ? ` · ${result.remote_error}` : ''
+        status.textContent = `${result.count || 0} commands · ${source} · updated ${updated}${failure}`
+        this.renderMcpCommands(result)
+      } catch (error) {
+        if (load !== this.#mcpLoad || this.#view !== 'mcp') return
+        status.textContent = error.message || 'This endpoint is unreachable.'
+        this.$('#mcp-commands').replaceChildren()
       }
     }
 
@@ -431,7 +554,7 @@
       this.$('.rows').replaceChildren()
       this.renderReader()
       this.error()
-      this.status('Public Relay reads are available. Connect with a passkey or authenticator to open private mail.')
+      this.status('Connect with a passkey or authenticator to open private mail.')
       this.controls()
       this.showView('inbox')
       if (focus) this.$('[data-action="passkey"]').focus()
@@ -465,7 +588,7 @@
         if (session !== this.#session) return
         retry.hidden = [404, 410].includes(error.status)
         if (retry.hidden && this.#root.activeElement === retry) this.$('[data-action="passkey"]').focus()
-        this.status('Public Relay reads are available. Connect with a passkey or authenticator to open private mail.')
+        this.status('Connect with a passkey or authenticator to open private mail.')
         if (error.status !== 404) this.error(error.message)
       } finally {
         if (session === this.#session) {
@@ -723,6 +846,7 @@
       const reader = this.$('.detail')
       const selected = this.#selection
       this.controls()
+      this.$('.panes').toggleAttribute('data-auth', !this.#available)
       if (!this.#available) {
         this.$('.panes').setAttribute('data-reading', '')
         this.$('.back').hidden = true

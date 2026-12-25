@@ -81,6 +81,7 @@ try {
   const fixture = () => {
     Object.defineProperty(navigator, 'platform', { value: 'MacIntel' })
     window.fixtureCalls = []
+    window.mcpCalls = []
     const nativeFetch = window.fetch.bind(window)
     window.fetch = async (input, init = {}) => {
       const url = String(input)
@@ -88,10 +89,13 @@ try {
       let body = {}
       try { body = JSON.parse(init.body || '{}') } catch { body = {} }
       const tool = body.params?.name || body.tool
+      if (tool) window.mcpCalls.push(tool)
       const snapshot = { nodes: [{ host: 'pub1.relaygateway.net', healthy: true }], services: [] }
       if (body.jsonrpc || body.method === 'tools/call') {
         const structured = tool === 'list_mcp_services'
-          ? { ok: true, services: [{ id: 'relay', label: 'Relay fixture', authentication: 'anonymous' }] }
+          ? { ok: true, services: [{ id: 'relay', label: 'Relay fixture', endpoint: 'https://relay.example/mcp', authentication: 'anonymous', tools: ['list_fixture'] }] }
+          : tool === 'list_mcp_service_tools'
+            ? { ok: true, service_id: 'relay', source: 'live', count: 1, updated_at: '2026-12-24T12:00:00Z', tools: [{ name: 'list_fixture', description: 'Fixture command', access: 'public' }] }
           : tool === 'fleet_snapshot'
             ? { ok: true, snapshot }
             : { ok: false, error: 'fixture' }
@@ -162,15 +166,27 @@ try {
   await until(() => evaluate('r?.querySelector("#remember")?.checked && window.fixtureCalls.includes("resume")'))
   assert.equal(await evaluate('r.querySelector("#remember-option").hidden'), false)
   assert.equal(await evaluate('r.querySelector("#tab-inbox").textContent'), 'Inbox')
+  assert.equal(await evaluate('r.querySelector(".window-title").textContent'), 'Inbox & Fleet Manager')
+  assert.equal(await evaluate('r.querySelector("#tab-mcp").textContent'), 'MCP')
   assert.equal(await evaluate('r.querySelector("#tab-fleet").textContent'), 'Fleet')
   assert.equal(await evaluate('r.querySelector("#tab-settings").textContent'), 'Settings')
   assert.equal(await evaluate('getComputedStyle(r.querySelector("#tab-inbox")).borderRadius'), '6px 6px 0px 0px')
   assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
-  assert.equal(await evaluate('r.querySelector("#public-reads").hidden'), false)
+  assert.equal(await evaluate('!!r.querySelector("#public-reads")'), false)
+  assert.equal(await evaluate('r.querySelector("#view-inbox").textContent.includes("Relay fixture")'), false)
   assert.equal(await evaluate('!!r.querySelector("[data-window=close]")'), true)
-  await until(() => evaluate('r.querySelector("#public-reads-body").textContent.includes("Relay fixture")'))
   assert.match(await evaluate('r.querySelector(".reader").getAttribute("aria-label")'), /Authentication/)
   assert.match(await evaluate('r.querySelector(".connect").textContent'), /Connect with a passkey or authenticator/)
+  await evaluate('r.querySelector("#tab-mcp").click()')
+  await until(() => evaluate('r.querySelector("#mcp-endpoints").textContent.includes("Relay fixture")'))
+  await until(() => evaluate('r.querySelector("#mcp-commands").textContent.includes("list_fixture")'))
+  assert.match(await evaluate('r.querySelector("#mcp-command-status").textContent'), /1 commands/)
+  assert.equal(await evaluate('r.querySelector("#view-mcp").hidden'), false)
+  const mcpCallsAfterOpen = await evaluate('window.mcpCalls.length')
+  await evaluate('r.querySelector("#tab-inbox").click()')
+  assert.equal(await evaluate('r.querySelector("#view-inbox").hidden'), false)
+  await sleep(16000)
+  assert.equal(await evaluate('window.mcpCalls.length'), mcpCallsAfterOpen)
   await evaluate('r.querySelector("#tab-fleet").click()')
   await until(() => evaluate('r.querySelector("#fleet-root").textContent.includes("pub1.relaygateway.net")'))
   assert.equal(await evaluate('r.querySelector("#view-fleet").hidden'), false)
