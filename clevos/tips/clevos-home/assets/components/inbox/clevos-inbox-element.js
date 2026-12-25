@@ -145,7 +145,7 @@
                   <button type="button" class="back" hidden>Back to messages</button>
                   <section class="connect" aria-labelledby="auth-title">
                     <h2 id="auth-title">Authentication</h2>
-                    <p>Personal mail stays private. Approve access with the Relay passkey on the Mac, or with an enrolled authenticator code. MCP endpoints stay available on the MCP tab without signing in.</p>
+                    <p>Personal mail stays private. Enter an enrolled authenticator code here, or approve with the Relay passkey on the approval page. MCP endpoints stay available on the MCP tab without signing in.</p>
                     <div class="connect-row" id="sign-in">
                       <button type="button" data-action="passkey">Connect with a passkey or authenticator</button>
                       <button type="button" data-action="resume" hidden>Retry reconnect</button>
@@ -155,7 +155,16 @@
                       <p id="remember-help">Reconnect for up to 30 days using macOS Keychain. Disconnect removes remembered access.</p>
                     </div>
                     <section id="passkey-request" aria-label="Inbox approval" hidden>
-                      <p>Open <a id="approve-home" href="${APPROVE_PAGE}">${APPROVE_PAGE}</a> and enter request <strong id="passkey-id"></strong>. Approve with the Mac passkey, or with the administrator account and authenticator code.</p>
+                      <form id="totp-approve">
+                        <label for="totp-account">Administrator account</label>
+                        <input id="totp-account" name="account" autocomplete="username" required>
+                        <label for="totp-code">Authenticator or recovery code</label>
+                        <input id="totp-code" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+                        <div class="connect-row">
+                          <button type="submit" data-action="approve-totp">Approve with authenticator</button>
+                        </div>
+                      </form>
+                      <p>Or open <a id="approve-home" href="${APPROVE_PAGE}">${APPROVE_PAGE}</a> and enter request <strong id="passkey-id"></strong> to approve with a passkey.</p>
                       <div class="connect-row">
                         <a id="passkey-link" target="_blank" rel="noopener noreferrer">Open approval page</a>
                         <button type="button" data-action="copy-link">Copy approval link</button>
@@ -207,6 +216,10 @@
       css.href = new URL('inbox.css', base)
       this.#root.prepend(css)
       this.$('[data-action="passkey"]').addEventListener('click', () => void this.beginPasskey())
+      this.$('#totp-approve').addEventListener('submit', event => {
+        event.preventDefault()
+        void this.approveTotp()
+      })
       this.$('[data-action="redeem"]').addEventListener('click', () => void this.checkApproval())
       this.$('[data-action="cancel-passkey"]').addEventListener('click', () => this.disconnect())
       this.$('[data-action="copy-link"]').addEventListener('click', async () => {
@@ -311,6 +324,9 @@
       this.$('#auto-read').disabled = !this.#canWrite
       this.$('[data-action="passkey"]').setAttribute('aria-disabled', String(this.#busy))
       this.$('[data-action="redeem"]').setAttribute('aria-disabled', String(this.#busy))
+      this.$('[data-action="approve-totp"]').setAttribute('aria-disabled', String(this.#busy))
+      this.$('#totp-account').disabled = this.#busy
+      this.$('#totp-code').disabled = this.#busy
       this.$('[data-action="refresh"]').setAttribute('aria-disabled', String(this.#busy))
       this.$('#account-status').textContent = this.#available
         ? (this.#canWrite ? 'Signed in. This inbox session can mark messages read or unread.' : 'Signed in. This inbox session is read-only.')
@@ -542,6 +558,8 @@
       this.#proof = ''
       this.$('#passkey-link').removeAttribute('href')
       this.$('#passkey-id').textContent = ''
+      this.$('#totp-account').value = ''
+      this.$('#totp-code').value = ''
       this.#available = false
       this.#canWrite = false
       this.#busy = false
@@ -667,7 +685,7 @@
           this.#busy = false
           this.controls()
           if (this.#proof) {
-            this.$('#passkey-link').focus()
+            this.$('#totp-code').focus()
             this.scheduleApprovalCheck(APPROVAL_INTERVAL)
           }
         }
@@ -686,6 +704,36 @@
       const restoreFocus = this.$('.connect').contains(this.#root.activeElement)
       this.disconnect(restoreFocus)
       this.error(message)
+    }
+
+    async approveTotp() {
+      if (this.#busy || !this.#proof) return
+      const session = this.#session
+      this.#busy = true
+      this.error()
+      this.status('Checking the authenticator code…')
+      this.controls()
+      try {
+        await this.call('approve_totp', {
+          challenge_id: this.#challenge,
+          request_proof: this.#proof,
+          account: this.$('#totp-account').value,
+          code: this.$('#totp-code').value,
+        })
+        if (session !== this.#session) return
+        this.$('#totp-code').value = ''
+        this.#busy = false
+        await this.checkApproval()
+      } catch (error) {
+        if (session !== this.#session) return
+        if ([401, 403, 410].includes(error.status)) this.endApproval(error.message)
+        else this.error(error.message || 'The authenticator code was not accepted.')
+      } finally {
+        if (session === this.#session && this.#proof) {
+          this.#busy = false
+          this.controls()
+        }
+      }
     }
 
     async checkApproval() {
@@ -753,6 +801,8 @@
       this.#proof = ''
       this.$('#passkey-link').removeAttribute('href')
       this.$('#passkey-id').textContent = ''
+      this.$('#totp-account').value = ''
+      this.$('#totp-code').value = ''
       const lifetime = Number(result.expires_in)
       if (Number.isFinite(lifetime) && lifetime > 0 && lifetime <= 86400) {
         this.#expiry = setTimeout(() => this.expireSession(), lifetime * 1000)

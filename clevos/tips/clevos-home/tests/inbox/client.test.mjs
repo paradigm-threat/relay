@@ -110,6 +110,27 @@ test('passkey pairing uses separate scoped mailbox tools and sends the proof onl
   ])
 })
 
+test('in-app authenticator approval sends the requester proof and current code', async () => {
+  const calls = []
+  const call = createMailClient({
+    fetch: async (_url, request) => {
+      const rpc = JSON.parse(request.body)
+      calls.push(rpc.params)
+      return Response.json(envelope({ ok: true, challenge_id: challengeId, status: 'passkey_approved' }))
+    },
+  })
+  await call('approve_totp', {
+    challenge_id: challengeId, request_proof: requestProof, account: ' relay-admin ', code: ' 123456 ',
+  })
+  assert.deepEqual(calls, [{
+    name: 'mcp_auth_approve_totp',
+    arguments: { challenge_id: challengeId, request_proof: requestProof, account: 'relay-admin', code: '123456' },
+  }])
+  await assert.rejects(call('approve_totp', { challenge_id: challengeId, request_proof: requestProof, account: '', code: '123456' }), /administrator account/)
+  const denied = envelope({ ok: false, error: 'invalid_totp' }, true)
+  assert.throws(() => unwrapMailReply(200, JSON.stringify(denied), 'approve_totp'), /authenticator code was not accepted/)
+})
+
 test('renewal and revocation use native IPC without a WebView credential', async () => {
   const calls = []
   const call = createMailClient({

@@ -157,6 +157,8 @@ button[aria-disabled="true"], button:disabled { color: var(--inbox-muted); curso
 #passkey-link { color: var(--inbox-accent); }
 .connect input { width: min(100%, 22rem); }
 .connect p { margin: .5rem 0 0; color: var(--inbox-muted); }
+#totp-approve { display: grid; gap: .375rem; margin: .75rem 0; max-width: 22rem; }
+#totp-approve label { color: var(--inbox-muted); }
 .filters select { max-width: 100%; }
 .error { color: var(--inbox-error); margin: 0; min-height: 0; }
 .error:empty { padding: 0; }

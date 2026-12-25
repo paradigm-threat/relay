@@ -3,6 +3,7 @@ export const ENDPOINT = 'https://api.clevertree.chat/mcp'
 const tools = {
   passkey_begin: 'mcp_auth_begin',
   passkey_status: 'mcp_auth_status',
+  approve_totp: 'mcp_auth_approve_totp',
   redeem: 'mcp_auth_redeem',
   resume: 'mcp_auth_resume_inbox',
   forget: 'mcp_auth_forget_inbox',
@@ -79,7 +80,7 @@ export function unwrapMailReply(status, body, operation) {
   if (result.isError || !data || data.ok === false || data.error) {
     const failure = data || result
     if (failure.error === 'invalid_status' && failure.status === 'awaiting_passkey') {
-      throw new InboxError('Still waiting for passkey approval. Approve the request, then check again.')
+      throw new InboxError('Still waiting for approval. Approve the request with a passkey or authenticator, then check again.')
     }
     if (failure.error === 'mail_mark_read_approval_required') {
       throw new InboxError('Disconnect and approve Inbox again to change a message’s read status.', 403)
@@ -96,12 +97,18 @@ export function unwrapMailReply(status, body, operation) {
     if (['passkeys_unavailable', 'scoped_grant_unavailable'].includes(failure.error)) {
       throw new InboxError('Relay has not enabled personal mailbox approval.')
     }
-    if (['expired', 'not_found', 'invalid_status', 'approval_revoked', 'invalid_request_proof'].includes(failure.error)) {
+    if (['expired', 'not_found', 'invalid_status', 'approval_revoked', 'invalid_request_proof', 'request_unavailable'].includes(failure.error)) {
       throw new InboxError('This approval request is no longer active. Start a new request.', 410)
     }
-    if (failure.error === 'no_remembered_mac') throw new InboxError('Connect with a passkey.', 404)
+    if (failure.error === 'invalid_totp') {
+      throw new InboxError('That authenticator code was not accepted. Use the current code from the enrolled Relay authenticator, or a recovery code.')
+    }
+    if (failure.error === 'account_not_allowed') {
+      throw new InboxError('This administrator cannot approve the request.')
+    }
+    if (failure.error === 'no_remembered_mac') throw new InboxError('Connect with a passkey or authenticator.', 404)
     if (failure.error === 'remembered_mac_unavailable') {
-      throw new InboxError('This Mac’s remembered access ended. Connect with a passkey.', 410)
+      throw new InboxError('This Mac’s remembered access ended. Connect with a passkey or authenticator.', 410)
     }
     if (failure.error === 'rate_limited') throw new InboxError('Relay is limiting approval requests. Wait and try again.')
     throw requestError(failureStatus(failure))
@@ -164,9 +171,21 @@ export function createMailClient({ invoke, fetch: send = globalThis.fetch } = {}
     if (['mailbox_read', 'mailbox_asset', 'mailbox_mark_read', 'mailbox_mark_unread'].includes(operation) && (typeof args.id !== 'string' || !args.id || args.id.length > 4096)) {
       throw new InboxError('Invalid message identifier.')
     }
+    if (operation === 'approve_totp') {
+      if (typeof args.account !== 'string' || !args.account.trim() || args.account.length > 64) {
+        throw new InboxError('Enter the Relay administrator account.')
+      }
+      if (typeof args.code !== 'string' || !args.code.trim() || args.code.length > 64) {
+        throw new InboxError('Enter the current authenticator code, or a recovery code.')
+      }
+    }
     const parameters = {
       passkey_begin: { service_id: 'clevertree-inbox', approval_method: 'passkey', allow_mark_read: true, allow_mark_unread: true },
       passkey_status: { challenge_id: args.challenge_id },
+      approve_totp: {
+        challenge_id: args.challenge_id, request_proof: args.request_proof,
+        account: String(args.account || '').trim(), code: String(args.code || '').trim(),
+      },
       redeem: { challenge_id: args.challenge_id, request_proof: args.request_proof },
       mailbox_list: {},
       mailbox_read: { id: args.id },

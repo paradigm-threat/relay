@@ -114,6 +114,7 @@ try {
     window.__TAURI__ = { core: { invoke: async (command, { request }) => {
       const { operation } = request
       window.fixtureCalls.push(operation)
+      if (operation === 'approve_totp') window.fixtureTotpApproved = true
       const remembered = sessionStorage.getItem('fixture-remembered')
       const session = { ok: true, access_token: 'short-lived', role: 'inbox_mail_reader', expires_in: 3600, mail_mark_read: true, mail_mark_unread: true }
       let data = {
@@ -121,7 +122,8 @@ try {
           ok: false, error: remembered === 'revoked' ? 'remembered_mac_unavailable' : 'no_remembered_mac',
         },
         passkey_begin: { ok: true, challenge_id: 'a1b2c3', request_proof: 'x'.repeat(43) },
-        passkey_status: { ok: true, status: 'passkey_approved' },
+        passkey_status: { ok: true, status: window.fixtureTotpApproved ? 'passkey_approved' : 'awaiting_passkey' },
+        approve_totp: { ok: true, challenge_id: 'a1b2c3', status: 'passkey_approved' },
         mailbox_list: { ok: true, messages: [
           { id: 'one', subject: 'Fixture mail', from: 'Sender fixture', recipient: 'reader@example.test', unread: true },
           ...Array.from({ length: 45 }, (_, i) => ({
@@ -202,14 +204,18 @@ try {
   await until(() => evaluate('r.querySelector("[data-action=passkey]").getAttribute("aria-disabled") === "false"'))
   await send('Page.bringToFront')
   await evaluate('r.querySelector("[data-action=passkey]").click()')
-  await until(() => evaluate('r.activeElement?.id === "passkey-link"'))
+  await until(() => evaluate('r.activeElement?.id === "totp-code"'))
   assert.equal(await evaluate('r.querySelector("#passkey-link").href'), 'https://api.clevertree.chat/approve/a1b2c3')
   assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
-  await evaluate('r.querySelector("[data-action=redeem]").click()')
+  assert.equal(await evaluate('r.querySelector("#passkey-request").hidden'), false)
+  await evaluate('(r.querySelector("#totp-account").value = "relay-admin", r.querySelector("#totp-code").value = "123456", r.querySelector("#totp-approve").requestSubmit(), true)')
   await until(() => evaluate('window.fixtureCalls.filter(call => call === "mailbox_list").length === 2'))
-  assert.deepEqual(await evaluate('window.fixtureCalls'), [
-    'resume', 'passkey_begin', 'passkey_status', 'redeem', 'mailbox_list', 'resume', 'mailbox_list',
-  ])
+  const pairingCalls = await evaluate('window.fixtureCalls')
+  assert.equal(pairingCalls[0], 'resume')
+  assert.equal(pairingCalls[1], 'passkey_begin')
+  assert.ok(pairingCalls.includes('approve_totp'))
+  assert.ok(pairingCalls.includes('redeem'))
+  assert.equal(pairingCalls.at(-1), 'mailbox_list')
   await send('Page.reload')
   await until(() => evaluate('r?.querySelector(".rows").textContent.includes("Fixture mail")'))
   assert.deepEqual(await evaluate('window.fixtureCalls'), ['resume', 'mailbox_list'])
