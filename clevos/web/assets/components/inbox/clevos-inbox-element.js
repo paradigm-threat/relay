@@ -696,7 +696,7 @@
       clearTimeout(this.#approvalTimer)
       if (!this.#proof) return
       this.#approvalTimer = setTimeout(
-        () => void this.checkApproval(), Math.max(0, Math.min(delay, this.#approvalDeadline - Date.now())),
+        () => void this.checkApproval(true), Math.max(0, Math.min(delay, this.#approvalDeadline - Date.now())),
       )
     }
 
@@ -736,7 +736,7 @@
       }
     }
 
-    async checkApproval() {
+    async checkApproval(keepError = false) {
       if (this.#busy || !this.#proof) return
       clearTimeout(this.#approvalTimer)
       if (Date.now() >= this.#approvalDeadline) {
@@ -745,7 +745,7 @@
       }
       const session = this.#session
       this.#busy = true
-      this.error()
+      if (!keepError) this.error()
       this.controls()
       let nextCheck = APPROVAL_INTERVAL
       try {
