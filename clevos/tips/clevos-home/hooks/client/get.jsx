@@ -76,8 +76,8 @@ var DEFAULT_APPS = [
     id: 'fleet',
     title: 'Fleet',
     subtitle: 'Nodes · services · #relay',
-    href: '/fleet/',
-    icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
+    href: '/inbox/index.html?view=fleet',
+    icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg',
     live_status: 'fleet',
   },
   {

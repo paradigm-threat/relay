@@ -34,7 +34,7 @@ The bottom-right dot on the tray icon reflects `fleet_status` from the hook. Fle
 |-----|----------------|---------|
 | Grey | `offline` | Neither relay-ops nor the chat-host MCP is reachable |
 | Green | `ok` | Reachable; all nodes healthy and every service probe passing |
-| Red | `error` | Reachable, but a node is down / drifting / index-stale, a service probe failed, or relay-ops reports an error |
+| Red | `error` | Reachable, but a node is down / drifting / index-stale / ownership-bad, a service probe failed, or relay-ops reports an error |
 
 Services come from relay-ops `snapshot.services[]`: Ergo IRC, the relay-ops `#relay` client, chat API `/health`, MCP, relay-gateway per node, inbound MX `:25`.
 
@@ -42,7 +42,7 @@ The blue top-right dot is unread mail and is independent of fleet status.
 
 **Notifications:** `notify-send` fires when the tray turns red (critical) or grey, and when it recovers to green. A new state must hold for two consecutive hook refreshes (~40 s) before notifying, and the same state does not re-notify within 30 minutes.
 
-The desktop **Fleet** tile shows the same dot (`assets/clevos-fleet-status.js` sets `<html data-fleet-status>`; apps with `"live_status": "fleet"` render it).
+Inbox owns Fleet. The Fleet tile and `/fleet/` open Inbox on the Fleet tab. The same status dots appear on the Inbox tray icon.
 
 Env: `CLEVOS_TRAY_MENU_HOOK`, `CLEVOS_TRAY_MENU_SECS` (default 20), `CLEVOS_TRAY_HOOK_TIMEOUT_SECS` (default 45), `CLEVOS_MCP_BEARER`, `RELAY_OPS_URL`, `CLEVOS_URL`.
 

@@ -28,8 +28,8 @@
   }
 
   var OPEN_HREF = {
-    fleet: { id: 'fleet', title: 'Fleet', href: '/fleet/', icon: '/assets/ux-kit/assets/brand/mark-dark.svg' },
-    inbox: { id: 'inbox', title: 'Inbox', href: '/inbox/', icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg' },
+    fleet: { id: 'fleet', title: 'Fleet', href: '/inbox/index.html?view=fleet', icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg' },
+    inbox: { id: 'inbox', title: 'Inbox', href: '/inbox/index.html', icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg' },
     chat: { id: 'chat', title: 'Chat', href: '/si-chat/', icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg' },
     console: {
       id: 'console',

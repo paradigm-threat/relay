@@ -27,6 +27,46 @@
   font: .9375rem/1.5 var(--font-ui, system-ui, sans-serif);
   overflow-wrap: anywhere;
 }
+.grant-list {
+  display: grid;
+  gap: .25rem;
+  margin: .75rem 0;
+  padding: .75rem;
+  border: 1px solid var(--inbox-border);
+  justify-items: stretch;
+}
+.grant-list label,
+#remember-option label {
+  display: grid;
+  grid-template-columns: 1.125rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: .625rem;
+  width: 100%;
+  min-block-size: 1.75rem;
+  justify-items: start;
+  text-align: start;
+  cursor: pointer;
+}
+.grant-list span,
+#remember-option span {
+  justify-self: stretch;
+  text-align: start;
+}
+.grant-list input[type="checkbox"],
+.connect input[type="checkbox"],
+#remember {
+  flex: none;
+  justify-self: start;
+  align-self: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-width: 1.125rem;
+  min-height: 1.125rem;
+  margin: 0;
+  padding: 0;
+  border-radius: .2rem;
+  accent-color: var(--inbox-accent);
+}
 .filters, .actions, .connect-row, .window-controls {
   display: flex;
   align-items: center;
@@ -96,6 +136,22 @@
 .window-controls [data-window="close"]:hover { background: #c44040; color: #fff; }
 .view { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 .fleet-view, .settings-view, .mcp-view { overflow: auto; }
+.fleet-pane { padding: .75rem 1rem 1.25rem; }
+.fleet-pane h2 { margin: 1rem 0 .35rem; font-size: 1rem; }
+.fleet-list { display: flex; flex-direction: column; }
+.fleet-row { padding: .45rem 0; border-bottom: 1px solid var(--inbox-border); }
+.fleet-row .subject, .fleet-row .meta { display: block; }
+.fleet-log {
+  margin: .35rem 0 0;
+  padding: .65rem .75rem;
+  max-height: 14rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: 12px/1.4 ui-monospace, monospace;
+  background: var(--inbox-panel);
+  border: 1px solid var(--inbox-border);
+  border-radius: 8px;
+}
 .mail-closed { margin: 0; padding: .75rem 1rem; color: var(--inbox-muted); }
 .mcp-view { overflow: hidden; }
 .mcp-panes {
@@ -155,7 +211,7 @@ button[aria-disabled="true"], button:disabled { color: var(--inbox-muted); curso
 .connect { min-height: 0; overflow: auto; }
 .connect-row { margin-top: .375rem; }
 #passkey-link { color: var(--inbox-accent); }
-.connect input { width: min(100%, 22rem); }
+.connect input:not([type="checkbox"]) { width: min(100%, 22rem); }
 .connect p { margin: .5rem 0 0; color: var(--inbox-muted); }
 #totp-approve { display: grid; gap: .375rem; margin: .75rem 0; max-width: 22rem; }
 #totp-approve label { color: var(--inbox-muted); }

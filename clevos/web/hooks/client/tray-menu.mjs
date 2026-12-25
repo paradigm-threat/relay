@@ -165,9 +165,11 @@ async function loadFleet() {
 }
 
 function nodeState(n) {
+  if (n && typeof n.state === 'string' && n.state) return n.state;
   if (!(n && (n.healthy || n.ok || n.reachable))) return 'down';
   if (n.sync_ok === false) return 'drift';
   if (n.index_ok === false) return 'index';
+  if (Array.isArray(n.ownership_bad_repos) && n.ownership_bad_repos.length) return 'ownership';
   return 'ok';
 }
 
@@ -257,10 +259,10 @@ export async function buildMenu() {
   const fleet = fleetLinesFromSnapshot(snap);
   const mcp = await cycleMcp();
 
-  // Deep links into the shell (`/?open=…`) — tip `/fleet/` paths are directory JSON.
+  // Fleet lives in Inbox. Tip `/fleet/` redirects to the Inbox Fleet tab.
   const items = [
-    open('Open ClevOS Fleet', '/?open=fleet'),
-    open('Open Inbox', '/?open=inbox'),
+    open('Open Fleet', '/inbox/index.html?view=fleet'),
+    open('Open Inbox', '/inbox/index.html'),
     open('Open Chat', '/?open=chat'),
     sep(),
     open(

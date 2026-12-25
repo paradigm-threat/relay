@@ -160,9 +160,11 @@
   }
 
   function nodeState(n) {
+    if (n && typeof n.state === 'string' && n.state) return n.state
     if (!(n && (n.healthy || n.ok || n.reachable))) return 'down'
     if (n.sync_ok === false) return 'drift'
     if (n.index_ok === false) return 'index'
+    if (n.ownership_bad_repos && n.ownership_bad_repos.length) return 'ownership'
     return 'ok'
   }
 
@@ -397,6 +399,7 @@
     openRelayRoom: openRelayRoom,
     fetchSnapshot: fetchSnapshot,
     fleetStatus: fleetStatus,
+    nodeState: nodeState,
     RELAY_CHANNEL: RELAY_CH,
     opsUrl: opsUrl,
   }

@@ -186,22 +186,10 @@
   }
 
   function mountFleet(body, opts) {
-    body.innerHTML =
-      '<div class="clevos-app-fleet" style="display:flex;flex-direction:column;height:100%;min-height:0">' +
-      '<clevos-signin></clevos-signin>' +
-      '<div data-role="fleet-hook-root" style="flex:1;min-height:0;overflow:auto"></div></div>'
-    return Promise.all([
-      loadScript('/assets/clevos-room-mount.js'),
-      loadScript('/assets/clevos-mcp-session.js').catch(function () {}),
-      loadScript('/assets/clevos-signin.js').catch(function () {}),
-      loadScript('/assets/clevos-fleet-hook.js'),
-    ]).then(function () {
-      var root = body.querySelector('[data-role="fleet-hook-root"]')
-      if (window.clevosFleetHook && window.clevosFleetHook.mount) {
-        return window.clevosFleetHook.mount(root, { showMeshLog: true })
-      }
-      root.innerHTML = '<p class="cv-muted" style="padding:16px">Fleet hook unavailable</p>'
-    })
+    opts = opts || {}
+    opts.view = 'fleet'
+    if (!opts.href) opts.href = '/inbox/index.html?view=fleet'
+    return mountInbox(body, opts)
   }
 
   function mountNotepad(body, opts) {
@@ -225,8 +213,13 @@
     })
   }
 
-  function mountInbox(body) {
-    body.replaceChildren(document.createElement('clevos-inbox'))
+  function mountInbox(body, opts) {
+    var el = document.createElement('clevos-inbox')
+    var href = (opts && opts.href) || ''
+    var q = queryFromHref(href)
+    var view = (opts && opts.view) || q.get('view') || ''
+    if (view) el.setAttribute('view', view)
+    body.replaceChildren(el)
     return loadScript('/assets/components/inbox/clevos-inbox-element.js').then(function () {
       return body.querySelector('clevos-inbox')
     })

@@ -149,7 +149,7 @@
 
     var paths = [
       '/apps.json',
-      '/inbox/',
+      '/inbox/index.html',
       '/fleet/',
       '/apps/',
       '/assets/clevos-app-mounts.js',
@@ -240,8 +240,8 @@
   function autoOpen(id) {
     id = id || 'inbox'
     var hrefMap = {
-      inbox: '/inbox/',
-      fleet: '/fleet/',
+      inbox: '/inbox/index.html',
+      fleet: '/inbox/index.html?view=fleet',
       apps: '/apps/',
       console: '/console/',
       chat: '/si-chat/',

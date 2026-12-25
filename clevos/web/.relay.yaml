@@ -9,3 +9,10 @@ server:
   # Opt-in shared HTTP-01 + cert fan-out for catalog domains[] (multi-node park).
   tls:
     plugin: park
+git:
+  # Mesh peer-fetch enforces git.branchRules on every new commit. Current park
+  # publishes are unsigned forge fast-forwards, so main allows unsigned commits.
+  branchRules:
+    default:
+      requireSigned: false
+      allowUnsigned: true

@@ -7,6 +7,7 @@
   const preview = import(new URL('mail-preview.mjs', base))
   const remoteContentKey = 'clevos.inbox.remote-content.v1'
   const autoReadKey = 'clevos.inbox.auto-read.v1'
+  const accountKey = 'clevos.inbox.account.v1'
   const APPROVE_PAGE = 'https://api.clevertree.chat/approve'
 
   async function renderMarkdown(text) {
@@ -18,6 +19,12 @@
   const APPROVAL_INTERVAL = 2500
   const APPROVAL_RETRY_INTERVAL = 8000
   const WAITING_FOR_APPROVAL = 'Waiting for approval. Inbox will connect automatically.'
+  const APP_GRANTS = [
+    'inbox.mail.read',
+    'inbox.mail.mark_read',
+    'inbox.mail.mark_unread',
+    'fleet.manage',
+  ]
 
   function node(tag, text, className) {
     const el = document.createElement(tag)
@@ -72,6 +79,7 @@
     #expiry = null
     #approvalTimer = null
     #approvalDeadline = 0
+    #checkingApproval = false
     #session = 0
     #read = 0
     #rows = []
@@ -85,12 +93,22 @@
     #busy = false
     #mac = Boolean(window.__TAURI__?.core?.invoke && navigator.platform.startsWith('Mac'))
     #remembered = false
-    #fleetMounted = false
+    #fleetPoll = null
+    #fleetTick = null
+    #fleetLoad = 0
+    #fleetToken = ''
+    #fleetChallenge = ''
+    #fleetProof = ''
+    #fleetPending = null
+    #fleetApprovalTimer = null
+    #fleetApprovalDeadline = 0
+    #fleetCheckingApproval = false
     #cornersRounded = false
     #mcpPoll = null
     #mcpServices = []
     #mcpSelected = ''
     #mcpLoad = 0
+    #onView = null
     #root = this.attachShadow({ mode: 'open' })
 
     connectedCallback() {
@@ -146,17 +164,24 @@
                   <section class="connect" aria-labelledby="auth-title">
                     <h2 id="auth-title">Authentication</h2>
                     <p>Personal mail stays private. Enter an enrolled authenticator code here, or approve with the Relay passkey on the approval page. MCP endpoints stay available on the MCP tab without signing in.</p>
+                    <fieldset class="grant-list" id="grant-list">
+                      <legend>Grants</legend>
+                      <label><input type="checkbox" name="grant" value="inbox.mail.read" checked><span>Read assigned mail</span></label>
+                      <label><input type="checkbox" name="grant" value="inbox.mail.mark_read" checked><span>Mark messages as read</span></label>
+                      <label><input type="checkbox" name="grant" value="inbox.mail.mark_unread" checked><span>Mark messages as unread</span></label>
+                      <label><input type="checkbox" name="grant" value="fleet.manage" checked><span>Fleet writes</span></label>
+                    </fieldset>
                     <div class="connect-row" id="sign-in">
                       <button type="button" data-action="passkey">Connect with a passkey or authenticator</button>
                       <button type="button" data-action="resume" hidden>Retry reconnect</button>
                     </div>
                     <div id="remember-option" hidden>
-                      <label><input type="checkbox" id="remember" checked aria-describedby="remember-help"> Remember this Mac</label>
+                      <label><input type="checkbox" id="remember" checked aria-describedby="remember-help"><span>Remember this Mac</span></label>
                       <p id="remember-help">Reconnect for up to 30 days using macOS Keychain. Disconnect removes remembered access.</p>
                     </div>
                     <section id="passkey-request" aria-label="Inbox approval" hidden>
                       <form id="totp-approve">
-                        <label for="totp-account">Administrator account</label>
+                        <label for="totp-account">Account</label>
                         <input id="totp-account" name="account" autocomplete="username" required>
                         <label for="totp-code">Authenticator or recovery code</label>
                         <input id="totp-code" name="code" inputmode="numeric" autocomplete="one-time-code" required>
@@ -193,7 +218,58 @@
             </div>
           </section>
           <section class="view fleet-view" id="view-fleet" role="tabpanel" aria-labelledby="tab-fleet" hidden>
-            <div id="fleet-root"></div>
+            <div class="fleet-pane">
+              <p id="fleet-summary" class="meta">Loading fleet…</p>
+              <p id="fleet-error" class="meta" hidden></p>
+              <h2>Nodes</h2>
+              <div id="fleet-nodes" class="fleet-list"></div>
+              <h2>Services</h2>
+              <div id="fleet-services" class="fleet-list"></div>
+              <h2>Actions</h2>
+              <div id="fleet-actions" class="fleet-list"></div>
+              <section id="fleet-pending" hidden>
+                <h2>Correction</h2>
+                <p id="fleet-pending-text" class="meta"></p>
+                <div class="connect-row" id="fleet-write-actions" hidden>
+                  <button type="button" data-action="fleet-apply">Apply now</button>
+                  <button type="button" data-action="fleet-cancel">Cancel</button>
+                </div>
+              </section>
+              <h2>Mesh log</h2>
+              <p class="meta">Read-only IRC #relay cache. Chat stays in the Chat app.</p>
+              <pre id="fleet-log" class="fleet-log"></pre>
+              <section id="fleet-auth" class="connect" aria-labelledby="fleet-auth-title">
+                <h2 id="fleet-auth-title">Fleet writes</h2>
+                <p>Fleet reads need no login. One approval can cover every grant you select.</p>
+                <fieldset class="grant-list" id="fleet-grant-list">
+                  <legend>Grants</legend>
+                  <label><input type="checkbox" name="grant" value="inbox.mail.read" checked><span>Read assigned mail</span></label>
+                  <label><input type="checkbox" name="grant" value="inbox.mail.mark_read" checked><span>Mark messages as read</span></label>
+                  <label><input type="checkbox" name="grant" value="inbox.mail.mark_unread" checked><span>Mark messages as unread</span></label>
+                  <label><input type="checkbox" name="grant" value="fleet.manage" checked><span>Fleet writes</span></label>
+                </fieldset>
+                <div class="connect-row" id="fleet-sign-in">
+                  <button type="button" data-action="fleet-passkey">Connect fleet writes</button>
+                </div>
+                <section id="fleet-passkey-request" hidden>
+                  <form id="fleet-totp-approve">
+                    <label for="fleet-totp-account">Account</label>
+                    <input id="fleet-totp-account" name="account" autocomplete="username" required>
+                    <label for="fleet-totp-code">Authenticator or recovery code</label>
+                    <input id="fleet-totp-code" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+                    <div class="connect-row">
+                      <button type="submit">Approve with authenticator</button>
+                    </div>
+                  </form>
+                  <p>Or open <a id="fleet-approve-home" href="${APPROVE_PAGE}">${APPROVE_PAGE}</a> and enter request <strong id="fleet-passkey-id"></strong> to approve with a passkey.</p>
+                  <div class="connect-row">
+                    <a id="fleet-passkey-link" target="_blank" rel="noopener noreferrer">Open approval page</a>
+                    <button type="button" data-action="fleet-check">Check now</button>
+                    <button type="button" data-action="fleet-cancel-auth">Start over</button>
+                  </div>
+                </section>
+              </section>
+            </div>
           </section>
           <section class="view settings-view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
             <section class="settings-panel" id="settings-panel">
@@ -205,8 +281,11 @@
                 <button type="button" data-action="disconnect" hidden>Disconnect inbox</button>
               </div>
               <h2>Fleet session</h2>
-              <p>Fleet reads need no login. Writes appear only for an account with fleet.manage.</p>
-              <div id="fleet-session"></div>
+              <p>Fleet reads need no login. Writes appear only for an account granted fleet.manage.</p>
+              <p id="fleet-session-status">Not signed in for fleet writes.</p>
+              <div class="connect-row">
+                <button type="button" data-action="fleet-disconnect" hidden>Disconnect fleet writes</button>
+              </div>
             </section>
           </section>
           <p class="status" role="status" aria-atomic="true">Connect with a passkey or authenticator to open private mail.</p>
@@ -241,7 +320,29 @@
       this.$('[data-action="refresh"]').addEventListener('click', () => void this.refresh())
       this.$('[data-action="disconnect"]').addEventListener('click', () => void this.signOut())
       this.$('[data-action="resume"]').addEventListener('click', () => void this.reconnect())
+      this.$('[data-action="fleet-passkey"]').addEventListener('click', () => void this.beginFleetPasskey())
+      this.$('#fleet-totp-approve').addEventListener('submit', event => {
+        event.preventDefault()
+        void this.approveFleetTotp()
+      })
+      this.$('[data-action="fleet-check"]').addEventListener('click', () => void this.checkFleetApproval())
+      this.$('[data-action="fleet-cancel-auth"]').addEventListener('click', () => this.resetFleetAuth())
+      this.$('[data-action="fleet-apply"]').addEventListener('click', () => void this.applyFleetCorrection())
+      this.$('[data-action="fleet-cancel"]').addEventListener('click', () => void this.cancelFleetCorrection())
+      this.$('[data-action="fleet-disconnect"]').addEventListener('click', () => this.disconnectFleet())
+      this.$('#fleet-passkey-link').addEventListener('click', event => {
+        const invoke = window.__TAURI__?.core?.invoke
+        if (!invoke) return
+        event.preventDefault()
+        void invoke('open_inbox_passkey', { challengeId: this.#fleetChallenge }).catch(() => {
+          this.error('Could not open the browser. Open the approval page and approve with a passkey or authenticator code.')
+        })
+      })
       this.$('#remember-option').hidden = !this.#mac
+      this.fillSavedAccount()
+      for (const box of this.#root.querySelectorAll('.grant-list input[name="grant"]')) {
+        box.addEventListener('change', () => this.syncGrantChecks(box))
+      }
       const messages = this.$('.messages')
       messages.addEventListener('scroll', () => {
         if (messages.getClientRects().length) this.#listScroll = messages.scrollTop
@@ -288,11 +389,40 @@
       })
       this.controls()
       this.renderReader()
+      this.showView(this.requestedView())
+      if (!this.#onView) {
+        this.#onView = (event) => this.showView(event.detail)
+        window.addEventListener('clevos-inbox-view', this.#onView)
+      }
       if (this.#mac) void this.reconnect()
+    }
+
+    requestedView() {
+      const allowed = ['inbox', 'mcp', 'fleet', 'settings']
+      const pick = (value) => {
+        const view = String(value || '').toLowerCase()
+        return allowed.includes(view) ? view : ''
+      }
+      const attr = pick(this.getAttribute('view'))
+      if (attr) return attr
+      try {
+        const params = new URLSearchParams(location.search)
+        const fromQuery = pick(params.get('view')) || (params.get('open') === 'fleet' ? 'fleet' : '')
+        if (fromQuery) return fromQuery
+        const hash = pick(location.hash.replace(/^#/, ''))
+        if (hash) return hash
+      } catch { /* Keep the inbox tab. */ }
+      return 'inbox'
     }
 
     disconnectedCallback() {
       this.stopMcpPoll()
+      this.stopFleetPoll()
+      this.stopFleetApprovalPoll()
+      if (this.#onView) {
+        window.removeEventListener('clevos-inbox-view', this.#onView)
+        this.#onView = null
+      }
       if (this.#root.childElementCount) this.disconnect(false)
     }
 
@@ -314,7 +444,11 @@
       this.$('.detail').hidden = !this.#available
       this.$('#passkey-request').hidden = !this.#proof
       this.$('#sign-in').hidden = Boolean(this.#challenge)
+      this.$('#grant-list').hidden = Boolean(this.#challenge)
       this.$('#remember').disabled = this.#busy || Boolean(this.#challenge)
+      for (const box of this.#root.querySelectorAll('.grant-list input[name="grant"]')) {
+        box.disabled = this.#busy || Boolean(this.#challenge || this.#fleetChallenge)
+      }
       this.$('[data-action="resume"]').setAttribute('aria-disabled', String(this.#busy))
       this.$('.filters').hidden = !this.#available
       this.$('.actions').hidden = !this.#available
@@ -342,8 +476,9 @@
       }
       if (this.#view === 'mcp') this.startMcpPoll()
       else this.stopMcpPoll()
-      if (this.#view === 'fleet') void this.mountFleet()
-      if (this.#view === 'settings') void this.mountFleetSession()
+      if (this.#view === 'fleet') this.startFleetPoll()
+      else this.stopFleetPoll()
+      this.renderFleetSession()
     }
 
     roundNativeCorners() {
@@ -517,33 +652,376 @@
       }
     }
 
-    async mountFleet() {
-      if (this.#fleetMounted) return
-      const root = this.$('#fleet-root')
+    startFleetPoll() {
+      this.stopFleetPoll()
+      void this.loadFleet()
+      this.#fleetPoll = setInterval(() => { void this.loadFleet() }, 15000)
+      this.#fleetTick = setInterval(() => this.renderFleetPending(), 1000)
+    }
+
+    stopFleetPoll() {
+      if (this.#fleetPoll) clearInterval(this.#fleetPoll)
+      if (this.#fleetTick) clearInterval(this.#fleetTick)
+      this.#fleetPoll = null
+      this.#fleetTick = null
+      this.#fleetLoad++
+    }
+
+    nodeState(node) {
+      if (node && typeof node.state === 'string' && node.state) return node.state
+      if (!(node && (node.healthy || node.ok || node.reachable))) return 'down'
+      if (node.sync_ok === false) return 'drift'
+      if (node.index_ok === false) return 'index'
+      if ((node.ownership_bad_repos || []).length) return 'ownership'
+      return 'ok'
+    }
+
+    renderFleetList(host, rows, empty) {
+      if (!rows.length) {
+        host.replaceChildren(node('p', empty, 'meta'))
+        return
+      }
+      host.replaceChildren(...rows)
+    }
+
+    renderFleetPending() {
+      const box = this.$('#fleet-pending')
+      const pending = this.#fleetPending
+      if (!pending || !['proposed', 'cancelled', 'applied'].includes(pending.status)) {
+        box.hidden = true
+        return
+      }
+      box.hidden = false
+      let remaining = Number(pending.seconds_remaining || 0)
+      if (pending.status === 'proposed' && pending.deadline_at) {
+        remaining = Math.max(0, Math.ceil((Date.parse(pending.deadline_at) - Date.now()) / 1000))
+      }
+      const plan = (pending.plan || []).map(step => step.tool).filter(Boolean).join(', ')
+      this.$('#fleet-pending-text').textContent = pending.status === 'proposed'
+        ? `Correction proposed: ${plan || 'fleet correction'}. Auto-applies in ${remaining}s unless cancelled.`
+        : pending.status === 'cancelled'
+          ? 'Pending correction cancelled.'
+          : 'Correction applied.'
+      this.$('#fleet-write-actions').hidden = !(this.#fleetToken && pending.status === 'proposed')
+    }
+
+    savedAccount() {
       try {
-        await loadScript('/assets/clevos-mcp-session.js')
-        await loadScript('/assets/clevos-signin.js')
-        await loadScript('/assets/clevos-room-mount.js')
-        await loadScript('/assets/clevos-fleet-hook.js')
-        if (!window.clevosFleetHook) throw new Error('Fleet view unavailable')
-        adoptStyles(this.#root, '/assets/clevertree-room/tokens.css')
-        adoptStyles(this.#root, '/assets/clevertree-room/clevertree-room.css')
-        await window.clevosFleetHook.mount(root, { showMeshLog: true, hideTitle: true })
-        this.#fleetMounted = true
+        return String(localStorage.getItem(accountKey) || '').trim()
       } catch {
-        root.replaceChildren(node('p', 'Fleet reads are unavailable right now.', 'meta'))
+        return ''
       }
     }
 
-    async mountFleetSession() {
-      const host = this.$('#fleet-session')
-      if (host.childElementCount) return
+    rememberAccount(account) {
+      const value = String(account || '').trim().toLowerCase()
+      if (!value) return
       try {
-        await loadScript('/assets/clevos-mcp-session.js')
-        await loadScript('/assets/clevos-signin.js')
-        host.append(document.createElement('clevos-signin'))
-      } catch {
-        host.replaceChildren(node('p', 'Fleet sign-in is unavailable right now.', 'meta'))
+        localStorage.setItem(accountKey, value)
+      } catch { /* Keep the typed account for this session if storage is unavailable. */ }
+      this.fillSavedAccount()
+    }
+
+    fillSavedAccount() {
+      const account = this.savedAccount()
+      if (!account) return
+      if (this.$('#totp-account') && !this.$('#totp-account').value) this.$('#totp-account').value = account
+      if (this.$('#fleet-totp-account') && !this.$('#fleet-totp-account').value) this.$('#fleet-totp-account').value = account
+    }
+
+    selectedGrants() {
+      return APP_GRANTS.filter(id => this.$(`#grant-list input[value="${id}"]`)?.checked)
+    }
+
+    syncGrantChecks(changed) {
+      const value = changed.value
+      const checked = changed.checked
+      const set = (id, on) => {
+        for (const box of this.#root.querySelectorAll(`.grant-list input[value="${id}"]`)) box.checked = on
+      }
+      set(value, checked)
+      if (value === 'inbox.mail.read' && !checked) {
+        set('inbox.mail.mark_read', false)
+        set('inbox.mail.mark_unread', false)
+      }
+      if (value === 'inbox.mail.mark_read') {
+        if (checked) set('inbox.mail.read', true)
+        else set('inbox.mail.mark_unread', false)
+      }
+      if (value === 'inbox.mail.mark_unread' && checked) {
+        set('inbox.mail.read', true)
+        set('inbox.mail.mark_read', true)
+      }
+    }
+
+    applyGrantedSessions(result) {
+      const sessions = Array.isArray(result?.sessions) && result.sessions.length ? result.sessions : [result]
+      const mail = sessions.find(row => row?.role === 'inbox_mail_reader' && row.access_token)
+      const fleet = sessions.find(row => row?.role === 'fleet_manager' && row.access_token)
+      if (mail) {
+        this.#token = mail.access_token
+        this.#canWrite = mail.mail_mark_read === true || result.mail_mark_read === true
+        this.#remembered = result.remembered_mac === true
+      }
+      if (fleet) {
+        this.#fleetToken = fleet.access_token
+        this.#fleetChallenge = ''
+        this.#fleetProof = ''
+        this.stopFleetApprovalPoll()
+        this.renderFleetSession()
+      }
+      return { mail, fleet }
+    }
+
+    renderFleetSession() {
+      const signed = Boolean(this.#fleetToken)
+      this.$('#fleet-session-status').textContent = signed
+        ? 'Fleet writes are connected for this session.'
+        : 'Not signed in for fleet writes.'
+      this.$('[data-action="fleet-disconnect"]').hidden = !signed
+      this.$('#fleet-sign-in').hidden = signed || Boolean(this.#fleetChallenge)
+      this.$('#fleet-passkey-request').hidden = !this.#fleetChallenge
+      this.$('#fleet-auth').hidden = signed
+      this.renderFleetPending()
+    }
+
+    async fleetCall(tool, args = {}, token = '') {
+      const headers = { Accept: 'application/json', 'Content-Type': 'application/json' }
+      if (token) headers.Authorization = 'Bearer ' + token
+      const response = await fetch('https://api.clevertree.chat/mcp', {
+        method: 'POST',
+        credentials: 'omit',
+        redirect: 'error',
+        cache: 'no-store',
+        headers,
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+      })
+      const envelope = await response.json()
+      const text = envelope?.result?.content?.find(item => item.type === 'text')?.text
+      const data = envelope?.result?.structuredContent || (text ? JSON.parse(text) : null)
+      if (!response.ok || envelope.error || !data || data.ok === false) {
+        throw new Error(data?.error || envelope?.error?.message || 'Fleet request failed')
+      }
+      return data
+    }
+
+    async loadFleet() {
+      if (this.#view !== 'fleet') return
+      const load = ++this.#fleetLoad
+      const errorEl = this.$('#fleet-error')
+      try {
+        const [actions, log] = await Promise.all([
+          this.publicCall('fleet_actions'),
+          this.publicCall('mesh_log', { limit: 40 }).catch(() => null),
+        ])
+        if (load !== this.#fleetLoad || this.#view !== 'fleet') return
+        errorEl.hidden = true
+        const nodes = actions.nodes || []
+        const okNodes = nodes.filter(item => this.nodeState(item) === 'ok').length
+        this.$('#fleet-summary').textContent = `${okNodes}/${nodes.length} nodes · ${actions.fleet_status || 'unknown'} · via chat MCP`
+        this.renderFleetList(this.$('#fleet-nodes'), nodes.map(item => {
+          const row = node('div', '', 'fleet-row')
+          const name = item.fqdn || item.host || item.name || 'node'
+          row.append(
+            node('span', `${this.nodeState(item)} · ${name}`, 'subject'),
+            node('span', item.role || '', 'meta'),
+            node('span', item.recommendation || '', 'meta'),
+          )
+          return row
+        }), 'No fleet nodes reported.')
+        this.renderFleetList(this.$('#fleet-services'), (actions.services || []).map(item => {
+          const row = node('div', '', 'fleet-row')
+          row.append(
+            node('span', `${item.ok ? 'ok' : 'down'} · ${item.name || 'service'}`, 'subject'),
+            node('span', item.target || '', 'meta'),
+          )
+          return row
+        }), 'No service probes yet.')
+        const actionRows = (actions.actions || []).map(item => {
+          const row = node('div', '', 'fleet-row')
+          row.append(
+            node('span', `${item.state || 'action'} · ${item.node || '*'}`, 'subject'),
+            node('span', item.why || '', 'meta'),
+          )
+          return row
+        })
+        if ((actions.plan || []).length) {
+          const plan = node('div', '', 'fleet-row')
+          plan.append(
+            node('span', 'Planned MCP steps', 'subject'),
+            node('span', actions.plan.map(step => step.tool).join(' → '), 'meta'),
+          )
+          actionRows.push(plan)
+        }
+        this.renderFleetList(this.$('#fleet-actions'), actionRows, actions.drifting ? 'Fleet needs attention.' : 'No fleet actions right now.')
+        this.#fleetPending = actions.pending || null
+        this.renderFleetPending()
+        const lines = log?.log || log?.lines || []
+        this.$('#fleet-log').textContent = lines.slice(-40).map(line => {
+          if (typeof line === 'string') return line
+          return `${line.nick || line.account || 'relay'}: ${line.text || ''}`
+        }).join('\n') || 'No mesh log lines yet.'
+        this.renderFleetSession()
+      } catch (error) {
+        if (load !== this.#fleetLoad || this.#view !== 'fleet') return
+        errorEl.hidden = false
+        errorEl.textContent = error.message || 'Fleet status could not be refreshed.'
+        if (this.$('#fleet-summary').textContent === 'Loading fleet…') {
+          this.$('#fleet-summary').textContent = 'Fleet status could not be loaded.'
+        }
+      }
+    }
+
+    async beginFleetPasskey() {
+      const grants = this.selectedGrants()
+      if (!grants.length) {
+        this.error('Select at least one grant.')
+        return
+      }
+      try {
+        const started = await this.fleetCall('mcp_auth_begin', {
+          approval_method: 'passkey',
+          grants,
+          service_id: grants.includes('inbox.mail.read') ? 'clevertree-inbox' : 'clevertree-fleet',
+          allow_mark_read: grants.includes('inbox.mail.mark_read'),
+          allow_mark_unread: grants.includes('inbox.mail.mark_unread'),
+        })
+        this.#fleetChallenge = started.challenge_id
+        this.#fleetProof = started.request_proof
+        const expires = Date.parse(started.expires_at)
+        this.#fleetApprovalDeadline = Number.isFinite(expires) ? expires : Date.now() + 600000
+        this.$('#fleet-passkey-id').textContent = started.challenge_id
+        this.$('#fleet-passkey-link').href = `${APPROVE_PAGE}/${started.challenge_id}`
+        this.renderFleetSession()
+        this.fillSavedAccount()
+        this.controls()
+        this.$('#fleet-totp-code').focus()
+        this.status('Waiting for approval. Inbox will connect automatically.')
+        this.scheduleFleetApprovalCheck(APPROVAL_INTERVAL)
+      } catch (error) {
+        this.error(error.message || 'Could not start fleet write approval.')
+      }
+    }
+
+    scheduleFleetApprovalCheck(delay) {
+      clearTimeout(this.#fleetApprovalTimer)
+      if (!this.#fleetProof) return
+      this.#fleetApprovalTimer = setTimeout(
+        () => void this.checkFleetApproval(true),
+        Math.max(0, Math.min(delay, this.#fleetApprovalDeadline - Date.now())),
+      )
+    }
+
+    stopFleetApprovalPoll() {
+      clearTimeout(this.#fleetApprovalTimer)
+      this.#fleetApprovalTimer = null
+    }
+
+    async approveFleetTotp() {
+      const account = this.$('#fleet-totp-account').value.trim()
+      const code = this.$('#fleet-totp-code').value.trim()
+      if (!account) {
+        this.error('Enter the Relay account.')
+        return
+      }
+      try {
+        await this.fleetCall('mcp_auth_approve_totp', {
+          challenge_id: this.#fleetChallenge,
+          request_proof: this.#fleetProof,
+          account,
+          code,
+          grants: this.selectedGrants(),
+        })
+        this.rememberAccount(account)
+        await this.checkFleetApproval()
+      } catch (error) {
+        this.error(error.message || 'That authenticator code was not accepted.')
+      }
+    }
+
+    async checkFleetApproval(silent = false) {
+      if (!this.#fleetChallenge) return
+      if (this.#fleetCheckingApproval) {
+        if (silent) this.scheduleFleetApprovalCheck(APPROVAL_INTERVAL)
+        return
+      }
+      clearTimeout(this.#fleetApprovalTimer)
+      if (Date.now() >= this.#fleetApprovalDeadline && this.#fleetApprovalDeadline) {
+        this.resetFleetAuth()
+        this.error('This fleet approval request has expired. Start a new request.')
+        return
+      }
+      this.#fleetCheckingApproval = true
+      try {
+        const state = await this.fleetCall('mcp_auth_status', { challenge_id: this.#fleetChallenge })
+        if (state.allowed_by) this.rememberAccount(state.allowed_by)
+        if (state.status === 'awaiting_passkey') {
+          if (!silent) this.status('Waiting for fleet write approval.')
+          this.scheduleFleetApprovalCheck(APPROVAL_INTERVAL)
+          return
+        }
+        if (state.status !== 'passkey_approved') {
+          this.resetFleetAuth()
+          this.error('This fleet approval request is no longer active. Start a new request.')
+          return
+        }
+        const session = await this.fleetCall('mcp_auth_redeem', {
+          challenge_id: this.#fleetChallenge,
+          request_proof: this.#fleetProof,
+        })
+        const granted = this.applyGrantedSessions(session)
+        if (!granted.mail && !granted.fleet) {
+          throw new Error('Relay did not return a usable session.')
+        }
+        this.#fleetChallenge = ''
+        this.#fleetProof = ''
+        this.stopFleetApprovalPoll()
+        this.fillSavedAccount()
+        this.$('#fleet-totp-code').value = ''
+        this.renderFleetSession()
+        this.controls()
+        if (granted.mail) await this.acceptSession({ ...granted.mail, remembered_mac: session.remembered_mac, sessions: session.sessions })
+        this.status(granted.fleet ? 'Fleet writes connected.' : 'Inbox connected.')
+      } catch (error) {
+        if (!silent) this.error(error.message || 'Fleet write approval is still pending.')
+        else this.scheduleFleetApprovalCheck(APPROVAL_RETRY_INTERVAL)
+      } finally {
+        this.#fleetCheckingApproval = false
+      }
+    }
+
+    resetFleetAuth() {
+      this.stopFleetApprovalPoll()
+      this.#fleetChallenge = ''
+      this.#fleetProof = ''
+      this.#fleetApprovalDeadline = 0
+      this.renderFleetSession()
+      this.fillSavedAccount()
+    }
+
+    disconnectFleet() {
+      this.#fleetToken = ''
+      this.resetFleetAuth()
+      this.status('Fleet writes disconnected.')
+    }
+
+    async applyFleetCorrection() {
+      if (!this.#fleetToken) return
+      try {
+        await this.fleetCall('fleet_correct', { immediate: true }, this.#fleetToken)
+        await this.loadFleet()
+      } catch (error) {
+        this.error(error.message || 'Fleet correction failed.')
+      }
+    }
+
+    async cancelFleetCorrection() {
+      if (!this.#fleetToken) return
+      try {
+        await this.fleetCall('fleet_correct_cancel', {}, this.#fleetToken)
+        await this.loadFleet()
+      } catch (error) {
+        this.error(error.message || 'Could not cancel the fleet correction.')
       }
     }
 
@@ -558,7 +1036,7 @@
       this.#proof = ''
       this.$('#passkey-link').removeAttribute('href')
       this.$('#passkey-id').textContent = ''
-      this.$('#totp-account').value = ''
+      this.fillSavedAccount()
       this.$('#totp-code').value = ''
       this.#available = false
       this.#canWrite = false
@@ -659,6 +1137,11 @@
 
     async beginPasskey() {
       if (this.#busy || this.#challenge) return
+      const grants = this.selectedGrants()
+      if (!grants.length) {
+        this.error('Select at least one grant.')
+        return
+      }
       const session = this.#session
       this.#busy = true
       this.error()
@@ -666,7 +1149,7 @@
       this.status('Requesting approval…')
       this.controls()
       try {
-        const result = await this.call('passkey_begin')
+        const result = await this.call('passkey_begin', { grants })
         if (session !== this.#session) return
         if (!/^(?:[a-f0-9]{6}|[a-f0-9]{12})$/.test(result.challenge_id) || !/^[A-Za-z0-9_-]{43}$/.test(result.request_proof)) {
           throw new Error('Relay sent an invalid approval request.')
@@ -675,6 +1158,7 @@
         this.#proof = result.request_proof
         this.$('#passkey-id').textContent = this.#challenge
         this.$('#passkey-link').href = APPROVE_PAGE + '/' + this.#challenge
+        this.fillSavedAccount()
         const expires = Date.parse(result.expires_at)
         this.#approvalDeadline = Number.isFinite(expires) ? expires : Date.now() + 600000
         this.status(WAITING_FOR_APPROVAL)
@@ -719,7 +1203,9 @@
           request_proof: this.#proof,
           account: this.$('#totp-account').value,
           code: this.$('#totp-code').value,
+          grants: this.selectedGrants(),
         })
+        this.rememberAccount(this.$('#totp-account').value)
         if (session !== this.#session) return
         this.$('#totp-code').value = ''
         this.#busy = false
@@ -736,25 +1222,38 @@
       }
     }
 
-    async checkApproval(keepError = false) {
-      if (this.#busy || !this.#proof) return
+    async checkApproval(silent = false) {
+      if (!this.#proof) return
+      if (this.#busy || this.#checkingApproval) {
+        if (silent) this.scheduleApprovalCheck(APPROVAL_INTERVAL)
+        return
+      }
       clearTimeout(this.#approvalTimer)
       if (Date.now() >= this.#approvalDeadline) {
         this.endApproval('This approval request has expired. Start a new request.')
         return
       }
       const session = this.#session
-      this.#busy = true
-      if (!keepError) this.error()
-      this.controls()
       let nextCheck = APPROVAL_INTERVAL
+      if (silent) this.#checkingApproval = true
+      else {
+        this.#busy = true
+        this.error()
+        this.controls()
+      }
       try {
         const args = { challenge_id: this.#challenge }
         const state = await this.call('passkey_status', args)
         if (session !== this.#session) return
+        if (state.allowed_by) this.rememberAccount(state.allowed_by)
         if (state.status === 'awaiting_passkey') {
-          this.status(WAITING_FOR_APPROVAL)
+          if (!silent) this.status(WAITING_FOR_APPROVAL)
           return
+        }
+        if (silent) {
+          this.#checkingApproval = false
+          this.#busy = true
+          this.controls()
         }
         if (state.status !== 'passkey_approved') {
           this.endApproval(state.status === 'denied'
@@ -768,11 +1267,18 @@
           ...args, request_proof: this.#proof, remember_mac: remember,
         })
         if (session !== this.#session) return
-        if (!result.access_token || result.role !== 'inbox_mail_reader') {
-          this.endApproval('Relay did not grant mailbox access. Start a new request.')
+        const granted = this.applyGrantedSessions(result)
+        if (!granted.mail && !granted.fleet) {
+          this.endApproval('Relay did not grant the selected access. Start a new request.')
           return
         }
-        await this.acceptSession(result)
+        this.renderFleetSession()
+        if (granted.mail) await this.acceptSession(result)
+        else {
+          this.#challenge = ''
+          this.#proof = ''
+          this.status('Fleet writes connected.')
+        }
         if (session === this.#session && remember && !this.#remembered) {
           this.error('Inbox connected. Remembered access is unavailable, so keep your passkey or authenticator handy.')
         }
@@ -782,26 +1288,31 @@
           this.endApproval(error.message)
           return
         }
-        this.status('Could not check Relay. Inbox will retry automatically.')
+        if (!silent) this.status('Could not check Relay. Inbox will retry automatically.')
         nextCheck = APPROVAL_RETRY_INTERVAL
       } finally {
         if (session === this.#session) {
-          this.#busy = false
-          this.controls()
+          this.#checkingApproval = false
+          if (this.#busy) {
+            this.#busy = false
+            this.controls()
+          }
           this.scheduleApprovalCheck(nextCheck)
         }
       }
     }
 
     async acceptSession(result) {
-      this.#token = result.access_token
+      const granted = this.applyGrantedSessions(result)
+      const mail = granted.mail || result
+      this.#token = mail.access_token
       this.#remembered = result.remembered_mac === true
-      this.#canWrite = result.mail_mark_read === true
+      this.#canWrite = mail.mail_mark_read === true || result.mail_mark_read === true
       this.#challenge = ''
       this.#proof = ''
       this.$('#passkey-link').removeAttribute('href')
       this.$('#passkey-id').textContent = ''
-      this.$('#totp-account').value = ''
+      this.fillSavedAccount()
       this.$('#totp-code').value = ''
       const lifetime = Number(result.expires_in)
       if (Number.isFinite(lifetime) && lifetime > 0 && lifetime <= 86400) {

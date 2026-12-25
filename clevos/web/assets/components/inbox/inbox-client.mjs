@@ -104,7 +104,10 @@ export function unwrapMailReply(status, body, operation) {
       throw new InboxError('That authenticator code was not accepted. Use the current code from the enrolled Relay authenticator, or a recovery code.')
     }
     if (failure.error === 'account_not_allowed') {
-      throw new InboxError('This administrator cannot approve the request.')
+      throw new InboxError('This account cannot approve the request.')
+    }
+    if (failure.error === 'invalid_grant_request') {
+      throw new InboxError('Select at least one grant that this request can approve.')
     }
     if (failure.error === 'no_remembered_mac') throw new InboxError('Connect with a passkey or authenticator.', 404)
     if (failure.error === 'remembered_mac_unavailable') {
@@ -173,18 +176,27 @@ export function createMailClient({ invoke, fetch: send = globalThis.fetch } = {}
     }
     if (operation === 'approve_totp') {
       if (typeof args.account !== 'string' || !args.account.trim() || args.account.length > 64) {
-        throw new InboxError('Enter the Relay administrator account.')
+        throw new InboxError('Enter the Relay account.')
       }
       if (typeof args.code !== 'string' || !args.code.trim() || args.code.length > 64) {
         throw new InboxError('Enter the current authenticator code, or a recovery code.')
       }
     }
+    const defaultGrants = ['inbox.mail.read', 'inbox.mail.mark_read', 'inbox.mail.mark_unread', 'fleet.manage']
+    const grants = Array.isArray(args.grants) && args.grants.length ? args.grants.filter(item => defaultGrants.includes(item)) : defaultGrants
     const parameters = {
-      passkey_begin: { service_id: 'clevertree-inbox', approval_method: 'passkey', allow_mark_read: true, allow_mark_unread: true },
+      passkey_begin: {
+        approval_method: 'passkey',
+        grants,
+        service_id: grants.includes('inbox.mail.read') ? 'clevertree-inbox' : 'clevertree-fleet',
+        allow_mark_read: grants.includes('inbox.mail.mark_read'),
+        allow_mark_unread: grants.includes('inbox.mail.mark_unread'),
+      },
       passkey_status: { challenge_id: args.challenge_id },
       approve_totp: {
         challenge_id: args.challenge_id, request_proof: args.request_proof,
         account: String(args.account || '').trim(), code: String(args.code || '').trim(),
+        grants,
       },
       redeem: { challenge_id: args.challenge_id, request_proof: args.request_proof },
       mailbox_list: {},
@@ -199,7 +211,8 @@ export function createMailClient({ invoke, fetch: send = globalThis.fetch } = {}
     try {
       if (invoke) {
         const request = { operation }
-        if (operation !== 'passkey_begin') Object.assign(request, parameters[operation])
+        if (operation === 'passkey_begin') request.grants = grants
+        else Object.assign(request, parameters[operation])
         response = await invoke('inbox_request', { request, token })
       } else {
         const headers = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }

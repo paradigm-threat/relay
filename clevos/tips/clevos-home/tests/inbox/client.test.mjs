@@ -39,7 +39,7 @@ test('web approval requests carry no credentials or redirects, and list uses the
   const session = await call('redeem', { challenge_id: challengeId, request_proof: requestProof })
   const mail = listMessages(await call('mailbox_list', {}, session.access_token))
   assert.deepEqual(calls, [
-    { name: 'mcp_auth_begin', arguments: { service_id: 'clevertree-inbox', approval_method: 'passkey', allow_mark_read: true, allow_mark_unread: true } },
+    { name: 'mcp_auth_begin', arguments: { approval_method: 'passkey', grants: ['inbox.mail.read', 'inbox.mail.mark_read', 'inbox.mail.mark_unread', 'fleet.manage'], service_id: 'clevertree-inbox', allow_mark_read: true, allow_mark_unread: true } },
     { name: 'mcp_auth_redeem', arguments: { challenge_id: challengeId, request_proof: requestProof } },
     { name: 'inbox_mail_list', arguments: {} },
   ])
@@ -102,7 +102,7 @@ test('passkey pairing uses separate scoped mailbox tools and sends the proof onl
   assert.equal(message.source, 'fixture@example.test')
   assert.equal(messageBody(await call('mailbox_read', { id: message.id }, token), message.id), 'Read-only preview')
   assert.deepEqual(ops, [
-    { token: '', request: { operation: 'passkey_begin' } },
+    { token: '', request: { operation: 'passkey_begin', grants: ['inbox.mail.read', 'inbox.mail.mark_read', 'inbox.mail.mark_unread', 'fleet.manage'] } },
     { token: '', request: { operation: 'passkey_status', challenge_id: challengeId } },
     { token: '', request: { operation: 'redeem', challenge_id: challengeId, request_proof: proof } },
     { token, request: { operation: 'mailbox_list' } },
@@ -124,9 +124,9 @@ test('in-app authenticator approval sends the requester proof and current code',
   })
   assert.deepEqual(calls, [{
     name: 'mcp_auth_approve_totp',
-    arguments: { challenge_id: challengeId, request_proof: requestProof, account: 'relay-admin', code: '123456' },
+    arguments: { challenge_id: challengeId, request_proof: requestProof, account: 'relay-admin', code: '123456', grants: ['inbox.mail.read', 'inbox.mail.mark_read', 'inbox.mail.mark_unread', 'fleet.manage'] },
   }])
-  await assert.rejects(call('approve_totp', { challenge_id: challengeId, request_proof: requestProof, account: '', code: '123456' }), /administrator account/)
+  await assert.rejects(call('approve_totp', { challenge_id: challengeId, request_proof: requestProof, account: '', code: '123456' }), /Relay account/)
   const denied = envelope({ ok: false, error: 'invalid_totp' }, true)
   assert.throws(() => unwrapMailReply(200, JSON.stringify(denied), 'approve_totp'), /authenticator code was not accepted/)
 })

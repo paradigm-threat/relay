@@ -64,7 +64,7 @@ ssh -i ~/.ssh/id_ed25519_relay_gateway -o IdentitiesOnly=yes root@pub1.relaygate
 
 No gateway restart is needed for tip content. mesh1/mesh2 pull from pub1 on their next catalog sync (they lag until then; public traffic only hits pub1). Check with `curl -sS -X POST http://127.0.0.1:8080/api/sync/mesh/clevos-home` on pub1.
 
-To enable the standard "push pub1 first" flow from [`CATALOG_AGENTS.md`](../../relay-master/docs/CATALOG_AGENTS.md), add a `git.branchRules` block to the tip. Sibling content repos (`fan-edits`, `ff-teaser`) use `default: { requireSigned: false, allowUnsigned: true }`, which lets anyone reaching `git://pub1:9418` push to the park — prefer `requireSigned: true` with an `allowedKeys` entry unless open write is intended.
+Mesh peer-fetch also requires `git.branchRules` on every new commit. Keep a `git.branchRules` block on the tip so mesh1/mesh2 can fast-forward after a forge publish. Sibling content repos (`fan-edits`, `ff-teaser`) use `default: { requireSigned: false, allowUnsigned: true }`. Prefer `requireSigned: true` with an `allowedKeys` entry unless unsigned forge publishes must keep working.
 
 ### 2. Add another park hostname under relaygateway.net
 

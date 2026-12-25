@@ -98,6 +98,10 @@ try {
             ? { ok: true, service_id: 'relay', source: 'live', count: 1, updated_at: '2026-12-24T12:00:00Z', tools: [{ name: 'list_fixture', description: 'Fixture command', access: 'public' }] }
           : tool === 'fleet_snapshot'
             ? { ok: true, snapshot }
+          : tool === 'fleet_actions'
+            ? { ok: true, drifting: false, fleet_status: 'ok', nodes: [{ fqdn: 'pub1.relaygateway.net', healthy: true, role: 'publisher', state: 'ok' }], services: [], actions: [], plan: [], pending: null }
+          : tool === 'mesh_log'
+            ? { ok: true, log: [{ nick: 'relay', text: 'fixture mesh' }] }
             : { ok: false, error: 'fixture' }
         return new Response(JSON.stringify({
           jsonrpc: '2.0', id: 1, result: { structuredContent: structured, isError: structured.ok === false },
@@ -116,14 +120,17 @@ try {
       window.fixtureCalls.push(operation)
       if (operation === 'approve_totp') window.fixtureTotpApproved = true
       const remembered = sessionStorage.getItem('fixture-remembered')
-      const session = { ok: true, access_token: 'short-lived', role: 'inbox_mail_reader', expires_in: 3600, mail_mark_read: true, mail_mark_unread: true }
+      const session = { ok: true, access_token: 'short-lived', role: 'inbox_mail_reader', expires_in: 3600, mail_mark_read: true, mail_mark_unread: true, sessions: [
+          { access_token: 'short-lived', role: 'inbox_mail_reader', mail_mark_read: true, mail_mark_unread: true },
+          { access_token: 'fleet-token', role: 'fleet_manager' },
+        ] }
       let data = {
         resume: remembered === 'true' ? session : {
           ok: false, error: remembered === 'revoked' ? 'remembered_mac_unavailable' : 'no_remembered_mac',
         },
         passkey_begin: { ok: true, challenge_id: 'a1b2c3', request_proof: 'x'.repeat(43) },
-        passkey_status: { ok: true, status: window.fixtureTotpApproved ? 'passkey_approved' : 'awaiting_passkey' },
-        approve_totp: { ok: true, challenge_id: 'a1b2c3', status: 'passkey_approved' },
+        passkey_status: { ok: true, status: window.fixtureTotpApproved ? 'passkey_approved' : 'awaiting_passkey', allowed_by: window.fixtureTotpApproved ? 'relay-admin' : null },
+        approve_totp: { ok: true, challenge_id: 'a1b2c3', status: 'passkey_approved', allowed_by: 'relay-admin' },
         mailbox_list: { ok: true, messages: [
           { id: 'one', subject: 'Fixture mail', from: 'Sender fixture', recipient: 'reader@example.test', unread: true },
           ...Array.from({ length: 45 }, (_, i) => ({
@@ -179,6 +186,8 @@ try {
   assert.equal(await evaluate('!!r.querySelector("[data-window=close]")'), true)
   assert.match(await evaluate('r.querySelector(".reader").getAttribute("aria-label")'), /Authentication/)
   assert.match(await evaluate('r.querySelector(".connect").textContent'), /Connect with a passkey or authenticator/)
+  assert.equal(await evaluate('[...r.querySelectorAll("#grant-list input")].every(box => box.checked)'), true)
+  assert.equal(await evaluate('r.querySelectorAll("#grant-list input").length'), 4)
   await evaluate('r.querySelector("#tab-mcp").click()')
   await until(() => evaluate('r.querySelector("#mcp-endpoints").textContent.includes("Relay fixture")'))
   await until(() => evaluate('r.querySelector("#mcp-commands").textContent.includes("list_fixture")'))
@@ -190,12 +199,15 @@ try {
   await sleep(16000)
   assert.equal(await evaluate('window.mcpCalls.length'), mcpCallsAfterOpen)
   await evaluate('r.querySelector("#tab-fleet").click()')
-  await until(() => evaluate('r.querySelector("#fleet-root").textContent.includes("pub1.relaygateway.net")'))
+  await until(() => evaluate('r.querySelector("#fleet-nodes").textContent.includes("pub1.relaygateway.net")'))
   assert.equal(await evaluate('r.querySelector("#view-fleet").hidden'), false)
+  assert.equal(await evaluate('!!r.querySelector("#view-fleet textarea, #view-fleet [contenteditable]")'), false)
+  assert.match(await evaluate('r.querySelector("#fleet-log").textContent'), /fixture mesh/)
+  assert.match(await evaluate('r.querySelector("#fleet-auth").textContent'), /Account/)
   await evaluate('r.querySelector("#tab-settings").click()')
-  await until(() => evaluate('!!r.querySelector("#fleet-session clevos-signin")'))
   assert.match(await evaluate('r.querySelector("#settings-panel").textContent'), /Mark as read when opened/)
   assert.equal(await evaluate('r.querySelector("#settings-panel h2")?.textContent || ""'), 'Fleet session')
+  assert.equal(await evaluate('!!r.querySelector("#fleet-session clevos-signin")'), false)
   await evaluate('r.querySelector("#tab-inbox").click()')
   assert.equal(await evaluate('r.querySelector("#view-inbox").hidden'), false)
   await send('Accessibility.enable')
@@ -208,7 +220,18 @@ try {
   assert.equal(await evaluate('r.querySelector("#passkey-link").href'), 'https://api.clevertree.chat/approve/a1b2c3')
   assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
   assert.equal(await evaluate('r.querySelector("#passkey-request").hidden'), false)
-  await evaluate('(r.querySelector("#totp-account").value = "relay-admin", r.querySelector("#totp-code").value = "123456", r.querySelector("#totp-approve").requestSubmit(), true)')
+  assert.equal(await evaluate('localStorage.getItem("clevos.inbox.account.v1")'), null)
+  assert.equal(await evaluate('r.querySelector("#totp-account").value'), '')
+  await evaluate('(r.querySelector("#totp-account").focus(), r.querySelector("#totp-account").value = "relay-admin", r.querySelector("#totp-code").value = "12", true)')
+  const statusChecksBeforePoll = await evaluate('window.fixtureCalls.filter(call => call === "passkey_status").length')
+  await until(() => evaluate('window.fixtureCalls.filter(call => call === "passkey_status").length > ' + statusChecksBeforePoll))
+  assert.equal(await evaluate('r.activeElement?.id'), 'totp-account')
+  assert.equal(await evaluate('r.querySelector("#totp-account").disabled'), false)
+  assert.equal(await evaluate('r.querySelector("#totp-code").disabled'), false)
+  assert.equal(await evaluate('r.querySelector("#totp-account").value'), 'relay-admin')
+  assert.equal(await evaluate('r.querySelector("#totp-code").value'), '12')
+  assert.equal(await evaluate('r.querySelector(".status").textContent'), 'Waiting for approval. Inbox will connect automatically.')
+  await evaluate('(r.querySelector("#totp-code").value = "123456", r.querySelector("#totp-approve").requestSubmit(), true)')
   await until(() => evaluate('window.fixtureCalls.filter(call => call === "mailbox_list").length === 2'))
   const pairingCalls = await evaluate('window.fixtureCalls')
   assert.equal(pairingCalls[0], 'resume')
@@ -355,6 +378,11 @@ try {
   await until(() => evaluate('r?.querySelector(".error").textContent.includes("Connect with a passkey or authenticator")'))
   assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
   assert.equal(await evaluate('r.querySelector("#message-list").hidden'), true)
+  assert.equal(await evaluate('localStorage.getItem("clevos.inbox.account.v1")'), 'relay-admin')
+  await evaluate('r.querySelector("[data-action=passkey]").click()')
+  await until(() => evaluate('r.querySelector("#totp-account").value === "relay-admin"'))
+  assert.equal(await evaluate('r.querySelector("#totp-code").value'), '')
+  assert.equal(await evaluate('r.querySelector(".connect").hidden'), false)
   console.log('Inbox UI passed (remembering, isolated HTML, remote-content preferences, independent panes and narrow navigation)')
 } finally {
   ws?.close()

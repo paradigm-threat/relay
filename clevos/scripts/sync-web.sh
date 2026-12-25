@@ -19,6 +19,7 @@ cp "$ROOT/tips/clevos-home/index.html" "$WEB/index.html"
 cp "$ROOT/tips/clevos-home/apps.json" "$WEB/apps.json"
 cp "$ROOT/tips/clevos-home/hooks/client/get.jsx" "$WEB/hooks/client/get.jsx"
 cp "$ROOT/tips/clevos-home/hooks/client/theme.yaml" "$WEB/hooks/client/theme.yaml"
+cp "$ROOT/tips/clevos-home/hooks/client/tray-menu.mjs" "$WEB/hooks/client/tray-menu.mjs"
 cp "$ROOT/tips/clevos-home/.relay.yaml" "$WEB/.relay.yaml"
 # Do not overwrite web/.gitignore with tip repo-rules (those block *.wasm needed for notepad CE)
 mkdir -p "$WEB/hooks/client/chrome" "$WEB/hooks/client/templates" "$WEB/apps" "$WEB/assets/tip-assets" "$WEB/fallback"

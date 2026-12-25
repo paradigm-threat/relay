@@ -84,8 +84,16 @@
     if (H && typeof H.fleetStatus === 'function') return H.fleetStatus(snap)
     if (!snap) return 'offline'
     if (snap.fleet_status === 'error' || snap.last_error) return 'error'
+    var nodeState = H && typeof H.nodeState === 'function' ? H.nodeState : function (n) {
+      if (n && typeof n.state === 'string' && n.state) return n.state
+      if (!(n && (n.healthy || n.ok || n.reachable))) return 'down'
+      if (n.sync_ok === false) return 'drift'
+      if (n.index_ok === false) return 'index'
+      if (n.ownership_bad_repos && n.ownership_bad_repos.length) return 'ownership'
+      return 'ok'
+    }
     var bad = (snap.nodes || []).some(function (n) {
-      return !(n && (n.healthy || n.ok || n.reachable)) || n.sync_ok === false || n.index_ok === false
+      return nodeState(n) !== 'ok'
     })
     if (bad) return 'error'
     var svcDown = (snap.services || []).some(function (s) {
