@@ -29,6 +29,7 @@ clevos-music-taste/
 clevos-vgm/
 clevos-movies/
 relay-master-catalog/
+youtube-videos/
 
 __pycache__/
 *.pyc
