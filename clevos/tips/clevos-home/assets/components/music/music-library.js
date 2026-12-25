@@ -685,12 +685,16 @@
       });
     }
     return Promise.all(tracks.map(function (t) {
-      var facts = { cache: isCachedFn(t) ? "cached" : "none", probes: {} };
-      if (facts.cache === "cached") return facts;
+      var facts = { cache: isCachedFn(t) ? "cached" : "none", probes: {}, library: false };
+      var Local = root.ClevertreeMusicLocal;
+      var ready = Local && t && t.sha256 ? Local.have(t.sha256).then(function (h) { facts.library = !!h.library; }).catch(function () {}) : Promise.resolve();
+      return ready.then(function () {
+      if (facts.cache === "cached" || facts.library) return facts;
       var targets = core("sync.probe_targets", { track: t, config: {} });
       return Promise.all(targets.map(function (u) {
         return probeUrl(u).then(function (ok) { facts.probes[u] = !!ok; });
       })).then(function () { return facts; });
+      });
     }));
   }
 
@@ -1016,6 +1020,8 @@
 
   function mountReady(el, opts) {
     var offlineCopies = opts?.capabilities?.offlineCopies !== false;
+    var soulseekOn = opts?.capabilities?.soulseek === true;
+    var localFilesOn = opts?.capabilities?.offlineCopies !== false;
     ensureStyle();
     opts = opts || {};
     var queue = Array.isArray(opts.queue) ? opts.queue.slice() : [];
@@ -1032,8 +1038,10 @@
     var cacheRefreshTimer = 0;
     var staleCacheRows = false;
     var webDownloadsReady = false;
+    var cachedHashes = {};
     var downloads = readStore(DOWNLOADS_KEY, {});
     function isCached(t) {
+      if (t && t.sha256 && cachedHashes[String(t.sha256).toLowerCase()]) return true;
       return !!(t && t.url && cachedUrls[cacheKey(t.url)]);
     }
     function refreshCachedUrls() {
@@ -1047,9 +1055,11 @@
           var nextCached = {};
           var nextPinned = {};
           var nextPending = {};
+          cachedHashes = {};
           (info.entries || []).forEach(function (entry) {
             var key = cacheKey(entry.url);
             nextCached[key] = true;
+            if (entry.sha256) cachedHashes[String(entry.sha256).toLowerCase()] = true;
             if (entry.pinned) nextPinned[key] = true;
           });
           (info.pending || []).forEach(function (entry) { nextPending[cacheKey(entry.url)] = true; });
@@ -1065,7 +1075,12 @@
       if (!root.caches || !root.caches.open) return Promise.resolve();
       return root.caches.open(CACHE_NAME).then(function (c) { return c.keys(); }).then(function (reqs) {
         cachedUrls = {};
+        cachedHashes = {};
         reqs.forEach(function (r) { cachedUrls[r.url] = true; });
+        Object.keys(downloads).forEach(function (key) {
+          var row = downloads[key];
+          if (row && row.sha256) cachedHashes[String(row.sha256).toLowerCase()] = true;
+        });
         webDownloadsReady = true;
       }).catch(function () {});
     }
@@ -1114,6 +1129,7 @@
       if (native) {
         pendingUrls[key] = true;
         downloads[key] = Object.assign({}, t);
+        if (t.sha256) cachedHashes[String(t.sha256).toLowerCase()] = true;
         writeStore(DOWNLOADS_KEY, downloads);
       }
       return (native ? native.keep(t) : fetch(t.url, { mode: "cors", credentials: "omit" }))
@@ -1141,6 +1157,7 @@
           if (native) pinnedUrls[key] = true;
           delete pendingUrls[key];
           downloads[key] = Object.assign({}, t);
+          if (t.sha256) cachedHashes[String(t.sha256).toLowerCase()] = true;
           writeStore(DOWNLOADS_KEY, downloads);
           cacheChanged(key, true);
           if (!quiet && !destroyed) {
@@ -1238,7 +1255,7 @@
     el.classList.toggle("is-narrow", narrow);
     var browseModes = offlineCopies ? BROWSE_TABS : BROWSE_TABS.filter(function (tab) { return tab[0] !== "downloaded"; });
     var playerModes = [["queue", "Queue", "queue"]].concat(browseModes.slice(0, -1),
-      [["lan", "Local Network", ""], browseModes[browseModes.length - 1]]);
+      [["lan", "Local Network", ""]].concat(soulseekOn ? [["soulseek", "Soulseek", ""]] : [], localFilesOn ? [["local", "Local files", ""]] : [], [browseModes[browseModes.length - 1]]));
     var macPlayer = isPlayer && el.closest("ct-music[data-macos-player]");
     var settingsPane = opts.settingsPane;
     var settingsHome = settingsPane?.parentNode;
@@ -1291,6 +1308,8 @@
       '<div class="ct-music-tabs" role="tablist" aria-label="Music sections">' +
       '<button type="button" role="tab" data-tab="library" aria-selected="true">Library</button>' +
       '<button type="button" role="tab" data-tab="lan" aria-selected="false" tabindex="-1">Local Network</button>' +
+      (soulseekOn ? '<button type="button" role="tab" data-tab="soulseek" aria-selected="false" tabindex="-1">Soulseek</button>' : "") +
+      (localFilesOn ? '<button type="button" role="tab" data-tab="local" aria-selected="false" tabindex="-1">Local files</button>' : "") +
       "</div>" +
       '<span data-role="channel-slot"></span>' +
       "</div>" +
@@ -2704,6 +2723,51 @@
         });
     }
 
+    function localApi() {
+      return {
+        playLocal: function (rec) {
+          var Local = root.ClevertreeMusicLocal;
+          if (!Local) return;
+          Local.playable(rec).then(function (track) { addTrack(track, true); });
+        },
+        playCatalog: function (track) { addTrack(track, true); },
+        addLocal: function (rec) {
+          var Local = root.ClevertreeMusicLocal;
+          if (!Local) return;
+          Local.addToLibrary(rec.id).then(function () {
+            statusEl.textContent = "Added to library";
+            renderBrowser();
+          }).catch(function (err) {
+            statusEl.textContent = err && err.status === 403 ? "Write access required" : ((err && err.message) || "Could not add to library");
+          });
+        },
+      };
+    }
+
+    function renderLocalPane() {
+      browserList.textContent = "";
+      groupHeadEl.hidden = true;
+      navEl.hidden = true;
+      var host = document.createElement("li");
+      host.className = "ct-soulseek-host";
+      browserList.appendChild(host);
+      if (activeTab === "soulseek") {
+        var ui = root.ClevertreeMusicSoulseek;
+        if (!ui) {
+          host.textContent = "Soulseek tools unavailable";
+          return;
+        }
+        ui.render(host, localApi());
+        return;
+      }
+      var Local = root.ClevertreeMusicLocal;
+      if (!Local || !Local.renderList) {
+        host.textContent = "Local file tools unavailable";
+        return;
+      }
+      Local.renderList(host, localApi());
+    }
+
     function renderLan() {
       browserList.textContent = "";
       groupHeadEl.hidden = true;
@@ -2805,17 +2869,17 @@
       statusEl.textContent = plural((lanEntries.items || []).length, "item", "items");
     }
 
-    /** library | schedule | lan. Schedule is a browse tab under the header's Library tab. */
+    /** library | schedule | lan | soulseek | local. Schedule is a browse tab under the header's Library tab. */
     function setActiveTab(tab) {
-      activeTab = tab === "lan" || tab === "schedule" ? tab : "library";
-      if (activeTab !== "lan") libraryTab = activeTab;
-      var head = activeTab === "lan" ? "lan" : "library";
+      activeTab = tab === "lan" || tab === "schedule" || (tab === "soulseek" && soulseekOn) || (tab === "local" && localFilesOn) ? tab : "library";
+      if (activeTab === "library" || activeTab === "schedule") libraryTab = activeTab;
+      var head = activeTab === "library" || activeTab === "schedule" ? "library" : activeTab;
       tabBtns.forEach(function (b) {
         var on = b.getAttribute("data-tab") === head;
         b.setAttribute("aria-selected", on ? "true" : "false");
         b.tabIndex = on ? 0 : -1;
       });
-      browseTabsEl.hidden = activeTab === "lan";
+      browseTabsEl.hidden = activeTab !== "library" && activeTab !== "schedule";
       if (browserToolsEl) browserToolsEl.hidden = activeTab !== "library";
       schedToolsEl.hidden = activeTab !== "schedule";
       if (lanFormEl) lanFormEl.hidden = activeTab !== "lan";
@@ -2926,6 +2990,7 @@
       if (thumbFilterEl) thumbFilterEl.closest("label").hidden = filterMode === "movies";
       browserList.textContent = "";
       if (activeTab === "lan") return renderLan();
+      if (activeTab === "soulseek" || activeTab === "local") return renderLocalPane();
       if (activeTab === "schedule") {
         navEl.hidden = groupHeadEl.hidden = true;
         return renderSchedule();
@@ -3056,7 +3121,7 @@
     }
     function headTab(b) {
       var t = b.getAttribute("data-tab");
-      setActiveTab(t === "lan" ? "lan" : libraryTab);
+      setActiveTab(t === "lan" || t === "soulseek" || t === "local" ? t : libraryTab);
     }
     tabBtns.forEach(function (b) {
       b.onclick = function () {
@@ -3194,7 +3259,7 @@
         var mode = button.getAttribute("data-player-tab");
         if (mode === "settings") return showPane("settings");
         showPane(mode === "queue" ? "queue" : "browser");
-        if (mode === "lan") setActiveTab("lan");
+        if (mode === "lan" || mode === "soulseek" || mode === "local") setActiveTab(mode);
         else if (mode !== "queue") setMode(mode);
         watchCache();
       }

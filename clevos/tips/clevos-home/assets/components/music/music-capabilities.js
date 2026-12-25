@@ -21,6 +21,7 @@
       discoverLanHosts: desktop,
       browseDlna: television,
       offlineCopies: desktop || (!television && (root.ClevertreeMusicNative?.offline === true || cacheStorageAvailable())),
+      soulseek: runtime.soulseek !== false && !television && (desktop || root.ClevertreeMusicNative?.offline === true || cacheStorageAvailable()),
       crossfade: desktop || webAudio,
       loudness: desktop || webAudio,
       spectrum: desktop || webAudio,

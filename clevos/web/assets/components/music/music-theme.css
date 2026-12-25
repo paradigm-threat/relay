@@ -863,7 +863,16 @@ ct-music[layout="player"] .ct-music-now {
 }
 ct-music[layout="player"] .ct-music-artist { font-size: 16px; white-space: normal; }
 ct-music[layout="player"] .ct-music-time { font-family: "Music JetBrains Mono", monospace; }
-ct-music[layout="player"] .ct-music-spec { width: 100%; height: 56px; }
+ct-music[layout="player"] .ct-music-spec { width: 100%; height: 56px; cursor: pointer; }
+ct-music .ct-music-spec:fullscreen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ct-canvas, #111a16);
+  padding: 6vh 4vw;
+  box-sizing: border-box;
+}
+ct-music .ct-music-spec:focus-visible { outline: 2px solid var(--ct-progress-fill, #83c99a); outline-offset: 2px; }
 ct-music[layout="player"] .ct-music-row { flex-wrap: wrap; }
 ct-music[layout="player"] .ct-music-seek { order: -1; flex: 0 0 100%; height: 24px; }
 ct-music[layout="player"] .ct-music-seek::-webkit-slider-runnable-track { min-height: 6px; }
@@ -1228,7 +1237,7 @@ ct-music[data-ct-theme="high-contrast"][data-theme="dark"] {
 }
 
 
-ct-music:has(.ct-music-video-stage:not([hidden])) .ct-music-spec { display: none; }
+ct-music:has(.ct-music-video-stage:not([hidden])) .ct-music-spec:not(:fullscreen) { display: none; }
 ct-music:has(.ct-music-video-stage:not([hidden])) .ct-music-time {
   line-height: 1.25;
 }

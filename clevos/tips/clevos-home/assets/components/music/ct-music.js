@@ -89,8 +89,9 @@
       "ct-music .ct-music-now.is-idle,ct-music .ct-music-now.is-status{opacity:.7;font-weight:500}" +
       "ct-music .ct-music-now.is-error{color:var(--ct-status-danger-fg,#e5484d)}" +
       "ct-music .ct-music-bar .ct-music-sub{font-size:12px;color:var(--ct-content-secondary,inherit);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-      "ct-music .ct-music-spec{width:74px;height:18px;flex-shrink:0;display:block}" +
+      "ct-music .ct-music-spec{width:74px;height:18px;flex-shrink:0;display:block;cursor:pointer}" +
       "ct-music .ct-music-spec[hidden]{display:none}" +
+      "ct-music .ct-music-spec:fullscreen{display:block;width:100%;height:100%;background:var(--ct-canvas,#111a16);padding:6vh 4vw;box-sizing:border-box}" +
       "ct-music .ct-music-time{font-size:12px;font-family:var(--ct-font-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;color:var(--ct-content-secondary,inherit);white-space:nowrap}" +
       "ct-music .ct-music-row{display:flex;align-items:center;gap:4px;min-width:0}" +
       "ct-music .ct-transport{display:flex;align-items:center;gap:2px;flex-shrink:0}" +
@@ -457,8 +458,7 @@
       var primary = transport.querySelector(".ct-primary-transport");
       var rating = this.querySelector(".ct-player-rating");
       var mac = this.hasAttribute("data-macos-player");
-      this._specCanvas.width = player ? 240 : 74;
-      this._specCanvas.height = player ? 56 : 18;
+      this._sizeSpectrum();
       this._moreBtn.setAttribute("aria-label", player ? "Playback menu" : "Playback settings");
       this._moreBtn.title = this._moreBtn.getAttribute("aria-label");
       this._seek.hidden = player && this._live;
@@ -599,7 +599,7 @@
         '<span class="ct-music-artist" data-ct="artist"></span>' +
         '<span class="ct-music-sub" data-ct="sub"></span>' +
         "</div>" +
-        '<canvas class="ct-music-spec" data-ct="spec" width="74" height="18" aria-hidden="true"></canvas>' +
+        '<canvas class="ct-music-spec" data-ct="spec" width="74" height="18" role="button" tabindex="0" aria-label="Full screen visualizer" title="Full screen visualizer"></canvas>' +
         '<span data-ct="chan-slot"></span>' +
         '<span class="ct-music-time" data-ct="time"></span>' +
         '<span class="ct-player-live" data-ct="live" hidden>Live</span>' +
@@ -685,6 +685,7 @@
       this._vol2El = this.querySelector('[data-ct="vol2"]');
       this._artist = this.querySelector('[data-ct="artist"]');
       this._specCanvas = this.querySelector('[data-ct="spec"]');
+      this._bindSpectrumFullscreen();
       this._moreBtn = this.querySelector('[data-ct="more"]');
       this._morePop = this.querySelector('[data-ct="more-pop"]');
       this._shufBtn = this.querySelector('[data-ct="shuffle"]');
@@ -922,13 +923,32 @@
     _playableUrl(t) {
       var self = this;
       var net = { url: t.url, blob: false };
+      if (/^blob:/i.test(t.url || "")) return Promise.resolve({ url: t.url, blob: true });
       if (this._capabilities.offlineCopies === false || !root.caches || !root.caches.open || !/^https?:\/\//i.test(t.url)) return Promise.resolve(net);
       return root.caches
         .open(CACHE_NAME)
         .then(function (c) { return c.match(t.url); })
         .then(function (r) {
-          if (!r || !r.ok) return null;
-          return r.blob();
+          if (r && r.ok) return r.blob();
+          if (!t.sha256 || !root.caches) return null;
+          return root.caches.open("ct-music-local-v1").then(function (local) {
+            return local.match("/local/" + t.sha256);
+          }).then(function (hit) { return hit && hit.ok ? hit.blob() : null; });
+        })
+        .then(function (b) {
+          if (b && b.size) return b;
+          return root.caches.open(CACHE_NAME).then(function (c) {
+            return c.keys().then(function (reqs) {
+              var want = String(t.sha256 || "").toLowerCase();
+              if (!want) return null;
+              var downloads = {};
+              try { downloads = JSON.parse(root.localStorage.getItem("ct.music.downloads.v1") || "{}"); } catch (e) {}
+              var url = Object.keys(downloads).find(function (k) {
+                return downloads[k] && String(downloads[k].sha256 || "").toLowerCase() === want;
+              });
+              return url ? c.match(url).then(function (hit) { return hit && hit.ok ? hit.blob() : null; }) : null;
+            });
+          });
         })
         .then(function (b) {
           if (!b || !b.size) return net;
@@ -1183,6 +1203,49 @@
       node.gain.gain.value = this._vol > 0 ? Math.min(gain, 1 / this._vol) : gain;
     }
 
+    _sizeSpectrum() {
+      var canvas = this._specCanvas;
+      if (!canvas) return;
+      if (document.fullscreenElement === canvas) {
+        var width = Math.max(1, canvas.clientWidth || window.innerWidth);
+        var height = Math.max(1, canvas.clientHeight || window.innerHeight);
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        return;
+      }
+      var player = this.getAttribute("layout") === "player";
+      canvas.width = player ? 240 : 74;
+      canvas.height = player ? 56 : 18;
+    }
+
+    _toggleSpectrumFullscreen() {
+      var canvas = this._specCanvas;
+      if (!canvas || canvas.hidden || typeof canvas.requestFullscreen !== "function") return;
+      if (document.fullscreenElement === canvas) document.exitFullscreen();
+      else canvas.requestFullscreen().catch(function () {});
+    }
+
+    _bindSpectrumFullscreen() {
+      var self = this;
+      var canvas = this._specCanvas;
+      canvas.addEventListener("click", function () { self._toggleSpectrumFullscreen(); });
+      canvas.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        self._toggleSpectrumFullscreen();
+      });
+      canvas.addEventListener("fullscreenchange", function () {
+        var on = document.fullscreenElement === canvas;
+        var label = on ? "Exit full screen visualizer" : "Full screen visualizer";
+        canvas.setAttribute("aria-label", label);
+        canvas.title = label;
+        self._sizeSpectrum();
+      });
+      window.addEventListener("resize", function () {
+        if (document.fullscreenElement === canvas) self._sizeSpectrum();
+      });
+    }
+
     _drawSpectrum() {
       var self = this;
       var reduced = root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1197,15 +1260,40 @@
           var ctx = c.getContext("2d");
           if (ctx) {
             ctx.clearRect(0, 0, c.width, c.height);
-            var bars = self.getAttribute("layout") === "player" ? 48 : 12;
+            var fullscreen = document.fullscreenElement === c;
+            var bars = fullscreen
+              ? Math.max(48, Math.floor(c.width / 18))
+              : (self.getAttribute("layout") === "player" ? 48 : 12);
             var gap = 2;
-            var w = Math.floor((c.width - gap * (bars - 1)) / bars);
+            var w = Math.max(1, Math.floor((c.width - gap * (bars - 1)) / bars));
             ctx.fillStyle = getComputedStyle(self).getPropertyValue("--ct-spectrum-bar").trim() || "#83c99a";
             if (node) {
+              var wantFft = fullscreen ? 512 : 64;
+              if (node.analyser.fftSize !== wantFft) {
+                node.analyser.fftSize = wantFft;
+                node.bins = new Uint8Array(node.analyser.frequencyBinCount);
+              }
               node.analyser.getByteFrequencyData(node.bins);
+              var binCount = node.bins.length;
+              var minBin = 1;
+              var maxBin = Math.max(minBin + 1, binCount - 1);
               for (var i = 0; i < bars; i++) {
-                var val = node.bins[i] || 0;
-                var h = Math.max(2, Math.round((val / 255) * c.height));
+                var start;
+                var end;
+                if (fullscreen) {
+                  start = Math.floor(minBin * Math.pow(maxBin / minBin, i / bars));
+                  end = Math.floor(minBin * Math.pow(maxBin / minBin, (i + 1) / bars));
+                } else {
+                  start = Math.floor(i * binCount / bars);
+                  end = Math.floor((i + 1) * binCount / bars);
+                }
+                if (end <= start) end = start + 1;
+                var val = 0;
+                for (var b = start; b < end && b < binCount; b++) {
+                  if (node.bins[b] > val) val = node.bins[b];
+                }
+                var level = fullscreen ? Math.sqrt(val / 255) : val / 255;
+                var h = Math.max(2, Math.round(level * c.height));
                 ctx.fillRect(i * (w + gap), Math.floor((c.height - h) / 2), w, h);
               }
             } else {
@@ -1553,7 +1641,7 @@
       this._setNow("Loading…", "status");
       var seq = ++this._playSeq;
       var fadeMs = movie ? 0 : ((playOpts && playOpts.crossfadeMs) || 0);
-      this._playableUrl(t)
+      return this._playableUrl(t)
         .then(function (src) {
           if (seq !== self._playSeq) {
             if (src.blob) URL.revokeObjectURL(src.url);

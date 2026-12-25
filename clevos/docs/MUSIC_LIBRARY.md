@@ -166,7 +166,29 @@ About 8,704 files in `music (library and uploads)/` (8,550 mp3, 139 flac, 1 m4a,
 
 `~/Music` is about 5 GB of albums (AKIRA, Donkey Kong Country Returns, Mannheim Steamroller, Numberblocks, Tori Amos, and the rest).
 
-Soulseek (slskd) seeds the whole collection: `~/Music` as `[Music]` the Dec 3 takeout folder as `[YouTube Music Library]`, and the local OC ReMix copy `/media/ari/HD/OCRemix` as `[OC ReMix]` (free to redistribute). `slskd-downloads` and `slskd-incomplete` are excluded. After editing shares in `~/.config/slskd/slskd.yml`, run `slskd-promote-library.py --rescan-only`.
+Soulseek (slskd) seeds the whole collection: `~/Music` as `[Music]` the Dec 3 takeout folder as `[YouTube Music Library]`, and the local OC ReMix copy `/media/ari/HD/OCRemix` as `[OC ReMix]` (free to redistribute). `slskd-downloads`, `slskd-incomplete`, and `local-only` are excluded. After editing shares in `~/.config/slskd/slskd.yml`, run `slskd-promote-library.py --rescan-only`.
+
+## Local-only files and Soulseek
+
+Catalog songs and uncataloged local files are tracked separately. A catalog row has a permanent ref and appears in library browse. A local-only file has a hash, a device path, and no catalog ref. The same `content_sha256` is the same song: if the hash already matches a catalog row, the player uses that catalog song.
+
+Soulseek is one source of local files. File import is another. Soulseek does not stream. A found song is downloaded to the local device first, then played and queued. Import reads a file already on the device. Until **Add to library**, the file stays off catalog browse, Bunny, and library shares.
+
+Players talk to the host helper (`scripts/music/soulseek-helper.py`, `127.0.0.1:5042`, systemd user unit `clevos-soulseek-helper.service`). The slskd API key and Bunny password stay on the host. LAN clients need `X-Clevos-Token` from `~/.config/clevos/soulseek-helper.env`. Loopback browser and desktop players on this PC do not. The helper listens on `0.0.0.0:5042`. This PC's UFW must allow TCP 5042 from the LAN, for example `sudo ufw allow from 10.0.0.0/24 to any port 5042 proto tcp`. Android release builds are not debuggable, so fleet install copies that token into the app-private file `Android/data/chat.clevertree.components/files/clevos-soulseek-helper.json`. Music imports the file into `ct_music_local` prefs and deletes it. The token is not baked into the APK.
+
+**Add to library** is an explicit action. It requires Relay Write: the paired account must be a catalog owner or writer, or hold `fleet.manage`. The player signs the helper request with Relay-Sig. A read-only player can download, play, and queue. After a successful add, the helper writes `meta.yaml` through `music_ids.write_meta_text`, rebuilds the merged browse with `merge-browse.py`, uploads that one eligible file with `upload-bunny.py --path`, publishes the catalog, and rescans Soulseek shares. Mirror and `ocr_id` rows are not uploaded.
+
+Soulseek is included only on players that can keep the downloaded file: the web/ClevOS player when Cache Storage is available, desktop Music, and Android Music. webOS omits the tab. A later iOS player gets the same rule.
+
+The feature is compile-time default on:
+
+- Android Gradle property `ct.soulseek` (default `true`)
+- Desktop Cargo feature `soulseek` (default on)
+- Web capability `soulseek`, forced off for `webos`
+
+A future Play Store or App Store submission builds with the flag off. That store binary omits the Soulseek tab, helper client, and Soulseek strings. Do not publish a second store-only app.
+
+The hash lookup spike is in [`MUSIC_HASH_SPIKE.md`](MUSIC_HASH_SPIKE.md).
 
 Match rules:
 
@@ -194,7 +216,7 @@ Taste (public playlists, thumbs, stars, reviews, The Filter profile) lives in th
 
 `<ct-music>` (`tips/clevos-home/assets/components/music/`) opens the library from the bar's Expand button. The layout follows the Clevertree Music UI kit v1.1.
 
-- **Browser heading:** Library and Local Network sit at the top right of the Browser pane, then the `#clevos-music` status dot. There is no Reset to lobby control. The default `src` playlist and the MediaController `lobby` role stay as playback categories.
+- **Browser heading:** Library and Local Network sit at the top right of the Browser pane, then Soulseek when the player can keep local files and the Soulseek flag is on, then Local files for uncataloged imports, then the `#clevos-music` status dot. There is no Reset to lobby control. The default `src` playlist and the MediaController `lobby` role stay as playback categories.
 - **Browse tabs** under Library: Songs, Artists, Albums, Genres, Playlists, Downloaded, Movies, Schedule. The row is a `tablist` with a roving tabindex: Arrow keys, Home and End move between tabs and select them. On a narrow screen the row scrolls sideways and keeps the selected tab in view. Search, the playlist facet and Hide disliked show for every tab except Schedule.
 - **Schedule** replaces the search tools with Today and a date picker (`<input type="date">`) and shows the local time zone. Blocks come from the core `schedule.parse` (the schedule repo's `day.md` repeats daily). Only today gets the live slot (`schedule.live`, rechecked every 30 s). Another date lists the same blocks with no Now marker.
 - **Queue:** drag a row by its grip handle to reorder. Mouse uses HTML5 drag and drop. Touch and pen use pointer events and scroll the list near its edges. The up and down buttons stay for keyboard and switch users. Every move goes through the core `queue.move`, which keeps the current track current, and a status line reads "Moved X to position n of m".

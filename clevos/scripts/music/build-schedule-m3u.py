@@ -40,18 +40,8 @@ DEFAULT_BUNNY = "https://clevos-music.b-cdn.net"
 PLAYABLE = ("local", "mirror")
 
 # name -> (catalog playlist facet, SomaFM fallback title, stream URL); no stream = the list loops
-# Sleep is locked to the six Powerthoughts “432 Hz Miracle Sleep” locals — never a SomaFM
-# fallback (streams were randomly winning overnight and replacing the album).
-SLEEP_ONLY_IDS = frozenset(
-    {
-        "YCJV-dKj_W8",
-        "ZjSA9XMIZvs",
-        "9pkiNbJ2OWA",
-        "IJAF5uzYiFs",
-        "cjzp_BBIQKk",
-        "DxvQXOF3x7U",
-    }
-)
+# Sleep uses the full Sleep facet and never a SomaFM fallback. Streams were randomly
+# winning overnight. The guided Powerthoughts track is kept out of the Sleep facet.
 SLOTS = {
     "sleep": ("Sleep", None, None),
     "ambient": (
@@ -180,13 +170,6 @@ def build(rows: list[dict], bunny: str, features: dict[str, dict] | None = None)
     casual_facet = SLOTS["casual"][0]
     for name, (facet, soma_title, soma_url) in SLOTS.items():
         tagged = [r for r in rows if facet in (r.get("playlists") or [])]
-        if name == "sleep":
-            tagged = [
-                r
-                for r in tagged
-                if (r.get("youtube_id") or r.get("id") or "") in SLEEP_ONLY_IDS
-                or (r.get("id") or "") in SLEEP_ONLY_IDS
-            ]
         playable = [r for r in tagged if r.get("availability") in PLAYABLE and (r.get("url") or r.get("path"))]
         # YTM thumbs-down (2026-12-17): keep out of house Christmas.
         if name == "christmas":

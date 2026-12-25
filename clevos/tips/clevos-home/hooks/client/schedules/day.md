@@ -4,7 +4,7 @@
 
 When a schedule has multiple `ct-playlist` children, the host picks one uniformly at fire (and at catch-up). Native nodes (Android ClevOS, NobiServ broadcast) first keep only natively playable children (CDN `.m3u`, SomaFM `.pls`, stream URLs), then pick. YouTube Music children stay for web / YouTube hosts.
 
-Sleep (23:00) is **library only**: the six Powerthoughts 432 Hz Miracle Sleep tracks in `sleep.m3u`. No SomaFM, no YouTube Music child — those were randomly winning overnight.
+Sleep (23:00) is **library only**: the Sleep playlist in `sleep.m3u`, the same local tracks as the Sleep library facet. No SomaFM, no YouTube Music child — those were randomly winning overnight.
 
 <ct-schedule at="10:00" action="play" pick="random">
   <ct-playlist title="Ambient (library)" src="https://clevos-music.b-cdn.net/playlists/ambient.m3u"></ct-playlist>

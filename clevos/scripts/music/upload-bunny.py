@@ -6,6 +6,7 @@ keeps links only. Credentials stay in ~/.config/clevos/bunny-music.env.
 
   upload-bunny.py            upload track bytes listed in data/*/meta.yaml
   upload-bunny.py --catalog  publish catalog/browse.jsonl + playlists.json + featured.json only
+  upload-bunny.py --path REL upload one catalog-relative file (Add to library)
   upload-bunny.py --index F  upload "local" rows of a clevos-dms library index
                              (covers --scan folder rows that have no meta.yaml)
 
@@ -100,6 +101,11 @@ def purge_cdn(cdn_host: str, remote: str) -> str:
 
 def track_paths(argv: list[str]):
     """Catalog-relative paths whose bytes belong on Bunny."""
+    if "--path" in argv:
+        rel = argv[argv.index("--path") + 1]
+        if rel:
+            yield rel
+        return
     if "--index" in argv:
         index = Path(argv[argv.index("--index") + 1])
         for line in index.read_text(encoding="utf-8").splitlines():
