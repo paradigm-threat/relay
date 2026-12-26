@@ -9,16 +9,24 @@ keeps links only. Credentials stay in ~/.config/clevos/bunny-music.env.
   upload-bunny.py --path REL upload one catalog-relative file (Add to library)
   upload-bunny.py --index F  upload "local" rows of a clevos-dms library index
                              (covers --scan folder rows that have no meta.yaml)
+  upload-bunny.py --video REL --to alena/ID.mp4   upload one video to the separate video zone
+  upload-bunny.py --video-link alena/ID.mp4       print a signed link that works for 6 hours
+
+Videos use their own zone, credentials (~/.config/clevos/bunny-video.env) and upload log.
+yt-video-queue.py calls upload_video() for the whole queue.
 
 Rows with availability "mirror", an origin, or an ocr_id (OC ReMix) are never
 uploaded; their local copies live in /media/ari/HD/OCRemix.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -30,6 +38,9 @@ DATA = REPO / "data"
 DATA_ROOTS = (DATA, VGM_REPO / "data")
 ENV = Path.home() / ".config/clevos/bunny-music.env"
 LEDGER = Path.home() / ".local/share/clevos/music/bunny-uploaded.txt"
+VIDEO_ENV = Path.home() / ".config/clevos/bunny-video.env"
+VIDEO_LEDGER = Path.home() / ".local/share/clevos/music/bunny-video-uploaded.txt"
+VIDEO_TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska"}
 
 
 def load_env(path: Path) -> dict[str, str]:
@@ -83,6 +94,48 @@ def put_file(host: str, zone: str, password: str, remote: str, src: Path) -> Non
         raise RuntimeError(detail[-1] if detail else f"curl {proc.returncode}")
 
 
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def video_done() -> set[str]:
+    if not VIDEO_LEDGER.exists():
+        return set()
+    return {ln.split("\t")[0] for ln in VIDEO_LEDGER.read_text(encoding="utf-8").splitlines() if ln.strip()}
+
+
+def upload_video(env: dict[str, str], remote: str, src: Path, sha256: str = "", max_secs: int = 6 * 3600) -> None:
+    """Stream one file from disk to the video zone. Bunny checks the sha256 and refuses a damaged upload."""
+    sha256 = sha256 or file_sha256(src)
+    url = f"https://{env['BUNNY_STORAGE_REGION_HOST']}/{env['BUNNY_STORAGE_ZONE']}/{quote(remote, safe='/')}"
+    headers = (f"AccessKey: {env['BUNNY_STORAGE_PASSWORD']}\nChecksum: {sha256.upper()}\n"
+               f"Content-Type: {VIDEO_TYPES.get(src.suffix.lower(), 'application/octet-stream')}\n")
+    # The key goes in on stdin, so it is never in the process list or a temp file.
+    proc = subprocess.run(
+        ["curl", "-sS", "-f", "--retry", "3", "--retry-delay", "5", "--speed-limit", "1000", "--speed-time", "180",
+         "--max-time", str(max_secs), "-H", "@-", "-T", str(src).replace("\\", "\\\\"), "-g", url],
+        input=headers, check=False, capture_output=True, text=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        raise RuntimeError(detail[-1] if detail else f"curl {proc.returncode}")
+    VIDEO_LEDGER.parent.mkdir(parents=True, exist_ok=True)
+    with VIDEO_LEDGER.open("a", encoding="utf-8") as handle:
+        handle.write(f"{remote}\t{src.stat().st_size}\t{sha256}\n")
+
+
+def video_link(env: dict[str, str], remote: str, valid_secs: int = 6 * 3600, now: float | None = None) -> str:
+    """Signed link for the video pull zone; without a valid token the zone answers 403."""
+    path = "/" + quote(remote, safe="/")
+    expires = int((time.time() if now is None else now) + valid_secs)
+    digest = hashlib.sha256(f"{env['BUNNY_CDN_TOKEN_KEY']}{path}{expires}".encode()).digest()
+    token = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+    return f"https://{env['BUNNY_CDN_HOST']}{path}?token={token}&expires={expires}"
+
+
 def purge_cdn(cdn_host: str, remote: str) -> str:
     """Drop the pull zone's cached copy (30-day max-age), via the logged-in `bunny` CLI."""
     bunny = shutil.which("bunny") or str(Path.home() / ".bunny/bin/bunny")
@@ -130,6 +183,18 @@ def track_paths(argv: list[str]):
 
 
 def main() -> int:
+    args = sys.argv[1:]
+    if "--video-link" in args:
+        print(video_link(load_env(VIDEO_ENV), args[args.index("--video-link") + 1]))
+        return 0
+    if "--video" in args:
+        rel, remote = args[args.index("--video") + 1], args[args.index("--to") + 1]
+        if remote in video_done():
+            print(f"already uploaded {remote}")
+            return 0
+        upload_video(load_env(VIDEO_ENV), remote, HD / rel)
+        print(f"uploaded {remote}")
+        return 0
     env = load_env(ENV)
     host = env["BUNNY_STORAGE_REGION_HOST"]
     zone = env["BUNNY_STORAGE_ZONE"]

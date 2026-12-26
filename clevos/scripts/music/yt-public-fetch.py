@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -343,6 +344,230 @@ def yt_download(
         if "video unavailable" in err.casefold() or "private video" in err.casefold():
             break
     return {"ok": False, "reason": last_err, "videoId": video_id}
+
+
+# ---- video downloads ---------------------------------------------------------------------------
+GB = 1000 ** 3
+VIDEO_MAX_BYTES = 1 * GB
+SLEEP_LIST_MAX_BYTES = 3 * GB
+SLEEP_PLAYLISTS = {"Baby Bedtime", "Baby Rain"}  # long calm videos are the point of these two
+VIDEO_MAX_SECS = 3 * 3600
+SLEEP_TITLE_SECS = 3600
+VIDEO_TIERS = (720, 480)
+VIDEO_SUFFIXES = {".mp4", ".mkv", ".webm", ".m4v"}
+# "2 hours of learning songs" is a real compilation, so hour counts only match from 3 up.
+SLEEP_TITLE_RE = re.compile(
+    r"\b(?:[3-9]|[1-9]\d+)\s*\+?\s*-?(?:hours?|hrs?)\b"
+    r"|\b(?:white|brown|pink)\s+noise\b"
+    r"|\brain\s+sounds?\b|\bsounds?\s+of\s+rain\b"
+    r"|\bsleep(?:ing)?\s+(?:music|sounds?)\b"
+    r"|\b(?:black|dark)\s+screen\b",
+    re.I,
+)
+LIVE_STATES = {"is_live", "is_upcoming", "post_live"}
+
+
+def video_max_bytes(playlists: Any) -> int:
+    return SLEEP_LIST_MAX_BYTES if set(playlists or ()) & SLEEP_PLAYLISTS else VIDEO_MAX_BYTES
+
+
+def video_rule_skip(title: str, duration: float, live_status: str = "") -> tuple[str, str] | None:
+    """(kind, reason) when a video is never wanted whatever its size, else None."""
+    if live_status in LIVE_STATES:
+        return "live", f"live stream ({live_status})"
+    duration = float(duration or 0)
+    if duration > VIDEO_MAX_SECS:
+        return "length", f"{duration / 3600:.1f} h long (limit {VIDEO_MAX_SECS // 3600} h)"
+    if duration > SLEEP_TITLE_SECS and SLEEP_TITLE_RE.search(title or ""):
+        return "sleep", f"sleep-sounds title and {duration / 60:.0f} min long"
+    return None
+
+
+def pick_video_tier(sizes: dict[int, int], max_bytes: int) -> int | None:
+    """Tallest tier that fits. An unknown size (0) counts as fitting; the download itself is capped."""
+    for tier in sorted(sizes, reverse=True):
+        if sizes[tier] <= max_bytes:
+            return tier
+    return None
+
+
+def video_format_args(tier: int) -> list[str]:
+    # `res` is the smaller side, so portrait videos get the same quality as landscape ones.
+    # Plain https files come before HLS (m3u8) ones: they state their size and are usually far smaller.
+    return ["-f", "bv+ba/b", "-S", f"res:{tier},vcodec:h264,proto,acodec:aac,ext:mp4:m4a"]
+
+
+# -J also stores the default pick (often 1080p) at the top level, and yt-dlp reports those values
+# for any later pick that has no size of its own.
+STALE_PICK_KEYS = ("filesize", "filesize_approx", "tbr", "vbr", "abr", "height", "width", "vcodec", "acodec",
+                   "protocol", "format", "format_id", "ext", "url", "requested_formats", "requested_downloads")
+
+
+def picked_size(size: float, protocol: str, tbr: float, duration: float) -> int:
+    """Bytes of a picked format; HLS has no stated size, so it is estimated from its bitrate."""
+    if size and "m3u8" not in protocol:
+        return int(size)
+    return int(tbr * 1000 / 8 * duration)
+
+
+def video_probe_ok(path: Path, duration: float) -> str:
+    """"" when ffprobe sees a picture and roughly the whole length, else what is wrong."""
+    proc = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json", str(path)],
+        capture_output=True, text=True, timeout=120, check=False)
+    try:
+        data = json.loads(proc.stdout or "{}")
+        got = float((data.get("format") or {}).get("duration") or 0)
+    except ValueError:
+        return "ffprobe could not read the file"
+    if not any(st.get("codec_type") == "video" for st in data.get("streams") or []):
+        return "no video stream in the file"
+    if duration and got < duration * 0.95 - 5:
+        return f"file is cut short ({got:.0f}s of {duration:.0f}s)"
+    return ""
+
+
+def yt_download_video(
+    video_id: str,
+    dest_dir: Path,
+    *,
+    playlists: Any = (),
+    cookies_file: Path | None = None,
+    js_runtime: str | None = None,
+    force: bool = False,
+    dry_run: bool = False,
+    staging: Path | None = None,
+    max_secs: float = 7200,
+) -> dict[str, Any]:
+    """Download one video (up to 720p, MP4 preferred) into dest_dir, unless the rules say to skip it.
+
+    The video is looked up once; its length, title and size are checked before any video data is
+    fetched, then the download runs from that same lookup. Work happens in a staging folder on the
+    same disk and only a complete, playable file is moved into dest_dir.
+
+    Returns {ok: True, path, info, bytes, height} on success; {ok: False, skipped: True, kind, reason,
+    info, bytes} for a rule skip; {ok: False, reason} for a failure. `force` ignores the rules.
+    `dry_run` stops after the checks and returns {ok: True, dry_run: True, bytes, height, info}.
+    """
+    if dest_dir.is_dir():
+        for p in dest_dir.iterdir():
+            if f"[{video_id}]" in p.name and p.suffix.lower() in VIDEO_SUFFIXES:
+                return {"ok": True, "videoId": video_id, "path": str(p), "existing": True,
+                        "bytes": p.stat().st_size, "info": {}}
+    work = (staging or dest_dir.parent / ".incoming") / video_id
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        return _yt_download_video(video_id, dest_dir, work, playlists, cookies_file, js_runtime,
+                                  force, dry_run, time.monotonic() + max_secs)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _yt_download_video(video_id: str, dest_dir: Path, work: Path, playlists: Any, cookies_file: Path | None,
+                       js_runtime: str | None, force: bool, dry_run: bool, deadline: float) -> dict[str, Any]:
+    runtime = ["--js-runtimes", js_runtime] if js_runtime else []
+    base = [YT_DLP, "--no-warnings", "--no-playlist", *runtime]
+    variants: list[list[str]] = [["--cookies", str(cookies_file)]] if cookies_file else []
+    variants += [[], ["--extractor-args", "youtube:player_client=tv_embedded"]]
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    info_file = work / "info.json"
+    last_err = "download failed"
+
+    def fail(reason: str) -> dict[str, Any]:
+        return {"ok": False, "videoId": video_id, "reason": reason}
+
+    for extra in variants:
+        if deadline - time.monotonic() < 30:
+            break
+        code, stdout, stderr, timed_out = run_watched(
+            [*base, *extra, "--ignore-no-formats-error", "-J", url], max_secs=180, stall_secs=120)
+        try:
+            data = json.loads(stdout) if code == 0 else {}
+        except ValueError:
+            data = {}
+        if not data:
+            err = [ln for ln in (stderr or "").strip().splitlines() if ln.startswith("ERROR")]
+            why = timed_out or (err[-1] if err else "lookup failed")[:240]
+            if re.search(r"not a bot|HTTP Error 429", why, re.I):
+                # On a later anonymous try this says nothing about the video, so keep the first answer.
+                if extra is variants[0]:
+                    last_err = why
+                break
+            if extra is variants[0] or not re.search(r"unavailable|private|removed", last_err, re.I):
+                last_err = why
+            continue
+        info = {
+            "title": data.get("title") or "",
+            "channel": data.get("channel") or data.get("uploader") or "",
+            "duration": float(data.get("duration") or 0),
+            "live_status": data.get("live_status") or "",
+        }
+        rule = None if force else video_rule_skip(info["title"], info["duration"], info["live_status"])
+        if rule:
+            return {"ok": False, "skipped": True, "videoId": video_id, "kind": rule[0], "reason": rule[1],
+                    "info": info, "bytes": 0}
+        if not data.get("formats"):
+            last_err = "no downloadable formats offered"
+            continue
+        info_file.write_text(json.dumps({k: v for k, v in data.items() if k not in STALE_PICK_KEYS}), encoding="utf-8")
+        from_info = [*base, *extra, "--load-info-json", str(info_file)]
+
+        limit = video_max_bytes(playlists)
+        sizes: dict[int, int] = {}
+        heights: dict[int, int] = {}
+        for tier in VIDEO_TIERS:
+            code, stdout, stderr, timed_out = run_watched(
+                [*from_info, *video_format_args(tier), "--simulate", "--print",
+                 "%(filesize,filesize_approx|0)s\t%(height|0)s\t%(vcodec|none)s\t%(protocol|)s\t%(tbr|0)s"], max_secs=120, stall_secs=60)
+            parts = (stdout.strip().splitlines() or [""])[-1].split("\t")
+            if code != 0 or len(parts) != 5 or parts[2] == "none":
+                continue
+            sizes[tier] = picked_size(float(parts[0] or 0), parts[3], float(parts[4] or 0), info["duration"])
+            heights[tier] = int(float(parts[1] or 0))
+            if force or sizes[tier] <= limit:
+                break
+        if not sizes:
+            last_err = "no video format offered"
+            continue
+        tier = max(sizes) if force else pick_video_tier(sizes, limit)
+        if tier is None:
+            small = min(sizes)
+            return {"ok": False, "skipped": True, "videoId": video_id, "kind": "size", "info": info,
+                    "bytes": sizes[small],
+                    "reason": f"{sizes[small] / GB:.2f} GB even at {heights[small]}p (limit {limit / GB:.0f} GB)"}
+        if dry_run:
+            return {"ok": True, "dry_run": True, "videoId": video_id, "info": info,
+                    "bytes": sizes[tier], "height": heights[tier]}
+
+        cap = [] if force else ["--max-filesize", str(limit)]
+        code, err, _out = _yt_dlp_download(
+            [*from_info, *video_format_args(tier), *cap, "--merge-output-format", "mp4", "--newline", "--progress",
+             "--retries", "5", "--fragment-retries", "5", "-o", str(work / "video.%(ext)s")],
+            max_secs=max(60, deadline - time.monotonic()),
+            progress_files=lambda: [p for p in work.iterdir() if p.is_file()])
+        got = [p for p in work.iterdir() if p.stem == "video" and p.suffix.lower() in VIDEO_SUFFIXES]
+        if code != 0 or not got:
+            last_err = err or "yt-dlp finished without a file"
+            for p in work.glob("video*"):
+                p.unlink(missing_ok=True)
+            continue
+        bad = video_probe_ok(got[0], info["duration"])
+        if bad:
+            last_err = bad
+            got[0].unlink(missing_ok=True)
+            continue
+        size = got[0].stat().st_size
+        if size > limit and not force:  # --max-filesize does not cover HLS
+            return {"ok": False, "skipped": True, "videoId": video_id, "kind": "size", "info": info, "bytes": size,
+                    "reason": f"{size / GB:.2f} GB at {heights[tier]}p once downloaded (limit {limit / GB:.0f} GB)"}
+        stem = slug_path(info["title"]).encode()[:180].decode("utf-8", "ignore").strip() or video_id
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        final = dest_dir / f"{stem} [{video_id}]{got[0].suffix.lower()}"
+        os.replace(got[0], final)
+        return {"ok": True, "videoId": video_id, "path": str(final), "info": info,
+                "bytes": final.stat().st_size, "height": heights[tier]}
+    return fail(last_err)
 
 
 def fetch_album(

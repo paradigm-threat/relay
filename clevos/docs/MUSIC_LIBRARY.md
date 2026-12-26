@@ -121,7 +121,23 @@ Audio model matches main: `local` / `bunny` / `youtube` under `/media/ari/HD/Mus
 
 ### YouTube videos
 
-Video playlists live in the thin repo **`youtube-videos`** at `/home/ari/dev/relay/youtube-videos`, not in the music catalogs. A row moves there when YouTube's category is known and is not `Music`, or when it is already a takeout video. Category `Music` stays in the music repos, including fan game-soundtrack uploads. Files are under `/media/ari/HD/Videos/Youtube` (playlist downloads, mirrored on the NAS at `Public/Videos/Youtube`) and `/media/ari/HD/Videos/Takeout`. The music download queue skips a video whose category is not `Music`, and skips a track whose playlists are all video playlists. This catalog is not merged into `browse.jsonl`. Video-game songs are skipped too: those come from public soundtrack sources or local renders, and the queue does not download them from YouTube.
+Video playlists live in two thin repos, not in the music catalogs. **`alena-videos`** (`/home/ari/dev/relay/alena-videos`, private on GitLab, no GitHub copy) holds the playlists starting with `Toddler` or `Baby` plus `Alena Flower Girl`. **`youtube-videos`** (`/home/ari/dev/relay/youtube-videos`, local only) holds the others. `split-alena-videos.py` did the split and can be repeated. A row moves there when YouTube's category is known and is not `Music`, or when it is already a takeout video. Category `Music` stays in the music repos, including fan game-soundtrack uploads. Files are under `/media/ari/HD/Videos/Youtube` (playlist downloads, mirrored on the NAS at `Public/Videos/Youtube`) and `/media/ari/HD/Videos/Takeout`. The music download queue skips a video whose category is not `Music`, and skips a track whose playlists are all video playlists. This catalog is not merged into `browse.jsonl`. Video-game songs are skipped too: those come from public soundtrack sources or local renders, and the queue does not download them from YouTube.
+
+**Video downloads.** `clevos/scripts/music/yt-video-queue.py` (systemd user unit `clevos-yt-video.service`) downloads every video on the video playlists: Toddler first, then Baby and Alena Flower Girl, then the rest. It is separate from the music queue below and shares only its cookies and failure rules.
+
+| Command | Does |
+|---------|------|
+| `seed` | Adds videos from the catalogs. Safe to repeat after new playlists are imported. |
+| `status`, `report` | Summary; per-playlist table, also saved to `~/.local/share/clevos/music/yt-video-report.md` |
+| `pause`, `resume` | `resume` also clears a back-off |
+| `allow <id>` | Downloads a video even though a rule skipped it |
+| `dry-run [N]` | Shows the order, and looks up the size of the first N without downloading |
+
+Rules (in `yt-public-fetch.py`): up to 720p, H.264/AAC MP4 preferred. The limit is 1 GB, trying 480p before skipping; `Baby Bedtime` and `Baby Rain` get 3 GB. Always skipped: live streams, anything over 3 hours, and anything over 1 hour with a sleep-sounds title ("8 hours", "white noise", "rain sounds", "sleep music", "black screen"). Hour counts match from 3 up, so "2 Hours of Learning Videos" is kept. Pace: at most 400 downloads a day, 45 to 120 seconds apart. It backs off when YouTube refuses, pauses after three refusals in a row, and holds while the disk has under 200 GB free or is not mounted.
+
+A video is stored once, under `/media/ari/HD/Videos/Youtube/<first playlist>/`, and its row lists all its playlists. `audio_path` keeps the older sound-only copy where there was one.
+
+**Video copies on Bunny.** Finished videos, and playlist videos we already had within the same limits, go to the storage zone `clevos-video`, separate from `clevos-music`. Names are `alena/<id>.<ext>` and `youtube/<id>.<ext>`, recorded as `bunny_path`. The zone refuses links without a valid signature; `upload-bunny.py --video-link <bunny_path>` prints one that works for 6 hours. Credentials are in `~/.config/clevos/bunny-video.env`, the upload log in `~/.local/share/clevos/music/bunny-video-uploaded.txt`. The service commits and pushes `alena-videos` records once a day and when the queue is finished.
 
 ### YouTube download queue
 
