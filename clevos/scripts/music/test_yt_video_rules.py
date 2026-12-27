@@ -137,6 +137,17 @@ class DownloadTest(unittest.TestCase):
         self.assertTrue(self.run_it(dry_run=True)["dry_run"])
         self.assertEqual(self.downloads(), [])
 
+    def test_hidden_reasons_are_reported(self):
+        self.info = {"title": "", "formats": []}
+        for warning in ("WARNING: [youtube] Video unavailable. This video is no longer available because the "
+                        "YouTube account associated with this video has been terminated.",
+                        "WARNING: [youtube] Sign in to confirm you're not a bot"):
+            with mock.patch.object(fetch, "run_watched",
+                                   lambda *_a, w=warning, **_k: (0, json.dumps(self.info), w + "\n", "")):
+                res = fetch.yt_download_video(VID, self.dest)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["reason"], warning.replace("WARNING", "ERROR"))
+
     def test_no_file_is_a_failure_not_a_success(self):
         self.write = False
         res = self.run_it()

@@ -410,6 +410,18 @@ def picked_size(size: float, protocol: str, tbr: float, duration: float) -> int:
     return int(tbr * 1000 / 8 * duration)
 
 
+NO_FORMATS_RE = re.compile(r"unavailable|not available|private video|removed|terminated|sign in|not a bot|"
+                           r"429|too many requests|members|premiere", re.I)
+
+
+def no_formats_reason(stderr: str) -> str:
+    """Why YouTube offered nothing. --ignore-no-formats-error turns the real error into a warning."""
+    for line in stderr.splitlines():
+        if NO_FORMATS_RE.search(line):
+            return re.sub(r"^WARNING:", "ERROR:", line.strip())[:240]
+    return "no downloadable formats offered"
+
+
 def video_probe_ok(path: Path, duration: float) -> str:
     """"" when ffprobe sees a picture and roughly the whole length, else what is wrong."""
     proc = subprocess.run(
@@ -467,7 +479,8 @@ def yt_download_video(
 def _yt_download_video(video_id: str, dest_dir: Path, work: Path, playlists: Any, cookies_file: Path | None,
                        js_runtime: str | None, force: bool, dry_run: bool, deadline: float) -> dict[str, Any]:
     runtime = ["--js-runtimes", js_runtime] if js_runtime else []
-    base = [YT_DLP, "--no-warnings", "--no-playlist", *runtime]
+    lookup = [YT_DLP, "--no-playlist", *runtime]
+    base = [*lookup, "--no-warnings"]
     variants: list[list[str]] = [["--cookies", str(cookies_file)]] if cookies_file else []
     variants += [[], ["--extractor-args", "youtube:player_client=tv_embedded"]]
     url = f"https://www.youtube.com/watch?v={video_id}"
@@ -481,14 +494,14 @@ def _yt_download_video(video_id: str, dest_dir: Path, work: Path, playlists: Any
         if deadline - time.monotonic() < 30:
             break
         code, stdout, stderr, timed_out = run_watched(
-            [*base, *extra, "--ignore-no-formats-error", "-J", url], max_secs=180, stall_secs=120)
+            [*lookup, *extra, "--ignore-no-formats-error", "-J", url], max_secs=180, stall_secs=120)
         try:
             data = json.loads(stdout) if code == 0 else {}
         except ValueError:
             data = {}
-        if not data:
+        if not data.get("formats") and data.get("live_status") not in LIVE_STATES:
             err = [ln for ln in (stderr or "").strip().splitlines() if ln.startswith("ERROR")]
-            why = timed_out or (err[-1] if err else "lookup failed")[:240]
+            why = timed_out or (no_formats_reason(stderr) if data else err[-1] if err else "lookup failed")[:240]
             if re.search(r"not a bot|HTTP Error 429", why, re.I):
                 # On a later anonymous try this says nothing about the video, so keep the first answer.
                 if extra is variants[0]:
@@ -507,9 +520,6 @@ def _yt_download_video(video_id: str, dest_dir: Path, work: Path, playlists: Any
         if rule:
             return {"ok": False, "skipped": True, "videoId": video_id, "kind": rule[0], "reason": rule[1],
                     "info": info, "bytes": 0}
-        if not data.get("formats"):
-            last_err = "no downloadable formats offered"
-            continue
         info_file.write_text(json.dumps({k: v for k, v in data.items() if k not in STALE_PICK_KEYS}), encoding="utf-8")
         from_info = [*base, *extra, "--load-info-json", str(info_file)]
 

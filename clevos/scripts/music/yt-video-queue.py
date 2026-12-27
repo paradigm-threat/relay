@@ -70,6 +70,7 @@ OWN_COOKIES = HOME / ".config/clevos/yt-video-cookies.txt"
 SETTINGS = {"daily_cap": 400, "min_gap": 45, "max_gap": 120, "min_free_gb": 200}
 MAX_ATTEMPTS = 3
 RETRY_SECS = 6 * 3600
+SYNC_FIRST_SECS, SYNC_SECS = 600, 6 * 3600
 NET_RE = re.compile(r"name resolution|getaddrinfo|network is unreachable|connection (?:refused|reset|aborted)"
                     r"|failed to establish|no route to host", re.I)
 AGE_RE = re.compile(r"confirm your age|age.restricted", re.I)  # about one video, not about us
@@ -176,6 +177,14 @@ def seed() -> Counter:
             row["playlists"] = sorted(set(row["playlists"]) | set(names), key=playlist_rank)
             row["title"] = row["title"] or fields.get("title") or ""
             row["duration"] = row["duration"] or int(fields.get("duration_ms") or 0) / 1000
+    # Alena's files that are on no playlist: nothing to download, but they get a Bunny copy too.
+    # They are listed under their folder name, such as BabyMTV.
+    for child, fields in catalog.iter_metas(ALENA_REPO):
+        vid = fields.get("youtube_id") or child.name
+        if vid not in found and vid in on_disk and not catalog.playlist_names(fields):
+            seq += 1
+            found[vid] = {"id": vid, "title": fields.get("title") or "", "playlists": [on_disk[vid].parent.name],
+                          "seq": seq, "duration": int(fields.get("duration_ms") or 0) / 1000}
     count: Counter = Counter()
     with state() as st:
         for vid, row in found.items():
@@ -237,17 +246,37 @@ def _record(item: dict, info: dict, sha: str) -> None:
 
 
 def sync_alena_repo() -> None:
-    """Commit and push new catalog records. Only alena-videos has a remote; video files are never in it."""
+    """Commit new catalog records and push them to GitLab (origin) and Fleet (fleet, publicly readable).
+
+    Only alena-videos has remotes; video files are never in it.
+    """
     if not (ALENA_REPO / ".git").is_dir():
         return
     git = ["git", "-C", str(ALENA_REPO)]
     subprocess.run([*git, "add", "--", "data", "catalog/next_id"], check=False, capture_output=True)
     if subprocess.run([*git, "diff", "--cached", "--quiet"], check=False).returncode:
         subprocess.run([*git, "commit", "-q", "-m", "chore: record downloaded videos"], check=False, capture_output=True)
-    push = subprocess.run([*git, "push", "-q"], check=False, capture_output=True, text=True,
-                          env={**os.environ, "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"})
-    log("alena-videos catalog pushed" if push.returncode == 0
-        else f"alena-videos push failed: {(push.stderr or '').strip()[-200:]}")
+    remotes = subprocess.run([*git, "remote"], check=False, capture_output=True, text=True).stdout.split()
+    for remote in remotes:
+        try:
+            push = subprocess.run([*git, "push", "-q", remote, "main"], check=False, capture_output=True, text=True,
+                                  timeout=300, env={**os.environ, "GIT_SSH_COMMAND": "ssh -o BatchMode=yes"})
+            failed = (push.stderr or "failed").strip()[-200:] if push.returncode else ""
+            if failed:
+                # Fleet's own mesh sync can move the branch first, so a "rejected" push may have worked.
+                tips = [subprocess.run([*git, *args], check=False, capture_output=True, text=True,
+                                       timeout=60).stdout.split()[:1]
+                        for args in (("ls-remote", remote, "refs/heads/main"), ("rev-parse", "main"))]
+                failed = "" if tips[0] and tips[0] == tips[1] else failed
+            if failed:
+                # Fleet's own mesh sync can move the branch first, so a "rejected" push may have worked.
+                tips = [subprocess.run([*git, *args], check=False, capture_output=True, text=True,
+                                       timeout=60).stdout.split()[:1]
+                        for args in (("ls-remote", remote, "refs/heads/main"), ("rev-parse", "main"))]
+                failed = "" if tips[0] and tips[0] == tips[1] else failed
+        except subprocess.TimeoutExpired:
+            failed = "timed out"
+        log(f"alena-videos push to {remote} failed: {failed}" if failed else f"alena-videos catalog pushed to {remote}")
 
 
 # ---- downloads ---------------------------------------------------------------------------------
@@ -461,7 +490,8 @@ def recover() -> None:
 
 def work(limit: int = 0) -> None:
     """Download until `limit` videos were handled (0 = keep serving)."""
-    handled, said, synced = 0, "", ""
+    handled, said, drained = 0, "", False
+    sync_at = time.time() + SYNC_FIRST_SECS  # soon after a start, because this machine is off at night
     while not limit or handled < limit:
         now = time.time()
         with state(write=False) as st:
@@ -469,12 +499,11 @@ def work(limit: int = 0) -> None:
             item = next_item(st, now)
             left = sum(it["status"] == "queued" or (it["status"] == "done" and it.get("upload", "") in ("", "retry"))
                        for it in st["items"].values())
-        today = date.today().isoformat()
-        if not limit and ((synced and synced != today) or (not left and synced != today + " drained")):
+        if not limit and (now >= sync_at or (not left and not drained)):
             report()
             sync_alena_repo()
-            synced = today if left else today + " drained"
-        synced = synced or today
+            sync_at = now + SYNC_SECS
+        drained = not left
         if when > now:
             if why != said and why != "gap between videos":
                 log(f"waiting: {why}")
