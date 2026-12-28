@@ -30,7 +30,7 @@ Assumption: **zero salaries**. Build in Cursor; run on Relay network + existing 
 
 ## Monetization caution
 
-The service is free forever for shops and for people. No subscription, and no fee after a quota. A gratuity is voluntary, after a good experience, for the person, the AI, or both — it helps cover **servers + metered AI**. We intend to **show incurred $/request** after successful work. Even $1 a month from everyone would ask people the product did not help, and would likely raise less than gifts from people it did. Do not study a shop invoice as a backup. Public educational AI gifts belong with a **future 501(c)(3)** (e.g. QuizGate Educational Foundation); MyProblem tips remain Clevertree LLC gratuities — not claimed as deductible charity until a recognized nonprofit says otherwise.
+The service is free forever for shops and for people. No subscription, and no fee after a quota. A gratuity is voluntary, after a good experience, for the person, the AI, or both — it helps cover **servers + metered AI**. We intend to **show incurred $/request** after successful work. Even $1 a month from everyone would ask people the product did not help, and would likely raise less than gifts from people it did. Do not study a shop invoice as a backup. Public educational AI gifts belong with a **future umbrella 501(c)(3)**, working name Clevertree Foundation. That organization is not formed. MyProblem tips remain Clevertree LLC gratuities — not offered as deductible charity.
 
 ## Campaign math (fill with real numbers)
 

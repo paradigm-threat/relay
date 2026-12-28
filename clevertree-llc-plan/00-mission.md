@@ -1,6 +1,6 @@
 # Mission — public SI utility
 
-**Status:** Standing up / forming a nonprofit. Do **not** claim a filed 501(c)(3) until it exists.
+**Status:** Incubating. Clevertree LLC operates the projects. The goal is one umbrella nonprofit, working name Clevertree Foundation. Do **not** claim a filed or recognized 501(c)(3), and do not say the nonprofit is already being formed. Canonical plan: QuizGate `docs/501C3_PLAN.md`.
 
 This is the shared directive for public copy, partner outreach, and product framing. Apply the same five points on hub landings, Clevertree Chat, Clever Tree OS (ClevOS), and vendor replies.
 
@@ -14,7 +14,7 @@ This is the shared directive for public copy, partner outreach, and product fram
 
 ## Short blurb (reuse)
 
-> We are standing up a nonprofit whose primary goal is high-quality artificial intelligence as a public utility — free for the public forever, like water or electricity. Fees only for private use, competing with existing chatbots. The stack starts with Clever Tree OS (SI inference-based curation) and the Relay network (WebSocket-linked networks curating public channels in real time). The biggest cost barrier is lack of competition in inference backends; we approach providers who will help a nonprofit with this.
+> Clevertree LLC is building now. The goal is one umbrella nonprofit whose primary purpose is high-quality artificial intelligence as a public utility — free for the public forever, like water or electricity. Fees only for private use, competing with existing chatbots. The stack starts with Clever Tree OS (SI inference-based curation) and the Relay network (WebSocket-linked networks curating public channels in real time). The biggest cost barrier is lack of competition in inference backends; we approach providers who may later help a nonprofit with this. The nonprofit is not formed, and LLC contributions are not offered as tax-deductible charitable gifts.
 
 ## Brand notes
 

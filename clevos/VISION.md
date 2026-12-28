@@ -4,7 +4,7 @@
 
 **Brand:** **ClevOS** = **Clever Tree OS** (display name; also written CleverTree OS in technical titles). Technical ids stay lowercase (`clevos`, `net.clevertree.clevos`, `clevos.app`). Company/site brand stays **Clevertree**. Formerly “Relay OS”; checkout path is `clevos`.
 
-**Mission role:** Clever Tree OS is the first solution-shaped piece of standing up a nonprofit for high-quality SI as a **public utility** — free for the public forever; fees only for private use. It runs on the same **SI inference-based curation** as the Relay network (WebSocket-linked peers, public channels). The largest cost barrier remains lack of competition in inference backends. Shared SoT: [`../clevertree-llc-plan/00-mission.md`](../clevertree-llc-plan/00-mission.md).
+**Mission role:** Clever Tree OS is the first solution-shaped piece of the planned public SI utility — free for the public forever; fees only for private use. Clevertree LLC incubates the work; the umbrella nonprofit is a goal, not current status. It runs on the same **SI inference-based curation** as the Relay network (WebSocket-linked peers, public channels). The largest cost barrier remains lack of competition in inference backends. Shared SoT: [`../clevertree-llc-plan/00-mission.md`](../clevertree-llc-plan/00-mission.md).
 
 **Production web:** **[clevos.app](https://clevos.app)** — Profile C fullscreen (home tip + apps). Local: `http://127.0.0.1:8090/` (`web/`). Deploy: Vercel project **clevos**; DNS attach when domain is ready.
 

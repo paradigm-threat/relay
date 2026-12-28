@@ -1,6 +1,6 @@
 # Clevertree / MyProblem plan (Georgia)
 
-**Shared mission:** [`00-mission.md`](00-mission.md) — standing up a nonprofit for high-quality SI / AI as a **public utility** (water / electricity / trash): **free for the public forever**; **fees only for private use** (compete with existing chatbots). Stack starts with **Clever Tree OS** + **Relay** (WebSocket-linked networks, public channels). Largest cost barrier: **lack of competition in inference backends**.
+**Shared mission:** [`00-mission.md`](00-mission.md) — Clevertree LLC incubates a planned umbrella nonprofit for high-quality SI / AI as a **public utility** (water / electricity / trash): **free for the public forever**; **fees only for private use** (compete with existing chatbots). The nonprofit is not formed. Stack starts with **Clever Tree OS** + **Relay** (WebSocket-linked networks, public channels). Largest cost barrier: **lack of competition in inference backends**.
 
 **Brand:** MyProblem — **[myproblem.app](https://myproblem.app)** (registered; Vercel). Legal entity today may still be **Clevertree LLC** where filings require it; do **not** claim a filed 501(c)(3) until it exists.
 

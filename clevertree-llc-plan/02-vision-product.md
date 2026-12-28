@@ -1,11 +1,11 @@
 # Vision and product
 
-**Mission lead:** [`00-mission.md`](00-mission.md) — standing up a nonprofit for SI as a public utility (free public forever; private-use fees only; Clever Tree OS + Relay; inference-backend competition).
+**Mission lead:** [`00-mission.md`](00-mission.md) — incubating a planned umbrella nonprofit for SI as a public utility (free public forever; private-use fees only; Clever Tree OS + Relay; inference-backend competition).
 
 ## Brand
 
 **MyProblem** — product domain **myproblem.app** (registered 2026-11-07; Namecheap → Vercel DNS; live at https://myproblem.app).  
-**Legal entity:** **Clevertree LLC** (Georgia, new filing — not a revival of AZ Clevertree Solutions) while the nonprofit is being stood up. Public brand stays MyProblem; optional DBA **MyProblem**. GA eCorp Clevertree search returned no hits (2026-11-08).  
+**Legal entity:** **Clevertree LLC** (Georgia, new filing — not a revival of AZ Clevertree Solutions) while the umbrella nonprofit remains a goal. Public brand stays MyProblem; optional DBA **MyProblem**. GA eCorp Clevertree search returned no hits (2026-11-08).  
 Earlier brand lean (**clevertree.ai**) is retired as a product domain. AZ Clevertree Solutions history is terminated entity-only.  
 Contact: **ari@clevertree.net** / **ari@asu.edu**. Coming-soon repos: GitLab `clevertree/myproblem` (deploy) · GitHub `paradigm-threat/myproblem` (mirror).
 
