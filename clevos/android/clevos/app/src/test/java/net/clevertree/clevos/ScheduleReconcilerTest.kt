@@ -68,4 +68,23 @@ class ScheduleReconcilerTest {
             decide(automation("music-phone" to "local"), dayText = null),
         )
     }
+
+    @Test
+    fun usesAssignmentPathWhenPresent() {
+        val auto = """
+            {"schema":"clevos.fleet.automation.v1","schedules":{"day":{"path":"hooks/client/schedules/day.md",
+            "assignments":[{"server":"living-room","mode":"local","path":"hooks/client/schedules/living-room.md"},
+            {"server":"music-phone","mode":"local","path":"hooks/client/schedules/day.md"}]}}}
+        """.trimIndent()
+        val fetched = mutableListOf<String>()
+        val tv = ScheduleReconciler.decide("living-room", auto, { path ->
+            fetched += path
+            day
+        }, null)
+        assertTrue(tv is ReconcileDecision.Apply)
+        assertEquals("hooks/client/schedules/living-room.md", (tv as ReconcileDecision.Apply).plan.path)
+        assertEquals(listOf("hooks/client/schedules/living-room.md"), fetched)
+        val phone = ScheduleReconciler.decide("music-phone", auto, { day }, null)
+        assertEquals("hooks/client/schedules/day.md", (phone as ReconcileDecision.Apply).plan.path)
+    }
 }

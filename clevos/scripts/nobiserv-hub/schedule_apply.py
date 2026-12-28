@@ -90,14 +90,31 @@ def parse_day_md(text):
     return blocks
 
 
+def _slug(raw):
+    text = (raw or "").strip().lower()
+    out = []
+    dash = False
+    for ch in text:
+        if ("a" <= ch <= "z") or ("0" <= ch <= "9"):
+            out.append(ch)
+            dash = False
+        elif out and not dash:
+            out.append("-")
+            dash = True
+    return "".join(out).strip("-")[:40]
+
+
 def assignment_for(automation, server_id):
     schedules = automation.get("schedules") or {}
     day = schedules.get("day") or {}
-    path = day.get("path") or "hooks/client/schedules/day.md"
+    default_path = day.get("path") or "hooks/client/schedules/day.md"
+    path = default_path
     mode = None
+    want = _slug(server_id)
     for row in day.get("assignments") or []:
-        if row.get("server") == server_id:
+        if _slug(row.get("server") or "") == want:
             mode = row.get("mode") or "local"
+            path = row.get("path") or default_path
             break
     return path, mode
 

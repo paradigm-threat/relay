@@ -80,13 +80,15 @@ object ScheduleReconciler {
         }
         val day = automation.optJSONObject("schedules")?.optJSONObject("day")
             ?: return ReconcileDecision.Strip("no_day_schedule")
-        val path = day.optString("path").ifEmpty { DEFAULT_DAY_PATH }
+        val defaultPath = day.optString("path").ifEmpty { DEFAULT_DAY_PATH }
         var mode: String? = null
+        var path = defaultPath
         val rows = day.optJSONArray("assignments") ?: JSONArray()
         for (i in 0 until rows.length()) {
             val row = rows.optJSONObject(i) ?: continue
             if (FleetPrefs.slug(row.optString("server")) == serverId) {
                 mode = row.optString("mode").ifEmpty { "local" }.lowercase()
+                path = row.optString("path").ifEmpty { defaultPath }
                 break
             }
         }

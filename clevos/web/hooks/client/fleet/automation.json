@@ -1,5 +1,6 @@
 {
   "schema": "clevos.fleet.automation.v1",
+  "host_priority": ["living-room", "music-phone", "oneplus-7t"],
   "schedules": {
     "day": {
       "path": "hooks/client/schedules/day.md",
@@ -14,12 +15,15 @@
           "mode": "local"
         },
         {
-          "server": "living-room-tv",
-          "mode": "local"
+          "server": "living-room",
+          "mode": "local",
+          "path": "hooks/client/schedules/living-room.md",
+          "notes": "Philips Living Room: calendar movies from 15:00"
         },
         {
           "server": "music-phone",
           "mode": "local",
+          "path": "hooks/client/schedules/day.md",
           "notes": "ClevOS ScheduleClock → ct-music CDN playlists"
         }
       ]

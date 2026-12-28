@@ -52,16 +52,6 @@ export function applyDaySchedule() {
       capabilities: caps,
     }
   }
-  var mdResp = fetch('/hooks/client/schedules/day.md')
-  if (!mdResp || mdResp.ok !== true) {
-    return {
-      ok: false,
-      hostname: host,
-      error: 'day.md ' + field(mdResp, 'status'),
-      capabilities: caps,
-    }
-  }
-
   var auto = null
   try {
     auto = JSON.parse(autoResp.text)
@@ -73,7 +63,6 @@ export function applyDaySchedule() {
       capabilities: caps,
     }
   }
-  var md = field(mdResp, 'text') || ''
 
   var asg = null
   try {
@@ -81,6 +70,19 @@ export function applyDaySchedule() {
   } catch (eAsg) {
     asg = null
   }
+
+  var schedulePath = asg ? field(asg, 'path') : ''
+  if (!schedulePath) schedulePath = 'hooks/client/schedules/day.md'
+  var mdResp = fetch('/' + String(schedulePath).replace(/^\//, ''))
+  if (!mdResp || mdResp.ok !== true) {
+    return {
+      ok: false,
+      hostname: host,
+      error: schedulePath + ' ' + field(mdResp, 'status'),
+      capabilities: caps,
+    }
+  }
+  var md = field(mdResp, 'text') || ''
 
   // Final desider: only local-mode assignments get OS clocks on this device.
   var mode = asg ? field(asg, 'mode') : ''
