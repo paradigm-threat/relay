@@ -72,13 +72,15 @@
           play.type = "button";
           play.textContent = "Play";
           play.onclick = function () { api.playLocal(f); };
-          var add = document.createElement("button");
-          add.type = "button";
-          add.textContent = "Add to library";
-          add.disabled = !canWrite;
-          add.title = canWrite ? "Add this file to the catalog" : "Write access required";
-          add.onclick = function () { api.addLocal(f); };
-          li.append(play, add);
+          li.appendChild(play);
+          if (canWrite) {
+            var add = document.createElement("button");
+            add.type = "button";
+            add.textContent = "Add to library";
+            add.title = "Add this file to the catalog";
+            add.onclick = function () { api.addLocal(f); };
+            li.appendChild(add);
+          }
           localEl.appendChild(li);
         });
       });

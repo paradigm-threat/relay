@@ -825,21 +825,47 @@ ct-music[layout="player"] .ct-player-frame {
 }
 ct-music[layout="player"] .ct-player-head {
   grid-area: header;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
   font-size: 20px;
   font-weight: 700;
 }
+.ct-player-title {
+  justify-self: start;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-player-clock {
+  justify-self: center;
+  font-family: "Music JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
 .ct-player-tools {
   display: flex;
   align-items: center;
+  justify-self: end;
   flex-wrap: wrap;
   min-width: 0;
   max-width: 100%;
   gap: 8px;
+}
+@container ct-player (max-width: 520px) {
+  ct-music[layout="player"] .ct-player-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title tools" "clock clock";
+  }
+  ct-music[layout="player"] .ct-player-title { grid-area: title; }
+  ct-music[layout="player"] .ct-player-clock { grid-area: clock; }
+  ct-music[layout="player"] .ct-player-tools { grid-area: tools; }
 }
 ct-music[layout="player"] .ct-music-bar {
   grid-area: playing;

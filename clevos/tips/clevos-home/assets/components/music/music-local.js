@@ -7,6 +7,8 @@
   var SEED_KEY = "ct.music.device.seed";
   var HOME_KEY = "ct.music.device.home";
   var haveCache = {};
+  var writeState = { canWrite: false, account: "", ready: false };
+  var writeListeners = [];
 
   function helperBase() {
     return (root.CLEVOS_SOULSEEK_HELPER || HELPER).replace(/\/$/, "");
@@ -83,8 +85,47 @@
     });
   }
 
+  function notifyWrite() {
+    writeListeners.slice().forEach(function (fn) {
+      try { fn(writeState); } catch (e) {}
+    });
+  }
+
+  function setWriteState(next) {
+    writeState = {
+      canWrite: !!(next && next.canWrite),
+      account: (next && next.account) || "",
+      ready: true,
+    };
+    notifyWrite();
+    return writeState;
+  }
+
+  function refreshWrite() {
+    return status().then(function (s) {
+      return setWriteState({ canWrite: !!(s && s.can_write), account: (s && s.write_account) || "" });
+    }).catch(function () {
+      return setWriteState({ canWrite: false, account: "" });
+    });
+  }
+
+  function watchWrite(fn) {
+    if (typeof fn !== "function") return function () {};
+    writeListeners.push(fn);
+    if (writeState.ready) fn(writeState);
+    return function () {
+      writeListeners = writeListeners.filter(function (other) { return other !== fn; });
+    };
+  }
+
   function status() {
-    return req("/status", { sign: true });
+    return req("/status", { sign: true }).then(function (s) {
+      setWriteState({ canWrite: !!(s && s.can_write), account: (s && s.write_account) || "" });
+      return s;
+    }, function (err) {
+      setWriteState({ canWrite: false, account: "" });
+      throw err;
+    });
   }
 
   function listLocal() {
@@ -215,15 +256,19 @@
           play.type = "button";
           play.textContent = "Play";
           play.onclick = function () { api.playLocal(f); };
-          var add = document.createElement("button");
-          add.type = "button";
-          add.textContent = "Add to library";
-          add.disabled = !canWrite;
-          add.onclick = function () { api.addLocal(f); };
-          li.append(label, play, add);
+          li.append(label, play);
+          if (canWrite) {
+            var add = document.createElement("button");
+            add.type = "button";
+            add.textContent = "Add to library";
+            add.onclick = function () { api.addLocal(f); };
+            li.appendChild(add);
+          }
           list.appendChild(li);
         });
       }).catch(function () {
+        canWrite = false;
+        writeEl.textContent = "";
         list.textContent = "";
         var li = document.createElement("li");
         li.textContent = "Local file helper unreachable";
@@ -260,6 +305,9 @@
   root.ClevertreeMusicLocal = {
     helperBase: helperBase,
     status: status,
+    refreshWrite: refreshWrite,
+    watchWrite: watchWrite,
+    writeState: function () { return writeState; },
     listLocal: listLocal,
     have: have,
     playable: playable,

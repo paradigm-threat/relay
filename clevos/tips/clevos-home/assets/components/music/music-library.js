@@ -765,8 +765,29 @@
     return describe(t).sub;
   }
 
+  function isPlaylist(t) {
+    return !!(t && (t.kind === "playlist" || t.content_kind === "playlist"));
+  }
+
+  function playlistPointer(title, extra) {
+    extra = extra || {};
+    var key = extra.playlist_src || extra.saved_id || title || "playlist";
+    return Object.assign({
+      kind: "playlist",
+      content_kind: "playlist",
+      id: "playlist:" + key,
+      title: title || "Playlist",
+      artist: "",
+      album: "",
+      url: "",
+      youtube_id: "",
+      path: "",
+      playlists: [],
+    }, extra);
+  }
+
   function canPlay(t) {
-    return describe(t).can_play;
+    return isPlaylist(t) || describe(t).can_play;
   }
 
   function plural(n, one, many) {
@@ -1014,7 +1035,7 @@
     }
     return {
       destroy: later("destroy"), setQueue: later("setQueue"), setIndex: later("setIndex"), render: later("render"),
-      rate: later("rate"), openSavedPlaylists: later("openSavedPlaylists"),
+      rate: later("rate"), openSavedPlaylists: later("openSavedPlaylists"), expandPlaylist: later("expandPlaylist"),
     };
   }
 
@@ -1028,6 +1049,9 @@
     var index = opts.index | 0;
     var saved = Array.isArray(opts.savedPlaylists) ? opts.savedPlaylists.slice() : [];
     var thumbs = opts.thumbs && typeof opts.thumbs === "object" ? Object.assign({}, opts.thumbs) : {};
+    function writeAllowed() {
+      return typeof opts.canWrite === "function" ? !!opts.canWrite() : !!opts.canWrite;
+    }
     var hideDisliked = !!opts.hideDisliked;
     var thumbFilter = "all";
     var cacheInfo = null;
@@ -1683,7 +1707,7 @@
         });
         var picked = null;
         var buttons = originals.slice();
-        if (playSelector === '[data-q="play"]') {
+        if (playSelector === '[data-q="play"]' && writeAllowed()) {
           ["up", "down"].forEach(function (direction) {
             var button = document.createElement("button");
             button.textContent = direction === "up" ? "Thumbs up" : "Thumbs down";
@@ -1754,7 +1778,11 @@
     function renderQueue() {
       queueList.textContent = "";
       if (isPlayer) {
-        el.querySelector('[data-role="queue-heading"]').textContent = "Queue · " + plural(queue.length, "song", "songs");
+        var songs = queue.filter(function (row) { return !isPlaylist(row); }).length;
+        var lists = queue.length - songs;
+        el.querySelector('[data-role="queue-heading"]').textContent = lists
+          ? "Queue · " + plural(songs, "song", "songs") + " · " + plural(lists, "playlist", "playlists")
+          : "Queue · " + plural(queue.length, "song", "songs");
         el.querySelector('[data-act="save-queue"]').disabled = !queue.length;
         el.querySelector('[data-act="clear-queue"]').disabled = !queue.length;
       }
@@ -1784,11 +1812,11 @@
           '<span class="ct-music-cover" aria-hidden="true"></span>' +
           '<span class="ct-music-meta">' +
           '<span class="ct-music-title">' +
-          esc(trackLabel(t)) +
+          esc(isPlaylist(t) ? (t.title || "Playlist") : trackLabel(t)) +
           "</span>" +
           '<span class="ct-music-sub">' +
-          esc(trackSub(t)) +
-          "</span>" + cacheBadge(t) + '<span class="ct-music-avail" data-role="avail"></span></span>' +
+          esc(isPlaylist(t) ? "Playlist" : trackSub(t)) +
+          "</span>" + (isPlaylist(t) ? "" : cacheBadge(t)) + '<span class="ct-music-avail" data-role="avail"></span></span>' +
           '<span class="ct-music-acts">' +
           '<button type="button" data-q="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
           (i > 0 ? '<button type="button" data-q="up" aria-label="Move ' + esc(trackLabel(t)) + ' up" title="Move up">↑</button>' : "") +
@@ -1819,8 +1847,8 @@
           var q = core("queue.remove", { queue: { tracks: queue, index: index }, at: i });
           queue = q.tracks; index = q.index; emitQueue(); renderQueue();
         };
-        if (isPlayer) makeTrackSheet(t, li, '[data-q="play"]');
-        else li.onclick = function () { selected = t; renderDetail(); };
+        if (isPlayer && !isPlaylist(t)) makeTrackSheet(t, li, '[data-q="play"]');
+        else if (!isPlaylist(t)) li.onclick = function () { selected = t; renderDetail(); };
         queueList.appendChild(li);
       });
       paintAvail();
@@ -1875,37 +1903,22 @@
      * "shuffle" / play-randomized (forced random queue order; independent of player toggle) |
      * "add" (append).
      */
-    function groupAction(tracks, action, label) {
-      var eligible = tracksForQueue(tracks);
-      var list = action === "shuffle" ? shuffled(eligible) : eligible.slice();
-      var capped = list.length > MAX_GROUP_QUEUE;
-      if (capped) list = list.slice(0, MAX_GROUP_QUEUE);
-      var copies = list.map(function (t) {
-        return Object.assign({}, t);
-      });
-      if (!copies.length) return;
+    function groupAction(tracks, action, label, pointer) {
+      var entry = pointer || playlistPointer(label || "Playlist", { playlist_path: basePath().concat(drill) });
+      if (action === "shuffle") entry.random = true;
       if (action === "add") {
-        queue = queue.concat(copies);
+        queue = queue.concat([entry]);
         emitQueue();
         renderQueue();
-      } else {
-        queue = copies;
-        index = 0;
-        for (var i = 0; i < queue.length; i++) {
-          if (canPlay(queue[i])) {
-            index = i;
-            break;
-          }
-        }
-        emitQueue();
-        renderQueue();
-        if (typeof opts.onPlayTrack === "function") opts.onPlayTrack(queue[index], index);
+        statusEl.textContent = "Added " + (label || "playlist") + " to the queue";
+        return;
       }
-      statusEl.textContent =
-        (action === "add" ? "Added " : "Queued ") +
-        plural(copies.length, "track", "tracks") +
-        (label ? " from " + label : "") +
-        (capped ? " (first " + MAX_GROUP_QUEUE + ")" : "");
+      queue = [entry];
+      index = 0;
+      emitQueue();
+      renderQueue();
+      if (typeof opts.onPlayTrack === "function") opts.onPlayTrack(queue[index], index);
+      statusEl.textContent = (action === "shuffle" ? "Playing " : "Queued ") + (label || "playlist");
     }
 
     function groupActsHtml(label) {
@@ -1919,13 +1932,13 @@
       );
     }
 
-    function wireGroupActs(scope, tracks, label) {
+    function wireGroupActs(scope, tracks, label, path) {
       ["play", "shuffle", "add"].forEach(function (act) {
         var b = scope.querySelector('[data-g="' + act + '"]');
         if (!b) return;
         b.onclick = function (ev) {
           ev.stopPropagation();
-          groupAction(tracks, act, label);
+          groupAction(tracks, act, label, playlistPointer(label, { playlist_path: path || basePath().concat(drill) }));
         };
       });
     }
@@ -2059,7 +2072,7 @@
         esc(sub) +
         "</span></span>" +
         groupActsHtml(stepLabel(last));
-      wireGroupActs(groupHeadEl, rows, stepLabel(last));
+      wireGroupActs(groupHeadEl, rows, stepLabel(last), basePath().concat(drill));
       if (!offlineCopies) return;
       var keep = document.createElement("button");
       keep.type = "button";
@@ -2109,7 +2122,7 @@
       li.onclick = function () {
         drillInto(step);
       };
-      wireGroupActs(li, tracks, title);
+      wireGroupActs(li, tracks, title, basePath().concat(drill).concat([step]));
       browserList.appendChild(li);
     }
 
@@ -2187,6 +2200,7 @@
     }
 
     function rate(track, direction) {
+      if (!writeAllowed()) return;
       thumbs = core("thumbs.set", { thumbs: thumbs, track: track, tap: direction });
       if (typeof opts.onThumbsChange === "function") opts.onThumbsChange(Object.assign({}, thumbs));
       renderBrowser();
@@ -2225,8 +2239,10 @@
                 : "Can't keep offline: " + can.why;
             return (
               '<span class="ct-music-acts">' +
-              '<button type="button" data-a="up" class="' + (tv === "up" ? "is-on" : "") + '" aria-pressed="' + (tv === "up") + '" aria-label="Thumbs up" title="Thumbs up">👍</button>' +
-              '<button type="button" data-a="down" class="' + (tv === "down" ? "is-on" : "") + '" aria-pressed="' + (tv === "down") + '" aria-label="Thumbs down" title="Thumbs down">👎</button>' +
+              (writeAllowed()
+                ? '<button type="button" data-a="up" class="' + (tv === "up" ? "is-on" : "") + '" aria-pressed="' + (tv === "up") + '" aria-label="Thumbs up" title="Thumbs up">👍</button>' +
+                  '<button type="button" data-a="down" class="' + (tv === "down" ? "is-on" : "") + '" aria-pressed="' + (tv === "down") + '" aria-label="Thumbs down" title="Thumbs down">👎</button>'
+                : "") +
               '<button type="button" data-a="next" aria-label="Play next" title="Play next">Next</button>' +
               '<button type="button" data-a="add" aria-label="Add ' + esc(trackLabel(t)) + ' to queue">Add</button>' +
               '<button type="button" data-a="play" aria-label="Play ' + esc(trackLabel(t)) + '">Play</button>' +
@@ -2239,11 +2255,13 @@
             );
           })()
         ;
-        li.querySelector('[data-a="up"]').onclick = function (ev) {
+        var upBtn = li.querySelector('[data-a="up"]');
+        if (upBtn) upBtn.onclick = function (ev) {
           ev.stopPropagation();
           rate(t, "up");
         };
-        li.querySelector('[data-a="down"]').onclick = function (ev) {
+        var downBtn = li.querySelector('[data-a="down"]');
+        if (downBtn) downBtn.onclick = function (ev) {
           ev.stopPropagation();
           rate(t, "down");
         };
@@ -3183,8 +3201,8 @@
             b.setAttribute("aria-label", b.textContent + " " + playlist.name);
             b.onclick = function () { run(b); };
           }
-          action("play", function () { groupAction(tracks, "play", playlist.name); dialog.close(); });
-          action("add", function () { groupAction(tracks, "add", playlist.name); message.textContent = statusEl.textContent; });
+          action("play", function () { groupAction(tracks, "play", playlist.name, playlistPointer(playlist.name, { saved_id: playlist.id })); dialog.close(); });
+          action("add", function () { groupAction(tracks, "add", playlist.name, playlistPointer(playlist.name, { saved_id: playlist.id })); message.textContent = statusEl.textContent; });
           action("ren", function (button) {
             playlistDialog("Rename playlist", playlist.name, "Rename", button, function (name) {
               if (!name || saved.some(function (other) { return other.id !== playlist.id && other.name === name; })) {
@@ -3399,7 +3417,11 @@
     var saveQBtn = el.querySelector('[data-act="save-queue"]');
     if (saveQBtn) saveQBtn.onclick = function () {
       if (!queue.length) return;
-      var tracks = queue.slice();
+      var tracks = queue.filter(function (row) { return !isPlaylist(row); });
+      if (!tracks.length) {
+        statusEl.textContent = "Load a playlist before saving the queue.";
+        return;
+      }
       playlistDialog("Save queue as playlist", "My playlist", "Save", saveQBtn, function (name) {
         savePlaylist(name, tracks, saveQBtn);
       });
@@ -3488,6 +3510,24 @@
       rate: rate,
       openPlayerTab: openPlayerTab,
       openSavedPlaylists: openSavedPlaylists,
+      expandPlaylist: function (pointer) {
+        function tracksFromCatalog() {
+          if (pointer && pointer.saved_id) {
+            var found = saved.filter(function (p) { return p.id === pointer.saved_id; })[0];
+            return (found && found.tracks ? found.tracks : []).map(function (t) { return Object.assign({}, t); });
+          }
+          var path = pointer && Array.isArray(pointer.playlist_path) ? pointer.playlist_path : [];
+          return applyPath(allTracks, path).map(function (t) { return Object.assign({}, t); });
+        }
+        var ready = allTracks.length ? Promise.resolve() : loadCatalog(opts.catalogUrl || "").then(function (cat) {
+          allTracks = (cat && cat.tracks) || [];
+        });
+        return ready.then(function () {
+          var rows = tracksForQueue(tracksFromCatalog());
+          if (pointer && pointer.random) rows = shuffled(rows);
+          return rows;
+        });
+      },
       setQueue: function (q, idx) {
         queue = Array.isArray(q) ? q.slice() : [];
         index = idx | 0;

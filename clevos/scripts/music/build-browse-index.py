@@ -389,12 +389,13 @@ def main() -> int:
             url = ""
             mirror_urls: list[str] = []
             origin = f.get("origin") or ""
-            if rel and f.get("availability") == "mirror" and mirror_origins.get(origin):
+            availability = f.get("availability") or ""
+            if rel and availability == "mirror" and mirror_origins.get(origin):
                 mirror_urls = [bunny_url(host, rel) for host in mirror_origins[origin]]
                 url = mirror_urls[0]
                 playable += 1
                 mirrored += 1
-            elif rel and (rel in ledger or rel.startswith("Music/")):
+            elif rel and availability in ("local", "bunny") and (rel in ledger or rel.startswith("Music/")):
                 url = bunny_url(bunny, rel)
                 playable += 1
             try:

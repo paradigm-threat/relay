@@ -346,6 +346,59 @@
     return { id: abs, title: title || abs, artist: "", album: "", url: abs, youtube_id: "", path: "", playlists: [] };
   }
 
+  function isPlaylist(t) {
+    return !!(t && (t.kind === "playlist" || t.content_kind === "playlist"));
+  }
+
+  function playlistPointer(title, extra) {
+    extra = extra || {};
+    var key = extra.playlist_src || extra.saved_id || title || "playlist";
+    return Object.assign({
+      kind: "playlist",
+      content_kind: "playlist",
+      id: "playlist:" + key,
+      title: title || "Playlist",
+      artist: "",
+      album: "",
+      url: "",
+      youtube_id: "",
+      path: "",
+      playlists: [],
+    }, extra);
+  }
+
+  /** First playlist level only: nested lists stay pointers until playback reaches them. */
+  function loadSourceLevel(rootUrl, baseEl, title, signal) {
+    if (!rootUrl) return Promise.resolve([]);
+    var abs = resolveUrl(rootUrl, baseEl);
+    if (!/\.(m3u8?|pls)(\?|#|$)/i.test(abs)) {
+      return Promise.resolve([streamTrack(abs, title || abs, baseEl)]);
+    }
+    var doc = signal ? readLinkPlaylist(abs, signal) : fetchText(abs).then(function (text) {
+      return { url: abs, text: text };
+    });
+    return Promise.all([doc, coreReady()]).then(function (got) {
+      var items = core("flatten.doc", { url: got[0].url, text: got[0].text, crossfade_s: 0 });
+      var out = [];
+      (items || []).forEach(function (it) {
+        if (it.kind === "nested") {
+          var name = (it.url || "").split("/").pop() || "Playlist";
+          try { name = decodeURIComponent(name.replace(/\.m3u8?$/i, "")); } catch (_) {}
+          out.push(playlistPointer(name, { playlist_src: it.url, crossfade_s: it.crossfade_s | 0 }));
+          return;
+        }
+        var track = it.track || {};
+        if (signal) {
+          try { track.url = mediaLink(audioLink(track.url)); } catch (_) { return; }
+        }
+        out.push(track);
+      });
+      return out;
+    }).catch(function () {
+      return [];
+    });
+  }
+
   function fmtTime(sec) {
     if (!isFinite(sec) || sec < 0) return "";
     var s = Math.floor(sec);
@@ -590,7 +643,9 @@
       var settingsTab = this.hasAttribute("data-macos-player");
       this.innerHTML =
         '<div class="ct-player-frame">' +
-        '<header class="ct-player-head"><span>Clevertree Music</span><div class="ct-player-tools">' +
+        '<header class="ct-player-head"><span class="ct-player-title">Clevertree Music</span>' +
+        '<time class="ct-player-clock" data-ct="clock" datetime="" aria-label="Current time"></time>' +
+        '<div class="ct-player-tools">' +
         '<button type="button" class="ct-btn ct-icon" data-ct="settings" aria-label="Settings" aria-haspopup="dialog">' + icon("settings") + '</button></div></header>' +
         '<div class="ct-music-bar" role="group" aria-label="Music playback">' +
         '<div class="ct-music-top">' +
@@ -846,13 +901,17 @@
 
       this._rating = this.querySelector(".ct-player-rating");
       this._ratings = readJson(THUMBS_KEY, {}) || {};
+      this._canWrite = false;
       this._rating.querySelectorAll("button").forEach(function (button) {
         button.onclick = function () {
           var track = self._cur();
+          if (!self._canWrite) return;
           if (track && self._sheet) self._sheet.rate(track, button.getAttribute("data-rate"));
         };
       });
       this._paintControls();
+      this._watchWrite();
+      this._startClock();
       this._dropChanDot = null;
       channelReady().then(function (ch) {
         if (ch && self.isConnected) {
@@ -900,7 +959,49 @@
       });
     }
 
+    _watchWrite() {
+      var self = this;
+      var Local = root.ClevertreeMusicLocal;
+      if (!Local || !Local.refreshWrite) {
+        this._canWrite = false;
+        this._paintControls();
+        return;
+      }
+      if (this._unwatchWrite) this._unwatchWrite();
+      this._unwatchWrite = Local.watchWrite(function (state) {
+        self._canWrite = !!(state && state.canWrite);
+        self._paintControls();
+        if (self._sheet && self._sheet.render) self._sheet.render();
+      });
+      Local.refreshWrite();
+    }
+
+    _startClock() {
+      var self = this;
+      function pad(n) { return n < 10 ? "0" + n : String(n); }
+      function paint() {
+        var now = new Date();
+        var text = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+        var iso = now.toISOString();
+        self.querySelectorAll(".ct-player-clock").forEach(function (el) {
+          el.textContent = text;
+          el.setAttribute("datetime", iso);
+        });
+      }
+      paint();
+      if (this._clockTimer) return;
+      function tick() {
+        paint();
+        self._clockTimer = setTimeout(tick, 1000 - (Date.now() % 1000));
+      }
+      this._clockTimer = setTimeout(tick, 1000 - (Date.now() % 1000));
+    }
+
     disconnectedCallback() {
+      if (this._clockTimer) clearTimeout(this._clockTimer);
+      this._clockTimer = null;
+      if (this._unwatchWrite) this._unwatchWrite();
+      this._unwatchWrite = null;
       this._splitObserver?.disconnect();
       if (this._colorMode && this._colorMode.removeEventListener) this._colorMode.removeEventListener("change", this._onColorMode);
       if (this._unsub) this._unsub();
@@ -997,7 +1098,7 @@
           }
           if (!src) return;
           self._setNow("Loading playlist…", "status");
-          return flattenM3u(src, self).then(function (tracks) {
+          return loadSourceLevel(src, self).then(function (tracks) {
             self._queue = tracks;
             self._index = 0;
             self._queueReplaced();
@@ -1314,7 +1415,7 @@
       var track = this._cur();
       var following = MC()?.getState()?.following;
       this._btn.disabled = !track && !following;
-      var canRate = Boolean(!following && track && this._sheet && coreIsReady() && this.getAttribute("layout") === "player");
+      var canRate = Boolean(this._canWrite && !following && track && this._sheet && coreIsReady() && this.getAttribute("layout") === "player");
       this._rating.hidden = !canRate;
       if (canRate) {
         var key = core("thumbs.key", { track: track });
@@ -1414,7 +1515,7 @@
         if (t.album) subParts.push(t.album);
         if (!(this.hasAttribute("data-macos-player") && this.getAttribute("layout") === "player")) {
           var nx = this._peekNext();
-          if (nx >= 0 && this._queue[nx]) subParts.push("Next: " + (this._queue[nx].title || ""));
+          if (nx >= 0 && this._queue[nx]) subParts.push("Next: " + (this._queue[nx].title || (isPlaylist(this._queue[nx]) ? "Playlist" : "")));
         }
         this._sub.textContent = subParts.join(" · ");
         this._artist.textContent = t.artist || "";
@@ -1495,9 +1596,11 @@
       var posMs = isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
       if (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }) && typeof mc.preload === "function") {
         var nx = this._queue[this._peekNext()];
-        if (nx && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
+        if (nx && !isPlaylist(nx) && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
       }
       if (!secs || durMs === 0) return;
+      var upcoming = this._queue[this._peekNext()];
+      if (isPlaylist(upcoming)) return;
       var fadeMs = core("crossfade.length", { playlist_s: secs, duration_ms: durMs, queue_len: this._queue.length });
       var ms = core("crossfade.due", { fade_ms: fadeMs, duration_ms: durMs, pos_ms: posMs });
       var key = this._index + "|" + el.currentSrc;
@@ -1611,6 +1714,50 @@
       if (this._sheet && this._sheet.setIndex) this._sheet.setIndex(this._index);
     }
 
+    _expandAt(i, depth) {
+      var self = this;
+      depth = depth || 0;
+      if (i < 0 || i >= this._queue.length) return Promise.resolve(Math.max(0, this._queue.length - 1));
+      var pointer = this._queue[i];
+      if (!isPlaylist(pointer)) return Promise.resolve(i);
+      if (depth > 6) {
+        this._queue.splice(i, 1);
+        if (this._index > i) this._index--;
+        this._persist();
+        if (this._sheet && this._sheet.setQueue) this._sheet.setQueue(this._queue, this._index);
+        return Promise.resolve(Math.min(i, Math.max(0, this._queue.length - 1)));
+      }
+      this._setNow("Loading " + (pointer.title || "playlist") + "…", "status");
+      var load = pointer.playlist_src
+        ? loadSourceLevel(pointer.playlist_src, this, pointer.title)
+        : this._sheet && typeof this._sheet.expandPlaylist === "function"
+          ? Promise.resolve(this._sheet.expandPlaylist(pointer))
+          : this._sheetReady
+            ? this._sheetReady.then(function () {
+                return self._sheet && self._sheet.expandPlaylist ? self._sheet.expandPlaylist(pointer) : [];
+              })
+            : Promise.resolve([]);
+      return Promise.resolve(load).then(function (entries) {
+        entries = Array.isArray(entries) ? entries.slice() : [];
+        if (pointer.random && entries.length > 1) {
+          entries = core("shuffle.order", { n: entries.length, seed: newSeed() }).map(function (n) { return entries[n]; });
+        }
+        self._queue = self._queue.slice(0, i).concat(entries, self._queue.slice(i + 1));
+        if (self._index > i) self._index += entries.length - 1;
+        else if (self._index === i) self._index = entries.length ? i : Math.min(i, Math.max(0, self._queue.length - 1));
+        self._queueReplaced();
+        self._persist();
+        if (self._sheet && self._sheet.setQueue) self._sheet.setQueue(self._queue, self._index);
+        if (!self._queue.length) return 0;
+        if (!entries.length) {
+          var next = Math.min(i, self._queue.length - 1);
+          return isPlaylist(self._queue[next]) ? self._expandAt(next, depth + 1) : next;
+        }
+        if (isPlaylist(self._queue[i])) return self._expandAt(i, depth + 1);
+        return i;
+      });
+    }
+
     _playIndex(i, playOpts) {
       if (MC()?.getState()?.following) return;
       var self = this;
@@ -1619,6 +1766,13 @@
       this._persist();
       var t = this._cur();
       if (!t) return;
+      if (isPlaylist(t)) {
+        return this._expandAt(this._index).then(function (idx) {
+          if (!self._queue.length) return;
+          if (isPlaylist(self._queue[idx])) return;
+          return self._playIndex(idx, playOpts);
+        });
+      }
       var movie = t.content_kind === "movie" || t.content_kind === "video";
       if (!movie) this._closeVideo();
       var mc = MC();
@@ -1838,7 +1992,7 @@
 
     async _playPublicLink(url, signal) {
       var tracks = /\.(m3u8?|pls)$/i.test(url.pathname)
-        ? await flattenM3u(url.href, this, 0, 0, signal)
+        ? await loadSourceLevel(url.href, this, linkTitle(url), signal)
         : [streamTrack(mediaLink(url), linkTitle(url), this)];
       if (signal.aborted) throw new Error("The link took too long to open. Try again.");
       if (!tracks.length) throw new Error("Playlist couldn’t open. Use a public M3U or PLS link that allows browser access.");
@@ -1872,6 +2026,20 @@
       this._paintControls();
     }
 
+    _addSource(src, title) {
+      if (!src) return Promise.resolve(0);
+      var pointer = playlistPointer(title || src, { playlist_src: resolveUrl(src, this) });
+      if (!this._queue.length) {
+        this._replaceSourceQueue([pointer]);
+        return Promise.resolve(1);
+      }
+      this._queue = this._queue.concat([pointer]);
+      this._persist();
+      if (this._sheet && this._sheet.setQueue) this._sheet.setQueue(this._queue, this._index);
+      this._sync();
+      return Promise.resolve(1);
+    }
+
     _playSource(src, title) {
       var self = this;
       var mc = MC();
@@ -1883,21 +2051,15 @@
         return Promise.resolve(0);
       }
       this._setNow("Loading " + (title || "playlist") + "…", "status");
-      var load = /\.pls(\?|#|$)/i.test(src)
-        ? flattenM3u(src, this).then(function (tracks) {
-            return tracks.slice(0, 1).map(function (t) { return streamTrack(t.url, title || t.title, self); });
-          })
-        : /\.m3u8?(\?|#|$)/i.test(src)
-          ? flattenM3u(src, this)
-          : Promise.resolve([streamTrack(src, title, this)]);
-      return load.then(function (tracks) {
+      return loadSourceLevel(src, this, title).then(function (tracks) {
         if (!tracks.length) {
           self._setNow("Couldn't load " + (title || src), "error");
           throw new Error("empty playlist");
         }
         self._replaceSourceQueue(tracks);
-        self._playIndex(0);
-        return tracks.length;
+        return Promise.resolve(self._playIndex(0)).then(function () {
+          return self._queue.filter(function (row) { return !isPlaylist(row); }).length || tracks.length;
+        });
       });
     }
 
@@ -1928,6 +2090,7 @@
             savedPlaylists: readJson(PLAYLISTS_KEY, []),
             pins: readJson(PINS_KEY, []),
             thumbs: self._ratings,
+            canWrite: function () { return !!self._canWrite; },
             hideDisliked: !!readJson(HIDE_DISLIKED_KEY, false),
             excludeThumbsDown: function () { return readJson(EXCLUDE_THUMBS_DOWN_KEY, true) !== false; },
             onPinsChange: function (list) { writeJson(PINS_KEY, list || []); },
@@ -1959,6 +2122,7 @@
             moviesUrl: self.getAttribute("movies-url") || "",
             lanSources: self.getAttribute("lan-sources") || "",
             onPlaySource: function (req) { return self._playSource(req.src, req.title); },
+            onAddSource: function (req) { return self._addSource(req.src, req.title); },
           });
           self._paintControls();
           if (mode === "popup") {
