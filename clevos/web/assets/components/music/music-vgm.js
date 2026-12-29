@@ -518,6 +518,13 @@
         return innerStop();
       };
     }
+    var innerPreload = mc.preload && mc.preload.bind(mc);
+    if (innerPreload) {
+      mc.preload = function (url, opts) {
+        if (isChipUrl(url) || isArchiveUrl(url)) return false;
+        return innerPreload(url, opts);
+      };
+    }
     if (innerPause) {
       mc.pause = function () {
         if (active) {
@@ -676,7 +683,7 @@
   ChipPlayback.prototype.stop = function () {
     this.stopped = true;
     if (this.node) try { this.node.disconnect(); } catch (e) {}
-    if (this.ctx) try { this.ctx.close(); } catch (e) {}
+    if (this.ctx && this.ctx.state !== "closed") try { this.ctx.close(); } catch (e) {}
     if (this.mod && this.mod.vgm_close) this.mod.vgm_close();
     if (this.alloc && this.mod.vgm_dealloc) this.mod.vgm_dealloc(this.alloc, this.bytes.length);
     this.alloc = 0;

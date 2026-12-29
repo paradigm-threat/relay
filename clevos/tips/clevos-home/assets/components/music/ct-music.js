@@ -1596,7 +1596,9 @@
       var posMs = isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
       if (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }) && typeof mc.preload === "function") {
         var nx = this._queue[this._peekNext()];
-        if (nx && !isPlaylist(nx) && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
+        var vgm = root.ClevertreeMusicVgm;
+        var chipNext = vgm && nx && nx.url && ((vgm.isChipUrl && vgm.isChipUrl(nx.url)) || (vgm.isArchiveUrl && vgm.isArchiveUrl(nx.url)));
+        if (nx && !isPlaylist(nx) && nx.url && !chipNext && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
       }
       if (!secs || durMs === 0) return;
       var upcoming = this._queue[this._peekNext()];
