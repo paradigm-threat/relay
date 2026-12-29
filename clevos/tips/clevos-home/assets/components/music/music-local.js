@@ -160,6 +160,15 @@
     });
   }
 
+  function chipUrl(rec) {
+    var ext = String((rec && (rec.ext || rec.name || rec.title)) || "").toLowerCase();
+    if (!/\.(spc|nsf|nsfe|gbs|vgm|vgz|gym|hes|kss|sap|ay|sid)$/.test(ext) && !(rec && rec.ext && /^\.(spc|nsf|nsfe|gbs|vgm|vgz|gym|hes|kss|sap|ay|sid)$/.test(rec.ext))) {
+      return "";
+    }
+    var suffix = (rec && rec.ext) || ".spc";
+    return helperBase() + "/file/" + encodeURIComponent(rec.id) + "/audio" + suffix;
+  }
+
   function playable(rec) {
     return cachedBlob(rec.id).then(function (blob) {
       if (blob) return blob;
@@ -175,7 +184,7 @@
         availability: "local-only",
         local_only: true,
         source: rec.source || "local",
-        url: URL.createObjectURL(blob),
+        url: chipUrl(rec) || URL.createObjectURL(blob),
       };
     });
   }
@@ -232,7 +241,7 @@
     box.innerHTML = '<p>Local files that are not in the catalog.</p>' +
       '<p data-role="local-write"></p>' +
       '<button type="button" data-act="pair">Pair for write access</button>' +
-      '<input type="file" accept="audio/*" data-role="local-import" aria-label="Import local file">' +
+      '<input type="file" accept="audio/*,.spc,.nsf,.nsfe,.gbs,.vgm,.vgz,.gym,.hes,.kss,.sap,.ay,.sid,.rsn,.zip,.7z,.rar,.m3u,.m3u8" data-role="local-import" aria-label="Import local file">' +
       '<ul class="ct-music-list" data-role="local-list" aria-label="Local files"></ul>';
     host.appendChild(box);
     var list = box.querySelector('[data-role="local-list"]');
@@ -278,11 +287,13 @@
     box.querySelector('[data-role="local-import"]').onchange = function (ev) {
       var file = ev.target.files && ev.target.files[0];
       if (!file) return;
-      importFile(file).then(function (rec) {
+      var vgm = root.ClevertreeMusicVgm;
+      var chip = vgm && (vgm.isChipUrl(file.name) || vgm.isArchiveUrl(file.name) || /\.m3u8?$/i.test(file.name || ""));
+      var job = chip ? vgm.openFiles(document.querySelector("ct-music"), [file]) : importFile(file).then(function (rec) {
         if (rec.catalog_track) api.playCatalog(rec.catalog_track);
         else api.playLocal(rec);
-        return paint();
       });
+      job.then(function () { return paint(); });
     };
     box.querySelector('[data-act="pair"]').onclick = function () {
       writeEl.textContent = "Starting pairing…";

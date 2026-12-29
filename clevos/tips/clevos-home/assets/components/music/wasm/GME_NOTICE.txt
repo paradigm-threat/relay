@@ -1,0 +1,7 @@
+Game_Music_Emu 0.6.3 is vendored here and linked into Clevertree Music.
+
+The library is licensed under the GNU Lesser General Public License, version 2.1
+or later. See license.txt. The corresponding source is this directory.
+
+Clevertree Music adds gme_state_hash so looping dumps can be given a finite
+play length. Those changes stay in this vendored copy.

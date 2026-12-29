@@ -9,7 +9,7 @@ The clock is the OS scheduler. CleverScript decides what the fire means.
 
 ### `@relay/schedule` (Rust helper)
 
-Shared parse / hostname / registrar I/O lives in **`@relay/schedule`** (`relay-runtime`). The client hook [`hooks/client/schedule.jsx`](../tips/clevos-home/hooks/client/schedule.jsx) (`applyDaySchedule`, called from `get.jsx`) is the **final desider**: it loads `fleet/automation.json` + `day.md`, keeps OS clocks only for `mode=local` on this computer name, and calls `replace()`. Optional per-block `hosts="a,b"` on `<ct-schedule>` further gates edges (also available as `filterForHost` / `replace(..., { hosts })`). `@relay/jobs.schedule` stays cooperative only and never registers alarms.
+Shared parse / hostname / registrar I/O lives in **`@relay/schedule`** (`relay-runtime`). The client hook [`hooks/client/schedule.jsx`](../tips/clevos-home/hooks/client/schedule.jsx) (`applyDaySchedule`, called from `get.jsx`) is the **final desider**: it loads `fleet/automation.json` and the schedule file named by this device's assignment, keeps OS clocks only for `mode=local` on this computer name, and calls `replace()`. A row without `path` uses `schedules.day.path`, which defaults to `hooks/client/schedules/day.md`. Optional per-block `hosts="a,b"` on `<ct-schedule>` further gates edges (also available as `filterForHost` / `replace(..., { hosts })`). `@relay/jobs.schedule` stays cooperative only and never registers alarms.
 
 ## Component
 
@@ -67,9 +67,9 @@ Catch-up: on boot and app start the slot whose edge is the most recent before no
 
 The phone is a fleet schedule node like NobiServ. Its server id is a device-local pref (Settings → Fleet schedule, or `clevos://fleet?server=<id>`), defaulting to a slug of the device name.
 
-- `MeshSyncService` (foreground, `dataSync`) is the Kotlin port of `scripts/nobiserv-hub/sync_fetch.py`. If the id is listed in `fleet/servers.json`, it connects with TLS to the hub Ergo and joins the `tip_sync` channels from `fleet/channels.json` (`#clevos-global`). It acts on `SYNC` / `MANIFEST` for the home tip only when the server-stamped `account` tag is the publish origin (`pub1`). Instead of `git fetch` it fetches `automation.json` + `day.md` over HTTPS from `CLEVOS_BASE_URL`. Failures post `ERR repo= reason= node=` on the channel. It also re-syncs on start and on every reconnect.
+- `MeshSyncService` (foreground, `dataSync`) is the Kotlin port of `scripts/nobiserv-hub/sync_fetch.py`. If the id is listed in `fleet/servers.json`, it connects with TLS to the hub Ergo and joins the `tip_sync` channels from `fleet/channels.json` (`#clevos-global`). It acts on `SYNC` / `MANIFEST` for the home tip only when the server-stamped `account` tag is the publish origin (`pub1`). Instead of `git fetch` it fetches `automation.json` and the assigned schedule file over HTTPS from `CLEVOS_BASE_URL`. Failures post `ERR repo= reason= node=` on the channel. It also re-syncs on start and on every reconnect.
 - `ScheduleReconciler` is the port of `schedule_apply.py`: fingerprint = sha256(server, mode, path, day text, key-sorted automation). Same fingerprint is a no-op; a change writes `schedule_applied.json` / `active_plan.json` in app storage and calls `ScheduleClock.register` (replace). Unassigned (or a mode other than `local`) strips: alarm cancelled, plan cleared. Fetch or parse failures keep the last-good plan; network errors never strip.
-- `DaySchedule` reads the applied plan, falling back to the bundled `day.md` only when nothing was ever applied.
+- `DaySchedule` reads the applied plan, falling back to the bundled schedule file only when nothing was ever applied.
 
 Shell flavor appliance: with `foreground_component = ct-music`, `ShellHomeActivity` (HOME) brings the player back about 1 s after every resume (boot, Home press, player closed or killed). If the player's service is not running, it relaunches through the deep link for the live slot. A long press on that brief screen keeps the normal ClevOS home for 10 minutes. No player installed → normal home.
 
@@ -89,7 +89,7 @@ The same `ct-schedule` elements evaluate while the document is mounted, through 
 
 ## Default desktop
 
-One file, `hooks/client/schedules/day.md`, mounted by `web-default`, `android-device`, and `android-tv`. `stop` is left off.
+`hooks/client/schedules/day.md` is the default desk, mounted by `web-default`, `android-device`, and `android-tv`. `stop` is left off. An assignment row may name a different file. `living-room` uses `hooks/client/schedules/living-room.md`: today's calendar movie stack at 15:00. `music-phone` keeps `day.md`. `host_priority` in the same automation file is `living-room`, then `music-phone`, then `oneplus-7t`.
 
 Named playlists from the Dec 3 takeout (exact title, not Casual2 or the DKC casual lists), plus SomaFM alternates when `pick="random"`, plus a CDN library M3U per block:
 
@@ -112,10 +112,10 @@ The library M3Us (`https://clevos-music.b-cdn.net/playlists/{sleep,ambient,casua
 
 ### Changing the schedule remotely
 
-1. Edit `tips/clevos-home/hooks/client/schedules/day.md` (times / playlists) or a server's row in `hooks/client/fleet/automation.json` (`local`, or remove the row to strip). Commit.
+1. Edit the schedule file for that device (`day.md`, or the row's `path`) or a server's row in `hooks/client/fleet/automation.json` (`local`, a `path`, or remove the row to strip). Commit.
 2. Publish the tip ([`CLEVOS_APP_PARK.md`](CLEVOS_APP_PARK.md) §1: forge push + pub1 fetch).
 3. Announce on the tip_sync bus from pub1: `ssh root@pub1.relaygateway.net 'python3 - clevos-home main' < scripts/nobiserv-hub/announce_tip_sync.py`. The relay-gateway mesh only announces on its own `#relay`; this posts the same `SYNC` line on `#clevos-global` with pub1's account.
 
-Fleet automation (`hooks/client/fleet/automation.json`) assigns each server `broadcast` (NobiServ RTP) or `local` (on-device play) for the same `day.md`. See [`NOBISERV_HUB.md`](NOBISERV_HUB.md).
+Fleet automation (`hooks/client/fleet/automation.json`) assigns each server `broadcast` (NobiServ RTP) or `local` (on-device play), and may name that server's schedule file. See [`NOBISERV_HUB.md`](NOBISERV_HUB.md). Devices apply the published tip. The copy on `clevos.app` is what they fetch.
 
 A test fire uses the same host fire URL the OS alarm uses. It does not use a private timer. Casual’s `play` runs, Ambient receives `stop`, and YouTube Music opens `https://music.youtube.com/playlist?list=PLdYCrt6hIRKaZUFPKC7JHDRRH0FcALzPe`.

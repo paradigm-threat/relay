@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Merge main + OCR + VGM browse indexes into one published catalog for Bunny.
+"""Merge main + OCR + VGM + chip browse indexes into one published catalog for Bunny.
 
 Builds each repo's browse.jsonl / playlists.json (via build-browse-index.py), then
 writes a combined browse into the main catalog (main wins on id clash). Facet
@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 MAIN = Path("/home/ari/dev/relay/clevos-music")
 OCR = Path("/home/ari/dev/relay/clevos-ocremix")
 VGM = Path("/home/ari/dev/relay/clevos-vgm")
+CHIP = Path("/home/ari/dev/relay/clevos-chip")
 BUILD = HERE / "build-browse-index.py"
 
 
@@ -58,6 +59,7 @@ def main() -> int:
     ap.add_argument("--main", type=Path, default=MAIN)
     ap.add_argument("--ocr", type=Path, default=OCR)
     ap.add_argument("--vgm", type=Path, default=VGM)
+    ap.add_argument("--chip", type=Path, default=CHIP)
     ap.add_argument("--skip-build", action="store_true", help="do not rebuild tip browses first")
     ap.add_argument("--out", type=Path, default=None, help="output catalog dir (default: main/catalog)")
     args = ap.parse_args()
@@ -66,6 +68,7 @@ def main() -> int:
         ("clevos-music", args.main),
         ("clevos-ocremix", args.ocr),
         ("clevos-vgm", args.vgm),
+        ("clevos-chip", args.chip),
     ]
     if not args.skip_build:
         for _name, repo in tips:
@@ -114,7 +117,7 @@ def main() -> int:
             bunny = meta["bunny"]
             break
     merged_names = [n for n, _m, rows in tip_rows if rows or (Path({
-        "clevos-music": args.main, "clevos-ocremix": args.ocr, "clevos-vgm": args.vgm
+        "clevos-music": args.main, "clevos-ocremix": args.ocr, "clevos-vgm": args.vgm, "clevos-chip": args.chip
     }[n]) / "data").is_dir()]
     with browse_path.open("w", encoding="utf-8") as out:
         out.write(json.dumps({"_meta": True, "bunny": bunny, "v": 1, "merged": merged_names}) + "\n")

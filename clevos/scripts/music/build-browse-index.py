@@ -171,6 +171,23 @@ def bunny_url(origin: str, rel: str) -> str:
     return origin.rstrip("/") + "/" + quote(rel, safe="/")
 
 
+ARCHIVE_EXT = (".rsn", ".zip", ".7z", ".rar")
+
+
+def chip_play_url(url: str, fields: dict[str, str]) -> str:
+    """Chip playlist rows play a pack or dump plus a track fragment."""
+    raw = (fields.get("track_index") or "").strip()
+    if not url or not raw.isdigit():
+        return url
+    index = int(raw)
+    if index < 1:
+        return url
+    path = (fields.get("path") or "").lower()
+    # Archive song lists are 1-based. Bare chip files use the 0-based GME subsong.
+    fragment = index if path.endswith(ARCHIVE_EXT) else index - 1
+    return f"{url}#track={fragment}"
+
+
 GENRE_ALIASES = {
     "soundtracks": "Soundtrack",
     "ost": "Soundtrack",
@@ -391,7 +408,7 @@ def main() -> int:
             origin = f.get("origin") or ""
             availability = f.get("availability") or ""
             if rel and availability == "mirror" and mirror_origins.get(origin):
-                mirror_urls = [bunny_url(host, rel) for host in mirror_origins[origin]]
+                mirror_urls = [chip_play_url(bunny_url(host, rel), f) for host in mirror_origins[origin]]
                 url = mirror_urls[0]
                 playable += 1
                 mirrored += 1
@@ -448,6 +465,14 @@ def main() -> int:
                 row["mirror_urls"] = mirror_urls
             if f.get("ocr_id"):
                 row["ocr_id"] = f["ocr_id"]
+            if f.get("chip_id"):
+                row["chip_id"] = f["chip_id"]
+            if f.get("track_index"):
+                row["track_index"] = f["track_index"]
+            if f.get("format"):
+                row["format"] = f["format"]
+            if f.get("game"):
+                row["game"] = f["game"]
             row.update(audio_words.get(name, {}))
             # Sidecar fills tuning fields the audio-features record does not have yet.
             for key, val in tuning_feats.get(name, {}).items():
