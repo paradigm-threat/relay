@@ -1758,6 +1758,47 @@
       });
     }
 
+    _isGameArchive(track) {
+      var url = track && (track.url || track.id) || "";
+      return /\.(rsn|zip|7z|rar)(?:$|[?#])/i.test(url) && !/[#&]track=\d+/.test(url);
+    }
+
+    _expandGameArchiveAt(i) {
+      var self = this;
+      var row = this._queue[i];
+      var vgm = root.ClevertreeMusicVgm;
+      if (!row || !vgm || typeof vgm.expandArchiveUrl !== "function") {
+        return Promise.reject(new Error("Game music archive could not be opened"));
+      }
+      this._setNow("Opening " + (row.title || "archive") + "…", "status");
+      return Promise.resolve(vgm.expandArchiveUrl(row.url || row.id)).then(function (tracks) {
+        tracks = Array.isArray(tracks) ? tracks.slice() : [];
+        if (!tracks.length) throw new Error("Archive contains no game-music tracks");
+        self._queue = self._queue.slice(0, i).concat(tracks, self._queue.slice(i + 1));
+        if (self._index > i) self._index += tracks.length - 1;
+        else if (self._index === i) self._index = i;
+        self._queueReplaced();
+        self._persist();
+        if (self._sheet && self._sheet.setQueue) self._sheet.setQueue(self._queue, self._index);
+        return i;
+      });
+    }
+
+    _expandGameArchivesInQueue() {
+      var self = this;
+      function step(i) {
+        if (i >= self._queue.length) return Promise.resolve();
+        if (!self._isGameArchive(self._queue[i])) return step(i + 1);
+        return self._expandGameArchiveAt(i).then(function (at) {
+          var inserted = 0;
+          while (at + inserted < self._queue.length && !self._isGameArchive(self._queue[at + inserted])) inserted++;
+          return step(at + Math.max(inserted, 1));
+        });
+      }
+      if (!this._queue.some(function (track) { return self._isGameArchive(track); })) return Promise.resolve();
+      return step(0);
+    }
+
     _playIndex(i, playOpts) {
       if (MC()?.getState()?.following) return;
       var self = this;
@@ -1771,6 +1812,16 @@
           if (!self._queue.length) return;
           if (isPlaylist(self._queue[idx])) return;
           return self._playIndex(idx, playOpts);
+        });
+      }
+      if (this._isGameArchive(t)) {
+        return this._expandGameArchiveAt(this._index).then(function (idx) {
+          if (!self._queue.length) return;
+          if (self._isGameArchive(self._queue[idx])) return;
+          return self._playIndex(idx, playOpts);
+        }).catch(function (err) {
+          self._busy = false;
+          self._setNow((err && err.message) || "Could not open that game music archive", "error");
         });
       }
       var movie = t.content_kind === "movie" || t.content_kind === "video";

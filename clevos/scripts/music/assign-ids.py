@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backfill and audit permanent track ids on the thin music catalogs.
 
-  assign-ids.py                         backfill clevos-music, clevos-ocremix, and clevos-vgm
+  assign-ids.py                         backfill clevos-music, clevos-ocremix, clevos-vgm, and clevos-chip
   assign-ids.py --repo PATH [--repo ..] only these checkouts
   assign-ids.py --dry-run               report what would change
   assign-ids.py --verify                audit only: every meta.yaml has a unique id < catalog/next_id
@@ -29,6 +29,7 @@ DEFAULT_REPOS = [
     Path("/home/ari/dev/relay/clevos-music"),
     Path("/home/ari/dev/relay/clevos-ocremix"),
     Path("/home/ari/dev/relay/clevos-vgm"),
+    Path("/home/ari/dev/relay/clevos-chip"),
 ]
 
 

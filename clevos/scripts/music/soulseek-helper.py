@@ -12,6 +12,7 @@ Auth: loopback requests are accepted. Other clients need X-Clevos-Token
 """
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -50,6 +51,8 @@ SLSKD_ENV = HOME / ".config/clevos/slskd.env"
 WRITE_ENV = HOME / ".config/clevos/music-library.env"
 SLSKD = os.environ.get("SLSKD_BASE", "http://127.0.0.1:5030").rstrip("/")
 AUDIO_EXT = {".flac", ".mp3", ".m4a", ".aac", ".ogg", ".wav", ".aiff", ".aif"}
+CHIP_EXT = {".spc", ".nsf", ".nsfe", ".gbs", ".vgm", ".vgz", ".gym", ".hes", ".kss", ".sap", ".ay", ".sid"}
+ARCHIVE_EXT = {".rsn", ".zip", ".7z", ".rar"}
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 LOCK = threading.Lock()
 MAX_BODY = 256 * 1024 * 1024
@@ -63,6 +66,11 @@ ALLOWED_ORIGINS = (
     "http://tauri.localhost",
     "https://tauri.localhost",
 )
+MIRROR_FILES = (
+    Path("/home/ari/dev/relay/clevos-chip/mirrors.yaml"),
+    Path("/home/ari/dev/relay/clevos-ocremix/mirrors.yaml"),
+)
+MAX_MIRROR_BYTES = 64 * 1024 * 1024
 
 
 def load_env(path: Path) -> dict[str, str]:
@@ -88,6 +96,55 @@ def ensure_token() -> str:
     ENV_FILE.write_text(f"SOULSEEK_HELPER_TOKEN={token}\n", encoding="utf-8")
     ENV_FILE.chmod(0o600)
     return token
+
+
+def mirror_hosts() -> list[str]:
+    hosts: list[str] = []
+    for path in MIRROR_FILES:
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            raw = line.strip()
+            if raw.startswith("- "):
+                host = raw[2:].strip().strip("\"'").rstrip("/")
+                if host.startswith("http") and host not in hosts:
+                    hosts.append(host)
+    return hosts
+
+
+def mirror_candidates(url: str) -> list[str]:
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("mirror url required")
+    hosts = mirror_hosts()
+    allowed = {urlparse(host).hostname for host in hosts}
+    if parsed.hostname not in allowed:
+        raise ValueError("host is not a catalog mirror")
+    path = parsed.path or "/"
+    query = f"?{parsed.query}" if parsed.query else ""
+    ordered = [url.split("#", 1)[0]]
+    for host in hosts:
+        candidate = host.rstrip("/") + path + query
+        if candidate not in ordered:
+            ordered.append(candidate)
+    return ordered
+
+
+def fetch_mirror(url: str) -> tuple[bytes, str]:
+    last_error = "mirror fetch failed"
+    for candidate in mirror_candidates(url):
+        req = Request(candidate, headers={"User-Agent": "clevos-music-helper/1.0"})
+        try:
+            with urlopen(req, timeout=30) as resp:
+                data = resp.read(MAX_MIRROR_BYTES + 1)
+                if len(data) > MAX_MIRROR_BYTES:
+                    raise ValueError("mirror file too large")
+                ctype = resp.headers.get("Content-Type") or "application/octet-stream"
+                return data, ctype.split(";")[0].strip()
+        except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+            last_error = str(exc)
+            continue
+    raise FileNotFoundError(last_error)
 
 
 def origin_allowed(origin: str) -> bool:
@@ -207,6 +264,7 @@ def public_file(rec: dict[str, Any]) -> dict[str, Any]:
         "catalog": bool(rec.get("catalog")),
         "ref": rec.get("ref") or "",
         "url": f"/file/{rec.get('id')}",
+        "ext": Path(str(rec.get("path") or "")).suffix.lower(),
     }
 
 
@@ -392,9 +450,148 @@ def finish_download(username: str, filename: str) -> dict[str, Any]:
     return public_file(rec) | {"catalog_track": catalog, "catalog": bool(catalog)}
 
 
+def _safe_member(name: str) -> str:
+    cleaned = name.replace("\\", "/").lstrip("/")
+    parts = [p for p in cleaned.split("/") if p and p != "."]
+    if not parts or any(p == ".." for p in parts):
+        raise ValueError("archive entry escapes the playlist folder")
+    return "/".join(parts)
+
+
+def _extract_archive(path: Path, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    ext = path.suffix.lower()
+    if ext == ".zip":
+        import zipfile
+        with zipfile.ZipFile(path) as zf:
+            if len(zf.infolist()) > 512:
+                raise ValueError("archive has too many entries")
+            total = 0
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                rel = _safe_member(info.filename)
+                total += info.file_size
+                if total > 64 * 1024 * 1024:
+                    raise ValueError("archive expands too large")
+                target = dest / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(zf.read(info))
+        return
+    cmd = None
+    if ext in {".rsn", ".rar"} and shutil.which("unrar"):
+        cmd = ["unrar", "x", "-o+", "-idq", str(path), str(dest)]
+    elif shutil.which("7z"):
+        cmd = ["7z", "x", "-y", f"-o{dest}", str(path)]
+    if not cmd:
+        raise ValueError("could not extract archive")
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise ValueError("could not extract archive")
+    root = dest.resolve()
+    for child in dest.rglob("*"):
+        if root not in child.resolve().parents and child.resolve() != root:
+            raise ValueError("archive entry escapes the playlist folder")
+
+
+class GmeInfo(ctypes.Structure):
+    _fields_ = [
+        ("length", ctypes.c_int),
+        ("intro_length", ctypes.c_int),
+        ("loop_length", ctypes.c_int),
+        ("play_length", ctypes.c_int),
+        ("reserved", ctypes.c_int * 12),
+        ("system", ctypes.c_char_p),
+        ("game", ctypes.c_char_p),
+        ("song", ctypes.c_char_p),
+        ("author", ctypes.c_char_p),
+        ("copyright", ctypes.c_char_p),
+        ("comment", ctypes.c_char_p),
+        ("dumper", ctypes.c_char_p),
+        ("strings", ctypes.c_char_p * 9),
+    ]
+
+
+def chip_listing(path: Path) -> list[dict[str, Any]]:
+    try:
+        lib = ctypes.cdll.LoadLibrary("libgme.so.0")
+    except OSError:
+        return [{"index": 0, "title": path.stem, "artist": "", "album": ""}]
+    lib.gme_open_file.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p), ctypes.c_int]
+    lib.gme_open_file.restype = ctypes.c_char_p
+    lib.gme_track_count.argtypes = [ctypes.c_void_p]
+    lib.gme_track_count.restype = ctypes.c_int
+    lib.gme_track_info.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(GmeInfo)), ctypes.c_int]
+    lib.gme_track_info.restype = ctypes.c_char_p
+    lib.gme_free_info.argtypes = [ctypes.POINTER(GmeInfo)]
+    lib.gme_delete.argtypes = [ctypes.c_void_p]
+    emu = ctypes.c_void_p()
+    err = lib.gme_open_file(str(path).encode(), ctypes.byref(emu), -1)
+    if err or not emu:
+        return [{"index": 0, "title": path.stem, "artist": "", "album": ""}]
+    rows: list[dict[str, Any]] = []
+    try:
+        count = max(1, int(lib.gme_track_count(emu)))
+        for index in range(count):
+            info = ctypes.POINTER(GmeInfo)()
+            title, artist, album = path.stem, "", ""
+            if not lib.gme_track_info(emu, ctypes.byref(info), index) and info:
+                song = info.contents.song.decode("utf-8", "replace").strip() if info.contents.song else ""
+                title = song or (f"{path.stem} ({index + 1})" if count > 1 else path.stem)
+                artist = info.contents.author.decode("utf-8", "replace").strip() if info.contents.author else ""
+                album = info.contents.game.decode("utf-8", "replace").strip() if info.contents.game else ""
+                lib.gme_free_info(info)
+            rows.append({"index": index, "title": title, "artist": artist, "album": album, "tracks": count})
+    finally:
+        lib.gme_delete(emu)
+    return rows
+
+
+def expand_bytes(filename: str, blob: bytes) -> dict[str, Any]:
+    ext = Path(filename).suffix.lower()
+    if ext not in CHIP_EXT and ext not in ARCHIVE_EXT:
+        raise ValueError("unsupported game music type")
+    LOCAL_ROOT.mkdir(parents=True, exist_ok=True)
+    tmp = LOCAL_ROOT / f"expand-{uuid.uuid4().hex}{ext}"
+    tmp.write_bytes(blob)
+    playlist = Path(filename).stem
+    tracks: list[dict[str, Any]] = []
+    try:
+        sources: list[Path] = []
+        if ext in ARCHIVE_EXT:
+            extracted = LOCAL_ROOT / f"playlist-{uuid.uuid4().hex}"
+            _extract_archive(tmp, extracted)
+            sources = sorted(p for p in extracted.rglob("*") if p.suffix.lower() in CHIP_EXT)
+        else:
+            sources = [tmp]
+        if not sources:
+            raise ValueError("archive contains no game-music tracks")
+        for source in sources:
+            rec = remember_file(source, "import", title=source.stem, album=playlist)
+            listing = chip_listing(Path(rec["path"]))
+            ext = Path(rec["path"]).suffix.lower() or ".spc"
+            for info in listing:
+                url = f"/file/{rec['id']}/audio{ext}"
+                if info.get("tracks", 1) > 1 or info["index"] > 0:
+                    url += f"#track={info['index']}"
+                tracks.append(public_file(rec) | {
+                    "id": url,
+                    "title": info["title"] or rec.get("title") or source.stem,
+                    "artist": info["artist"] or rec.get("artist") or "",
+                    "album": info["album"] or playlist,
+                    "url": url,
+                    "playlists": [playlist],
+                    "ext": ext,
+                })
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return {"playlist": playlist, "tracks": tracks}
+
+
 def import_bytes(filename: str, blob: bytes) -> dict[str, Any]:
     ext = Path(filename).suffix.lower()
-    if ext not in AUDIO_EXT:
+    if ext not in AUDIO_EXT and ext not in CHIP_EXT and ext not in ARCHIVE_EXT:
         raise ValueError("unsupported audio type")
     LOCAL_ROOT.mkdir(parents=True, exist_ok=True)
     tmp = LOCAL_ROOT / f"import-{uuid.uuid4().hex}{ext}"
@@ -540,8 +737,23 @@ def make_handler(token: str):
                     "catalog": bool(row),
                     "ref": (row or {}).get("ref") or "",
                 })
+            if parsed.path == "/mirror":
+                target = parse_qs(parsed.query).get("url", [""])[0]
+                try:
+                    data, ctype = fetch_mirror(target)
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)})
+                except FileNotFoundError as e:
+                    return self._json(502, {"error": str(e)})
+                self.send_response(200)
+                self._cors()
+                self.send_header("Content-Type", ctype or "application/octet-stream")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if parsed.path.startswith("/file/"):
-                rec = find_local(unquote(parsed.path.split("/", 2)[-1]))
+                rec = find_local(unquote(parsed.path.split("/")[2]))
                 if not rec or not Path(rec["path"]).is_file():
                     return self._json(404, {"error": "missing"})
                 path = safe_media_path(Path(rec["path"]))
@@ -595,6 +807,14 @@ def make_handler(token: str):
                     return self._json(400, {"error": "empty import"})
                 try:
                     return self._json(200, import_bytes(name, raw))
+                except ValueError as e:
+                    return self._json(400, {"error": str(e)})
+            if parsed.path == "/expand":
+                name = parse_qs(parsed.query).get("name", ["import.spc"])[0]
+                if not raw:
+                    return self._json(400, {"error": "empty import"})
+                try:
+                    return self._json(200, expand_bytes(name, raw))
                 except ValueError as e:
                     return self._json(400, {"error": str(e)})
             if parsed.path in {"/pair/start", "/pair/status"}:
