@@ -1368,7 +1368,7 @@
           c.hidden = false;
           var mc = MC();
           var el = mc && mc.isActiveFor && mc.isActiveFor(self) && mc.getElement && mc.getElement();
-          var node = el && !el.paused && wiredEls ? wiredEls.get(el) : null;
+          var node = el && !el.paused ? el.spectrumNode || (wiredEls && wiredEls.get(el)) : null;
           var ctx = c.getContext("2d");
           if (ctx) {
             ctx.clearRect(0, 0, c.width, c.height);

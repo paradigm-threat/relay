@@ -348,6 +348,33 @@ def load_tag_cache(metas: list[tuple[str, dict[str, str]]], media_root: Path) ->
     return cache
 
 
+def popularity_key(catalog: Path):
+    """Sort key for repos with catalog/popularity.json, else None. Players keep row order in playlists.
+
+    Most popular game first, then its most popular songs, then track number.
+    """
+    path = catalog / "popularity.json"
+    if not path.is_file():
+        return None
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    chips, songs = doc.get("chips") or {}, doc.get("songs") or {}
+
+    def key(item: tuple[str, dict]) -> tuple:
+        name, f = item
+        chip = f.get("chip_id") or ""
+        track = str(f.get("track_index") or "")
+        return (
+            -(chips.get(chip, {}).get("remixes") or 0),
+            (f.get("game") or "").lower(),
+            chip,
+            -(songs.get(name) or 0),
+            int(track) if track.isdigit() else 0,
+            name,
+        )
+
+    return key
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", type=Path, default=REPO)
@@ -373,6 +400,9 @@ def main() -> int:
         for child in sorted(data.iterdir())
         if child.is_dir() and (child / "meta.yaml").is_file()
     ]
+    order = popularity_key(repo / "catalog")
+    if order:
+        metas.sort(key=order)
     # Older ingests dropped a trailing apostrophe ("Hurtin" vs YTM "Hurtin'"); merge onto the YTM title.
     all_names = {p for _, f in metas for p in split_playlists(f.get("playlists") or "")}
     canonical = {

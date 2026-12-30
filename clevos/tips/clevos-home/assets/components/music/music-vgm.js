@@ -1,14 +1,120 @@
 /* Game-music dumps and archives: expand to a playlist and play chip formats.
- * Desktop playback stays on the native engine. The browser decodes with ct_vgm WASM. */
+ * Desktop playback stays on the native engine. The browser decodes with ct_vgm WASM.
+ *
+ * Decoding runs in a Web Worker (this same file) a few seconds ahead, and the page queues the
+ * decoded chunks on the audio clock. A busy page or CPU then has to stall for that whole reserve
+ * before anything is heard. */
 (function (root) {
   "use strict";
+
+  var CHUNK_FRAMES = 8192;
+  var RESERVE_SECONDS = 4;
+
+  /* One open song. Commands: open, more, seek. Replies: ready, chunk, failed.
+   * `epoch` changes on every seek so chunks decoded for the old position can be dropped. */
+  function chipDecoder(post) {
+    var mod = null;
+    var epoch = 0;
+    var ended = false;
+
+    function decode(count) {
+      while (count-- > 0 && !ended) {
+        var frames = mod.vgm_play(CHUNK_FRAMES);
+        var ptr = frames > 0 ? mod.vgm_pcm_ptr() : 0;
+        var left = new Float32Array(ptr ? frames : 0);
+        var right = new Float32Array(left.length);
+        var pcm = ptr ? new Float32Array(mod.memory.buffer, ptr, frames * 2) : null;
+        for (var i = 0; i < left.length; i++) {
+          left[i] = pcm[i * 2];
+          right[i] = pcm[i * 2 + 1];
+        }
+        ended = frames < CHUNK_FRAMES;
+        post({ type: "chunk", epoch: epoch, left: left, right: right, ended: ended }, [left.buffer, right.buffer]);
+      }
+    }
+
+    function open(msg) {
+      return WebAssembly.instantiate(msg.module, wasiImports(function () { return mod; })).then(function (instance) {
+        mod = instance.exports;
+        if (typeof mod._initialize === "function") mod._initialize();
+        if (mod.vgm_set_sample_rate) mod.vgm_set_sample_rate(msg.rate);
+        var ptr = mod.vgm_alloc(msg.bytes.length);
+        new Uint8Array(mod.memory.buffer, ptr, msg.bytes.length).set(msg.bytes);
+        if (!mod.vgm_open(ptr, msg.bytes.length, msg.track)) throw new Error("Could not decode game music");
+        var rate = mod.vgm_sample_rate ? mod.vgm_sample_rate() : msg.rate;
+        post({ type: "ready", duration: mod.vgm_duration_ms() / 1000, rate: rate });
+        decode(msg.count);
+      }).catch(function (err) {
+        post({ type: "failed", error: (err && err.message) || "Could not decode game music" });
+      });
+    }
+
+    return function (msg) {
+      if (msg.type === "open") open(msg);
+      else if (msg.type === "more" && msg.epoch === epoch) decode(1);
+      else if (msg.type === "seek") {
+        epoch = msg.epoch;
+        ended = false;
+        mod.vgm_seek(Math.round(msg.seconds * 1000));
+        decode(msg.count);
+      }
+    };
+  }
+
+  if (typeof document === "undefined") {
+    if (typeof root.WorkerGlobalScope === "undefined") {
+      root.ClevertreeChipDecoder = chipDecoder;
+      return;
+    }
+    var handle = chipDecoder(function (msg, transfer) { root.postMessage(msg, transfer); });
+    root.onmessage = function (event) { handle(event.data); };
+    return;
+  }
+
+  /* Decode in a worker, or on the page when the browser refuses to start one. */
+  function startDecoder(onmessage, song) {
+    var worker = null;
+    var closed = false;
+    var local = null;
+    function runLocally() {
+      if (worker) worker.terminate();
+      worker = null;
+      local = chipDecoder(function (msg) {
+        setTimeout(function () { if (!closed) onmessage(msg); }, 0);
+      });
+      local(song);
+    }
+    try {
+      worker = new Worker(scriptUrl());
+      worker.onmessage = function (event) { if (!closed) onmessage(event.data); };
+      worker.onerror = function (event) {
+        if (event.preventDefault) event.preventDefault();
+        if (!closed && !local) runLocally();
+      };
+      worker.postMessage(song);
+    } catch (e) {
+      runLocally();
+    }
+    return {
+      inWorker: function () { return !!worker; },
+      send: function (msg) {
+        if (closed) return;
+        if (local) local(msg);
+        else worker.postMessage(msg);
+      },
+      close: function () {
+        closed = true;
+        if (worker) worker.terminate();
+        worker = null;
+        local = null;
+      },
+    };
+  }
 
   var CHIP = /\.(spc|nsf|nsfe|gbs|vgm|vgz|gym|hes|kss|sap|ay|sid)(?:$|[?#])/i;
   var ARCHIVE = /\.(rsn|zip|7z|rar)(?:$|[?#])/i;
   var ACCEPT = ".spc,.nsf,.nsfe,.gbs,.vgm,.vgz,.gym,.hes,.kss,.sap,.ay,.sid,.rsn,.zip,.7z,.rar,.m3u,.m3u8,audio/*";
   var HELPER = "http://127.0.0.1:5042";
-  var wasm = null;
-  var wasmBytes = null;
   var loading = null;
   var CHIP_RATE_KEY = "ct-music.chipSampleRate";
 
@@ -94,27 +200,67 @@
     return byteCache[key].then(function (buf) { return buf.slice(0); });
   }
 
-  function playChipBytes(buf, track, opts) {
-    return createDecoder().then(function (mod) {
-      return new ChipPlayback(mod, new Uint8Array(buf), track, opts);
+  function openChip(url) {
+    return Promise.all([loadWasmModule(), fetchBytes(url)]).then(function (got) {
+      return new ChipPlayback(got[0], new Uint8Array(got[1]), trackIndex(url)).prepare();
     });
   }
 
+  /* The next song, opened ahead. Finding a loop point can take seconds, so opening it only at the
+   * song change would leave a gap. */
+  var ahead = null;
+
+  function dropAhead() {
+    var old = ahead;
+    ahead = null;
+    if (old && old.player) old.player.then(function (player) { if (player) player.stop(); }, function () {});
+  }
+
+  function resolveChipUrl(url) {
+    if (!isArchiveUrl(url)) return Promise.resolve(url);
+    return expandArchiveUrl(url).then(function (tracks) {
+      var track = tracks[archiveIndex(url)] || tracks[0];
+      return (track && track.url) || "";
+    });
+  }
+
+  /* The player calls this on every tick with the song that comes next. */
   function prefetchChip(url) {
-    if (!url) return Promise.resolve(false);
-    if (isArchiveUrl(url)) return expandArchiveUrl(url).then(function () { return true; }, function () { return false; });
-    if (isChipUrl(url)) return fetchBytes(url).then(function () { return true; }, function () { return false; });
-    return Promise.resolve(false);
+    if (!url || !(isArchiveUrl(url) || isChipUrl(url))) return Promise.resolve(false);
+    var rate = chipSampleRate();
+    if (ahead && ahead.asked === url && ahead.rate === rate) return ahead.done;
+    dropAhead();
+    var entry = { asked: url, rate: rate, url: "", player: null, done: null };
+    ahead = entry;
+    entry.done = resolveChipUrl(url).then(function (chip) {
+      if (ahead !== entry || !isChipUrl(chip)) return false;
+      entry.url = chip;
+      entry.player = openChip(chip);
+      return entry.player.then(function () { return true; });
+    }).catch(function () { return false; });
+    return entry.done;
+  }
+
+  function takeChip(url) {
+    var entry = ahead;
+    if (!entry || !entry.player || entry.url !== url || entry.rate !== chipSampleRate()) {
+      dropAhead();
+      return openChip(url);
+    }
+    ahead = null;
+    return entry.player.catch(function () { return openChip(url); });
+  }
+
+  function scriptUrl() {
+    var scripts = document.getElementsByTagName("script");
+    for (var i = 0; i < scripts.length; i++) {
+      if (/music-vgm\.js(?:$|\?)/.test(scripts[i].src)) return scripts[i].src;
+    }
+    return "/assets/components/music/music-vgm.js";
   }
 
   function wasmUrl() {
-    var scripts = document.getElementsByTagName("script");
-    for (var i = 0; i < scripts.length; i++) {
-      if (/music-vgm\.js(?:$|\?)/.test(scripts[i].src)) {
-        return scripts[i].src.replace(/music-vgm\.js.*$/, "wasm/ct_vgm.wasm");
-      }
-    }
-    return "/assets/components/music/wasm/ct_vgm.wasm";
+    return scriptUrl().replace(/music-vgm\.js.*$/, "wasm/ct_vgm.wasm");
   }
 
   function wasiImports(getMod) {
@@ -158,35 +304,16 @@
     return { wasi_snapshot_preview1: fds };
   }
 
-  function loadWasmBytes() {
-    if (wasmBytes) return Promise.resolve(wasmBytes);
+  /* Compiled once and shared with every song's worker. */
+  function loadWasmModule() {
     if (!loading) {
       loading = fetch(wasmUrl()).then(function (res) {
         if (!res.ok) throw new Error("Game music decoder is missing");
         return res.arrayBuffer();
-      }).then(function (buf) {
-        wasmBytes = buf;
-        return wasmBytes;
-      });
+      }).then(function (buf) { return WebAssembly.compile(buf); });
       loading.catch(function () { loading = null; });
     }
     return loading;
-  }
-
-  function createDecoder() {
-    var holder = { mod: null };
-    return loadWasmBytes().then(function (buf) {
-      return WebAssembly.instantiate(buf, wasiImports(function () { return holder.mod; }));
-    }).then(function (inst) {
-      holder.mod = inst.instance.exports;
-      if (typeof holder.mod._initialize === "function") holder.mod._initialize();
-      wasm = holder.mod;
-      return holder.mod;
-    });
-  }
-
-  function loadWasm() {
-    return createDecoder();
   }
 
   function trackIndex(url) {
@@ -462,6 +589,8 @@
     var chipUrl = "";
     var chipOwner = null;
     var chipVolume = 1;
+    var playToken = 0;
+    var opening = 0;
 
     function stopFading() {
       if (fadeTimer) {
@@ -485,7 +614,7 @@
       stopFading();
       fading = active;
       active = null;
-      fading.opts.onended = null;
+      fading.onended = null;
       fading.fadeTo(0, ms);
       fadeTimer = setTimeout(function () {
         fadeTimer = 0;
@@ -498,7 +627,9 @@
     }
 
     mc.play = function (url, opts) {
+      var token = ++playToken;
       if (!isChipUrl(url) && !isArchiveUrl(url)) {
+        dropAhead();
         stopChip();
         chipUrl = "";
         chipOwner = null;
@@ -510,6 +641,7 @@
       var owner = opts.owner || null;
       if (isArchiveUrl(url) && hasTrackFragment(url)) {
         return expandArchiveUrl(url).then(function (tracks) {
+          if (token !== playToken) return { ok: false, superseded: true };
           var track = tracks[archiveIndex(url)] || tracks[0];
           if (!track || !track.url) throw new Error("Could not open that game music archive");
           return mc.play(track.url, opts);
@@ -521,15 +653,20 @@
           return Promise.resolve(owner._playIndex(owner._index || 0)).then(function () { return { ok: true }; });
         }
         return expandArchiveUrl(url).then(function (tracks) {
+          if (token !== playToken) return { ok: false, superseded: true };
           var player = document.querySelector("ct-music");
           if (player) playQueue(player, tracks);
           if (!tracks[0] || !tracks[0].url) throw new Error("Could not open that game music archive");
           return mc.play(tracks[0].url, opts);
         });
       }
-      return fetchBytes(url).then(function (buf) {
-        return playChipBytes(buf, trackIndex(url), opts);
-      }).then(function (player) {
+      opening = token;
+      return takeChip(url).then(function (player) {
+        // A newer play or a stop arrived while this song was opening.
+        if (token !== playToken) {
+          player.stop();
+          return { ok: false, superseded: true };
+        }
         var fadingOut = beginChipFade(fadeMs);
         if (!fadingOut) {
           stopChip();
@@ -538,11 +675,17 @@
         chipUrl = String(url || "");
         chipOwner = owner;
         active = player;
+        player.onended = function () {
+          // The next song is already opening, so this ending must not advance the queue again.
+          if (opening !== playToken && typeof opts.onended === "function") opts.onended();
+        };
         player.setLevel(fadeMs > 0 && fadingOut ? 0 : chipVolume);
         return player.start().then(function (res) {
           if (fadeMs > 0 && fadingOut) player.fadeTo(chipVolume, fadeMs);
           return res;
         });
+      }).finally(function () {
+        if (opening === token) opening = 0;
       });
     };
 
@@ -596,6 +739,8 @@
     var innerStop = mc.stop && mc.stop.bind(mc);
     if (innerStop) {
       mc.stop = function () {
+        playToken++;
+        dropAhead();
         stopChip();
         chipUrl = "";
         chipOwner = null;
@@ -622,6 +767,9 @@
           pos: active.shim.currentTime,
           gain: active.gain ? active.gain.gain.value : active.level,
           paused: active.paused,
+          underruns: active.underruns,
+          reserve: active.reserve(),
+          worker: active.decoder.inWorker(),
         } : null,
         fading: fading && fading.shim ? {
           pos: fading.shim.currentTime,
@@ -657,117 +805,72 @@
     }
   }
 
-  function ChipPlayback(mod, bytes, track, opts) {
-    this.mod = mod;
+  function ChipPlayback(module, bytes, track) {
+    this.module = module;
     this.bytes = bytes;
     this.track = track;
-    this.opts = opts;
+    this.onended = null;
+    this.decoder = null;
     this.ctx = null;
-    this.node = null;
     this.stopped = false;
     this.paused = false;
-    this.startedAt = 0;
-    this.offset = 0;
     this.duration = 0;
     this.srcRate = 44100;
-    this.srcCursor = 0;
-    this.srcLeft = [];
-    this.srcRight = [];
-    this.srcEnded = false;
     this.level = 1;
     this.gain = null;
-    this.fadeToken = 0;
+    this.epoch = 0;
+    this.pending = [];
+    this.queued = [];
+    this.nextFrame = 0;
+    this.songTime = 0;
+    this.lastTime = 0;
+    this.underruns = 0;
   }
 
-  ChipPlayback.prototype.pull = function (frames) {
-    var played = this.mod.vgm_play(frames);
-    var pcmPtr = this.mod.vgm_pcm_ptr();
-    var pcm = pcmPtr ? new Float32Array(this.mod.memory.buffer, pcmPtr, played * 2) : null;
-    for (var i = 0; i < played; i++) {
-      this.srcLeft.push(pcm ? pcm[i * 2] : 0);
-      this.srcRight.push(pcm ? pcm[i * 2 + 1] : 0);
-    }
-    if (played < frames) this.srcEnded = true;
-    return played;
+  ChipPlayback.prototype.chunkCount = function (rate) {
+    return Math.ceil(RESERVE_SECONDS * rate / CHUNK_FRAMES);
+  };
+
+  /* Open the song and wait for its first audio, so the outgoing song plays on until then. */
+  ChipPlayback.prototype.prepare = function () {
+    var self = this;
+    var rate = chipSampleRate();
+    return new Promise(function (resolve, reject) {
+      self.decoder = startDecoder(function (msg) {
+        if (msg.type === "failed") {
+          self.stop();
+          reject(new Error(msg.error));
+        } else if (msg.type === "ready") {
+          self.duration = msg.duration;
+          self.srcRate = msg.rate;
+        } else if (msg.type === "chunk" && msg.epoch === self.epoch) {
+          self.pending.push(msg);
+          if (self.ctx) self.schedule();
+          resolve(self);
+        }
+      }, { type: "open", module: self.module, bytes: self.bytes, track: self.track, rate: rate, count: self.chunkCount(rate) });
+    });
   };
 
   ChipPlayback.prototype.start = function () {
     var self = this;
-    var mem = this.mod.memory;
-    var rate = chipSampleRate();
-    if (this.mod.vgm_set_sample_rate) this.mod.vgm_set_sample_rate(rate);
-    var ptr = this.mod.vgm_alloc(this.bytes.length);
-    new Uint8Array(mem.buffer, ptr, this.bytes.length).set(this.bytes);
-    if (!this.mod.vgm_open(ptr, this.bytes.length, this.track)) {
-      this.mod.vgm_dealloc(ptr, this.bytes.length);
-      return Promise.reject(new Error("Could not decode game music"));
-    }
-    this.alloc = ptr;
-    this.duration = this.mod.vgm_duration_ms() / 1000;
-    this.srcRate = this.mod.vgm_sample_rate ? this.mod.vgm_sample_rate() : rate;
     var Ctx = root.AudioContext || root.webkitAudioContext;
     try {
-      this.ctx = new Ctx({ sampleRate: this.srcRate });
+      this.ctx = new Ctx({ sampleRate: this.srcRate, latencyHint: "playback" });
     } catch (e) {
       this.ctx = new Ctx();
     }
-    this.node = this.ctx.createScriptProcessor(2048, 0, 2);
-    this.node.onaudioprocess = function (event) {
-      var left = event.outputBuffer.getChannelData(0);
-      var right = event.outputBuffer.getChannelData(1);
-      if (self.stopped || self.paused) {
-        left.fill(0);
-        right.fill(0);
-        return;
-      }
-      var outRate = self.ctx.sampleRate || self.srcRate;
-      if (outRate === self.srcRate) {
-        var frames = self.mod.vgm_play(left.length);
-        var pcmPtr = self.mod.vgm_pcm_ptr();
-        var pcm = pcmPtr ? new Float32Array(self.mod.memory.buffer, pcmPtr, frames * 2) : null;
-        for (var i = 0; i < left.length; i++) {
-          left[i] = pcm && frames > i ? pcm[i * 2] : 0;
-          right[i] = pcm && frames > i ? pcm[i * 2 + 1] : 0;
-        }
-        if (frames < left.length) {
-          self.stop();
-          if (typeof self.opts.onended === "function") self.opts.onended();
-        }
-        return;
-      }
-      var step = self.srcRate / outRate;
-      var needed = Math.ceil(self.srcCursor + step * left.length) + 2;
-      while (self.srcLeft.length < needed && !self.srcEnded) self.pull(1024);
-      for (var o = 0; o < left.length; o++) {
-        var pos = self.srcCursor;
-        var index = Math.floor(pos);
-        var frac = pos - index;
-        var aL = self.srcLeft[index] || 0;
-        var bL = self.srcLeft[index + 1] != null ? self.srcLeft[index + 1] : aL;
-        var aR = self.srcRight[index] || 0;
-        var bR = self.srcRight[index + 1] != null ? self.srcRight[index + 1] : aR;
-        left[o] = aL + (bL - aL) * frac;
-        right[o] = aR + (bR - aR) * frac;
-        self.srcCursor += step;
-      }
-      var drop = Math.floor(self.srcCursor);
-      if (drop > 0) {
-        self.srcLeft.splice(0, drop);
-        self.srcRight.splice(0, drop);
-        self.srcCursor -= drop;
-      }
-      if (self.srcEnded && self.srcLeft.length < 2) {
-        self.stop();
-        if (typeof self.opts.onended === "function") self.opts.onended();
-      }
-    };
     this.gain = this.ctx.createGain();
     this.gain.gain.value = this.level;
-    this.node.connect(this.gain);
-    this.gain.connect(this.ctx.destination);
-    this.startedAt = this.ctx.currentTime;
+    // Chip audio has its own context, so it carries its own analyser for the visualizer.
+    var analyser = this.ctx.createAnalyser();
+    analyser.fftSize = 64;
+    analyser.smoothingTimeConstant = 0.78;
+    this.gain.connect(analyser);
+    analyser.connect(this.ctx.destination);
     this.shim = {
-      get currentTime() { return self.offset + (self.ctx && !self.paused ? self.ctx.currentTime - self.startedAt : 0); },
+      spectrumNode: { analyser: analyser, bins: new Uint8Array(analyser.frequencyBinCount) },
+      get currentTime() { return self.position(); },
       set currentTime(value) { self.seek(Number(value) || 0); },
       get duration() { return self.duration; },
       get paused() { return self.stopped || self.paused; },
@@ -776,18 +879,86 @@
       pause: function () { self.pause(); },
       play: function () { return self.resume(); },
     };
+    this.schedule();
     return this.ctx.resume().then(function () { return { ok: true }; });
   };
 
+  /* Queue decoded chunks back to back, on whole frames so the joins are seamless. */
+  ChipPlayback.prototype.schedule = function () {
+    var self = this;
+    var ctx = this.ctx;
+    while (this.pending.length && !this.stopped) {
+      var msg = this.pending.shift();
+      var frames = msg.left.length;
+      var rate = ctx.sampleRate;
+      if (this.nextFrame < ctx.currentTime * rate) {
+        if (this.nextFrame) this.underruns++;
+        this.nextFrame = Math.ceil((ctx.currentTime + 0.02) * rate);
+      }
+      // The final chunk can be empty; one silent frame still delivers its `onended`.
+      var buffer = ctx.createBuffer(2, Math.max(1, frames), this.srcRate);
+      if (frames) {
+        buffer.copyToChannel(msg.left, 0);
+        buffer.copyToChannel(msg.right, 1);
+      }
+      var node = ctx.createBufferSource();
+      var item = { node: node, start: this.nextFrame / rate, songTime: this.songTime, seconds: frames / this.srcRate, last: msg.ended };
+      node.buffer = buffer;
+      node.connect(this.gain);
+      node.onended = this.chunkEnded.bind(this, item);
+      node.start(item.start);
+      this.queued.push(item);
+      this.nextFrame += Math.round(buffer.duration * rate);
+      this.songTime += item.seconds;
+    }
+  };
+
+  ChipPlayback.prototype.chunkEnded = function (item) {
+    var index = this.queued.indexOf(item);
+    if (index < 0 || this.stopped) return;
+    this.lastTime = item.songTime + item.seconds;
+    this.queued.splice(index, 1);
+    item.node.disconnect();
+    if (!item.last) {
+      this.decoder.send({ type: "more", epoch: this.epoch });
+      return;
+    }
+    this.stop();
+    if (typeof this.onended === "function") this.onended();
+  };
+
+  /* Song time now being played, from the chunk under the audio clock. */
+  ChipPlayback.prototype.position = function () {
+    var now = this.ctx && this.ctx.state !== "closed" ? this.ctx.currentTime : 0;
+    var time = this.lastTime;
+    for (var i = 0; i < this.queued.length && this.queued[i].start <= now; i++) {
+      time = this.queued[i].songTime + Math.min(now - this.queued[i].start, this.queued[i].seconds);
+    }
+    return time;
+  };
+
+  /* Seconds of decoded audio waiting on the audio clock. */
+  ChipPlayback.prototype.reserve = function () {
+    return this.ctx ? Math.max(0, this.nextFrame / this.ctx.sampleRate - this.ctx.currentTime) : 0;
+  };
+
+  ChipPlayback.prototype.dropQueued = function () {
+    this.queued.forEach(function (item) {
+      item.node.onended = null;
+      try { item.node.stop(); } catch (e) {}
+      item.node.disconnect();
+    });
+    this.queued = [];
+    this.pending = [];
+    this.nextFrame = 0;
+  };
+
   ChipPlayback.prototype.seek = function (seconds) {
-    if (!this.mod || !this.mod.vgm_seek) return;
-    this.mod.vgm_seek(Math.round(seconds * 1000));
-    this.offset = seconds;
-    this.srcCursor = 0;
-    this.srcLeft = [];
-    this.srcRight = [];
-    this.srcEnded = false;
-    this.startedAt = this.ctx ? this.ctx.currentTime : 0;
+    if (this.stopped || !this.decoder) return;
+    seconds = Math.max(0, seconds);
+    this.dropQueued();
+    this.songTime = this.lastTime = seconds;
+    this.decoder.send({ type: "seek", epoch: ++this.epoch, seconds: seconds, count: this.chunkCount(this.srcRate) });
   };
 
   ChipPlayback.prototype.setLevel = function (level) {
@@ -808,27 +979,25 @@
     else param.linearRampToValueAtTime(target, now + dur);
   };
 
+  // Suspending the context freezes its clock, so the queued chunks wait in place.
   ChipPlayback.prototype.pause = function () {
     if (this.paused || this.stopped) return;
-    this.offset = this.shim ? this.shim.currentTime : this.offset;
     this.paused = true;
     if (this.ctx) try { this.ctx.suspend(); } catch (e) {}
   };
 
   ChipPlayback.prototype.resume = function () {
-    var self = this;
     this.paused = false;
-    this.startedAt = this.ctx ? this.ctx.currentTime : 0;
     return this.ctx ? this.ctx.resume().then(function () { return { ok: true }; }) : Promise.resolve({ ok: true });
   };
 
   ChipPlayback.prototype.stop = function () {
+    if (this.stopped) return;
+    this.lastTime = this.position();
     this.stopped = true;
-    if (this.node) try { this.node.disconnect(); } catch (e) {}
+    this.dropQueued();
+    if (this.decoder) this.decoder.close();
     if (this.ctx && this.ctx.state !== "closed") try { this.ctx.close(); } catch (e) {}
-    if (this.mod && this.mod.vgm_close) this.mod.vgm_close();
-    if (this.alloc && this.mod.vgm_dealloc) this.mod.vgm_dealloc(this.alloc, this.bytes.length);
-    this.alloc = 0;
   };
 
   function installDrop() {
@@ -872,7 +1041,7 @@
     openFiles: openFiles,
     helperFileUrl: helperFileUrl,
     bindPlayer: bindPlayer,
-    loadWasm: loadWasm,
+    loadWasm: loadWasmModule,
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

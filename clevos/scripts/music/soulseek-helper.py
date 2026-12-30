@@ -226,10 +226,25 @@ def save_index(data: dict[str, Any]) -> None:
     tmp.replace(INDEX)
 
 
+CATALOG_LOCK = threading.Lock()
+CATALOG_CACHE: dict[str, Any] = {"stamp": None, "rows": {}}
+
+
 def catalog_by_hash() -> dict[str, dict[str, Any]]:
+    """Library rows by sha256, re-read only when the catalog file changes. Do not modify the result."""
+    with CATALOG_LOCK:
+        try:
+            st = BROWSE.stat()
+        except OSError:
+            return {}
+        stamp = (str(BROWSE), st.st_mtime_ns, st.st_size)
+        if CATALOG_CACHE["stamp"] != stamp:
+            CATALOG_CACHE.update(rows=read_catalog_by_hash(), stamp=stamp)
+        return CATALOG_CACHE["rows"]
+
+
+def read_catalog_by_hash() -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
-    if not BROWSE.is_file():
-        return out
     for line in BROWSE.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
