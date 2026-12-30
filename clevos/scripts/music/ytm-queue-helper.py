@@ -595,6 +595,47 @@ class LocalIndex:
         return hits[0][1] if hits else None
 
 
+def carry_playlists(item: dict, have: str) -> bool:
+    """Copy a skipped video's playlists onto the catalog row of the file we already own.
+
+    `have` is what LocalIndex.match() returned. Titles can match another take, so a row whose
+    album and length both differ from the video's is left alone. True when the row changed.
+    """
+    wanted = [p for p in item.get("playlists") or [] if p]
+    if not wanted or not have:
+        return False
+    roots = (DATA, VGM_REPO / "data")
+    found = re.match(r"catalog (\S+) \(", have)
+    if found:
+        paths = [root / found[1] / "meta.yaml" for root in roots]
+    else:
+        # Only the files that mention this name are parsed; the catalogs hold tens of thousands.
+        name = Path(have).name
+        paths = [p for root in roots if root.is_dir() for p in root.glob("*/meta.yaml")
+                 if name in p.read_text(encoding="utf-8", errors="replace").replace('\\"', '"')]
+    for path in paths:
+        if not path.is_file():
+            continue
+        fields = read_meta(path)
+        if fields.get("availability") not in PLAYABLE or (not found and fields.get("path") != have):
+            continue
+        album, row_album = norm(item.get("album") or ""), norm(fields.get("album") or "")
+        length, row_length = int(item.get("duration_ms") or 0), int(fields.get("duration_ms") or 0)
+        same_length = bool(length and row_length) and abs(length - row_length) <= 4000
+        if album and row_album and album != row_album and not same_length:
+            log(f"playlists not copied for {item['videoId']}: {path.parent.name} is from another album")
+            return False
+        old = split_list(fields.get("playlists", ""))
+        merged = list(dict.fromkeys(old + wanted))
+        if merged == old:
+            return False
+        fields["playlists"] = " | ".join(merged)
+        write_meta(path, fields)
+        log(f"playlists copied from {item['videoId']} to {path.parent.name}: {', '.join(merged[len(old):])}")
+        return True
+    return False
+
+
 def write_cookie_jar(cookies: list[dict]) -> int:
     lines = ["# Netscape HTTP Cookie File", "# Written by ytm-queue-helper from the signed-in Chrome session."]
     n = 0
@@ -867,6 +908,8 @@ class Queue:
                 if have:
                     item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
                     n += 1
+                    if carry_playlists(item, have):
+                        self.state["pending_publish"] = True
             if n:
                 self.save()
         if n:
@@ -1130,6 +1173,8 @@ class Queue:
                 reason = video_reason or f"have it: {have}"
                 with self.lock:
                     item["status"], item["reason"] = "skipped", reason[:300]
+                    if have and not video_reason and carry_playlists(probe, have):
+                        self.state["pending_publish"] = True
                     self.save()
                 log(f"skip {item['videoId']} {item['title'] or '?'}: {reason}")
                 continue
@@ -1181,6 +1226,8 @@ class Queue:
                 if have:
                     Path(res["path"]).unlink()
                     item["status"], item["reason"] = "skipped", f"have it: {have}"[:300]
+                    if carry_playlists(item, have):
+                        st["pending_publish"] = True
                     log(f"discarded {item['videoId']} {item['title']}: {have}")
                 elif res.get("ok") and Path(res.get("path", "")).is_file():
                     placed = self.place_download(item, Path(res["path"]))

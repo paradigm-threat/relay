@@ -182,6 +182,65 @@ class SoulseekRoutingTest(unittest.TestCase):
         self.assertEqual(probe["artist"], "Ott")
 
 
+class CarryPlaylistsTest(unittest.TestCase):
+    """A video we skip because we own the song must still put its playlists on the owned file."""
+
+    PATH = 'Music/Library/Ott/Skylon/01 The "Queen" of All.mp3'
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        saved = helper.DATA, helper.VGM_REPO, helper.LOG
+        self.addCleanup(lambda: (setattr(helper, "DATA", saved[0]), setattr(helper, "VGM_REPO", saved[1]),
+                                 setattr(helper, "LOG", saved[2])))
+        helper.DATA, helper.VGM_REPO, helper.LOG = root / "music/data", root / "vgm", root / "log"
+        self.meta = helper.DATA / "abc123" / "meta.yaml"
+        self.meta.parent.mkdir(parents=True)
+        path = self.PATH.replace('"', '\\"')
+        self.meta.write_text(f'id: 7\ntitle: "The Queen of All"\nartist: "Ott"\nalbum: "Skylon"\nduration_ms: 300000\n'
+                             f'availability: "local"\npath: "{path}"\nplaylists: "Thumbs"\n', encoding="utf-8")
+
+    def item(self, **kw):
+        return {"videoId": "5vFO5C7T7PU", "title": "The Queen of All", "artist": "Ott", "album": "Skylon",
+                "duration_ms": 0, "playlists": ["Casual", "Thumbs"], **kw}
+
+    def playlists(self):
+        return helper.read_meta(self.meta)["playlists"]
+
+    def test_catalog_match_gets_the_playlists_once(self):
+        have = "catalog abc123 (local)"
+        self.assertTrue(helper.carry_playlists(self.item(), have))
+        self.assertEqual(self.playlists(), "Thumbs | Casual")
+        self.assertEqual(helper.read_meta(self.meta)["path"], self.PATH)
+        self.assertFalse(helper.carry_playlists(self.item(), have))
+
+    def test_file_match_finds_the_row_by_path(self):
+        self.assertTrue(helper.carry_playlists(self.item(), self.PATH))
+        self.assertEqual(self.playlists(), "Thumbs | Casual")
+
+    def test_another_album_needs_the_same_length(self):
+        have = "catalog abc123 (local)"
+        self.assertFalse(helper.carry_playlists(self.item(album="Live", duration_ms=500000), have))
+        self.assertEqual(self.playlists(), "Thumbs")
+        self.assertTrue(helper.carry_playlists(self.item(album="Best Of", duration_ms=301000), have))
+
+    def test_no_row_changes_nothing(self):
+        self.assertFalse(helper.carry_playlists(self.item(), "OC ReMix (never downloaded)"))
+        self.assertFalse(helper.carry_playlists(self.item(playlists=[]), "catalog abc123 (local)"))
+        self.assertEqual(self.playlists(), "Thumbs")
+
+    def test_skipping_a_queued_song_copies_its_playlists(self):
+        item = self.item(status="queued", reason="")
+        queue = SimpleNamespace(
+            lock=helper.threading.Lock(), state={"items": [item], "pending_publish": False}, save=lambda: None,
+            fill_from_uploads=lambda _: False, probe_of=helper.Queue.probe_of,
+            local=SimpleNamespace(match=lambda _: "catalog abc123 (local)"))
+        self.assertEqual(helper.Queue.skip_local(queue), 1)
+        self.assertEqual((item["status"], self.playlists()), ("skipped", "Thumbs | Casual"))
+        self.assertTrue(queue.state["pending_publish"])
+
+
 class FinderTrackTest(unittest.TestCase):
     def track(self):
         return helper.soulseek_entry({"videoId": "abcdefghijk", "title": "Circuit Boarding", "artist": "",
