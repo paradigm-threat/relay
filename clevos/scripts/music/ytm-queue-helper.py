@@ -1411,7 +1411,8 @@ class Queue:
              str(HERE / "analyze-audio.py"), "--pending", "--budget", "15m", "--no-publish", "--no-commit"],
             check=False,
         )
-        steps = [["python3", str(HERE / "build-browse-index.py")]]
+        # Merge main + OCR + VGM + chip so TVs keep the full playlist set.
+        steps = [["python3", str(HERE / "merge-browse.py")]]
         if self.cfg.get("upload_bunny", True):
             steps.append(["python3", str(HERE / "upload-bunny.py")])
         steps += [

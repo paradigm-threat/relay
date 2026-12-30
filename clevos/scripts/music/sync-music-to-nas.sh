@@ -183,8 +183,12 @@ refresh_dms_index() {
   fi
   log "dms index: rebuild (catalog browse + Music/Library)"
   ocr_tip="${CLEVOS_OCREMIX_TIP:-$HOME/dev/relay/clevos-ocremix}"
-  if [[ -d "$ocr_tip/data" ]] && compgen -G "$ocr_tip/data/*/meta.yaml" >/dev/null; then
-    python3 "$(dirname "$0")/merge-browse.py" --main "$tip" --ocr "$ocr_tip" | while read -r l; do log "dms index: $l"; done
+  vgm_tip="${CLEVOS_VGM_TIP:-$HOME/dev/relay/clevos-vgm}"
+  chip_tip="${CLEVOS_CHIP_TIP:-$HOME/dev/relay/clevos-chip}"
+  if { [[ -d "$ocr_tip/data" ]] && compgen -G "$ocr_tip/data/*/meta.yaml" >/dev/null; } \
+    || { [[ -d "$vgm_tip/data" ]] && compgen -G "$vgm_tip/data/*/meta.yaml" >/dev/null; } \
+    || { [[ -d "$chip_tip/data" ]] && compgen -G "$chip_tip/data/*/meta.yaml" >/dev/null; }; then
+    python3 "$(dirname "$0")/merge-browse.py" --main "$tip" --ocr "$ocr_tip" --vgm "$vgm_tip" --chip "$chip_tip" | while read -r l; do log "dms index: $l"; done
   else
     python3 "$(dirname "$0")/build-browse-index.py" --repo "$tip" | while read -r l; do log "dms index: $l"; done
   fi
