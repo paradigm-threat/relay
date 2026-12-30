@@ -715,6 +715,7 @@
         '<div class="ct-player-settings-row"><label>Volume <input data-ct="settings-volume" type="range" min="0" max="100"></label>' +
         '<button type="button" data-ct="settings-mute">Mute</button></div>' +
         '<label class="ct-player-settings-row"><input type="checkbox" data-ct="exclude-down"> Exclude thumbs-down from queues</label>' +
+        '<label class="ct-player-settings-row">Chip sample rate <select data-ct="chip-rate"><option value="32000">32000 Hz</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select></label>' +
         '<label>Appearance <select data-ct="appearance"><option value="default">Default</option><option value="system">System</option>' +
         '<option value="light">Light</option><option value="dark">Dark</option><option value="contrast-light">High contrast light</option>' +
         '<option value="contrast-dark">High contrast dark</option></select></label>' +
@@ -1124,6 +1125,16 @@
       var dialog = this.querySelector('[data-ct="settings-dialog"]');
       var appearance = this.querySelector('[data-ct="appearance"]');
       var exclude = this.querySelector('[data-ct="exclude-down"]');
+      var chipRate = this.querySelector('[data-ct="chip-rate"]');
+      if (chipRate) {
+        var storedRate = "44100";
+        try { storedRate = localStorage.getItem("ct-music.chipSampleRate") || "44100"; } catch (e) {}
+        if (storedRate !== "32000" && storedRate !== "48000") storedRate = "44100";
+        chipRate.value = storedRate;
+        chipRate.onchange = function () {
+          try { localStorage.setItem("ct-music.chipSampleRate", chipRate.value); } catch (e) {}
+        };
+      }
       var originalTheme = this.getAttribute("data-theme");
       var originalPack = this.getAttribute("data-ct-theme");
       var gallery = this.querySelector('[data-ct="theme-options"]');
@@ -1594,11 +1605,12 @@
       var secs = this._crossfadeSeconds();
       var durMs = isFinite(el.duration) && el.duration > 0 ? Math.round(el.duration * 1000) : 0;
       var posMs = isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
-      if (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }) && typeof mc.preload === "function") {
-        var nx = this._queue[this._peekNext()];
-        var vgm = root.ClevertreeMusicVgm;
-        var chipNext = vgm && nx && nx.url && ((vgm.isChipUrl && vgm.isChipUrl(nx.url)) || (vgm.isArchiveUrl && vgm.isArchiveUrl(nx.url)));
-        if (nx && !isPlaylist(nx) && nx.url && !chipNext && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
+      var nx = this._queue[this._peekNext()];
+      var vgm = root.ClevertreeMusicVgm;
+      var chipNext = vgm && nx && nx.url && ((vgm.isChipUrl && vgm.isChipUrl(nx.url)) || (vgm.isArchiveUrl && vgm.isArchiveUrl(nx.url)));
+      if (chipNext && typeof vgm.prefetch === "function") vgm.prefetch(nx.url);
+      else if (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }) && typeof mc.preload === "function") {
+        if (nx && !isPlaylist(nx) && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
       }
       if (!secs || durMs === 0) return;
       var upcoming = this._queue[this._peekNext()];

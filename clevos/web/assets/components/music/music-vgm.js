@@ -8,6 +8,7 @@
   var ACCEPT = ".spc,.nsf,.nsfe,.gbs,.vgm,.vgz,.gym,.hes,.kss,.sap,.ay,.sid,.rsn,.zip,.7z,.rar,.m3u,.m3u8,audio/*";
   var HELPER = "http://127.0.0.1:5042";
   var wasm = null;
+  var wasmBytes = null;
   var loading = null;
   var CHIP_RATE_KEY = "ct-music.chipSampleRate";
 
@@ -79,14 +80,31 @@
     });
   }
 
+  var byteCache = {};
+  var expandCache = {};
+
   function fetchBytes(url) {
-    return fetchWithMirror(url).then(function (res) { return res.arrayBuffer(); });
+    var key = bareUrl(url);
+    if (!byteCache[key]) {
+      byteCache[key] = fetchWithMirror(url).then(function (res) { return res.arrayBuffer(); }).catch(function (err) {
+        delete byteCache[key];
+        throw err;
+      });
+    }
+    return byteCache[key].then(function (buf) { return buf.slice(0); });
   }
 
   function playChipBytes(buf, track, opts) {
-    return loadWasm().then(function (mod) {
+    return createDecoder().then(function (mod) {
       return new ChipPlayback(mod, new Uint8Array(buf), track, opts);
     });
+  }
+
+  function prefetchChip(url) {
+    if (!url) return Promise.resolve(false);
+    if (isArchiveUrl(url)) return expandArchiveUrl(url).then(function () { return true; }, function () { return false; });
+    if (isChipUrl(url)) return fetchBytes(url).then(function () { return true; }, function () { return false; });
+    return Promise.resolve(false);
   }
 
   function wasmUrl() {
@@ -99,7 +117,7 @@
     return "/assets/components/music/wasm/ct_vgm.wasm";
   }
 
-  function wasiImports() {
+  function wasiImports(getMod) {
     var fds = {
       fd_write: function () { return 0; },
       fd_close: function () { return 0; },
@@ -109,7 +127,8 @@
       fd_prestat_get: function () { return 8; },
       fd_prestat_dir_name: function () { return 8; },
       environ_sizes_get: function (countPtr, sizePtr) {
-        var mem = wasm && wasm.memory;
+        var mod = getMod();
+        var mem = mod && mod.memory;
         if (!mem) return 0;
         new DataView(mem.buffer).setUint32(countPtr, 0, true);
         new DataView(mem.buffer).setUint32(sizePtr, 0, true);
@@ -118,7 +137,8 @@
       environ_get: function () { return 0; },
       clock_time_get: function () { return 0; },
       random_get: function (ptr, len) {
-        var mem = wasm && wasm.memory;
+        var mod = getMod();
+        var mem = mod && mod.memory;
         if (!mem) return 0;
         var bytes = new Uint8Array(mem.buffer, ptr, len);
         if (root.crypto && root.crypto.getRandomValues) root.crypto.getRandomValues(bytes);
@@ -126,7 +146,8 @@
       },
       proc_exit: function () {},
       args_sizes_get: function (argc, argv) {
-        var mem = wasm && wasm.memory;
+        var mod = getMod();
+        var mem = mod && mod.memory;
         if (!mem) return 0;
         new DataView(mem.buffer).setUint32(argc, 0, true);
         new DataView(mem.buffer).setUint32(argv, 0, true);
@@ -137,22 +158,35 @@
     return { wasi_snapshot_preview1: fds };
   }
 
-  function loadWasm() {
-    if (wasm) return Promise.resolve(wasm);
+  function loadWasmBytes() {
+    if (wasmBytes) return Promise.resolve(wasmBytes);
     if (!loading) {
       loading = fetch(wasmUrl()).then(function (res) {
         if (!res.ok) throw new Error("Game music decoder is missing");
         return res.arrayBuffer();
       }).then(function (buf) {
-        return WebAssembly.instantiate(buf, wasiImports());
-      }).then(function (inst) {
-        wasm = inst.instance.exports;
-        if (typeof wasm._initialize === "function") wasm._initialize();
-        return wasm;
+        wasmBytes = buf;
+        return wasmBytes;
       });
       loading.catch(function () { loading = null; });
     }
     return loading;
+  }
+
+  function createDecoder() {
+    var holder = { mod: null };
+    return loadWasmBytes().then(function (buf) {
+      return WebAssembly.instantiate(buf, wasiImports(function () { return holder.mod; }));
+    }).then(function (inst) {
+      holder.mod = inst.instance.exports;
+      if (typeof holder.mod._initialize === "function") holder.mod._initialize();
+      wasm = holder.mod;
+      return holder.mod;
+    });
+  }
+
+  function loadWasm() {
+    return createDecoder();
   }
 
   function trackIndex(url) {
@@ -202,9 +236,18 @@
   function expandArchiveUrl(url) {
     var path = filePathFromUrl(url);
     if (path && root.__TAURI__ && root.__TAURI__.core) return expandNativePath(path);
-    var name = "pack." + ((String(url).match(/\.(rsn|zip|7z|rar)/i) || [])[1] || "rsn");
-    return fetchBytes(url).then(function (buf) {
-      return expandHelperFile(new File([buf], name));
+    var key = bareUrl(url);
+    if (!expandCache[key]) {
+      var name = "pack." + ((String(url).match(/\.(rsn|zip|7z|rar)/i) || [])[1] || "rsn");
+      expandCache[key] = fetchBytes(url).then(function (buf) {
+        return expandHelperFile(new File([buf], name));
+      }).catch(function (err) {
+        delete expandCache[key];
+        throw err;
+      });
+    }
+    return expandCache[key].then(function (tracks) {
+      return (tracks || []).map(function (track) { return Object.assign({}, track); });
     });
   }
 
@@ -411,14 +454,47 @@
     var innerGetPosition = mc.getPositionMs && mc.getPositionMs.bind(mc);
     var innerGetState = mc.getState && mc.getState.bind(mc);
     var innerIsActiveFor = mc.isActiveFor && mc.isActiveFor.bind(mc);
+    var innerSetVolume = mc.setVolume && mc.setVolume.bind(mc);
+    var innerGetVolume = mc.getVolume && mc.getVolume.bind(mc);
     var active = null;
+    var fading = null;
+    var fadeTimer = 0;
     var chipUrl = "";
     var chipOwner = null;
+    var chipVolume = 1;
+
+    function stopFading() {
+      if (fadeTimer) {
+        clearTimeout(fadeTimer);
+        fadeTimer = 0;
+      }
+      if (!fading) return;
+      fading.stop();
+      fading = null;
+    }
 
     function stopChip() {
+      stopFading();
       if (!active) return;
       active.stop();
       active = null;
+    }
+
+    function beginChipFade(ms) {
+      if (!active || !(ms > 0) || active.paused || active.stopped) return false;
+      stopFading();
+      fading = active;
+      active = null;
+      fading.opts.onended = null;
+      fading.fadeTo(0, ms);
+      fadeTimer = setTimeout(function () {
+        fadeTimer = 0;
+        if (fading) {
+          fading.stop();
+          fading = null;
+        }
+      }, ms + 40);
+      return true;
     }
 
     mc.play = function (url, opts) {
@@ -429,10 +505,9 @@
         return innerPlay(url, opts);
       }
       opts = opts || {};
-      stopChip();
-      if (typeof mc.stop === "function") mc.stop();
-      chipUrl = String(url || "");
-      chipOwner = opts.owner || null;
+      if (opts.volume != null) chipVolume = Math.max(0, Math.min(1, Number(opts.volume) || 0));
+      var fadeMs = opts.crossfadeMs | 0;
+      var owner = opts.owner || null;
       if (isArchiveUrl(url) && hasTrackFragment(url)) {
         return expandArchiveUrl(url).then(function (tracks) {
           var track = tracks[archiveIndex(url)] || tracks[0];
@@ -441,7 +516,6 @@
         });
       }
       if (isArchiveUrl(url)) {
-        var owner = opts.owner;
         var current = owner && typeof owner._cur === "function" ? owner._cur() : null;
         if (owner && typeof owner._playIndex === "function" && owner._isGameArchive && owner._isGameArchive(current)) {
           return Promise.resolve(owner._playIndex(owner._index || 0)).then(function () { return { ok: true }; });
@@ -453,12 +527,22 @@
           return mc.play(tracks[0].url, opts);
         });
       }
-      chipUrl = String(url || "");
       return fetchBytes(url).then(function (buf) {
         return playChipBytes(buf, trackIndex(url), opts);
       }).then(function (player) {
+        var fadingOut = beginChipFade(fadeMs);
+        if (!fadingOut) {
+          stopChip();
+          if (typeof mc.stop === "function") mc.stop();
+        }
+        chipUrl = String(url || "");
+        chipOwner = owner;
         active = player;
-        return player.start();
+        player.setLevel(fadeMs > 0 && fadingOut ? 0 : chipVolume);
+        return player.start().then(function (res) {
+          if (fadeMs > 0 && fadingOut) player.fadeTo(chipVolume, fadeMs);
+          return res;
+        });
       });
     };
 
@@ -518,17 +602,48 @@
         return innerStop();
       };
     }
+    if (innerSetVolume) {
+      mc.setVolume = function (level) {
+        chipVolume = Math.max(0, Math.min(1, Number(level) || 0));
+        if (active) active.setLevel(chipVolume);
+        if (!active) return innerSetVolume(level);
+        return chipVolume;
+      };
+    }
+    if (innerGetVolume) {
+      mc.getVolume = function () {
+        if (active) return chipVolume;
+        return innerGetVolume();
+      };
+    }
+    mc._vgmDebug = function () {
+      return {
+        active: active && active.shim ? {
+          pos: active.shim.currentTime,
+          gain: active.gain ? active.gain.gain.value : active.level,
+          paused: active.paused,
+        } : null,
+        fading: fading && fading.shim ? {
+          pos: fading.shim.currentTime,
+          gain: fading.gain ? fading.gain.gain.value : fading.level,
+        } : null,
+      };
+    };
     var innerPreload = mc.preload && mc.preload.bind(mc);
     if (innerPreload) {
       mc.preload = function (url, opts) {
-        if (isChipUrl(url) || isArchiveUrl(url)) return false;
+        if (isChipUrl(url) || isArchiveUrl(url)) {
+          prefetchChip(url);
+          return true;
+        }
         return innerPreload(url, opts);
       };
     }
     if (innerPause) {
       mc.pause = function () {
-        if (active) {
-          active.pause();
+        if (active || fading) {
+          if (active) active.pause();
+          if (fading) fading.pause();
           return;
         }
         return innerPause();
@@ -559,6 +674,9 @@
     this.srcLeft = [];
     this.srcRight = [];
     this.srcEnded = false;
+    this.level = 1;
+    this.gain = null;
+    this.fadeToken = 0;
   }
 
   ChipPlayback.prototype.pull = function (frames) {
@@ -643,13 +761,18 @@
         if (typeof self.opts.onended === "function") self.opts.onended();
       }
     };
-    this.node.connect(this.ctx.destination);
+    this.gain = this.ctx.createGain();
+    this.gain.gain.value = this.level;
+    this.node.connect(this.gain);
+    this.gain.connect(this.ctx.destination);
     this.startedAt = this.ctx.currentTime;
     this.shim = {
       get currentTime() { return self.offset + (self.ctx && !self.paused ? self.ctx.currentTime - self.startedAt : 0); },
       set currentTime(value) { self.seek(Number(value) || 0); },
       get duration() { return self.duration; },
       get paused() { return self.stopped || self.paused; },
+      get volume() { return self.level; },
+      set volume(value) { self.setLevel(value); },
       pause: function () { self.pause(); },
       play: function () { return self.resume(); },
     };
@@ -667,9 +790,28 @@
     this.startedAt = this.ctx ? this.ctx.currentTime : 0;
   };
 
+  ChipPlayback.prototype.setLevel = function (level) {
+    this.level = Math.max(0, Math.min(1, Number(level) || 0));
+    if (this.gain) this.gain.gain.value = this.level;
+  };
+
+  ChipPlayback.prototype.fadeTo = function (level, ms) {
+    var target = Math.max(0, Math.min(1, Number(level) || 0));
+    var dur = Math.max(0, Number(ms) || 0) / 1000;
+    this.level = target;
+    if (!this.gain || !this.ctx) return;
+    var now = this.ctx.currentTime;
+    var param = this.gain.gain;
+    try { param.cancelScheduledValues(now); } catch (e) {}
+    param.setValueAtTime(param.value, now);
+    if (dur <= 0) param.setValueAtTime(target, now);
+    else param.linearRampToValueAtTime(target, now + dur);
+  };
+
   ChipPlayback.prototype.pause = function () {
-    this.paused = true;
+    if (this.paused || this.stopped) return;
     this.offset = this.shim ? this.shim.currentTime : this.offset;
+    this.paused = true;
     if (this.ctx) try { this.ctx.suspend(); } catch (e) {}
   };
 
@@ -722,6 +864,11 @@
     isChipUrl: isChipUrl,
     isArchiveUrl: isArchiveUrl,
     expandArchiveUrl: expandArchiveUrl,
+    prefetch: prefetchChip,
+    playbackDebug: function () {
+      var mc = root.ClevertreeMediaController;
+      return mc && mc._vgmDebug ? mc._vgmDebug() : null;
+    },
     openFiles: openFiles,
     helperFileUrl: helperFileUrl,
     bindPlayer: bindPlayer,

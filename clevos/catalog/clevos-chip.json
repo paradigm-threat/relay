@@ -18,7 +18,7 @@
     "max_ipfs_bytes": 0,
     "max_file_count": 100000,
     "max_repo_bytes": 104857600,
-    "max_file_bytes": 262144
+    "max_file_bytes": 1048576
   },
   "notes": "Chip audio is never uploaded to Bunny. Browse merges into clevos-music at publish."
 }

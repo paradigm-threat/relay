@@ -62,6 +62,9 @@ ALLOWED_ORIGINS = (
     "http://localhost",
     "http://10.0.0.187",
     "https://127.0.0.1",
+    "https://clevos.app",
+    "https://www.clevos.app",
+    "https://clevos.relaygateway.net",
     "tauri://localhost",
     "http://tauri.localhost",
     "https://tauri.localhost",
@@ -676,6 +679,8 @@ def make_handler(token: str):
                 self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Clevos-Token, Authorization")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            if (self.headers.get("Access-Control-Request-Private-Network") or "").lower() == "true":
+                self.send_header("Access-Control-Allow-Private-Network", "true")
             self.send_header("Vary", "Origin")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")

@@ -121,7 +121,7 @@ Audio model matches main: `local` / `bunny` / `youtube` under `/media/ari/HD/Mus
 
 ### Chip dumps
 
-Original game-music dumps live in **`clevos-chip`**. Rows are `availability: mirror` with `origin: ocremix` and a path under `files/music/chiptunes/archives/`. Hosts are listed once in that repo’s `mirrors.yaml`. Pack checks live in `catalog/packs.jsonl`. Browse URLs append `#track=N` so a playlist row plays one song from the dump. These files are never uploaded to Bunny. Formats the current decoder cannot play stay in the pack index only.
+Original game-music dumps live in **`clevos-chip`**. Rows are `availability: mirror` with `origin: ocremix` and a path under `files/music/chiptunes/archives/`. Hosts are listed once in that repo’s `mirrors.yaml`. Pack checks live in `catalog/packs.jsonl`. Browse URLs append `#track=N` so a playlist row plays one song from the dump. Each song is on `Chiptunes`, its platform (`NES`, `SNES`, `Sega Genesis`, and the rest), its game, and its dump format. A game that exists on more than one platform, or whose title is already a playlist in another catalog, uses `Game (Platform)`. These files are never uploaded to Bunny. Formats the current decoder cannot play stay in the pack index only.
 
 ### YouTube videos
 

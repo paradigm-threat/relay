@@ -803,7 +803,7 @@
   /** Parsed by the core; the rows here are the core's, in its row order. */
   function loadCatalog(url) {
     return Promise.all([
-      fetch(url, { credentials: "omit" }).then(function (r) {
+      fetch(url, { credentials: "omit", cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("catalog " + r.status);
         return r.text();
       }),
@@ -827,7 +827,7 @@
 
   function loadFacets(url) {
     if (!url) return Promise.resolve([]);
-    return fetch(url, { credentials: "omit" })
+    return fetch(url, { credentials: "omit", cache: "no-cache" })
       .then(function (r) {
         if (!r.ok) throw new Error("facets " + r.status);
         return r.json();
@@ -886,6 +886,7 @@
   }
   var DEFAULT_SCHEDULE = "https://clevos.app/hooks/client/schedules/day.md";
   var MAX_GROUP_ROWS = 300;
+  var MAX_PLAYLIST_ROWS = 2000;
 
   function isYouTubeSrc(src) {
     return /^https?:\/\/([\w-]+\.)?(youtube\.com|youtu\.be)\//i.test(str(src));
@@ -956,7 +957,7 @@
 
   function loadFeatured(url) {
     if (!url) return Promise.resolve([]);
-    return fetch(url, { credentials: "omit" })
+    return fetch(url, { credentials: "omit", cache: "no-cache" })
       .then(function (r) {
         if (!r.ok) throw new Error("featured " + r.status);
         return r.json();
@@ -3078,7 +3079,7 @@
           browserList.appendChild(savedLink);
         }
         groups = playlists(rows);
-        groups.slice(0, MAX_GROUP_ROWS).forEach(function (g) {
+        groups.slice(0, MAX_PLAYLIST_ROWS).forEach(function (g) {
           var feat = isFeaturedFacet(featured, g.name);
           renderGroupRow(
             g.name,
@@ -3089,7 +3090,7 @@
             feat ? { tag: "Featured" } : { pin: g.name }
           );
         });
-        groupStatus(Math.min(groups.length, MAX_GROUP_ROWS), groups.length, "playlists");
+        groupStatus(Math.min(groups.length, MAX_PLAYLIST_ROWS), groups.length, "playlists");
         return;
       }
       renderTracks(rows);
@@ -3123,7 +3124,7 @@
 
     function fillFacets() {
       facetEl.innerHTML = '<option value="">All playlists</option>';
-      facets.slice(0, 80).forEach(function (f) {
+      facets.slice(0, MAX_PLAYLIST_ROWS).forEach(function (f) {
         var opt = document.createElement("option");
         opt.value = f.name;
         opt.textContent = f.name + " (" + f.count + ")";
