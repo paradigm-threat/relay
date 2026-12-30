@@ -111,6 +111,8 @@ A full local copy is kept too: `ocremix-download.py` saves every linked file to 
 
 `--all-site` fills "OCRemixes (All)" from the whole ocremix.org catalog (OCR00001 up to the newest number on `/remixes/`). An OCR number no row carries as `ocr_id` is linked onto `data/<jukebox youtube id>/` when that row exists, otherwise created as `data/<youtube id>/` or `data/ocr-OCRnnnnn/` (`source: ocremix`, `availability: mirror`). Every mirror row with an `ocr_id` gains the playlist. Removed (404) remixes and remixes with no live mirror are skipped and listed in `report-all-site.md`. `--cached-only` never fetches.
 
+**Featured lists.** `build-library-playlists.py ocremix --site-meta --publish` writes one M3U per game, genre, system, mood, instrument, year and artist in the repo's `hooks/client/playlists/`, plus a top-level list of each kind (`featured.m3u` is the per-game one), and uploads them to `playlists/ocremix/`. Each top-level list must reach every song or the build fails. The same script covers `vgmix`, which needs `playlist_base:` in its `mirrors.yaml` (where the audio is served). The rows in Featured come from `clevos-music/featured.yaml`.
+
 **Publish merge.** `merge-browse.py` builds browse for main, OCR, VGM, and chip tips and writes one combined `clevos-music/catalog/browse.jsonl` (+ facet union in `playlists.json`) for Bunny. Main wins on id clash. The YTM download queue and the NAS DMS index both publish that merged catalog, so TVs see every playlist. Schedule M3Us already mix absolute OCR mirror URLs with Bunny library URLs, so playlist cross-linking does not need a second catalog URL in the players. Analysis of OCR uses `analyze-audio.py --include-mirror` (reads `/media/ari/HD/OCRemix` when present) and writes `catalog/audio-features-ocremix.jsonl` (moved to `clevos-ocremix/catalog/audio-features.jsonl` at cutover).
 
 ### Video game rendered / VGM
@@ -122,6 +124,8 @@ Audio model matches main: `local` / `bunny` / `youtube` under `/media/ari/HD/Mus
 ### Chip dumps
 
 Original game-music dumps live in **`clevos-chip`**. Rows are `availability: mirror` with `origin: ocremix` and a path under `files/music/chiptunes/archives/`. Hosts are listed once in that repo’s `mirrors.yaml`. Pack checks live in `catalog/packs.jsonl`. Browse URLs append `#track=N` so a playlist row plays one song from the dump. Each song is on `Chiptunes`, its platform (`NES`, `SNES`, `Sega Genesis`, and the rest), its game, and its dump format. A game that exists on more than one platform, or whose title is already a playlist in another catalog, uses `Game (Platform)`. These files are never uploaded to Bunny. Formats the current decoder cannot play stay in the pack index only.
+
+Quiet chip songs are also on `SNES Ambient` or `NES Ambient`, and on `All Ambient`. The library's own `Ambient` never includes chip songs. A song has to pass the measured ambient fit and then `soft_ambient()` in `scripts/music/audio_features.py`, which leaves out rapid notes, prominent drums, and battle or boss titles. Exceptions by song id live in that repo's `catalog/ambient-overrides.json`.
 
 ### YouTube videos
 

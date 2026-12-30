@@ -13,7 +13,7 @@ featured.json (v1):
 
 kind is "facet" when the entry names a catalog playlist (clients open its tracks), else "m3u"
 (clients play the list). count is the facet's track count from playlists.json, or the number of
-entries in the local M3U. crossfade (seconds) is copied when set.
+entries in the local M3U (distinct songs for a library's list of playlists). crossfade (seconds) is copied when set.
 """
 from __future__ import annotations
 
@@ -30,16 +30,27 @@ SOURCE = REPO / "featured.yaml"
 OUT = REPO / "catalog/featured.json"
 FACETS = REPO / "catalog/playlists.json"
 PLAYLISTS = REPO / "hooks/client/playlists"
+# Library repos whose lists build-library-playlists.py publishes under playlists/<name>/.
+LIBRARIES = {"ocremix": REPO.parent / "clevos-ocremix", "vgmix": REPO.parent / "clevos-vgmix"}
 DEFAULT_BUNNY = "https://clevos-music.b-cdn.net"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
+def m3u_urls(path: Path) -> list[str]:
+    if not path.is_file():
+        return []
+    return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
+
+
 def m3u_count(rel: str) -> int:
-    name = rel.rsplit("/", 1)[-1]
-    path = PLAYLISTS / name
-    if not rel.startswith("playlists/") or not path.is_file():
+    """Entries in the local copy; a library list of playlists counts the distinct songs they reach."""
+    parts = rel.split("/")
+    if parts[0] != "playlists":
         return 0
-    return sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#"))
+    if len(parts) == 3 and parts[1] in LIBRARIES:
+        root = LIBRARIES[parts[1]] / "hooks/client/playlists"
+        return len({u for nested in m3u_urls(root / parts[2]) for u in m3u_urls(root / nested)})
+    return len(m3u_urls(PLAYLISTS / parts[-1]))
 
 
 def build(source: dict, facets: dict) -> tuple[list[dict], list[str]]:
