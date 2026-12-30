@@ -553,7 +553,7 @@ def derive_words(stats: dict, ast: dict) -> dict:
 
 def casual_fit(words: dict, stats: dict, ast: dict) -> dict:
     """too_ambient when a track is calm background music: no beat (or light and slow), calm,
-    instrumental, no pulsing bass. Such tracks sit better in the Ambient slot than in Casual."""
+    instrumental, no pulsing bass. Such tracks can join Ambient. They stay in Casual."""
     beat, tempo = words["beat"], stats.get("tempo", 0.0)
     slow_light = beat == "light" and tempo < LIGHT_BEAT_BPM
     if not (

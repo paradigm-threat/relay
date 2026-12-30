@@ -229,7 +229,7 @@ class Queue(unittest.TestCase):
 
 
 class ScheduleGate(unittest.TestCase):
-    def test_ambient_drops_unfit_and_keeps_unscanned(self):
+    def test_ambient_is_screened_and_casual_keeps_every_track(self):
         import importlib.util
         path = Path(__file__).with_name("build-schedule-m3u.py")
         spec = importlib.util.spec_from_file_location("sched", path)
@@ -258,7 +258,7 @@ class ScheduleGate(unittest.TestCase):
         self.assertIn("pad.mp3", ambient)
         self.assertNotIn("crab.mp3", ambient)
         self.assertIn("crab.mp3", casual)
-        self.assertNotIn("pad.mp3", casual)
+        self.assertIn("pad.mp3", casual)  # calm tracks are in both lists
         self.assertIn("#EXT-LOUDNESS:-2.50", ambient)
         self.assertEqual(counts["ambient"][0], 3)
 

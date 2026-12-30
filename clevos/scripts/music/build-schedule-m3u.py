@@ -145,18 +145,20 @@ def load_features(path: Path | None = None) -> dict[str, dict]:
 
 
 def allow_slot(slot: str, words: dict | None) -> bool:
-    """YTM membership is the candidate pool. Unscanned tracks stay until the first analysis."""
+    """YTM membership is the candidate pool. Unscanned tracks stay until the first analysis.
+
+    Only Ambient is screened. A calm track can be in both Casual and Ambient, so casual_fit
+    never removes a track from Casual.
+    """
     if not words:
         return True
     if slot == "ambient":
         return words.get("ambient_fit") == "fit"
-    if slot == "casual":
-        return words.get("casual_fit") != "too_ambient"
     return True
 
 
 def promote_to_ambient(words: dict | None) -> bool:
-    """Casual tracks that measure as calm background join Ambient once the scan says fit."""
+    """Casual tracks that measure as calm background also join Ambient once the scan says fit."""
     if not words:
         return False
     return words.get("casual_fit") == "too_ambient" and words.get("ambient_fit") == "fit"
@@ -175,9 +177,8 @@ def build(rows: list[dict], bunny: str, features: dict[str, dict] | None = None)
         if name == "christmas":
             ban = {"o tannenbaum", "traditions of christmas", "good king wenceslas"}
             playable = [r for r in playable if (r.get("title") or "").strip().lower() not in ban]
-        if name in ("ambient", "casual"):
-            playable = [r for r in playable if allow_slot(name, (features.get(r["id"]) or {}).get("words"))]
         if name == "ambient":
+            playable = [r for r in playable if allow_slot(name, (features.get(r["id"]) or {}).get("words"))]
             have = {r["id"] for r in playable}
             for row in rows:
                 if row["id"] in have:
