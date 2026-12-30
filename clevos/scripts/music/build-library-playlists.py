@@ -16,7 +16,8 @@ The build fails when a list misses a song. Catalog rows that share one audio fil
   build-library-playlists.py ocremix --publish   also upload to Bunny playlists/<library>/
 
 OC ReMix fields come from ocremix.org pages already cached by ocremix-link.py; nothing is fetched.
-VGMix songs link to `vgmix_play:` in the repo's mirrors.yaml, filled with the song's play_id. Nothing is
+VGMix songs link to `vgmix_play:` in the repo's mirrors.yaml, filled with the song's play_id. Hosts in the
+`vgmix:` list hold the same files by path and go in `#EXT-CT-MIRROR` lines as fallbacks. Nothing is
 fetched here either. A file without a play_id is left out, because its archive path is not a link.
 """
 from __future__ import annotations
@@ -112,6 +113,19 @@ def mirror_value(repo: Path, key: str) -> str:
     return ""
 
 
+def mirror_list(repo: Path, key: str) -> list[str]:
+    """Every host in the list `key`; empty when `key` is missing or a single value."""
+    hosts, inside = [], False
+    for line in (repo / "mirrors.yaml").read_text(encoding="utf-8").splitlines():
+        if line.startswith(f"{key}:"):
+            inside = not line.split(":", 1)[1].strip()
+        elif inside and line.strip().startswith("- "):
+            hosts.append(line.strip()[2:].strip().strip("\"'").rstrip("/"))
+        elif line.strip() and not line.lstrip().startswith("#"):
+            inside = False
+    return hosts
+
+
 def audio_url(base: str, path: str) -> str:
     return f"{base}/{quote(path, safe='/')}"
 
@@ -199,6 +213,7 @@ def vgmix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], lis
         raise SystemExit("error: mirrors.yaml needs vgmix_play: with {play_id} in it")
     # A few rows share another row's file but carry no play_id of their own.
     play_ids = {r["path"]: r["play_id"] for r in rows if r.get("path") and r.get("play_id")}
+    hosts = mirror_list(repo, "vgmix")
     ocr_repo = REPOS["ocremix"]
     ocr_base = mirror_value(ocr_repo, "ocremix")
     ocr = {r["ocr_id"]: r["path"] for r in load_rows(ocr_repo) if r.get("ocr_id")}
@@ -208,15 +223,17 @@ def vgmix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], lis
         hosted = re.search(r"ocremix\.org/remix/(OCR\d+)", r.get("hosted_url", ""))
         if r.get("path") in play_ids:
             url = pattern.replace("{play_id}", quote(play_ids[r["path"]], safe=""))
+            mirrors = [audio_url(host, r["path"]) for host in hosts]
         elif hosted and hosted.group(1) in ocr:
             url = audio_url(ocr_base, ocr[hosted.group(1)])
+            mirrors = []  # players know which hosts share OC ReMix paths
         else:
             absent.append(r)
             continue
         song = songs.setdefault(url, {
             "url": url, "title": r.get("title", ""), "artist": r.get("artist", ""),
             "secs": round(int(r.get("duration_ms") or 0) / 1000), "gain": None,
-            "game": [], "tier": [], "site": [], "year": [],
+            "mirrors": mirrors, "game": [], "tier": [], "site": [], "year": [],
         })
         # Rows sharing one file can name different games or sites; the song belongs to all of them.
         for field, values in (("game", split_games(r.get("game", ""))), ("tier", [r.get("tier", "")]),
@@ -244,6 +261,8 @@ def entry(song: dict) -> list[str]:
     lines = [f"#EXTINF:{song['secs'] or -1},{re.sub(r'[\r\n]+', ' ', label).strip()}"]
     if song["gain"] is not None:
         lines.append(f"#EXT-LOUDNESS:{float(song['gain']):.2f}")
+    # Players that do not know this line skip it and use the link below it.
+    lines += [f"#EXT-CT-MIRROR:{url}" for url in song.get("mirrors", [])]
     return [*lines, song["url"]]
 
 

@@ -15,8 +15,8 @@ keeps links only. Credentials stay in ~/.config/clevos/bunny-music.env.
 Videos use their own zone, credentials (~/.config/clevos/bunny-video.env) and upload log.
 yt-video-queue.py calls upload_video() for the whole queue.
 
-Rows with availability "mirror", an origin, or an ocr_id (OC ReMix) are never
-uploaded; their local copies live in /media/ari/HD/OCRemix.
+Rows with availability "mirror", an origin, or an ocr_id (OC ReMix) are skipped here:
+upload-mirrors.py copies OC ReMix, VGMix and game-music files under their catalog paths.
 """
 from __future__ import annotations
 
@@ -174,7 +174,7 @@ def track_paths(argv: list[str]):
             continue
         for meta_path in sorted(root.glob("*/meta.yaml")):
             fields = parse_meta(meta_path)
-            # Public-mirror tracks (OC ReMix) are hosted locally and on their mirrors, never on Bunny.
+            # Mirror files go up under their catalog paths with upload-mirrors.py, not here.
             if fields.get("availability") == "mirror" or fields.get("origin") or fields.get("ocr_id"):
                 continue
             rel = fields.get("path") or ""
