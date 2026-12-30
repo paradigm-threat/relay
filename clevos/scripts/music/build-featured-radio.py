@@ -23,7 +23,6 @@ import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent
 LOCAL = Path(os.environ.get("LOCAL_HD", "/media/ari/HD"))
@@ -90,22 +89,20 @@ def main() -> int:
     lists = {name: (args.base / "playlists" / f"{name}.m3u").read_text() for name in names}
     before = len(clearance["tracks"])
 
+    # Published links are not file paths (VGMix plays by id), so take the paths from the rows.
+    # A VGMix row without one is hosted at OC ReMix, and that list already holds its file.
     wanted: dict[str, tuple[str, str]] = {}
-    for lib, load in (("ocremix", library.ocremix_songs), ("vgmix", library.vgmix_songs)):
-        repo = library.REPOS[lib]
-        songs, absent = load(repo, library.load_rows(repo))
-        ocremix = library.mirror_value(library.REPOS["ocremix"], "ocremix").rstrip("/") + "/"
-        for song in songs:
+    for lib, folder in FOLDERS.items():
+        rows = library.load_rows(library.REPOS[lib])
+        for row in sorted(rows, key=lambda row: int(row.get("id") or 0)):
+            if not row.get("path"):
+                continue
             # The OC ReMix copy is one flat folder; VGMix keeps the archive's paths.
-            url = unquote(song["url"])
-            if url.startswith(ocremix):
-                path = f"{FOLDERS['ocremix']}/{url.rsplit('/', 1)[1]}"
-            else:
-                base = library.mirror_value(repo, "playlist_base").rstrip("/") + "/"
-                path = f"{FOLDERS['vgmix']}/{url.removeprefix(base)}"
-            label = f"{song['artist']} — {song['title']}" if song["artist"] else song["title"]
-            wanted.setdefault(path, (lib, re.sub(r"\s+", " ", label).strip()[:240] or Path(path).stem[:240]))
-        print(f"{lib}: {len(songs)} songs in the catalog, {len(absent)} rows without audio")
+            name = row["path"].rsplit("/", 1)[-1] if lib == "ocremix" else row["path"].lstrip("/")
+            label = " — ".join(part for part in (row.get("artist"), row.get("title")) if part)
+            wanted.setdefault(f"{folder}/{name}",
+                              (lib, re.sub(r"\s+", " ", label).strip()[:240] or Path(name).stem[:240]))
+        print(f"{lib}: {len(rows)} catalog rows, {sum(1 for row in rows if not row.get('path'))} without a file")
 
     local = {path: size for folder in FOLDERS.values() for path, size in local_files(folder).items()}
     nas = {path: size for folder in FOLDERS.values() for path, size in nas_files(folder).items()}

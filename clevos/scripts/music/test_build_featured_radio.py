@@ -11,8 +11,13 @@ build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 
 
-def song(url):
-    return {"url": url, "title": "Title", "artist": "Artist"}
+def rows(repo):
+    """Catalog rows as both repos store them; VGMix rows also carry a play_id, never used as a path."""
+    if repo == build.library.REPOS["ocremix"]:
+        return [{"id": "1", "title": "Title", "path": "files/remixes/a b.mp3"}]
+    return [{"id": "1", "title": "At OC ReMix", "hosted_url": "https://ocremix.org/remix/OCR00001"}] + [
+        {"id": "2", "title": "Title", "artist": "Artist", "play_id": "x", "path": f"vgmix1/{name}.mp3"}
+        for name in ("c", "copy", "partial")]
 
 
 class BuildTest(TestCase):
@@ -33,14 +38,9 @@ class BuildTest(TestCase):
                 (root / name).write_bytes(data)
             nas = {name: len(data) for name, data in audio.items()}
             nas["Music/VGMixArchive/vgmix1/partial.mp3"] = 1
-            ocr = "https://ocr.example/remixes/a%20b.mp3"
-            vgmix = [song(ocr)] + [song(f"/vgmix1/{n}.mp3") for n in ("c", "copy", "partial")]
             with mock.patch.multiple(build, LOCAL=root, duration_ms=lambda path: 60_000,
                                      nas_files=lambda folder: {k: v for k, v in nas.items() if k.startswith(folder)}), \
-                 mock.patch.multiple(build.library, load_rows=lambda repo: [],
-                                     ocremix_songs=lambda repo, rows: ([song(ocr)], []),
-                                     vgmix_songs=lambda repo, rows: (vgmix, []),
-                                     mirror_value=lambda repo, key: "https://ocr.example" if key == "ocremix" else ""), \
+                 mock.patch.object(build.library, "load_rows", rows), \
                  mock.patch.object(sys, "argv", ["x", "--base", str(base), "--base-clearance",
                                                  str(root / "clearance.json"), "--out", str(root / "out")]):
                 build.main()
