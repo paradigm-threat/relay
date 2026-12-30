@@ -10,6 +10,7 @@
 #   sync-music-to-nas.sh albums       # loose album folders at Music/ root
 #   sync-music-to-nas.sh takeout      # YTM takeout uploads (large; slow)
 #   sync-music-to-nas.sh ocremix      # local OC ReMix copy (HD/OCRemix → Public/OCRemix), then dms index
+#   sync-music-to-nas.sh vgmix        # local VGMix archive → Public/Music/VGMixArchive (NAS_BWLIMIT KB/s, no index)
 #   sync-music-to-nas.sh all          # library + albums + takeout
 #   sync-music-to-nas.sh dedupe       # remove known redundant NAS folders only
 #   sync-music-to-nas.sh dms-index    # rebuild + upload clevos-dms Library index, restart dms
@@ -134,6 +135,23 @@ sync_ocremix() {
   log "ocremix done"
 }
 
+# VGMix archive MP3s for NobiServ. Low priority and rate limited so a broadcast
+# running on the NAS keeps its disk and network time. Audio stays on the LAN:
+# this never touches the Bunny upload or the dms index.
+sync_vgmix() {
+  local src="$LOCAL_MUSIC/VGMixArchive"
+  if [[ ! -d "$src" ]]; then
+    log "vgmix source missing: $src"
+    return 1
+  fi
+  log "vgmix $(find "$src" -name '*.mp3' | wc -l) files → $REMOTE_PUBLIC/Music/VGMixArchive"
+  remote "mkdir -p '$REMOTE_PUBLIC/Music/VGMixArchive'"
+  nice -n 19 ionice -c3 "${RSYNC[@]}" --bwlimit="${NAS_BWLIMIT:-15000}" \
+    --rsync-path='ionice -c3 rsync' --include '*/' --include '*.mp3' --exclude '*' \
+    "$src/" "$HOST:$REMOTE_PUBLIC/Music/VGMixArchive/"
+  log "vgmix done"
+}
+
 sync_takeout() {
   local src="$LOCAL_HD/Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music/music (library and uploads)"
   local dest_rel="Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music/music (library and uploads)"
@@ -238,6 +256,9 @@ case "$cmd" in
   ocremix)
     sync_ocremix
     refresh_dms_index
+    ;;
+  vgmix)
+    sync_vgmix
     ;;
   library+albums|"")
     sync_library
