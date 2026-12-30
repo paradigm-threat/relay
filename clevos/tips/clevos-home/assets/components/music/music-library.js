@@ -645,6 +645,8 @@
    * browser; the native app answers with its own cache, peers and Kubo via `ct_sync_facts`). */
   var PROBE_TTL_MS = 10 * 60 * 1000;
   var probeMemo = {};
+  /* Small volunteer hosts: opening a list must not send them a request per song. Playing one shows if it works. */
+  var UNPROBED = /^https:\/\/vgmixarchive\.com\//i;
   var AVAIL_LABEL = { ready: "Ready", online: "Online", peer: "On a peer", ipfs: "On IPFS", fetching: "Fetching…", checking: "Checking…", missing: "Missing" };
 
   function head(url, mode, ms) {
@@ -658,6 +660,7 @@
 
   /** true = answers, false = does not, memoised. A host without CORS headers is probed opaquely (best effort). */
   function probeUrl(url) {
+    if (UNPROBED.test(url)) return Promise.resolve(true);
     var m = probeMemo[url];
     if (m && Date.now() - m.at < PROBE_TTL_MS) return m.p;
     var p = head(url, "cors").then(function (ok) {
@@ -680,8 +683,16 @@
   function gatherFacts(tracks, isCachedFn) {
     var N = nativeBridge();
     if (N) {
-      return N.invoke("ct_sync_facts", { tracks: tracks }).catch(function () { return null; }).then(function (r) {
-        return Array.isArray(r) && r.length === tracks.length ? r : tracks.map(function () { return {}; });
+      var ask = tracks.filter(function (t) { return !UNPROBED.test(str(t && t.url)); });
+      return (ask.length ? N.invoke("ct_sync_facts", { tracks: ask }) : Promise.resolve([])).catch(function () { return null; }).then(function (r) {
+        var ok = Array.isArray(r) && r.length === ask.length;
+        var k = 0;
+        return tracks.map(function (t) {
+          if (!UNPROBED.test(str(t && t.url))) return ok ? r[k++] : {};
+          var facts = { cache: isCachedFn(t) ? "cached" : "none", probes: {} };
+          facts.probes[t.url] = true;
+          return facts;
+        });
       });
     }
     return Promise.all(tracks.map(function (t) {

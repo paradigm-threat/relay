@@ -416,7 +416,8 @@
   var noCors = Object.create(null);
   var MUSIC_OUTPUT_PAD = Math.pow(10, -1 / 20);
   function corsFor(url) {
-    return noCors[url] ? "" : "anonymous";
+    /* VGMix Archive never sends CORS headers: skip the attempt that always fails, and its preload retries. */
+    return noCors[url] || /^https:\/\/vgmixarchive\.com\//i.test(url) ? "" : "anonymous";
   }
   function crossOriginSource(el) {
     var url = el.currentSrc || el.src || "";
@@ -433,7 +434,8 @@
    * browser refuses the stream, remember the URL and play it plainly (no loudness, no spectrum). */
   var noCors = {};
   function corsFor(url) {
-    return noCors[url] ? "" : "anonymous";
+    /* VGMix Archive never sends CORS headers: skip the attempt that always fails, and its preload retries. */
+    return noCors[url] || /^https:\/\/vgmixarchive\.com\//i.test(url) ? "" : "anonymous";
   }
   function crossOriginSource(el) {
     var u = el.currentSrc || el.src || "";
