@@ -28,6 +28,7 @@ clevos-ocremix/
 clevos-music-taste/
 clevos-vgm/
 clevos-vgmix/
+clevos-chip/
 clevos-movies/
 relay-master-catalog/
 youtube-videos/
@@ -35,3 +36,9 @@ alena-videos/
 
 __pycache__/
 *.pyc
+
+# Tool caches written when clevos-home is used as a home directory
+/clevos/tips/clevos-home/.cache/
+/clevos/tips/clevos-home/.cargo/
+/clevos/tips/clevos-home/.config/
+/clevos/tips/clevos-home/.rustup/
