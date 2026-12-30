@@ -19,6 +19,10 @@
   var PINS_KEY = "clevertree.music.pins.v1";
   var SHUFFLE_KEY = "clevertree.music.shuffle.v1";
   var XFADE_KEY = "clevertree.music.crossfade.v1";
+  var PREVIEW_KEY = "clevertree.music.preview.v1";
+  var PREVIEW_MIN_S = 3;
+  var PREVIEW_MAX_S = 600;
+  var PREVIEW_FADE_S = 3; // when crossfade is off
   var REPEAT_KEY = "clevertree.music.repeat.v1";
   var VOLUME_KEY = "clevertree.music.volume.v1";
   var MAC_SPLIT_KEY = "clevertree.music.macos-split.v1";
@@ -631,6 +635,8 @@
       this._shuf = readJson(SHUFFLE_KEY, null) || {};
       this._order = null;
       this._xf = readJson(XFADE_KEY, null) || {};
+      this._previewS = Number(readJson(PREVIEW_KEY, null)?.s) || 0;
+      this._preview = null;
       this._repeat = readJson(REPEAT_KEY, "all") || "all";
       this._vol = readJson(VOLUME_KEY, 0.85);
       if (typeof this._vol !== "number" || !isFinite(this._vol)) this._vol = 0.85;
@@ -686,6 +692,10 @@
         '<option value="0">Off</option><option value="playlist">Use playlist setting</option>' +
         '<option value="3">3 seconds</option><option value="6">6 seconds</option>' +
         '<option value="10">10 seconds</option><option value="15">15 seconds</option></select></span>' +
+        '<span class="ct-player-crossfade ct-player-preview"><span data-ct="preview-value" aria-hidden="true">Preview</span>' +
+        '<select data-ct="preview" aria-label="Preview mode" title="Preview mode: play part of each song, then fade to the next">' +
+        '<option value="0">Off</option><option value="6">6 seconds</option><option value="12">12 seconds</option>' +
+        '<option value="30">30 seconds</option><option value="60">60 seconds</option><option value="custom">Custom…</option></select></span>' +
         '<button type="button" class="ct-btn ct-icon" data-ct="receiver" aria-label="Receiver mode" title="Receiver mode" aria-pressed="false" hidden>' + icon("cast") + '</button></span>' +
         '<button type="button" class="ct-music-more-row" data-ct="loudness" aria-label="Loudness normalization" title="Loudness normalization" aria-pressed="true"><span class="ct-music-more-left">' + icon("loudness") + '<span>Loudness normalization</span></span><span class="ct-music-more-val" data-ct="loudness-val">On</span></button>' +
         '<button type="button" class="ct-music-more-row" data-ct="stop">Stop</button>' +
@@ -747,6 +757,7 @@
       this._shufBtn = this.querySelector('[data-ct="shuffle"]');
       this._repBtn = this.querySelector('[data-ct="repeat"]');
       this._xfBtn = this.querySelector('[data-ct="xfade"]');
+      this._previewBtn = this.querySelector('[data-ct="preview"]');
       this._loudBtn = this.querySelector('[data-ct="loudness"]');
       this._specBtn = this.querySelector('[data-ct="spectrum-toggle"]');
       if (this._capabilities.crossfade === false) this._xfBtn.closest(".ct-player-crossfade").hidden = true;
@@ -879,6 +890,7 @@
         else self._expand(true);
       };
       this._wirePlayLink();
+      this._wirePreview();
       this._shufBtn.onclick = function () { self._setShuffle(!self._shuf.on); };
       this._repBtn.onclick = function () { self._cycleRepeat(); };
       this._xfBtn.onchange = function () {
@@ -1470,6 +1482,7 @@
       if (display.textContent !== shortValue) display.textContent = shortValue;
       if (this._xfBtn.value !== selection) this._xfBtn.value = selection;
       this._xfBtn.toggleAttribute("data-enabled", seconds > 0);
+      this._paintPreview();
 
       this._loudBtn.setAttribute("aria-pressed", this._loudness ? "true" : "false");
       this.querySelector('[data-ct="loudness-val"]').textContent = this._loudness ? "On" : "Off";
@@ -1601,7 +1614,10 @@
       var state = mc.getState();
       this._paintSeek(el, state);
       if (!el || state?.following) return;
-      if (this._busy || this._queue.length < 2 || el.paused || this._repeat === "one" || !coreIsReady() || !this._videoStage.hidden) return;
+      var previewLeft = this._previewLeft(el);
+      var idle = this._busy || el.paused || !coreIsReady() || !this._videoStage.hidden;
+      if (!idle && previewLeft <= 0 && this._endPreview(el)) return;
+      if (idle || this._queue.length < 2 || (this._repeat === "one" && !this._previewS)) return;
       var secs = this._crossfadeSeconds();
       var durMs = isFinite(el.duration) && el.duration > 0 ? Math.round(el.duration * 1000) : 0;
       var posMs = isFinite(el.currentTime) ? Math.max(0, Math.round(el.currentTime * 1000)) : 0;
@@ -1609,7 +1625,7 @@
       var vgm = root.ClevertreeMusicVgm;
       var chipNext = vgm && nx && nx.url && ((vgm.isChipUrl && vgm.isChipUrl(nx.url)) || (vgm.isArchiveUrl && vgm.isArchiveUrl(nx.url)));
       if (chipNext && typeof vgm.prefetch === "function") vgm.prefetch(nx.url);
-      else if (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }) && typeof mc.preload === "function") {
+      else if ((previewLeft <= 20 || (durMs > 0 && core("crossfade.preload_due", { fade_ms: secs * 1000, duration_ms: durMs, pos_ms: posMs }))) && typeof mc.preload === "function") {
         if (nx && !isPlaylist(nx) && nx.url && !this._isCachedHint(nx.url)) mc.preload(nx.url, { crossOrigin: corsFor(nx.url) });
       }
       if (!secs || durMs === 0) return;
@@ -1621,6 +1637,105 @@
       if (!ms || this._xfKey === key) return;
       this._xfKey = key;
       this._next({ fromEnd: true, crossfadeMs: ms });
+    }
+
+    _setPreview(seconds) {
+      this._previewS = seconds > 0 ? Math.max(PREVIEW_MIN_S, Math.min(PREVIEW_MAX_S, Math.round(seconds))) : 0;
+      writeJson(PREVIEW_KEY, { v: 1, s: this._previewS });
+      this._preview = null;
+      this._sync();
+    }
+
+    _paintPreview() {
+      var select = this._previewBtn;
+      var value = String(this._previewS);
+      if (!Array.from(select.options).some(function (option) { return option.value === value; })) {
+        select.add(new Option(value + " seconds", value), select.querySelector('[value="custom"]'));
+      }
+      if (select.value !== value) select.value = value;
+      select.toggleAttribute("data-enabled", this._previewS > 0);
+      var text = "Preview" + (this._previewS ? " " + value + "s" : "");
+      var label = this.querySelector('[data-ct="preview-value"]');
+      if (label.textContent !== text) label.textContent = text;
+    }
+
+    /** Seconds of preview left. Counts from the song's start, from turning preview on, or from the last seek. */
+    _previewLeft(el) {
+      if (!this._previewS) return Infinity;
+      var now = performance.now() / 1000;
+      var pos = Number(el.currentTime) || 0;
+      var p = this._preview;
+      if (!p) p = this._preview = { seq: this._playSeq, from: pos, pos: pos, at: now, done: false };
+      else if (p.seq !== this._playSeq) p = this._preview = { seq: this._playSeq, from: 0, pos: 0, at: now, done: false };
+      if (pos < p.pos - 0.5 || pos > p.pos + (now - p.at) + 1.5) {
+        p.from = pos;
+        p.done = false;
+      }
+      p.pos = pos;
+      p.at = now;
+      return this._previewS - (pos - p.from);
+    }
+
+    /** Fades into the next song, or to silence after the last one. False when there is nothing left to do. */
+    _endPreview(el) {
+      var left = Number.isFinite(el.duration) ? (el.duration - el.currentTime) * 1000 : Infinity;
+      var fade = Math.min(this._crossfadeSeconds() || PREVIEW_FADE_S, this._previewS / 3) * 1000;
+      var ms = Math.round(Math.min(fade, left));
+      if (this._preview.done || ms < 250) return false;
+      this._preview.done = true;
+      if (this._repeat === "off" && this._peekNext() < 0) this._fadeToStop(ms);
+      else this._next({ fromEnd: true, crossfadeMs: ms });
+      return true;
+    }
+
+    _fadeToStop(ms) {
+      var self = this;
+      var mc = MC();
+      var seq = this._playSeq;
+      var began = performance.now();
+      function level(scale) {
+        var plain = self._audioTrack && self._audioTrack.plain;
+        mc.setVolume(self._outputVolume() * (plain ? MUSIC_OUTPUT_PAD : 1) * scale);
+      }
+      var timer = setInterval(function () {
+        var left = 1 - (performance.now() - began) / ms;
+        var interrupted = seq !== self._playSeq || !mc.isActiveFor(self) || !mc.getState().playing;
+        if (!interrupted && left > 0) return level(left);
+        clearInterval(timer);
+        if (!interrupted) {
+          self._playSeq++;
+          mc.stop();
+        }
+        self._preview = null;
+        level(1);
+        self._sync();
+      }, 50);
+    }
+
+    _wirePreview() {
+      var self = this;
+      var dialog = document.createElement("dialog");
+      dialog.className = "ct-playlist-dialog";
+      dialog.setAttribute("aria-label", "Preview length");
+      dialog.innerHTML =
+        '<h3>Preview length</h3><form><label>Seconds per song <input type="number" inputmode="numeric" required step="1" min="' +
+        PREVIEW_MIN_S + '" max="' + PREVIEW_MAX_S + '"></label>' +
+        '<div><button type="button" data-close>Cancel</button><button type="submit">Set</button></div></form>';
+      this.appendChild(dialog);
+      var input = dialog.querySelector("input");
+      this._previewBtn.onchange = function () {
+        if (self._previewBtn.value !== "custom") return self._setPreview(Number(self._previewBtn.value));
+        self._paintPreview();
+        input.value = String(self._previewS || 20);
+        dialog.showModal();
+        input.select();
+      };
+      dialog.querySelector("[data-close]").onclick = function () { dialog.close(); };
+      dialog.querySelector("form").onsubmit = function (event) {
+        event.preventDefault();
+        self._setPreview(Number(input.value));
+        dialog.close();
+      };
     }
 
     _saveShuffle() {
@@ -1685,7 +1800,7 @@
     _peekNext() {
       var n = this._queue.length;
       if (n < 2) return -1;
-      if (this._repeat === "one") return this._index;
+      if (this._repeat === "one" && !this._previewS) return this._index;
       var order = this._shuffleOrder();
       if (!order) {
         if (this._repeat === "off" && this._index + 1 >= n) return -1;
@@ -1698,7 +1813,7 @@
     _next(playOpts) {
       if (!playOpts?.fromEnd && MC()?.navigateReceiver?.("next")) return;
       if (!this._queue.length) return;
-      if (playOpts && playOpts.fromEnd && this._repeat === "one") {
+      if (playOpts && playOpts.fromEnd && this._repeat === "one" && !this._previewS) {
         this._playIndex(this._index, playOpts);
         return;
       }

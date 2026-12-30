@@ -1232,6 +1232,7 @@ ct-music .ct-player-crossfade:has([data-enabled]) {
   background-color: var(--ct-action-primary);
   color: var(--ct-action-primary-fg);
 }
+ct-music .ct-player-preview { inline-size: auto; white-space: nowrap; }
 ct-music .ct-player-crossfade:has(select:focus-visible) {
   outline: 2px solid var(--ct-content-primary);
   outline-offset: 2px;

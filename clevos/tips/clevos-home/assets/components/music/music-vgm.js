@@ -630,7 +630,7 @@
       var token = ++playToken;
       if (!isChipUrl(url) && !isArchiveUrl(url)) {
         dropAhead();
-        stopChip();
+        if (!beginChipFade(((opts && opts.crossfadeMs) || 0) | 0)) stopChip();
         chipUrl = "";
         chipOwner = null;
         return innerPlay(url, opts);

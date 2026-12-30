@@ -1296,10 +1296,8 @@
       (isPlayer ? queueButton("saved-playlists", "Saved playlists", "playlist") : '') +
       queueButton("save-queue", isPlayer ? "Save queue as playlist" : "Save playlist", "playlist-save") +
       queueButton("clear-queue", isPlayer ? "Clear queue" : "Clear", "queue-clear") + '</div>';
-    var queueAvailability = '<div class="ct-music-avail-sum" data-role="avail-sum"' +
-      (macPlayer ? '' : ' role="status"') + ' hidden><span data-role="avail-line"' +
-      (macPlayer ? ' role="status"' : '') + '></span>' +
-      '<button type="button" data-act="fetch-missing" hidden' + (macPlayer
+    var queueAvailability = '<div class="ct-music-avail-sum" data-role="avail-sum" hidden>' +
+      '<button type="button" data-act="fetch-missing"' + (macPlayer
         ? ' aria-label="Fetch missing tracks" title="Fetch missing tracks">' + icon("download")
         : '>Fetch missing') + '</button></div>';
     var queueToolbar = macPlayer
@@ -1461,7 +1459,6 @@
     var availTimer = 0;
     var availBusy = false;
     var availSumEl = el.querySelector('[data-role="avail-sum"]');
-    var availLineEl = el.querySelector('[data-role="avail-line"]');
     var fetchBtn = el.querySelector('[data-act="fetch-missing"]');
     function availFresh(t) {
       var a = avail[availKey(t)];
@@ -1469,7 +1466,6 @@
     }
     function paintAvail() {
       if (destroyed) return;
-      var items = [];
       var fetchable = [];
       queue.forEach(function (t, i) {
         var a = avail[availKey(t)];
@@ -1480,22 +1476,10 @@
           chip.setAttribute("data-s", s);
           chip.textContent = s && s !== "external" ? AVAIL_LABEL[s] || "" : "";
         }
-        if (r) {
-          items.push(r);
-          if (r.status === "peer" || r.status === "ipfs") fetchable.push(t);
-        }
+        if (s === "peer" || s === "ipfs") fetchable.push(t);
       });
       if (availSumEl) {
-        var sum = items.length ? core("sync.summary", { items: items }) : null;
-        availSumEl.hidden = !sum || !sum.line;
-        if (sum && availLineEl) {
-          var data = sum.summary;
-          var files = data ? data.total - data.external : 0;
-          var line = macPlayer && files ? (data.ready + data.online) + " of " + files + " ready" : sum.line;
-          if (availLineEl.textContent !== line) availLineEl.textContent = line;
-          if (macPlayer) availLineEl.title = sum.line;
-        }
-        if (fetchBtn) fetchBtn.hidden = !nativeBridge() || !fetchable.length;
+        availSumEl.hidden = !nativeBridge() || !fetchable.length;
         availSumEl._fetchable = fetchable;
       }
     }
