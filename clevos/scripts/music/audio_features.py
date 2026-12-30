@@ -7,6 +7,7 @@ derived from the stored stats only, so thresholds can be retuned without re-anal
 from __future__ import annotations
 
 import math
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -266,6 +267,194 @@ def analyze_file(path: Path, scorer: AstScorer | None) -> dict:
     stats = aggregate_blocks(blocks)
     ast = aggregate_ast(scorer.score(chunks), scorer.group_idx, scorer.labels) if scorer else {"chunks": 0}
     return {"duration_s": round(duration, 1), "stats": stats, "ast": ast}
+
+
+# ---------------------------------------------------------------- pace and softness
+
+# Stricter ambient rule: a track already "fit" must also be unhurried and soft. Kept apart from
+# derive_words so existing ambient_fit words do not change.
+PACE_VERSION = 1
+PACE_HOP = 160  # 10 ms
+PACE_WINDOW_S = 4.0
+NOTE_RISE_DB = 0.3  # band-average rise over the local mean; best match to exact SPC/NSF note logs
+NOTE_GAP_S = 0.05
+HIT_BANDS = 0.35  # share of bands that must rise together for a drum-like hit
+HIT_PUNCH_DB = 3.0
+
+
+def note_onsets(y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(times_s, attack_db) of note starts in one block, independent of its playback level.
+
+    block_features' onset_rate scales its threshold to the loudest attack of the block, so ripples in
+    a soft pad count as notes. This threshold is fixed in dB. Rises are taken against the neighbouring
+    bands 30 ms earlier so vibrato is not a new note.
+    """
+    import librosa
+    from scipy.ndimage import maximum_filter1d, uniform_filter1d
+
+    if y.size < SR or float(np.mean(y.astype(np.float64) ** 2)) < 10 ** (SILENT_DB / 10):
+        return np.zeros(0), np.zeros(0)
+    S = np.abs(librosa.stft(y, n_fft=N_FFT, hop_length=PACE_HOP)) ** 2
+    M = librosa.feature.melspectrogram(S=S, sr=SR, n_mels=96, fmin=40, fmax=SR / 2)
+    M = librosa.power_to_db(M, ref=np.max, top_db=50)
+    lag = 3
+    rise = np.maximum(0.0, M[:, lag:] - maximum_filter1d(M, 3, axis=0)[:, :-lag])
+    rise = np.pad(rise, ((0, 0), (lag, 0)))
+    env = rise.mean(axis=0)
+    peaks = np.flatnonzero((env == maximum_filter1d(env, 7)) & (env >= uniform_filter1d(env, 31) + NOTE_RISE_DB))
+    keep: list[int] = []
+    for i in peaks:
+        if not keep or (i - keep[-1]) * PACE_HOP / SR >= NOTE_GAP_S:
+            keep.append(int(i))
+    idx = np.array(keep, dtype=int)
+    attack = np.sort(rise, axis=0)[-12:].mean(axis=0)[idx]
+    return idx * PACE_HOP / SR, attack
+
+
+def drum_hits(y: np.ndarray) -> list[tuple[float, float, float]]:
+    """(time_s, punch_db, kick_db) of broadband hits in one block.
+
+    punch_db is the jump over the music just before the hit; kick_db the low end (<150 Hz) it adds,
+    relative to that music. Plucked notes can register here too, so drums are judged together with
+    the percussive energy share, never from hits alone.
+    """
+    import librosa
+    from scipy.ndimage import maximum_filter1d
+
+    if y.size < SR:
+        return []
+    S = np.abs(librosa.stft(y, n_fft=512, hop_length=PACE_HOP)) ** 2
+    M = librosa.feature.melspectrogram(S=S, sr=SR, n_mels=48, fmin=40, fmax=SR / 2)
+    M = librosa.power_to_db(M, ref=np.max, top_db=60)
+    lag = 3
+    rise = np.pad(np.maximum(0.0, M[:, lag:] - maximum_filter1d(M, 3, axis=0)[:, :-lag]), ((0, 0), (lag, 0)))
+    wide = (rise > 4.0).mean(axis=0)
+    total = S.sum(axis=0)
+    low = S[librosa.fft_frequencies(sr=SR, n_fft=512) < BASS_HZ].sum(axis=0)
+    hits: list[tuple[float, float, float]] = []
+    last = -99
+    for i in np.flatnonzero((wide == maximum_filter1d(wide, 9)) & (wide >= HIT_BANDS)):
+        if i - last < 8 or i < 8 or i + 6 >= total.size:
+            continue
+        last = i
+        before = float(total[i - 7:i - 2].mean()) + 1e-9
+        kick = max(float(low[i - 1:i + 6].max() - low[i - 7:i - 2].mean()), 1e-9)
+        hits.append((i * PACE_HOP / SR, 10 * math.log10((float(total[i - 1:i + 5].max()) + 1e-9) / before),
+                     10 * math.log10(kick / before)))
+    return hits
+
+
+def hit_stats(hits, duration_s: float) -> dict:
+    """hit_rate (hits that jump 3 dB or more, per second), hit_cover (share of 4 s windows with two or more), kick_db."""
+    hard = np.array([h for h in hits if h[1] >= HIT_PUNCH_DB], dtype=np.float64).reshape(-1, 3)
+    if duration_s <= 0 or not len(hard):
+        return {"hit_rate": 0.0, "hit_cover": 0.0, "kick_db": -99.0}
+    starts = np.arange(0.0, max(duration_s - PACE_WINDOW_S, 0.1), 1.0)
+    counts = np.searchsorted(hard[:, 0], starts + PACE_WINDOW_S) - np.searchsorted(hard[:, 0], starts)
+    return {"hit_rate": round(len(hard) / duration_s, 2), "hit_cover": round(float((counts >= 2).mean()), 3),
+            "kick_db": round(float(np.percentile(hard[:, 2], 75)), 1)}
+
+
+def pace_stats(times, duration_s: float) -> dict:
+    """Note density from start times: whole-track rate plus sustained busy passages.
+
+    note_rate is notes/s overall, note_rate_busy the 90th percentile of 4 s windows, and fast_run_s
+    the longest stretch of notes spaced under 0.17 s apart (six or more a second).
+    """
+    times = np.sort(np.asarray(times, dtype=np.float64))
+    if duration_s <= 0 or times.size == 0:
+        return {"note_rate": 0.0, "note_rate_busy": 0.0, "fast_run_s": 0.0}
+    starts = np.arange(0.0, max(duration_s - PACE_WINDOW_S, 0.0) + 0.5, 0.5)
+    counts = np.searchsorted(times, starts + PACE_WINDOW_S) - np.searchsorted(times, starts)
+    window = min(PACE_WINDOW_S, duration_s)
+    best, begin = 0.0, times[0]
+    for prev, cur in zip(times, times[1:]):
+        if cur - prev > 0.17:
+            begin = cur
+        best = max(best, cur - begin)
+    return {
+        "note_rate": round(times.size / duration_s, 2),
+        "note_rate_busy": round(float(np.percentile(counts, 90)) / window, 2),
+        "fast_run_s": round(float(best), 2),
+    }
+
+
+def soft_features(path: Path) -> dict:
+    """Audio note starts, attack sharpness, brightness, level swings and drum-like hits of a whole track."""
+    times: list[float] = []
+    attacks: list[float] = []
+    levels: list[np.ndarray] = []
+    hits: list[tuple[float, float, float]] = []
+    low = high = 0.0
+    total_s = 0.0
+    for y in iter_blocks(path):
+        t, a = note_onsets(y)
+        hits += [(h[0] + total_s, h[1], h[2]) for h in drum_hits(y)]
+        times += (t + total_s).tolist()
+        attacks += a.tolist()
+        total_s += y.size / SR
+        spec = np.abs(np.fft.rfft(y.astype(np.float64))) ** 2
+        cut = int(2000 * y.size / SR)
+        low, high = low + float(spec[:cut].sum()), high + float(spec[cut:].sum())
+        n = int(0.4 * SR)
+        frames = y[: y.size // n * n].reshape(-1, n).astype(np.float64)
+        levels.append(10 * np.log10((frames ** 2).mean(axis=1) + 1e-12))
+    level = np.concatenate(levels) if levels else np.zeros(0)
+    level = level[level > SILENT_DB]
+    return {
+        "audio_notes": [round(t, 2) for t in times],
+        "heard_s": round(total_s, 1),
+        "attack_db": round(float(np.percentile(attacks, 75)), 2) if attacks else 0.0,
+        "bright": round(high / (low + high + 1e-12), 4),
+        "surge_db": round(float(np.percentile(level, 95) - np.median(level)), 2) if level.size else 0.0,
+        **hit_stats(hits, total_s),
+    }
+
+
+# Stricter ambient limits, set from named calm and busy SPC/NSF songs (see test_ambient_pace.py).
+PACE_MAX_BUSY, PACE_MAX_RUN_S = 6.25, 8.0
+DRUM_COVER = 0.5
+DRUM_PERC = 0.09  # percussive energy share of clearly drum-led songs
+DRUM_KICK_PERC, DRUM_KICK_DB, DRUM_KICK_RATE = 0.07, 9.0, 1.0  # quieter drums with a heavy low end
+# Of 105 SPC songs with "battle" in the title 5% scored ambient, against 32% of all songs. Death, war,
+# demon, escape, castle and last were about average, so they are not here; final and stage scored low
+# but do not name action.
+ACTION_TITLE = re.compile(
+    r"\b(?:battles?|(?:mini|mid)?-?boss(?:es)?|fights?|fighting|fighters?|attacks?|assault|enemy|enemies|confrontation|"
+    r"showdown|decisive|fierce|gauntlet|chase|pursuit|invasion|hurry|danger(?:ous)?|versus|vs|fanfare|victory|victorious)\b",
+    re.I,
+)
+# "Room Before Boss" or "After the Battle" names the quiet around the action.
+ACTION_AROUND = re.compile(r"\b(?:before|after|until)\s+(?:the\s+|a\s+)?(?:\w+\s+)?$", re.I)
+
+
+def action_title(title: str) -> str:
+    """The action word that rules a title out, or an empty string."""
+    for match in ACTION_TITLE.finditer(title or ""):
+        if not ACTION_AROUND.search(title[: match.start()]):
+            return match.group(0).lower()
+    return ""
+
+
+def soft_ambient(pace: dict, perc_ratio: float, title: str = "") -> tuple[bool, list[str]]:
+    """(keep, reasons to drop) for a song that already scores ambient_fit=fit.
+
+    pace holds the pace_stats and hit_stats fields; perc_ratio is stats.perc_ratio_p50.
+    """
+    reasons: list[str] = []
+    if pace["note_rate_busy"] > PACE_MAX_BUSY:
+        reasons.append(f"rapid notes (~{pace['note_rate_busy']:.1f}/s in busy passages)")
+    elif pace["fast_run_s"] > PACE_MAX_RUN_S:
+        reasons.append(f"unbroken fast run of {pace['fast_run_s']:.0f} s")
+    if pace["hit_cover"] >= DRUM_COVER and (
+        perc_ratio >= DRUM_PERC
+        or (perc_ratio >= DRUM_KICK_PERC and pace["kick_db"] >= DRUM_KICK_DB and pace["hit_rate"] >= DRUM_KICK_RATE)
+    ):
+        reasons.append(f"prominent drums (percussion {perc_ratio:.0%}, in {pace['hit_cover']:.0%} of the song)")
+    word = action_title(title)
+    if word:
+        reasons.append(f"action title ({word})")
+    return not reasons, reasons
 
 
 # ---------------------------------------------------------------- words
