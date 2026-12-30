@@ -57,7 +57,7 @@ Ubuntu details: [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) — Exit 
 | [`docs/CHAT.md`](docs/CHAT.md) | Console + Fleet Chat (same room UI, topics/`[[t:N]]`, `?surface=chat`) |
 | [`docs/CLEVOS_UX_CHATGPT_PROMPT.md`](docs/CLEVOS_UX_CHATGPT_PROMPT.md) | Prompt to flush out multi-surface UX |
 | [`android/clevos/`](android/clevos/) | Profile D APK **clevos** (`app.clevos`) flavors scaffold |
-| [`native/clevos-notepad`](native/clevos-notepad) | Notepad Rust core → OS binary + WASM |
+| [`scripts/build-notepad-wasm.sh`](scripts/build-notepad-wasm.sh) | Notepad WASM, built from `clevertree-components` (`ct-notepad-core`) |
 | [`native/clevos-gitfs`](native/clevos-gitfs) | Read-only GitFS FUSE mount (Phase 13) |
 | [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) | themed-styler source of truth |
 | [`web/`](web/) | Static deploy root (home + notepad) |
@@ -71,7 +71,7 @@ Workflow: [`.github/workflows/clevos.yml`](../.github/workflows/clevos.yml) on `
 |-----|--------|
 | **shell / tip / a11y** | tip JSON, no clevertree.chat iframes, `check_chrome_a11y.py`, `sync-web.sh` parity, `bash -n` scripts |
 | **si-cache / seed parity** | seed count=24, tip/web/canonical hash equality, fixture JSON load, `run-tag-autotag.mjs` |
-| **native crates** | `clevos-notepad` (lib) + `clevos-gitfs` check/test |
+| **native crates** | `clevos-gitfs` check/test |
 
 Manual: **Actions → clevos → Run workflow**.
 

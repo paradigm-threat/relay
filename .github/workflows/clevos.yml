@@ -210,12 +210,7 @@ jobs:
             pkg-config libssl-dev cmake \
             libfuse3-dev fuse3
 
-      - name: clevos-notepad (lib, no egui)
-        working-directory: clevos/native/clevos-notepad
-        run: |
-          cargo check --no-default-features
-          cargo test --no-default-features --lib
-
+      # Notepad is built and tested in clevertree-components (crates/ct-notepad-core).
       - name: clevos-gitfs
         working-directory: clevos/native/clevos-gitfs
         run: |
