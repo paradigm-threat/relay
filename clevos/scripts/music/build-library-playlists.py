@@ -16,8 +16,8 @@ The build fails when a list misses a song. Catalog rows that share one audio fil
   build-library-playlists.py ocremix --publish   also upload to Bunny playlists/<library>/
 
 OC ReMix fields come from ocremix.org pages already cached by ocremix-link.py; nothing is fetched.
-VGMix songs need `playlist_base:` in the repo's mirrors.yaml (where the audio is served); without it
-the build reports coverage and stops.
+VGMix songs link to `vgmix_play:` in the repo's mirrors.yaml, filled with the song's play_id. Nothing is
+fetched here either. A file without a play_id is left out, because its archive path is not a link.
 """
 from __future__ import annotations
 
@@ -194,7 +194,11 @@ def ocremix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], l
 
 
 def vgmix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], list[dict]]:
-    base = mirror_value(repo, "playlist_base")
+    pattern = mirror_value(repo, "vgmix_play")
+    if "{play_id}" not in pattern:
+        raise SystemExit("error: mirrors.yaml needs vgmix_play: with {play_id} in it")
+    # A few rows share another row's file but carry no play_id of their own.
+    play_ids = {r["path"]: r["play_id"] for r in rows if r.get("path") and r.get("play_id")}
     ocr_repo = REPOS["ocremix"]
     ocr_base = mirror_value(ocr_repo, "ocremix")
     ocr = {r["ocr_id"]: r["path"] for r in load_rows(ocr_repo) if r.get("ocr_id")}
@@ -202,8 +206,8 @@ def vgmix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], lis
     absent = []
     for r in sorted(rows, key=lambda r: int(r.get("id") or 0)):
         hosted = re.search(r"ocremix\.org/remix/(OCR\d+)", r.get("hosted_url", ""))
-        if r.get("path"):
-            url = audio_url(base, r["path"])
+        if r.get("path") in play_ids:
+            url = pattern.replace("{play_id}", quote(play_ids[r["path"]], safe=""))
         elif hosted and hosted.group(1) in ocr:
             url = audio_url(ocr_base, ocr[hosted.group(1)])
         else:
@@ -390,9 +394,6 @@ def main() -> int:
         print(f"error: {e}", file=sys.stderr)
     if errors:
         return 1
-    if args.library == "vgmix" and not mirror_value(repo, "playlist_base"):
-        print("error: set playlist_base in mirrors.yaml (where the VGMix audio is served)", file=sys.stderr)
-        return 2
     if args.check:
         return 0
     write_files(args.library, root, files)

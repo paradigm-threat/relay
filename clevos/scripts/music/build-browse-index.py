@@ -167,6 +167,24 @@ def load_ledger() -> set[str]:
     return {ln.strip() for ln in LEDGER.read_text(encoding="utf-8").splitlines() if ln.strip()}
 
 
+def load_play_patterns(repo: Path) -> dict[str, str]:
+    """`<origin>_play:` in mirrors.yaml is a link pattern holding {play_id}, for hosts that do not serve `path`."""
+    patterns: dict[str, str] = {}
+    mirrors = repo / "mirrors.yaml"
+    if not mirrors.is_file():
+        return patterns
+    for line in mirrors.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition(":")
+        if sep and key.endswith("_play") and "{play_id}" in value:
+            patterns[key.removesuffix("_play")] = value.strip().strip("\"'")
+    return patterns
+
+
+def play_url(pattern: str, play_id: str) -> str:
+    """Empty when the song has no play id: its path is not a link on that host."""
+    return pattern.replace("{play_id}", quote(play_id, safe="")) if play_id else ""
+
+
 def bunny_url(origin: str, rel: str) -> str:
     return origin.rstrip("/") + "/" + quote(rel, safe="/")
 
@@ -389,6 +407,7 @@ def main() -> int:
 
     bunny = load_bunny_origin(repo)
     mirror_origins = load_mirror_origins(repo)
+    play_patterns = load_play_patterns(repo)
     ledger = load_ledger()
     pl_counts: Counter[str] = Counter()
     n = 0
@@ -437,7 +456,13 @@ def main() -> int:
             mirror_urls: list[str] = []
             origin = f.get("origin") or ""
             availability = f.get("availability") or ""
-            if rel and availability == "mirror" and mirror_origins.get(origin):
+            if availability == "mirror" and origin in play_patterns:
+                url = play_url(play_patterns[origin], f.get("play_id") or "")
+                if url:
+                    mirror_urls = [url]
+                    playable += 1
+                    mirrored += 1
+            elif rel and availability == "mirror" and mirror_origins.get(origin):
                 mirror_urls = [chip_play_url(bunny_url(host, rel), f) for host in mirror_origins[origin]]
                 url = mirror_urls[0]
                 playable += 1

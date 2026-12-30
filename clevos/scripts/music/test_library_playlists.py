@@ -1,0 +1,98 @@
+"""python3 -m unittest scripts/music/test_library_playlists.py"""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+PLAY = "https://vgmixarchive.com/play/"
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), HERE / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def add_row(repo: Path, key: str, **fields: str) -> None:
+    folder = repo / "data" / key
+    folder.mkdir(parents=True)
+    text = "".join(f"{k}: {v}\n" if k == "id" else f"{k}: {json.dumps(v)}\n" for k, v in fields.items())
+    (folder / "meta.yaml").write_text(text, encoding="utf-8")
+
+
+class LibraryLinksTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.vgmix = Path(tmp.name) / "clevos-vgmix"
+        self.ocr = Path(tmp.name) / "clevos-ocremix"
+        for repo in (self.vgmix, self.ocr):
+            (repo / "data").mkdir(parents=True)
+        (self.vgmix / "mirrors.yaml").write_text(f'vgmix_play: "{PLAY}{{play_id}}"\n', encoding="utf-8")
+        (self.ocr / "mirrors.yaml").write_text("ocremix:\n  - https://ocr.test\n", encoding="utf-8")
+        song = {"availability": "mirror", "origin": "vgmix", "artist": "A", "vgmix_site": "VGMix 2"}
+        add_row(self.vgmix, "one", id="1", title="One", path="vgmix2x/One_(X).mp3", play_id="abc123", game="X", **song)
+        # Same file, listed again without its own play_id.
+        add_row(self.vgmix, "twin", id="2", title="One", path="vgmix2x/One_(X).mp3", game="Y", **song)
+        add_row(self.vgmix, "no-id", id="3", title="No id", path="vgmix2x/No_id_(X).mp3", game="X", **song)
+        add_row(self.vgmix, "gone", id="4", title="Gone", availability="missing", game="X")
+        add_row(self.vgmix, "moved", id="5", title="Moved", availability="missing", game="X",
+                hosted_url="https://ocremix.org/remix/OCR00001")
+        add_row(self.ocr, "ocr", id="1", title="Moved", availability="mirror", origin="ocremix", ocr_id="OCR00001",
+                path="files/a b.mp3")
+
+    def vgmix_songs(self):
+        mod = load("build-library-playlists")
+        with mock.patch.dict(mod.REPOS, {"ocremix": self.ocr}):
+            return mod, *mod.vgmix_songs(self.vgmix, mod.load_rows(self.vgmix))
+
+    def browse(self, repo: Path) -> dict[str, dict]:
+        mod = load("build-browse-index")
+        out = repo / "out"
+        with mock.patch.object(sys, "argv", ["x", "--repo", str(repo), "--out", str(out)]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            mod.main()
+        rows = map(json.loads, (out / "browse.jsonl").read_text(encoding="utf-8").splitlines())
+        return {r["id"]: r for r in rows if "id" in r}
+
+    def test_playlists_use_play_ids_and_leave_out_songs_without_one(self):
+        mod, songs, absent = self.vgmix_songs()
+        self.assertEqual([s["url"] for s in songs], [PLAY + "abc123", "https://ocr.test/files/a%20b.mp3"])
+        self.assertEqual(songs[0]["game"], ["X", "Y"])
+        self.assertEqual({r["_key"] for r in absent}, {"no-id", "gone"})
+        with contextlib.redirect_stdout(io.StringIO()):
+            files = mod.build("vgmix", songs)
+            self.assertEqual(mod.verify("vgmix", songs, files), [])
+        self.assertNotIn("vgmix2x", "".join(files.values()))
+
+    def test_playlists_need_the_link_pattern(self):
+        (self.vgmix / "mirrors.yaml").write_text("vgmix:\n  - https://vgmixarchive.com\n", encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            self.vgmix_songs()
+
+    def test_browse_rows_never_fall_back_to_the_archive_path(self):
+        with (self.vgmix / "mirrors.yaml").open("a", encoding="utf-8") as fh:
+            fh.write("vgmix:\n  - https://vgmixarchive.com\n")
+        rows = self.browse(self.vgmix)
+        self.assertEqual(rows["one"]["url"], PLAY + "abc123")
+        self.assertEqual(rows["one"]["mirror_urls"], [PLAY + "abc123"])
+        for key in ("twin", "no-id", "gone"):
+            self.assertEqual(rows[key]["url"], "")
+            self.assertNotIn("mirror_urls", rows[key])
+
+    def test_other_mirror_rows_still_use_their_path(self):
+        self.assertEqual(self.browse(self.ocr)["ocr"]["url"], "https://ocr.test/files/a%20b.mp3")
+
+
+if __name__ == "__main__":
+    unittest.main()
