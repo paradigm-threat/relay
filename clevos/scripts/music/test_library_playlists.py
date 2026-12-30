@@ -74,21 +74,44 @@ class LibraryLinksTest(unittest.TestCase):
             files = mod.build("vgmix", songs)
             self.assertEqual(mod.verify("vgmix", songs, files), [])
         self.assertNotIn("vgmix2x", "".join(files.values()))
+        self.assertNotIn("#EXT-CT-MIRROR", "".join(files.values()))
+
+    def test_playlists_list_path_hosts_as_fallbacks_only(self):
+        with (self.vgmix / "mirrors.yaml").open("a", encoding="utf-8") as fh:
+            fh.write("vgmix:\n  # copies\n  - https://a.test\n  - https://b.test/\nother: x\n")
+        mod, songs, _ = self.vgmix_songs()
+        self.assertEqual(mod.entry(songs[0])[1:], [
+            "#EXT-CT-MIRROR:https://a.test/vgmix2x/One_%28X%29.mp3",
+            "#EXT-CT-MIRROR:https://b.test/vgmix2x/One_%28X%29.mp3", PLAY + "abc123"])
+        self.assertEqual(mod.entry(songs[1])[1:], ["https://ocr.test/files/a%20b.mp3"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(mod.verify("vgmix", songs, mod.build("vgmix", songs)), [])
 
     def test_playlists_need_the_link_pattern(self):
         (self.vgmix / "mirrors.yaml").write_text("vgmix:\n  - https://vgmixarchive.com\n", encoding="utf-8")
         with self.assertRaises(SystemExit):
             self.vgmix_songs()
 
-    def test_browse_rows_never_fall_back_to_the_archive_path(self):
+    def test_browse_rows_keep_the_play_link_first(self):
         with (self.vgmix / "mirrors.yaml").open("a", encoding="utf-8") as fh:
-            fh.write("vgmix:\n  - https://vgmixarchive.com\n")
+            fh.write("vgmix:\n  - https://a.test\n")
         rows = self.browse(self.vgmix)
         self.assertEqual(rows["one"]["url"], PLAY + "abc123")
-        self.assertEqual(rows["one"]["mirror_urls"], [PLAY + "abc123"])
+        self.assertEqual(rows["one"]["mirror_urls"], [PLAY + "abc123", "https://a.test/vgmix2x/One_%28X%29.mp3"])
         for key in ("twin", "no-id", "gone"):
             self.assertEqual(rows[key]["url"], "")
             self.assertNotIn("mirror_urls", rows[key])
+
+    def test_library_files_with_a_linode_copy_list_it_second(self):
+        (self.ocr / "mirrors.yaml").write_text("bunny: https://b.test\nlinode: https://l.test\n", encoding="utf-8")
+        (self.ocr / "catalog").mkdir()
+        (self.ocr / "catalog/linode-paths.txt").write_text("Music/a b.flac\n", encoding="utf-8")
+        for key, path in (("both", "Music/a b.flac"), ("bunny-only", "Music/c.flac")):
+            add_row(self.ocr, key, title=key, availability="local", path=path)
+        rows = self.browse(self.ocr)
+        self.assertEqual(rows["both"]["mirror_urls"], ["https://b.test/Music/a%20b.flac", "https://l.test/Music/a%20b.flac"])
+        self.assertNotIn("origin", rows["both"])
+        self.assertNotIn("mirror_urls", rows["bunny-only"])
 
     def test_other_mirror_rows_still_use_their_path(self):
         self.assertEqual(self.browse(self.ocr)["ocr"]["url"], "https://ocr.test/files/a%20b.mp3")

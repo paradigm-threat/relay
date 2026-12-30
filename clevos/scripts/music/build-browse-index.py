@@ -180,6 +180,19 @@ def load_play_patterns(repo: Path) -> dict[str, str]:
     return patterns
 
 
+def load_linode_copies(repo: Path) -> tuple[str, set[str]]:
+    """`linode:` host and the paths in catalog/linode-paths.txt: library files that also have a Linode copy."""
+    listed = repo / "catalog/linode-paths.txt"
+    mirrors = repo / "mirrors.yaml"
+    if not listed.is_file() or not mirrors.is_file():
+        return "", set()
+    for line in mirrors.read_text(encoding="utf-8").splitlines():
+        if line.startswith("linode:"):
+            host = line.split(":", 1)[1].strip().strip("\"'")
+            return host, set(filter(None, listed.read_text(encoding="utf-8").splitlines()))
+    return "", set()
+
+
 def play_url(pattern: str, play_id: str) -> str:
     """Empty when the song has no play id: its path is not a link on that host."""
     return pattern.replace("{play_id}", quote(play_id, safe="")) if play_id else ""
@@ -408,6 +421,7 @@ def main() -> int:
     bunny = load_bunny_origin(repo)
     mirror_origins = load_mirror_origins(repo)
     play_patterns = load_play_patterns(repo)
+    linode, linode_paths = load_linode_copies(repo)
     ledger = load_ledger()
     pl_counts: Counter[str] = Counter()
     n = 0
@@ -459,7 +473,8 @@ def main() -> int:
             if availability == "mirror" and origin in play_patterns:
                 url = play_url(play_patterns[origin], f.get("play_id") or "")
                 if url:
-                    mirror_urls = [url]
+                    # The play link stays first. Listed hosts serve the archive's own file paths.
+                    mirror_urls = [url, *(bunny_url(host, rel) for host in mirror_origins.get(origin, []) if rel)]
                     playable += 1
                     mirrored += 1
             elif rel and availability == "mirror" and mirror_origins.get(origin):
@@ -469,6 +484,8 @@ def main() -> int:
                 mirrored += 1
             elif rel and availability in ("local", "bunny") and (rel in ledger or rel.startswith("Music/")):
                 url = bunny_url(bunny, rel)
+                if linode and rel in linode_paths:
+                    mirror_urls = [url, bunny_url(linode, rel)]
                 playable += 1
             try:
                 duration_ms = int(f.get("duration_ms") or 0)
@@ -516,7 +533,8 @@ def main() -> int:
             if album_artist and album_artist != artist:
                 row["album_artist"] = album_artist
             if mirror_urls:
-                row["origin"] = origin
+                if origin:
+                    row["origin"] = origin
                 row["mirror_urls"] = mirror_urls
             if f.get("ocr_id"):
                 row["ocr_id"] = f["ocr_id"]
