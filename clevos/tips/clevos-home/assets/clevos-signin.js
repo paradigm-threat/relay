@@ -1,7 +1,8 @@
 /**
  * <clevos-signin> — ClevOS account sign-in against relay-ops /api/auth/*.
  *
- * Methods: passkey (WebAuthn ES256), authenticator app (TOTP), IRC DM approval.
+ * Methods: passkey (WebAuthn ES256) or IRC DM approval. Accounts with an authenticator app
+ * also enter a code after IRC approval; a code alone never signs in.
  * First sign-in is IRC approval (`/msg relay-ops !auth approve CODE` from your SASL
  * account); passkeys and TOTP can only be added from a signed-in session.
  * Session lives in clevosMcpSession (device token + short-lived access tokens).
@@ -168,19 +169,16 @@
         '<input data-f="account" placeholder="IRC account" autocomplete="username webauthn" value="' + esc(acct) + '" ' +
         'style="width:10rem" class="cv-input" />' +
         '<button type="button" class="cv-btn" data-a="passkey">Passkey</button>' +
-        '<input data-f="code" placeholder="6-digit code" inputmode="numeric" autocomplete="one-time-code" ' +
-        'style="width:7rem" class="cv-input" />' +
-        '<button type="button" class="cv-btn" data-a="totp">Use code</button>' +
         '<button type="button" class="cv-btn" data-a="irc">Approve via IRC</button>' +
+        '<div data-f="step" style="flex-basis:100%"></div>' +
         '<div data-f="msg" class="cv-muted" style="flex-basis:100%"></div></div>'
       this.querySelector('[data-a="passkey"]').onclick = () => void this.passkeyLogin()
-      this.querySelector('[data-a="totp"]').onclick = () => void this.totpLogin()
       this.querySelector('[data-a="irc"]').onclick = () => void this.ircLogin()
     }
 
     async finishLogin(j) {
       if (!j || !j.access_token) {
-        this.msg((j && (j.error || j.hint)) || 'Sign-in failed', true)
+        this.msg((j && (j.hint || j.error)) || 'Sign-in failed', true)
         return
       }
       clearTimeout(this._pollTimer)
@@ -203,16 +201,47 @@
           return {}
         })
         if (r.access_token) return this.finishLogin(r)
+        if (r.code_required) return this.askLoginCode(r.step_token)
         this._pollTimer = setTimeout(poll, 2000)
       }
       this._pollTimer = setTimeout(poll, 2000)
     }
 
-    async totpLogin() {
-      var acct = this.account()
-      var code = ((this.querySelector('[data-f="code"]') || {}).value || '').trim()
-      if (!acct || !code) return this.msg('Enter your account and the code from your authenticator app', true)
-      await this.finishLogin(await api('/api/auth/totp/verify', { irc_account: acct, code: code }))
+    /** Show a code field in `where` and pass the entered code to `submit`. */
+    askCode(where, label, submit) {
+      var box = this.querySelector('[data-f="' + where + '"]')
+      if (!box) return
+      box.innerHTML =
+        '<form style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px"><label>' + esc(label) +
+        ' <input name="code" autocomplete="one-time-code" required class="cv-input" style="width:9rem" /></label>' +
+        '<button type="submit" class="cv-btn">Continue</button></form>'
+      var form = box.querySelector('form')
+      form.code.focus()
+      form.onsubmit = (e) => {
+        e.preventDefault()
+        void submit(form.code.value.trim())
+      }
+    }
+
+    askLoginCode(stepToken) {
+      this.msg('IRC approved. Now enter a code from your authenticator app.')
+      this.askCode('step', 'Authenticator or recovery code', async (code) => {
+        await this.finishLogin(await api('/api/auth/totp/verify', { step_token: stepToken, code: code }))
+      })
+    }
+
+    /** Changing how you sign in needs the current code, unless you just used a passkey. */
+    async withFreshCheck(path, next) {
+      var j = await api(path, {})
+      if (j.error !== 'fresh_check_required') return next(j)
+      this.msg(j.hint)
+      this.askCode('totp', 'Current authenticator or recovery code', async (code) => {
+        var again = await api(path, { code: code })
+        if (again.error) return this.msg(again.hint || again.error, true)
+        this.querySelector('[data-f="totp"]').innerHTML = ''
+        this.msg('')
+        await next(again)
+      })
     }
 
     async passkeyLogin() {
@@ -250,7 +279,10 @@
 
     async addPasskey() {
       if (!window.PublicKeyCredential) return this.msg('This browser has no passkey support', true)
-      var start = await api('/api/auth/webauthn/register/start', {})
+      await this.withFreshCheck('/api/auth/webauthn/register/start', (start) => this.createPasskey(start))
+    }
+
+    async createPasskey(start) {
       if (!start.challenge) return this.msg(start.error || 'Could not start passkey setup', true)
       try {
         var cred = await navigator.credentials.create({
@@ -292,7 +324,10 @@
 
     async enrollTotp() {
       if (!confirm('Set up a new authenticator app? This replaces any previous one and its recovery codes.')) return
-      var j = await api('/api/auth/totp/enroll', {})
+      await this.withFreshCheck('/api/auth/totp/enroll', (j) => this.showTotp(j))
+    }
+
+    showTotp(j) {
       var box = this.querySelector('[data-f="totp"]')
       if (!j.ok || !box) return this.msg(j.error || 'Could not enroll', true)
       box.innerHTML =
