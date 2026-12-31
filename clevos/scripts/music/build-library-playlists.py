@@ -222,16 +222,19 @@ def vgmix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], lis
     for r in sorted(rows, key=lambda r: int(r.get("id") or 0)):
         hosted = re.search(r"ocremix\.org/remix/(OCR\d+)", r.get("hosted_url", ""))
         if r.get("path") in play_ids:
-            url = pattern.replace("{play_id}", quote(play_ids[r["path"]], safe=""))
-            mirrors = [audio_url(host, r["path"]) for host in hosts]
+            play = pattern.replace("{play_id}", quote(play_ids[r["path"]], safe=""))
+            # The play link comes first unless the host list gives it another place.
+            links = [play if host == pattern else audio_url(host, r["path"]) for host in hosts]
+            url, *mirrors = links if play in links else [play, *links]
+            song_id = play  # keeps songs with the same title and artist in order whichever host is first
         elif hosted and hosted.group(1) in ocr:
-            url = audio_url(ocr_base, ocr[hosted.group(1)])
+            url = song_id = audio_url(ocr_base, ocr[hosted.group(1)])
             mirrors = []  # players know which hosts share OC ReMix paths
         else:
             absent.append(r)
             continue
         song = songs.setdefault(url, {
-            "url": url, "title": r.get("title", ""), "artist": r.get("artist", ""),
+            "id": song_id, "url": url, "title": r.get("title", ""), "artist": r.get("artist", ""),
             "secs": round(int(r.get("duration_ms") or 0) / 1000), "gain": None,
             "mirrors": mirrors, "game": [], "tier": [], "site": [], "year": [],
         })
@@ -295,7 +298,7 @@ def build(library: str, songs: list[dict]) -> dict[str, str]:
             while stem.lower() in used:
                 stem, n = f"{base}-{n}", n + 1
             used.add(stem.lower())
-            group.sort(key=lambda s: (s["title"].casefold(), s["artist"].casefold(), s["url"]))
+            group.sort(key=lambda s: (s["title"].casefold(), s["artist"].casefold(), s.get("id", s["url"])))
             body = ["#EXTM3U", f"#PLAYLIST:{name}"]
             for song in group:
                 body += entry(song)
