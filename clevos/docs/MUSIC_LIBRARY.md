@@ -17,7 +17,7 @@ import { search } from '@relay/search/sqlite'
 
 Object filters match only keys listed in `search.yaml` `filterFields`. Any other key returns no rows. Fields that callbacks need, and that are not filters, still travel on the document.
 
-Audio bytes live on the HDD. The reviewed library root is `/media/ari/HD/Music/library`. Until a rename is reviewed, bytes stay in the Dec 3 takeout and in `~/Music` (`/media/ari/HD/Music`). `meta.yaml` `path` is relative to whichever root `mirrors.yaml` `http` is serving. Nothing in this repo, and nothing in `clevos-music`, stores the bytes.
+Audio bytes live on the HDD. The reviewed library root is `/media/ari/HD/Music/library`. The rest is in `~/Music` (`/media/ari/HD/Music`). `meta.yaml` `path` is relative to whichever root `mirrors.yaml` `http` is serving. Nothing in this repo, and nothing in `clevos-music`, stores the bytes.
 
 Catalog tier is **`hosted`** with `allow_binary_files: false`, `fleet_pin_ipfs: false`, `max_ipfs_bytes: 0`. The hosted profile’s 512-file cap is overridden on this record: one `meta.yaml` per track is the indexer layout, and the library is thousands of tracks. `max_repo_bytes` stays a text-only budget. Fleet Kubo does not pin the library. `GET /ipfs/{cid}` on the gateway is capped (100 MB) and is not how songs are fetched.
 
@@ -36,7 +36,7 @@ content_kind: track
 availability: local
 shelf: matched
 source: takeout
-path: Backup/ari/GoogleTakeout/.../Example.mp3
+path: Music/Library/.../Example.mp3
 content_sha256: ""
 ipfs: ""
 youtube_id: ""
@@ -184,15 +184,15 @@ Original YouTube playlists stay categories. `playlists.csv` supplies Playlist ID
 
 ## Identity and matching
 
-Canonical audio is the **Ari, 2026-12-03** takeout:
+The upload tables came from Ari's December 3, 2026 Google export and are kept in:
 
-`/media/ari/HD/Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music/`
+`/media/ari/HD/Documents/Ari/Account Data/ari.asulin@gmail.com/YouTube/` (upload lists, playlists and history). The audio itself is in `/media/ari/HD/Music/Library`.
 
-About 8,704 files in `music (library and uploads)/` (8,550 mp3, 139 flac, 1 m4a, 1 ogg, 11 with no extension), plus `videos/` (indexed as `content_kind: video`). The October extract is a second copy of the same uploads. It is a duplicate-source note, not a second library.
+The export had 8,704 uploads (8,550 mp3, 139 flac, 1 m4a, 1 ogg, 11 with no extension), now in `Music/Library`, plus videos, now in `Videos/Personal/YouTube Uploads`. The October extract is a second copy of the same uploads. It is a duplicate-source note, not a second library.
 
 `~/Music` is about 5 GB of albums (AKIRA, Donkey Kong Country Returns, Mannheim Steamroller, Numberblocks, Tori Amos, and the rest).
 
-Soulseek (slskd) seeds the whole collection: `~/Music` as `[Music]` the Dec 3 takeout folder as `[YouTube Music Library]`, and the local OC ReMix copy `/media/ari/HD/OCRemix` as `[OC ReMix]` (free to redistribute). `slskd-downloads`, `slskd-incomplete`, and `local-only` are excluded. After editing shares in `~/.config/slskd/slskd.yml`, run `slskd-promote-library.py --rescan-only`.
+Soulseek (slskd) seeds the whole collection: `~/Music` as `[Music]` (which includes `Music/Library`) and the local OC ReMix copy `/media/ari/HD/OCRemix` as `[OC ReMix]` (free to redistribute). `slskd-downloads`, `slskd-incomplete`, and `local-only` are excluded. After editing shares in `~/.config/slskd/slskd.yml`, run `slskd-promote-library.py --rescan-only`.
 
 ## Local-only files and Soulseek
 

@@ -2,16 +2,15 @@
 # Batch-sync local music → NobiServ Public (DLNA House + optional clevos-dms MUSIC_FILES).
 #
 # Layout mirrors HD paths under Public so CLEVOS_DMS_MUSIC_FILES=/share/CACHEDEV1_DATA/Public
-# resolves catalog `path:` values (Music/Library/… and Backup/ari/GoogleTakeout/…).
+# resolves catalog `path:` values (Music/Library/…).
 #
 # Usage:
 #   sync-music-to-nas.sh              # default: library + loose albums
 #   sync-music-to-nas.sh library      # Music/Library only
 #   sync-music-to-nas.sh albums       # loose album folders at Music/ root
-#   sync-music-to-nas.sh takeout      # YTM takeout uploads (large; slow)
 #   sync-music-to-nas.sh ocremix      # local OC ReMix copy (HD/OCRemix → Public/OCRemix), then dms index
 #   sync-music-to-nas.sh vgmix        # local VGMix archive → Public/Music/VGMixArchive (NAS_BWLIMIT KB/s, no index)
-#   sync-music-to-nas.sh all          # library + albums + takeout
+#   sync-music-to-nas.sh all          # library + albums + ocremix
 #   sync-music-to-nas.sh dedupe       # remove known redundant NAS folders only
 #   sync-music-to-nas.sh dms-index    # rebuild + upload clevos-dms Library index, restart dms
 #
@@ -152,42 +151,6 @@ sync_vgmix() {
   log "vgmix done"
 }
 
-sync_takeout() {
-  local src="$LOCAL_HD/Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music/music (library and uploads)"
-  local dest_rel="Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music/music (library and uploads)"
-  if [[ ! -d "$src" ]]; then
-    log "takeout source missing: $src"
-    return 1
-  fi
-  log "batch takeout (~43G) → $REMOTE_PUBLIC/$dest_rel"
-  remote "mkdir -p '$REMOTE_PUBLIC/$dest_rel'"
-  # Alphabetical batches by first letter / digit to keep chunks restartable.
-  local batches=(0 1 2 3 4 5 6 7 8 9 A B C D E F G H I J K L M N O P Q R S T U V W X Y Z other)
-  for b in "${batches[@]}"; do
-    log "takeout batch $b"
-    if [[ "$b" == "other" ]]; then
-      # Non-alnum filenames (CJK etc.). Use relative names only — absolute
-      # paths in --files-from double up against the transfer root.
-      remote "mkdir -p '$REMOTE_PUBLIC/$dest_rel'"
-      (
-        cd "$src" || exit 0
-        find . -maxdepth 1 -type f ! -name './[0-9A-Za-z]*' -printf '%P\0' 2>/dev/null \
-          | "${RSYNC[@]}" --files-from=- --from0 ./ "$HOST:$REMOTE_PUBLIC/$dest_rel/"
-      ) || true
-    else
-      # rsync include filter for this initial character
-      "${RSYNC[@]}" \
-        --include="${b}*" --include="${b,,}*" \
-        --exclude='*' \
-        "$src/" "$HOST:$REMOTE_PUBLIC/$dest_rel/" || true
-    fi
-  done
-  # Final catch-up pass (anything missed by include filters)
-  log "takeout catch-up pass"
-  "${RSYNC[@]}" "$src/" "$HOST:$REMOTE_PUBLIC/$dest_rel/"
-  log "takeout done"
-}
-
 # clevos-dms reads library-index.jsonl only at startup; rebuild with the curated
 # Library scanned in, upload, and restart dms so new albums appear under Library.
 refresh_dms_index() {
@@ -250,9 +213,6 @@ case "$cmd" in
     sync_loose_albums
     dedupe_nas
     ;;
-  takeout)
-    sync_takeout
-    ;;
   ocremix)
     sync_ocremix
     refresh_dms_index
@@ -270,7 +230,6 @@ case "$cmd" in
     sync_library
     sync_loose_albums
     dedupe_nas
-    sync_takeout
     sync_ocremix
     refresh_dms_index
     ;;
