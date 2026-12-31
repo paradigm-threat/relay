@@ -31,7 +31,7 @@ except ImportError:
 HD = "/media/ari/HD"
 TAKEOUT = os.path.join(
     HD,
-    "Backup/ari/GoogleTakeout/Backup/takeout-20261203/extracted/Takeout/YouTube and YouTube Music",
+    "Documents/Ari/Account Data/ari.asulin@gmail.com/YouTube",
 )
 # Shared ari+robobrow YTM merge (preferred for playlists / library songs).
 MERGED_YTM = os.path.join(HD, "Music/ytm-metadata-export/library/merged")

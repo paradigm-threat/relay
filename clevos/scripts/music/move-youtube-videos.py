@@ -31,7 +31,7 @@ DEST = Path("/home/ari/dev/relay/youtube-videos")
 HD = Path("/media/ari/HD")
 VIDEO_ROOT = HD / "Videos/Youtube"
 AUDIO_ROOT = HD / "Videos/Youtube-audio"
-TAKEOUT_ROOT = HD / "Videos/Takeout"
+UPLOADS_ROOT = HD / "Videos/Personal/YouTube Uploads/Ari Asulin"
 NAS = "ari@10.0.0.109"
 NAS_PUBLIC = "/share/CACHEDEV1_DATA/Public"
 ID_RE = re.compile(r"\[([A-Za-z0-9_-]{11})\]")
@@ -202,7 +202,7 @@ def ensure_repo() -> None:
             "# youtube-videos\n\n"
             "Thin catalog for YouTube video playlists. Plaintext `data/<id>/meta.yaml` only.\n"
             "Video files stay on disk under `/media/ari/HD/Videos/Youtube` and "
-            "`/media/ari/HD/Videos/Takeout`. This repo is not merged into the music browse catalog.\n",
+            "`/media/ari/HD/Videos/Personal/YouTube Uploads`. This repo is not merged into the music browse catalog.\n",
             encoding="utf-8",
         )
     src_hooks = VGM / "hooks"
@@ -311,7 +311,7 @@ def move_takeout() -> list[tuple[str, str]]:
         src = HD / fields["path"]
         if not src.is_file():
             continue
-        dest = TAKEOUT_ROOT / src.name
+        dest = UPLOADS_ROOT / src.name
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src.resolve() != dest.resolve():
             shutil.move(str(src), str(dest))
@@ -352,11 +352,12 @@ def nas_move_takeout_and_audio(takeout_names: list[str], audio_ids: set[str]) ->
     script = f"""
 set -e
 PUB={NAS_PUBLIC}
-mkdir -p "$PUB/Videos/Takeout" "$PUB/Videos/Youtube-audio"
+UPLOADS="$HOME/Videos/Personal/YouTube Uploads/Ari Asulin"
+mkdir -p "$UPLOADS" "$PUB/Videos/Youtube-audio"
 # Takeout videos currently sitting in the music library.
 find "$PUB/Music/Library" -type f \\( -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.webm' -o -iname '*.m4v' \\) | while read -r f; do
   base=$(basename "$f")
-  mv "$f" "$PUB/Videos/Takeout/$base"
+  mv "$f" "$UPLOADS/$base"
 done
 # Drop emptied folders later; remove mp3 extracts for moved video ids.
 for id in {ids}; do
