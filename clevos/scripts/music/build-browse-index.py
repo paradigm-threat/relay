@@ -464,6 +464,8 @@ def main() -> int:
                     mirrored += 1
             elif rel and availability == "mirror" and mirror_origins.get(origin):
                 mirror_urls = [chip_play_url(bunny_url(host, rel), f) for host in mirror_origins[origin]]
+                if f.get("backup_path"):  # the same song in a format every browser plays; tried last
+                    mirror_urls += [bunny_url(host, f["backup_path"]) for host in mirror_origins[origin]]
                 url = mirror_urls[0]
                 playable += 1
                 mirrored += 1
@@ -528,6 +530,10 @@ def main() -> int:
                 row["format"] = f["format"]
             if f.get("game"):
                 row["game"] = f["game"]
+            # Openly licensed songs: players show these as the song's credit.
+            for key in ("license", "license_url", "source_url"):
+                if f.get(key):
+                    row[key] = f[key]
             row.update(audio_words.get(name, {}))
             # Sidecar fills tuning fields the audio-features record does not have yet.
             for key, val in tuning_feats.get(name, {}).items():

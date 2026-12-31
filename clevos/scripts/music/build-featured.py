@@ -50,6 +50,8 @@ def m3u_count(rel: str) -> int:
     if len(parts) == 3 and parts[1] in LIBRARIES:
         root = LIBRARIES[parts[1]] / "hooks/client/playlists"
         return len({u for nested in m3u_urls(root / parts[2]) for u in m3u_urls(root / nested)})
+    if parts[1] == "free-games":  # built by clevos-vgm/scripts/build-free-games.py
+        return len(m3u_urls(REPO.parent / "clevos-vgm/hooks/client" / rel))
     return len(m3u_urls(PLAYLISTS / parts[-1]))
 
 
