@@ -5,6 +5,7 @@ Each repo gets, under hooks/client/playlists/:
 
   featured.m3u          one nested playlist per game          -> games/<Game>.m3u
   genres.m3u, ...       the same for every other usable field -> genres/<Genre>.m3u
+  ambient.m3u           the calm songs in catalog/ambience.json, games with the most remixes first
 
 Every one of those top-level lists reaches 100% of the repo's playable songs. Songs that lack a field
 go in a "No <field> listed" playlist, and a song that names several games is in each game's playlist.
@@ -202,6 +203,7 @@ def ocremix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], l
             "genre": meta.get("genre") or [], "mood": meta.get("mood") or [],
             "instrument": meta.get("instrument") or [],
         })
+        song.setdefault("ids", []).append(r["_key"])
         if song["gain"] is None:
             song["gain"] = (gains.get(r["_key"]) or {}).get("loudness_gain_db")
     return list(songs.values()), []
@@ -242,6 +244,7 @@ def vgmix_songs(repo: Path, rows: list[dict[str, str]]) -> tuple[list[dict], lis
         for field, values in (("game", split_games(r.get("game", ""))), ("tier", [r.get("tier", "")]),
                               ("site", [r.get("vgmix_site", "")]), ("year", [r.get("year", "")])):
             song[field] += [v for v in values if v and v not in song[field]]
+        song.setdefault("ids", []).append(r["_key"])
     return list(songs.values()), absent
 
 
@@ -306,6 +309,27 @@ def build(library: str, songs: list[dict]) -> dict[str, str]:
             index += [f'#EXTINF:-1 type="playlist",{name}', f"{folder}/{stem}.m3u"]
         files[f"{top}.m3u"] = "\n".join(index) + "\n"
     return files
+
+
+def build_ambient(repo: Path, songs: list[dict]) -> dict[str, str]:
+    """ambient.m3u from the flags in catalog/ambience.json; nothing when the repo has none.
+
+    The game with the most remixes comes first, then titles A to Z: neither site publishes play counts here.
+    """
+    path = repo / "catalog/ambience.json"
+    if not path.is_file():
+        return {}
+    tracks = json.loads(path.read_text(encoding="utf-8"))["tracks"]
+    remixes = Counter(fold(g) for s in songs for g in s["game"])
+
+    def order(song: dict) -> tuple:
+        game = max(song["game"], key=lambda g: (remixes[fold(g)], g), default="")
+        return -remixes[fold(game)], game.casefold(), song["title"].casefold(), song["artist"].casefold(), song["url"]
+
+    body = ["#EXTM3U", "#PLAYLIST:Ambient"]
+    for song in sorted((s for s in songs if any(tracks.get(i, {}).get("fit") == "fit" for i in s["ids"])), key=order):
+        body += entry(song)
+    return {"ambient.m3u": "\n".join(body) + "\n"}
 
 
 def urls_in(text: str) -> list[str]:
@@ -410,8 +434,12 @@ def main() -> int:
         write_site_meta(repo, rows)
     songs, absent = (ocremix_songs if args.library == "ocremix" else vgmix_songs)(repo, rows)
     print(f"{args.library}: {len(rows)} catalog rows, {len(songs)} songs, {len(absent)} rows without any audio file")
-    files = read_files(root) if args.check else build(args.library, songs)
+    ambient = build_ambient(repo, songs)
+    files = read_files(root) if args.check else {**build(args.library, songs), **ambient}
     errors = verify(args.library, songs, files)
+    print(f"  {'ambient.m3u':16} {len(urls_in(''.join(ambient.values()))):5} songs")
+    if files.get("ambient.m3u") != ambient.get("ambient.m3u"):
+        errors.append("ambient.m3u does not match catalog/ambience.json")
     for e in errors:
         print(f"error: {e}", file=sys.stderr)
     if errors:

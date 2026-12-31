@@ -87,6 +87,19 @@ class LibraryLinksTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(mod.verify("vgmix", songs, mod.build("vgmix", songs)), [])
 
+    def test_ambient_list_uses_the_flags_and_puts_the_most_remixed_game_first(self):
+        song = {"availability": "mirror", "origin": "vgmix", "artist": "A", "vgmix_site": "VGMix 2"}
+        add_row(self.vgmix, "rare", id="6", title="Rare", path="vgmix2x/r.mp3", play_id="r1", game="Rare Game", **song)
+        add_row(self.vgmix, "loud", id="7", title="Loud", path="vgmix2x/l.mp3", play_id="l1", game="X", **song)
+        mod, songs, _ = self.vgmix_songs()
+        self.assertEqual(mod.build_ambient(self.vgmix, songs), {})
+        (self.vgmix / "catalog").mkdir()
+        flags = {"rare": "fit", "twin": "fit", "loud": "borderline"}  # "twin" shares the file of "one"
+        (self.vgmix / "catalog/ambience.json").write_text(
+            json.dumps({"tracks": {k: {"fit": v} for k, v in flags.items()}}), encoding="utf-8")
+        text = mod.build_ambient(self.vgmix, songs)["ambient.m3u"]
+        self.assertEqual(mod.urls_in(text), [PLAY + "abc123", PLAY + "r1"])
+
     def test_playlists_need_the_link_pattern(self):
         (self.vgmix / "mirrors.yaml").write_text("vgmix:\n  - https://vgmixarchive.com\n", encoding="utf-8")
         with self.assertRaises(SystemExit):
