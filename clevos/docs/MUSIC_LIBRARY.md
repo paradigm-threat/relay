@@ -48,7 +48,7 @@ playlists: Casual
 | `title`, `artist`, `album` | Identity. FTS. |
 | `duration_ms` | Match key with the normalized title. |
 | `content_kind` | `track` (songs) or `video` (takeout `videos/`, not mixed into the song shelf). |
-| `availability` | `local` (file on disk), `bunny` (uploaded), `mirror` (public mirror hosts plus our own Linode and Bunny copies), `youtube` (video id, no file), `missing` (id known, no file, no playable URL). |
+| `availability` | `local` (file on disk), `bunny` (uploaded), `mirror` (public mirror hosts plus our own Linode copy), `youtube` (video id, no file), `missing` (id known, no file, no playable URL). |
 | `shelf` | Review bucket. Not a genre. |
 | `source` | `takeout`, `music`, `playlist`, or `ocremix`. |
 | `path` | Relative to the HTTP mirror root, or to each `origin` mirror when `availability` is `mirror`. Empty when there is no file. |
@@ -79,7 +79,6 @@ ipfs_root: ""
 ocremix:
   - https://iterations.org
   - https://clevos-game-music.us-iad-18.linodeobjects.com
-  - https://clevos-music.b-cdn.net
   - https://ocr.blueblue.fr
   - https://ocrmirror.org
 ```
@@ -88,8 +87,8 @@ ocremix:
 |-----|---------|
 | `http` | File mirror. Local test is a static server on `127.0.0.1:8091` rooted at `/media/ari/HD` so `path` resolves. Port 8090 is the clevos web preview on this machine. This stands in for Bunny. |
 | `bunny` | Private pull-zone origin. Empty until upload. Never `flashback-std` / `flashbackrepository.b-cdn.net`. |
-| `ocremix` (list) | Hosts that serve OC ReMix files by path, in the order to try them: the public mirror that is the first choice, our Linode and Bunny copies, then the other public mirrors. A key holding a list is a mirror `origin`; rows point at it with `origin: ocremix` and `path: files/music/remixes/<File>.mp3`. |
-| `vgmix_play`, `vgmix` (in `clevos-vgmix`) | The first link is `vgmix_play` filled with the row's `play_id`. The `vgmix` list holds our Linode and Bunny copies, which serve `path` and are used only when the first link fails. |
+| `ocremix` (list) | Hosts that serve OC ReMix files by path, in the order to try them: the public mirror that is the first choice, our Linode copy, then the other public mirrors. A key holding a list is a mirror `origin`; rows point at it with `origin: ocremix` and `path: files/music/remixes/<File>.mp3`. |
+| `vgmix_play`, `vgmix` (in `clevos-vgmix`) | The `vgmix` list holds the hosts in the order players try them. Our Linode copy serves `path`; the entry equal to `vgmix_play` is the VGMix Archive link, filled with the row's `play_id`. If the list leaves that link out, it comes first. Moving one line changes the first host. |
 | `linode` (in `clevos-vgm`) | Second host for the library files listed in `catalog/linode-paths.txt` (songs rendered from SPC files). |
 | `ipfs_root` | Directory CID from `ipfs add -r` of the seeded folder on local Kubo (`~/.ipfs` → `/media/ari/HD/ipfs-kubo`). |
 
@@ -105,16 +104,16 @@ Every OS and app callback carries `track_id` plus the mirror fields from the QUE
 
 `catalog/browse.jsonl` (from `build-browse-index.py`) resolves this ahead of time: every playable row gets `url`, and mirror rows also get `origin` and `mirror_urls`. The NobiServ DLNA server (`clevos-dms`) builds its index from that file and streams mirror rows through itself with Range pass-through, failing over down `mirror_urls`.
 
-### Our copies on Linode and Bunny
+### Our copies on Linode
 
-| Collection | Linode bucket | Bunny | Path |
-|---|---|---|---|
-| OC ReMix | `clevos-game-music` | `clevos-music` | `files/music/remixes/` |
-| Chip packs | `clevos-game-music` | `clevos-music` | `files/music/chiptunes/archives/` |
-| Songs rendered from SPC | `clevos-game-music` | `clevos-music` | `Music/Library/` |
-| VGMix | `clevos-vgmix` | `clevos-music` | `vgmix1/`, `vgmix2x/` |
+| Collection | Linode bucket | Path |
+|---|---|---|
+| OC ReMix | `clevos-game-music` | `files/music/remixes/` |
+| Chip packs | `clevos-game-music` | `files/music/chiptunes/archives/` |
+| Songs rendered from SPC (first link is Bunny) | `clevos-game-music` | `Music/Library/` |
+| VGMix | `clevos-vgmix` | `vgmix1/`, `vgmix2x/` |
 
-A link is the host, `/`, then `path` with each part URL-encoded. Hosts are `https://<bucket>.us-iad-18.linodeobjects.com` and `https://clevos-music.b-cdn.net`. `scripts/music/upload-mirrors.py <collection> bunny|linode` copies new or changed files and never deletes; add `--check` to compare names, sizes and checksums without uploading.
+A link is `https://<bucket>.us-iad-18.linodeobjects.com/`, then `path` with each part URL-encoded. `scripts/music/upload-mirrors.py <collection> linode` copies new or changed files and never deletes; add `--check` to compare names, sizes and checksums without uploading. OC ReMix, VGMix and chip packs are not hosted on Bunny.
 
 Players try the row's own link, then its `mirror_urls`, then any other host known to hold the same path (`mirrors.rs` in `ct-music-core`). An M3U entry lists extra addresses in `#EXT-CT-MIRROR:<url>` lines above its link; other players skip those lines. When a host is added or renamed, change `mirrors.yaml` and `mirrors.rs` together.
 
@@ -128,7 +127,7 @@ A full local copy is kept too: `ocremix-download.py` saves every linked file to 
 
 `--all-site` fills "OCRemixes (All)" from the whole ocremix.org catalog (OCR00001 up to the newest number on `/remixes/`). An OCR number no row carries as `ocr_id` is linked onto `data/<jukebox youtube id>/` when that row exists, otherwise created as `data/<youtube id>/` or `data/ocr-OCRnnnnn/` (`source: ocremix`, `availability: mirror`). Every mirror row with an `ocr_id` gains the playlist. Removed (404) remixes and remixes with no live mirror are skipped and listed in `report-all-site.md`. `--cached-only` never fetches.
 
-**Featured lists.** `build-library-playlists.py ocremix --site-meta --publish` writes one M3U per game, genre, system, mood, instrument, year and artist in the repo's `hooks/client/playlists/`, plus a top-level list of each kind (`featured.m3u` is the per-game one), and uploads them to `playlists/ocremix/`. Each top-level list must reach every song or the build fails. The same script covers `vgmix` (by game, tier, site, year and artist). VGMix Archive does not serve the archive's file paths, so those links come from `vgmix_play:` in its `mirrors.yaml` plus the row's `play_id`; `build-browse-index.py` uses the same pattern, and a row without a `play_id` gets no link. The host sends no CORS headers, so the web player plays these songs without the visualizer, loudness levelling, crossfade or offline copies, and it skips its link checks for that host. Analysis and other bulk work must read the local copy. The rows in Featured come from `clevos-music/featured.yaml`.
+**Featured lists.** `build-library-playlists.py ocremix --site-meta --publish` writes one M3U per game, genre, system, mood, instrument, year and artist in the repo's `hooks/client/playlists/`, plus a top-level list of each kind (`featured.m3u` is the per-game one), and uploads them to `playlists/ocremix/`. Each top-level list must reach every song or the build fails. The same script covers `vgmix` (by game, tier, site, year and artist). VGMix Archive does not serve the archive's file paths, so those links come from `vgmix_play:` in its `mirrors.yaml` plus the row's `play_id`; `build-browse-index.py` uses the same pattern, and a row without a `play_id` gets no link. Players use that link as the song's identity whichever host is first, so ratings and saved queues survive a change of host; it must stay in every playlist entry. The archive sends no CORS headers, so a song that falls back to it plays in the web player without the visualizer, loudness levelling, crossfade or offline copies. Analysis and other bulk work must read the local copy. The rows in Featured come from `clevos-music/featured.yaml`.
 
 **Featured radio on NobiServ.** `sync-music-to-nas.sh vgmix` copies the VGMix archive to `Public/Music/VGMixArchive` with a rate limit and no index refresh. `build-featured-radio.py` then fills the `ocremix` and `vgmix` lists of the Relay featured radio (`relay-gateway/edge/tools/featured-radio.py`) with every song whose NAS copy is complete, keeping the songs already in the rotation. The worker shuffles all lists as one, with no time slots. `nobiserv-hub/featured_radio.sh` runs it on the NAS, on loopback unless `CLEVOS_FEATURED_RADIO_BIND` is set; the stream opens only while `featured-radio/on-air` exists. LANcast lists stop at 512 songs, so this rotation cannot be a LANcast list.
 
@@ -142,7 +141,7 @@ Audio model matches main: `local` / `bunny` / `youtube` under `/media/ari/HD/Mus
 
 ### Chip dumps
 
-Original game-music dumps live in **`clevos-chip`**. Rows are `availability: mirror` with `origin: ocremix` and a path under `files/music/chiptunes/archives/`. Hosts are listed once in that repo’s `mirrors.yaml`. Pack checks live in `catalog/packs.jsonl`. Browse URLs append `#track=N` so a playlist row plays one song from the dump. Each song is on `Chiptunes`, its platform (`NES`, `SNES`, `Sega Genesis`, and the rest), its game, and its dump format. A game that exists on more than one platform, or whose title is already a playlist in another catalog, uses `Game (Platform)`. The packs are also on Linode and Bunny (see [Our copies](#our-copies-on-linode-and-bunny)); a local copy is in `/media/ari/HD/ChiptuneArchives`. Formats the current decoder cannot play stay in the pack index only.
+Original game-music dumps live in **`clevos-chip`**. Rows are `availability: mirror` with `origin: ocremix` and a path under `files/music/chiptunes/archives/`. Hosts are listed once in that repo’s `mirrors.yaml`. Pack checks live in `catalog/packs.jsonl`. Browse URLs append `#track=N` so a playlist row plays one song from the dump. Each song is on `Chiptunes`, its platform (`NES`, `SNES`, `Sega Genesis`, and the rest), its game, and its dump format. A game that exists on more than one platform, or whose title is already a playlist in another catalog, uses `Game (Platform)`. The packs are also on Linode (see [Our copies](#our-copies-on-linode)); a local copy is in `/media/ari/HD/ChiptuneArchives`. Formats the current decoder cannot play stay in the pack index only.
 
 Quiet chip songs are also on `SNES Ambient` or `NES Ambient`, and on `All Ambient`. The library's own `Ambient` never includes chip songs. A song has to pass the measured ambient fit and then `soft_ambient()` in `scripts/music/audio_features.py`, which leaves out rapid notes, prominent drums, and battle or boss titles. Exceptions by song id live in that repo's `catalog/ambient-overrides.json`.
 

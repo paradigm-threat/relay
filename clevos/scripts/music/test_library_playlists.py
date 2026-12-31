@@ -102,6 +102,31 @@ class LibraryLinksTest(unittest.TestCase):
             self.assertEqual(rows[key]["url"], "")
             self.assertNotIn("mirror_urls", rows[key])
 
+    def test_the_host_list_can_put_our_copy_before_the_play_link(self):
+        with (self.vgmix / "mirrors.yaml").open("a", encoding="utf-8") as fh:
+            fh.write(f"vgmix:\n  - https://a.test\n  - {PLAY}{{play_id}}\n  - https://b.test\n")
+        first, last = (f"https://{host}.test/vgmix2x/One_%28X%29.mp3" for host in "ab")
+        mod, songs, _ = self.vgmix_songs()
+        self.assertEqual(mod.entry(songs[0])[1:], [f"#EXT-CT-MIRROR:{PLAY}abc123", f"#EXT-CT-MIRROR:{last}", first])
+        self.assertEqual(songs[1]["url"], "https://ocr.test/files/a%20b.mp3")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(mod.verify("vgmix", songs, mod.build("vgmix", songs)), [])
+        rows = self.browse(self.vgmix)
+        self.assertEqual(rows["one"]["url"], first)
+        self.assertEqual(rows["one"]["mirror_urls"], [first, PLAY + "abc123", last])
+        for key in ("twin", "no-id", "gone"):
+            self.assertEqual(rows[key]["url"], "")
+
+    def test_songs_with_one_title_keep_their_order_when_the_first_host_changes(self):
+        song = {"availability": "mirror", "origin": "vgmix", "artist": "A", "vgmix_site": "VGMix 2", "game": "Z"}
+        add_row(self.vgmix, "same1", id="8", title="Same", path="vgmix2x/a.mp3", play_id="zz", **song)
+        add_row(self.vgmix, "same2", id="9", title="Same", path="vgmix2x/b.mp3", play_id="aa", **song)
+        with (self.vgmix / "mirrors.yaml").open("a", encoding="utf-8") as fh:
+            fh.write(f"vgmix:\n  - https://a.test\n  - {PLAY}{{play_id}}\n")
+        mod, songs, _ = self.vgmix_songs()
+        games = next(t for p, t in mod.build("vgmix", songs).items() if p.startswith("games/") and "/b.mp3" in t)
+        self.assertLess(games.index("/b.mp3"), games.index("/a.mp3"))
+
     def test_library_files_with_a_linode_copy_list_it_second(self):
         (self.ocr / "mirrors.yaml").write_text("bunny: https://b.test\nlinode: https://l.test\n", encoding="utf-8")
         (self.ocr / "catalog").mkdir()
