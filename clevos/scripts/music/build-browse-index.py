@@ -473,8 +473,12 @@ def main() -> int:
             if availability == "mirror" and origin in play_patterns:
                 url = play_url(play_patterns[origin], f.get("play_id") or "")
                 if url:
-                    # The play link stays first. Listed hosts serve the archive's own file paths.
-                    mirror_urls = [url, *(bunny_url(host, rel) for host in mirror_origins.get(origin, []) if rel)]
+                    # Listed hosts serve the archive's own file paths. The play link comes first unless
+                    # the list gives it another place.
+                    links = [url if host == play_patterns[origin] else bunny_url(host, rel)
+                             for host in mirror_origins.get(origin, []) if rel]
+                    mirror_urls = links if url in links else [url, *links]
+                    url = mirror_urls[0]
                     playable += 1
                     mirrored += 1
             elif rel and availability == "mirror" and mirror_origins.get(origin):
