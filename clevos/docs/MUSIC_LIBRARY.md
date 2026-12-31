@@ -87,8 +87,8 @@ ocremix:
 |-----|---------|
 | `http` | File mirror. Local test is a static server on `127.0.0.1:8091` rooted at `/media/ari/HD` so `path` resolves. Port 8090 is the clevos web preview on this machine. This stands in for Bunny. |
 | `bunny` | Private pull-zone origin. Empty until upload. Never `flashback-std` / `flashbackrepository.b-cdn.net`. |
-| `ocremix` (list) | Hosts that serve OC ReMix files by path, in the order to try them: the public mirror that is the first choice, our Linode copy, then the other public mirrors. A key holding a list is a mirror `origin`; rows point at it with `origin: ocremix` and `path: files/music/remixes/<File>.mp3`. |
-| `vgmix_play`, `vgmix` (in `clevos-vgmix`) | The `vgmix` list holds the hosts in the order players try them. Our Linode copy serves `path`; the entry equal to `vgmix_play` is the VGMix Archive link, filled with the row's `play_id`. If the list leaves that link out, it comes first. Moving one line changes the first host. |
+| `ocremix` (list) | Hosts that serve OC ReMix files by path, in the order to try them: the public mirror that is the first choice, our Linode copy, our Bunny copy, then the other public mirrors. A key holding a list is a mirror `origin`; rows point at it with `origin: ocremix` and `path: files/music/remixes/<File>.mp3`. |
+| `vgmix_play`, `vgmix` (in `clevos-vgmix`) | The `vgmix` list holds the hosts in the order players try them. Our Linode and Bunny copies serve `path`; the entry equal to `vgmix_play` is the VGMix Archive link, filled with the row's `play_id`. If the list leaves that link out, it comes first. Moving one line changes the first host. |
 | `linode` (in `clevos-vgm`) | Second host for the library files listed in `catalog/linode-paths.txt` (songs rendered from SPC files). |
 | `ipfs_root` | Directory CID from `ipfs add -r` of the seeded folder on local Kubo (`~/.ipfs` → `/media/ari/HD/ipfs-kubo`). |
 
@@ -113,7 +113,7 @@ Every OS and app callback carries `track_id` plus the mirror fields from the QUE
 | Songs rendered from SPC (first link is Bunny) | `clevos-game-music` | `Music/Library/` |
 | VGMix | `clevos-vgmix` | `vgmix1/`, `vgmix2x/` |
 
-A link is `https://<bucket>.us-iad-18.linodeobjects.com/`, then `path` with each part URL-encoded. `scripts/music/upload-mirrors.py <collection> linode` copies new or changed files and never deletes; add `--check` to compare names, sizes and checksums without uploading. OC ReMix, VGMix and chip packs are not hosted on Bunny.
+A link is `https://<bucket>.us-iad-18.linodeobjects.com/`, then `path` with each part URL-encoded. `scripts/music/upload-mirrors.py <collection> linode` copies new or changed files and never deletes; add `--check` to compare names, sizes and checksums without uploading. Bunny still holds the earlier copies of OC ReMix, VGMix and chip packs, and players use those as a later backup.
 
 Players try the row's own link, then its `mirror_urls`, then any other host known to hold the same path (`mirrors.rs` in `ct-music-core`). An M3U entry lists extra addresses in `#EXT-CT-MIRROR:<url>` lines above its link; other players skip those lines. When a host is added or renamed, change `mirrors.yaml` and `mirrors.rs` together.
 
