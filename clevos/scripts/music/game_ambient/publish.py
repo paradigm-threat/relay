@@ -103,7 +103,7 @@ def chip(repo):
     recs.update((r["id"], r) for r in add)
     pace.update((r["id"], r) for r in addp)
     over = json.loads((cat / "ambient-overrides.json").read_text())
-    res = {i: verdict(r, pace.get(i), rows[i].get("title", "")) for i, r in recs.items()}
+    res = {i: verdict(r, pace.get(i), song_title(rows[i])) for i, r in recs.items()}
     res.update({i: ("fit", "") for i in over["always"]})
     res.update({i: ("borderline", "listed under never") for i in over["never"]})
     by = collections.defaultdict(dict)
@@ -121,6 +121,18 @@ def chip(repo):
         indent=1,
     )
     return rows, recs, pace, res, failed
+
+
+def song_title(fields):
+    """The song's own title. A game or album name in the catalog title is not part of the title rule."""
+    title = fields.get("title") or ""
+    game = fields.get("game") or ""
+    # Only a separated prefix counts: "Submarine Attack - Game Over". "Gauntlet Scherzo" stays one title.
+    if game and title.startswith(game + " - "):
+        rest = title[len(game) + 3:].strip()
+        if rest:
+            title = rest
+    return own_title(title)
 
 
 def own_title(t):
@@ -156,7 +168,7 @@ def library(name, repo):
     # Rows that share a file share its verdict; an action word in any of their titles counts.
     names = collections.defaultdict(list)
     for i, f in rows.items():
-        names[f.get("path")].append(own_title(f.get("title", "")))
+        names[f.get("path")].append(song_title(f))
     res = {}
     for i, r in recs.items():
         p = rows[i]["path"]
