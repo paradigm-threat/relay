@@ -9,6 +9,14 @@
   var historyBound = false
   var suppressHist = false
 
+  function dbg(level, msg, data) {
+    var api = window.clevosDebug
+    if (!api) return
+    if (level === 'error' && api.error) api.error('wm', msg, data)
+    else if (level === 'warn' && api.warn) api.warn('wm', msg, data)
+    else if (api.log) api.log('wm', msg, data)
+  }
+
   function $(sel, root) {
     return (root || document).querySelector(sel)
   }
@@ -84,6 +92,72 @@
     return Math.max(min, Math.min(max, n))
   }
 
+
+  var PIN_IDS = { console: 1, home: 1, apps: 1 }
+
+  function syncTaskbarRunning() {
+    var bar = document.querySelector('.cv-taskbar')
+    if (!bar) return
+    var slot = bar.querySelector('.cv-taskbar-running')
+    if (!slot) return
+    var wins = list()
+    var html = []
+    var n = 0
+    for (var i = 0; i < wins.length; i++) {
+      var w = wins[i]
+      if (!w || !w.id || PIN_IDS[w.id]) continue
+      n++
+      var min = !!w.minimized
+      var focused = !!w.focused && !min
+      var stateLabel = min ? 'Minimized' : focused ? 'Active' : 'Open'
+      var cls = 'cv-taskbar-btn cv-taskbar-task inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-slate-100 bg-transparent border-0 cursor-pointer'
+      if (focused) cls += ' is-focused'
+      else if (min) cls += ' is-min'
+      else cls += ' is-open'
+      var icon = w.icon
+        ? '<img src="' + String(w.icon).replace(/"/g, '') + '" alt="" width="28" height="28" />'
+        : ''
+      html.push(
+        '<button type="button" class="' +
+          cls +
+          '" data-clevos-win-id="' +
+          String(w.id).replace(/"/g, '') +
+          '" title="' +
+          stateLabel +
+          ' — ' +
+          String(w.title || w.id).replace(/"/g, '') +
+          '" aria-label="' +
+          String(w.title || w.id).replace(/"/g, '') +
+          ', ' +
+          stateLabel +
+          '">' +
+          icon +
+          '<span>' +
+          String(w.title || w.id).replace(/</g, '') +
+          '</span><span class="cv-taskbar-state text-xs text-slate-400">' +
+          stateLabel +
+          '</span></button>'
+      )
+    }
+    slot.setAttribute('aria-label', 'Open apps (' + n + ')')
+    var next = html.join('')
+    if (slot.getAttribute('data-clevos-wm-running-html') === next) return
+    slot.setAttribute('data-clevos-wm-running-html', next)
+    slot.innerHTML = next
+    var buttons = slot.querySelectorAll('[data-clevos-win-id]')
+    for (var b = 0; b < buttons.length; b++) {
+      ;(function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault()
+          var id = btn.getAttribute('data-clevos-win-id')
+          if (!id || !windows[id]) return
+          if (windows[id].el.classList.contains('is-minimized')) restore(id)
+          else focus(id)
+        })
+      })(buttons[b])
+    }
+  }
+
   function emit() {
     document.dispatchEvent(new CustomEvent('clevos:wm', { detail: { windows: list() } }))
     // CleverScript cannot hear CustomEvent (document.addEventListener is a stub) and
@@ -91,27 +165,9 @@
     try {
       document.documentElement.setAttribute('data-clevos-wm-wins', JSON.stringify(list()))
     } catch (e) {}
-  }
-
-  /** Tip dir URLs (`/finder/`) return JSON listings; iframe needs real HTML. */
-  function embedFrameSrc(href) {
-    if (!href || href === 'about:blank') return href || 'about:blank'
-    if (href.indexOf('http') === 0 && href.indexOf(location.origin) !== 0) return href
-    var path = href
-    var query = ''
-    var q = href.indexOf('?')
-    if (q >= 0) {
-      path = href.slice(0, q)
-      query = href.slice(q + 1)
-    }
-    if (path.charAt(path.length - 1) === '/') {
-      path = path + 'index.html'
-    } else if (!/\.[a-zA-Z0-9]+$/.test(path)) {
-      path = path + '/index.html'
-    }
-    var params = query ? query.split('&').filter(Boolean) : []
-    if (params.indexOf('embed=1') < 0) params.push('embed=1')
-    return path + '?' + params.join('&')
+    try {
+      syncTaskbarRunning()
+    } catch (e2) {}
   }
 
   function list() {
@@ -179,36 +235,83 @@
   function postToWindow(id, message) {
     var w = windows[id]
     if (!w || message == null) return false
-    var iframe = w.el.querySelector('iframe')
-    if (!iframe || !iframe.contentWindow) return false
+    var root = w.el.querySelector('.cv-win-body')
+    if (!root) return false
     try {
-      iframe.contentWindow.postMessage(message, '*')
+      root.dispatchEvent(
+        new CustomEvent('clevos-wm-message', { detail: message, bubbles: true })
+      )
+      window.dispatchEvent(
+        new CustomEvent('clevos-wm-message', { detail: { id: id, message: message } })
+      )
       return true
     } catch (e) {
       return false
     }
   }
 
+  function mountIntoBody(body, opts) {
+    if (window.clevosAppMounts && typeof window.clevosAppMounts.mount === 'function') {
+      dbg('debug', 'mount immediate', { id: opts && opts.id, href: opts && opts.href })
+      return window.clevosAppMounts.mount(body, opts)
+    }
+    // CleverScript injects mounts deferred; wait briefly before failing.
+    dbg('warn', 'mount wait — clevosAppMounts not ready', { id: opts && opts.id, href: opts && opts.href })
+    body.innerHTML =
+      '<div class="cv-panel" style="padding:16px"><p class="cv-muted">Loading app…</p></div>'
+    var tries = 0
+    return new Promise(function (resolve) {
+      var tick = function () {
+        tries += 1
+        if (window.clevosAppMounts && typeof window.clevosAppMounts.mount === 'function') {
+          dbg('debug', 'mount ready after wait', { tries: tries, id: opts && opts.id })
+          resolve(window.clevosAppMounts.mount(body, opts))
+          return
+        }
+        if (tries >= 40) {
+          dbg('error', 'App mounts unavailable after wait', {
+            tries: tries,
+            id: opts && opts.id,
+            href: opts && opts.href,
+          })
+          body.innerHTML =
+            '<div class="cv-panel" style="padding:16px"><p class="cv-muted">App mounts unavailable.</p>' +
+            '<p class="cv-muted" style="font-size:12px">Reload the shell so <code>clevos-app-mounts.js</code> can load.</p></div>'
+          resolve()
+          return
+        }
+        setTimeout(tick, 50)
+      }
+      setTimeout(tick, 50)
+    })
+  }
+
   function navigateWindow(id, href) {
     var w = windows[id]
     if (!w || !href) return false
-    var iframe = w.el.querySelector('iframe')
-    if (!iframe) return false
-    var embed = href.indexOf('http') === 0 && href.indexOf(location.origin) !== 0
-    var frameSrc = embed ? href : embedFrameSrc(href)
     w.href = href
-    iframe.src = frameSrc
+    var body = w.el.querySelector('.cv-win-body')
+    if (!body) return false
+    body.innerHTML = ''
+    mountIntoBody(body, {
+      id: id,
+      href: href,
+      title: w.title,
+      icon: w.icon,
+      external: !!w.external,
+      navigate: true,
+    })
     return true
   }
 
   function open(opts) {
     opts = opts || {}
     var id = opts.id || 'win-' + Date.now()
+    dbg('debug', 'open', { id: id, href: opts.href, external: !!opts.external, reuse: !!windows[id] })
     if (windows[id]) {
       focus(id)
       if (opts.navigate && opts.href) navigateWindow(id, opts.href)
       if (opts.message) {
-        // Delay so a navigated iframe can attach listeners; also covers already-loaded case.
         var msg = opts.message
         setTimeout(function () {
           postToWindow(id, msg)
@@ -241,31 +344,9 @@
     setGeometry(el, { left: left, top: top, width: width, height: height })
 
     var href = opts.href || 'about:blank'
-    var embed = href.indexOf('http') === 0 && href.indexOf(location.origin) !== 0
-    var frameSrc = embed ? href : embedFrameSrc(href)
-
-    var bodyHtml
-    if (opts.external) {
-      bodyHtml =
-        '<div class="cv-win-external-bar">' +
-        '<span class="cv-muted">External site — embedding may be blocked.</span> ' +
-        '<a class="cv-btn cv-btn-primary" href="' +
-        href +
-        '" target="_blank" rel="noopener noreferrer">Open in new tab</a>' +
-        '</div>' +
-        '<iframe src="' +
-        href +
-        '" title="' +
-        (opts.title || '') +
-        '" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
-    } else {
-      bodyHtml =
-        '<iframe src="' +
-        frameSrc +
-        '" title="' +
-        (opts.title || '') +
-        '" loading="lazy" allow="clipboard-read; clipboard-write"></iframe>'
-    }
+    var isExternal =
+      !!opts.external ||
+      (href.indexOf('http') === 0 && href.indexOf(location.origin) !== 0)
 
     el.innerHTML =
       '<div class="cv-win-titlebar">' +
@@ -278,9 +359,7 @@
       btn('maximize', 'maximize.svg', 'Maximize') +
       btn('close', 'close.svg', 'Close') +
       '</div></div>' +
-      '<div class="cv-win-body">' +
-      bodyHtml +
-      '</div>' +
+      '<div class="cv-win-body" data-clevos-mount></div>' +
       '<div class="cv-win-handle n" data-resize="n"></div>' +
       '<div class="cv-win-handle s" data-resize="s"></div>' +
       '<div class="cv-win-handle e" data-resize="e"></div>' +
@@ -299,6 +378,7 @@
       title: opts.title || id,
       icon: opts.icon || '',
       href: href,
+      external: isExternal,
       restore: null,
     }
     windows[id] = state
@@ -323,6 +403,21 @@
       if (e.target.closest('[data-wm]')) return
       toggleMaximize(id)
     })
+
+    var body = $('.cv-win-body', el)
+    mountIntoBody(body, {
+      id: id,
+      href: href,
+      title: opts.title || id,
+      icon: opts.icon || '',
+      external: isExternal,
+    })
+
+    if (opts.message) {
+      setTimeout(function () {
+        postToWindow(id, opts.message)
+      }, 120)
+    }
 
     focus(id)
     syncHistory(id, 'open')
@@ -477,7 +572,7 @@
     })
   }
 
-  /** Isolate iframes during drag/resize so pointer hit-testing stays on the chrome. */
+  /** Pause pointer hit-testing on app content during drag/resize. */
   function beginInteract(el) {
     el.classList.add('is-interacting')
   }
@@ -618,8 +713,19 @@
 
   document.addEventListener('keydown', onKeyDown)
 
+  function openApp(opts) {
+    return open(opts || {})
+  }
+
+  window.addEventListener('clevos:open-app', function (ev) {
+    var d = ev && ev.detail
+    if (!d) return
+    openApp(d)
+  })
+
   window.clevosWM = {
     open: open,
+    openApp: openApp,
     close: close,
     minimize: minimize,
     restore: restore,
@@ -637,6 +743,8 @@
     postToWindow: postToWindow,
     navigateWindow: navigateWindow,
   }
+  // Alias used by Inbox widget / Fleet hook (`clevosWm.openApp`).
+  window.clevosWm = window.clevosWM
 
   /**
    * CleverScript sandbox bridge: tip sets data-clevos-wm-cmd on <html> because
@@ -694,16 +802,22 @@
   }
 
   bindCsBridge()
+  try {
+    syncTaskbarRunning()
+    setInterval(function () {
+      try {
+        syncTaskbarRunning()
+      } catch (e) {}
+    }, 400)
+  } catch (e) {}
 })()
 
-/* embed mode for app pages loaded in iframes */
+/* Standalone app pages may still opt into compact chrome via ?embed=1 */
 ;(function () {
   try {
     var q = new URLSearchParams(location.search)
-    if (q.get('embed') === '1' || window.self !== window.top) {
+    if (q.get('embed') === '1') {
       document.documentElement.classList.add('cv-embed')
     }
-  } catch (e) {
-    if (window.self !== window.top) document.documentElement.classList.add('cv-embed')
-  }
+  } catch (e) {}
 })()

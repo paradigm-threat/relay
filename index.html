@@ -3,24 +3,49 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>clevos</title>
+    <title>ClevOS</title>
+    <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/assets/ux-kit/assets/brand/web/favicon-dark.svg"
+      data-clevos-favicon-svg="1"
+    />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
+    <link rel="manifest" href="/assets/ux-kit/assets/brand/web/site.webmanifest" />
+    <meta name="theme-color" content="#0B1220" />
     <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
     <link rel="stylesheet" href="/assets/clevos-shell.css" />
     <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <link rel="stylesheet" href="/assets/clevos-surfaces.css" />
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-notifications.js" defer></script>
+    <script src="/assets/clevos-debug.js" defer></script>
+    <script src="/assets/clevos-app-mounts.js" defer></script>
     <script src="/assets/clevos-wm.js" defer></script>
     <script src="/assets/clevos-keyboard-templates.js" defer></script>
     <script src="/assets/clevos-fallback.js" defer></script>
     <script src="/assets/clevos-live-reload.js" defer></script>
     <script src="/assets/clevos-settings.js" defer></script>
+    <script src="/assets/clevos-profile.js" defer></script>
+    <script src="/assets/clevos-wallpaper.js" defer></script>
+    <script src="/assets/clevos-receiver.js" defer></script>
+    <script src="/assets/clevos-mcp-session.js" defer></script>
+    <script src="/assets/clevos-host-bridge.js" defer></script>
     <script src="/assets/clevos-surface.js" defer></script>
+    <script src="/assets/clevertree-room/ct-builtins.js" defer></script>
   </head>
   <body class="clevos-shell wallpaper clevos-desktop">
     <header class="cv-status">
       <button type="button" class="cv-brand" id="btn-home" title="Show desktop">
-        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
-        <span>clevos</span>
+        <img
+          data-clevos-mark="1"
+          src="/assets/ux-kit/assets/brand/mark-dark.svg"
+          alt=""
+          width="28"
+          height="28"
+        />
+        <span>ClevOS</span>
       </button>
       <div class="cv-status-actions">
         <button type="button" class="cv-btn cv-btn-ghost" id="btn-si-chat" title="Fullscreen SI Chat">
@@ -44,10 +69,11 @@
       <div class="cv-desktop-scroll">
         <section class="cv-hero">
           <p class="cv-eyebrow">CleverTree OS</p>
-          <h1>clevos</h1>
+          <h1>ClevOS</h1>
           <p class="cv-lede">
             Default client-hook shell (static fallback). Apps open as windows — drag, resize,
-            maximize, or hide to the dock. Git desktop · IPFS for binaries.
+            maximize, or hide to the dock. Profiles: web-default, android-device, android-tv
+            (<code>?profile=</code>).
           </p>
           <p id="live-chip" class="cv-muted" style="display: none; margin-top: 8px; font-size: 12px">
             Live reload active
@@ -98,10 +124,16 @@
         {
           id: 'chat',
           title: 'Chat',
-          subtitle: 'Clevertree SI',
+          subtitle: 'Fleet · people',
           href: '/si-chat/',
           icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
-          externalHref: 'https://clevertree.chat/',
+        },
+        {
+          id: 'console',
+          title: 'Console',
+          subtitle: 'Talk to this computer',
+          href: '/console/',
+          icon: '/assets/ux-kit/assets/icons/console.svg',
         },
         {
           id: 'finder',
@@ -214,24 +246,43 @@
         openApp({
           id: 'apps',
           title: 'All apps',
-          subtitle: 'Drawer stub',
-          href: '/apps/',
-          icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
-          status: 'stub',
+          subtitle: 'Workspace + Device',
+          href: '/apps/index.html',
+          icon: '/assets/ux-kit/assets/icons/apps.svg',
         })
       })
 
       document.addEventListener('clevos:wm', syncDock)
 
+      function openFromSpec(spec) {
+        if (!spec) return
+        openApp(spec)
+        if (spec.maximize && window.clevosWM && window.clevosWM.toggleMaximize) {
+          window.clevosWM.toggleMaximize(spec.id)
+        }
+      }
+
       function openChatFullscreen() {
-        openApp({
+        openFromSpec({
           id: 'chat',
           title: 'Chat',
           subtitle: 'Clevertree SI',
           href: '/si-chat/',
           icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+          maximize: true,
         })
-        if (window.clevosWM) window.clevosWM.toggleMaximize('chat')
+      }
+
+      function honorOpenPending() {
+        try {
+          var raw = document.documentElement.getAttribute('data-clevos-open-pending')
+          if (!raw) return false
+          document.documentElement.setAttribute('data-clevos-open-pending', '')
+          openFromSpec(JSON.parse(raw))
+          return true
+        } catch (e) {
+          return false
+        }
       }
 
       document.getElementById('btn-home').addEventListener('click', function () {
@@ -241,10 +292,17 @@
       document.addEventListener('clevos:surface', function (ev) {
         if (ev && ev.detail && ev.detail.surface === 'chat') openChatFullscreen()
       })
-      if (document.documentElement.classList.contains('cv-surface-chat-pending')) {
-        openChatFullscreen()
-        document.documentElement.classList.remove('cv-surface-chat-pending')
+      document.addEventListener('clevos:open-app', function (ev) {
+        if (ev && ev.detail) openFromSpec(ev.detail)
+      })
+      if (!honorOpenPending()) {
+        if (document.documentElement.classList.contains('cv-surface-chat-pending')) {
+          openChatFullscreen()
+          document.documentElement.classList.remove('cv-surface-chat-pending')
+        }
       }
+      setTimeout(honorOpenPending, 300)
+      setTimeout(honorOpenPending, 900)
 
       function boot() {
         renderGrid(apps)

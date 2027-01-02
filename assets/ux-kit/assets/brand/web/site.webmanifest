@@ -1,0 +1,36 @@
+{
+  "name": "ClevOS",
+  "short_name": "ClevOS",
+  "description": "CleverTree OS — talk to this computer",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#0B1220",
+  "background_color": "#0B1220",
+  "icons": [
+    {
+      "src": "/assets/ux-kit/assets/brand/web/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/ux-kit/assets/brand/web/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/ux-kit/assets/brand/web/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/ux-kit/assets/brand/web/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

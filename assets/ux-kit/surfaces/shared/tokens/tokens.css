@@ -1,0 +1,36 @@
+:root[data-theme="light"] {
+  --canvas: #F1F5F9;
+  --surface: #FFFFFF;
+  --surfaceRaised: #E8F0F6;
+  --border: #CBD5E1;
+  --text: #0F172A;
+  --muted: #475569;
+  --accent: #0369A1;
+  --accentSoft: #E0F2FE;
+  --onAccent: #FFFFFF;
+  --danger: #B91C1C;
+  --success: #166534;
+  --warning: #92400E;
+  --focus: #0369A1;
+  --borderStrong: #64748B;
+  --shadow: 0 12px 36px #0f172a18;
+}
+:root[data-theme="dark"] {
+  --canvas: #0B1220;
+  --surface: #172233;
+  --surfaceRaised: #233247;
+  --border: #334155;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --accent: #7DD3FC;
+  --accentSoft: #164E63;
+  --onAccent: #082F49;
+  --danger: #FCA5A5;
+  --success: #86EFAC;
+  --warning: #FCD34D;
+  --focus: #7DD3FC;
+  --borderStrong: #8293AA;
+  --shadow: 0 12px 36px #0005;
+}
+:root { --font-ui: system-ui, sans-serif; --font-mono: ui-monospace, monospace; --font-small: 1rem; --font-label: 1.125rem; --font-body: 1.25rem; --font-heading: 1.75rem; --font-hero: 2.5rem; --radius: 12px; --status-height: 56px; --taskbar-height: 80px; --touch: 56px; --task-target: 64px; --panel-width: 360px; --motion: 140ms; }
+@media(prefers-reduced-motion:reduce){:root{--motion:0ms} *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}

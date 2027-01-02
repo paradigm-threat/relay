@@ -1,11 +1,17 @@
 /**
- * Shell wallpaper / root surface wrapper.
+ * Shell wallpaper root — image from ux-kit via clevos-wallpaper.js (client hook).
  */
 import React from 'react'
 
 export default function Wallpaper(props) {
   var children = props && props.children ? props.children : null
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">{children}</div>
+    <div
+      id="clevos-wallpaper-root"
+      className="clevos-wallpaper min-h-screen text-slate-100 flex flex-col"
+      data-wallpaper="horizon"
+    >
+      {children}
+    </div>
   )
 }

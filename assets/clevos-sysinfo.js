@@ -89,6 +89,11 @@
         return chip('battery', 'Battery', data.battery || 'Not available on this device', data.sampledAt)
       case 'sysinfo.network':
         return chip('network', 'Network', data.network, data.sampledAt)
+      case 'si.jobs':
+        return (
+          '<div class="cv-si-jobs" data-role="si-jobs-live" id="si-jobs-live">' +
+          '<p class="cv-si-jobs-hint">Loading live tasks…</p></div>'
+        )
       default:
         return ''
     }
@@ -105,6 +110,15 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
+  }
+
+  function inlineMarkdown(text) {
+    return escapeHtml(text).replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      function (_, label, href) {
+        return '<a href="' + escapeHtml(href) + '">' + escapeHtml(label) + '</a>'
+      }
+    )
   }
 
   function simpleMarkdown(md) {
@@ -133,7 +147,7 @@
           html.push('<ul>')
           inList = true
         }
-        html.push('<li>' + escapeHtml(line.replace(/^-\s+/, '')) + '</li>')
+        html.push('<li>' + inlineMarkdown(line.replace(/^-\s+/, '')) + '</li>')
         return
       }
       if (/^\[(.+)\]\((.+)\)$/.test(line.trim())) {
@@ -165,11 +179,31 @@
       if (/@@WIDGET:/.test(line)) {
         html.push('<p>' + line + '</p>')
       } else {
-        html.push('<p>' + escapeHtml(line) + '</p>')
+        html.push('<p>' + inlineMarkdown(line) + '</p>')
       }
     })
     if (inList) html.push('</ul>')
     return html.join('\n')
+  }
+
+  function wireLocalDeepLinks(root) {
+    if (!root || root.getAttribute('data-clevos-topic-links') === '1') return
+    root.setAttribute('data-clevos-topic-links', '1')
+    root.addEventListener('click', function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest('a') : null
+      if (!a) return
+      var href = a.getAttribute('href') || ''
+      var m = href.match(/^clevos:\/\/local\/([a-z0-9._-]+)/i)
+      if (!m) return
+      ev.preventDefault()
+      if (window.clevosRoomMount && typeof window.clevosRoomMount.selectTopic === 'function') {
+        window.clevosRoomMount.selectTopic(m[1], 'local')
+      } else {
+        document.dispatchEvent(
+          new CustomEvent('clevos:select-topic', { detail: { bus: 'local', slug: m[1] } })
+        )
+      }
+    })
   }
 
   function mountPanel(root, md) {
@@ -180,6 +214,7 @@
       return renderWidget(name, data)
     })
     root.innerHTML = html
+    wireLocalDeepLinks(root)
   }
 
   function tryBattery(cb) {
@@ -210,6 +245,9 @@
       .then(function (md) {
         tryBattery(function () {
           mountPanel(root, md)
+          if (global.clevosSiConsole && typeof global.clevosSiConsole.startPanelLive === 'function') {
+            global.clevosSiConsole.startPanelLive(root)
+          }
         })
       })
       .catch(function () {
@@ -217,8 +255,11 @@
           '<div class="cv-banner-stub"><p>Could not load Console notes. Using a short welcome.</p></div>'
         mountPanel(
           root,
-          '# Welcome to this computer\n\nI am the SI for this computer.\n\n{{widget:sysinfo.summary}}'
+          '# Welcome to this computer\n\nI am the SI for this computer.\n\n{{widget:sysinfo.summary}}\n\n{{widget:si.jobs}}'
         )
+        if (global.clevosSiConsole && typeof global.clevosSiConsole.startPanelLive === 'function') {
+          global.clevosSiConsole.startPanelLive(root)
+        }
       })
   }
 

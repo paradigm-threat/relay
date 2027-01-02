@@ -1,0 +1,72 @@
+{
+  "brand": "ClevOS",
+  "package": "net.clevertree.clevos",
+  "park": "https://clevos.app",
+  "breakpoints": {
+    "compactMax": 599,
+    "mediumMax": 1023,
+    "expandedMin": 1024
+  },
+  "profiles": {
+    "android-tv": {
+      "input": "dpad",
+      "consolePlacement": "home-entry",
+      "consoleTask": "fullscreen",
+      "home": "vertical-scroll-horizontal-rows",
+      "allWorkspaceIcons": true,
+      "deviceInventory": "native-leanback",
+      "weather": "home-large",
+      "statusDp": 64,
+      "taskbarDp": 80,
+      "targetDp": 64,
+      "focusDp": 4,
+      "homeRoleOffer": false,
+      "rowFocus": "left/right scrolls within same row; up/down changes row"
+    },
+    "android-device": {
+      "input": "touch",
+      "consolePlacement": "app",
+      "consoleTask": "fullscreen",
+      "home": "wallpaper-icon-grid-hotseat",
+      "drawer": "native-activities",
+      "weather": "home-widget",
+      "statusDp": 56,
+      "taskbarDp": 80,
+      "targetDp": 56,
+      "homeRoleOffer": false
+    },
+    "web-default": {
+      "input": "adaptive",
+      "consolePlacement": {
+        "compact": "app",
+        "medium": "app",
+        "expanded": "embedded"
+      },
+      "consoleTask": {
+        "compact": "fullscreen",
+        "medium": "fullscreen",
+        "expanded": "document-window"
+      },
+      "deviceInventory": "verified-bridge-only",
+      "weather": "home-widget",
+      "statusDp": 56,
+      "taskbarDp": 80,
+      "targetDp": 56
+    }
+  },
+  "room": {
+    "console": {
+      "bus": "local-irc",
+      "channel": "#console",
+      "localWidgets": "verified-local-only",
+      "panelDefault": "open"
+    },
+    "chat": {
+      "bus": "fleet-irc",
+      "localWidgets": false,
+      "panelDefault": "open"
+    }
+  },
+  "capabilitiesDefault": "unknown-or-unavailable",
+  "homeGate": "12 goals unverified"
+}

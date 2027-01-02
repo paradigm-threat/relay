@@ -11,6 +11,8 @@
     <script src="/assets/clevos-theme.js" defer></script>
     <script src="/assets/clevos-surface.js" defer></script>
     <script src="/assets/clevos-sysinfo.js" defer></script>
+    <script src="/assets/clevos-topics.js" defer></script>
+    <script src="/assets/clevos-room-mount.js" defer></script>
     <script src="/assets/clevos-si-console.js" defer></script>
     <style>
       html,
@@ -29,7 +31,7 @@
         gap: 0;
       }
       .console-si-panel {
-        flex: 0 0 clamp(320px, 36vw, 440px);
+        flex: 0 0 clamp(280px, 28vw, 400px);
         max-width: 100%;
         overflow: auto;
         padding: 16px 20px;
@@ -39,18 +41,25 @@
       .console-si-panel[hidden] {
         display: none !important;
       }
+      .console-topics {
+        flex: 0 0 clamp(180px, 18vw, 240px);
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
       .console-main {
         flex: 1;
         min-width: 0;
         display: flex;
         flex-direction: column;
       }
-      .chat-frame {
+      .clevos-room-root {
         flex: 1;
         min-height: 0;
-        border: 0;
         width: 100%;
         background: var(--cv-surface-sunken);
+        overflow: hidden;
       }
       .si-console-host {
         flex: 0 0 auto;
@@ -75,17 +84,24 @@
         }
         .console-si-panel {
           flex: 0 0 auto;
-          max-height: 40vh;
+          max-height: 32vh;
           border-right: 0;
           border-bottom: 1px solid var(--cv-border);
         }
+        .console-topics {
+          flex: 0 0 auto;
+          max-height: 28vh;
+        }
       }
     </style>
+      <link rel="icon" href="/assets/ux-kit/assets/brand/web/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/assets/ux-kit/assets/brand/web/favicon-dark.svg" data-clevos-favicon-svg="1" />
+    <link rel="apple-touch-icon" href="/assets/ux-kit/assets/brand/web/apple-touch-icon.png" />
   </head>
   <body class="clevos-shell" data-room="console">
     <header class="cv-status">
       <a class="cv-brand" href="/">
-        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
+        <img data-clevos-mark="1" src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
         <span>clevos</span>
       </a>
       <div class="cv-status-actions">
@@ -101,8 +117,8 @@
     <div class="cv-banner-si cv-banner-stub" role="status">
       <span class="cv-chip">Console</span>
       <div>
-        Same Clevertree Chat room UI · bus is <strong>private local IRC</strong> (this computer).
-        Fleet Chat is a separate room. Ask in plain language or CLI style; work stays non-blocking.
+        Same Clevertree room as Chat · private <strong>local IRC</strong> (#console).
+        Topics are separate chats on that one channel — pick a topic in the list.
       </div>
     </div>
 
@@ -110,15 +126,15 @@
       <aside class="console-si-panel" id="si-panel" data-role="si" aria-label="SI panel">
         <div id="si-panel-body">Loading Console notes…</div>
       </aside>
+      <nav class="console-topics" id="topic-rail" aria-label="Console topics"></nav>
       <div class="console-main">
-        <iframe
-          class="chat-frame"
-          title="Clevertree Chat room (local Console context)"
-          src="https://clevertree.chat/"
-          referrerpolicy="no-referrer-when-downgrade"
-          allow="clipboard-read; clipboard-write"
-        ></iframe>
-        <div class="si-console-host" data-si-console data-room-context="local"></div>
+        <div
+          id="room-root"
+          class="clevos-room-root"
+          role="region"
+          aria-label="Console room"
+        ></div>
+        <div class="si-console-host" data-si-console data-room-context="local" data-si-status-only></div>
       </div>
     </div>
 
@@ -142,7 +158,22 @@
           setTimeout(bootPanel, 50)
         }
       }
+      function bootRoom() {
+        if (window.clevosRoomMount && window.clevosRoomMount.mountWithTopics) {
+          window.clevosRoomMount.mountWithTopics({
+            context: 'local',
+            id: 'console-page',
+            title: 'This computer',
+            channel: '#console',
+            roomEl: document.getElementById('room-root'),
+            railEl: document.getElementById('topic-rail'),
+          })
+        } else {
+          setTimeout(bootRoom, 50)
+        }
+      }
       bootPanel()
+      bootRoom()
     </script>
   </body>
 </html>

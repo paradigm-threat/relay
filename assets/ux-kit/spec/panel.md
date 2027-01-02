@@ -2,9 +2,13 @@
 
 I am the SI for this computer. Ask me a question or tell me what you want to do.
 
-- How is this computer doing?
-- Help me find a file.
-- Check for updates.
+Topics on the left are separate chats on the same local channel (`#console`). Pick one, or open:
+
+- [System health](clevos://local/system-health)
+- [Files](clevos://local/files)
+- [Packages](clevos://local/packages)
+- [Updates](clevos://local/updates)
+- [Power](clevos://local/power)
 
 You can keep talking while I work. I will ask before making important changes.
 

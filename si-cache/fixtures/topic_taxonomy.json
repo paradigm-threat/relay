@@ -1,0 +1,98 @@
+{
+  "name": "topic_taxonomy",
+  "description": "Ask → static Cache A topic slug matrix (ids 0–13) + batch / unorganized cases",
+  "cases": [
+    {
+      "ask": "Help with this computer",
+      "expect_topic_slug": "general",
+      "note": "OS-ish fallback without a sharper family"
+    },
+    {
+      "ask": "System status",
+      "expect_topic_slug": "system-health",
+      "expect_template_id": "os.sys.status"
+    },
+    {
+      "ask": "Open Settings",
+      "expect_topic_slug": "system-health"
+    },
+    {
+      "ask": "Delete ~/Downloads/old.zip",
+      "expect_topic_slug": "files",
+      "expect_template_id": "os.fs.delete"
+    },
+    {
+      "ask": "Install Firefox",
+      "expect_topic_slug": "packages",
+      "expect_template_id": "os.pkg.install"
+    },
+    {
+      "ask": "Update packages",
+      "expect_topic_slug": "updates",
+      "expect_template_id": "os.pkg.update"
+    },
+    {
+      "ask": "Shut down the computer",
+      "expect_topic_slug": "power",
+      "expect_template_id": "os.sys.shutdown"
+    },
+    {
+      "ask": "What is the capital of France?",
+      "expect_topic_slug": "unorganized",
+      "non_os": true
+    },
+    {
+      "ask": "Find files named budget",
+      "expect_topic_slug": "finder",
+      "expect_template_id": "os.fs.find"
+    },
+    {
+      "ask": "Git status",
+      "expect_topic_slug": "file-history",
+      "expect_template_id": "os.git.status"
+    },
+    {
+      "ask": "List Wi-Fi networks",
+      "expect_topic_slug": "network",
+      "expect_template_id": "os.net.wifi_list"
+    },
+    {
+      "ask": "List installed apps",
+      "expect_topic_slug": "apps",
+      "expect_template_id": "os.apps.list"
+    },
+    {
+      "ask": "Enter receiver mode",
+      "expect_topic_slug": "apps",
+      "expect_template_id": "os.mesh.receiver_enter"
+    },
+    {
+      "ask": "Open Cursor from Device apps",
+      "expect_topic_slug": "devices"
+    },
+    {
+      "ask": "How much disk space is left?",
+      "expect_topic_slug": "storage"
+    },
+    {
+      "ask": "Check firewall status",
+      "expect_topic_slug": "security"
+    }
+  ],
+  "batch_same_topic": {
+    "lines": [
+      { "msg_ref": "m1", "text": "Install Firefox" },
+      { "msg_ref": "m2", "text": "install chromium too" }
+    ],
+    "expect_family_slug": "packages",
+    "same_topic": true
+  },
+  "batch_different_families": {
+    "lines": [
+      { "msg_ref": "n1", "text": "List Wi-Fi networks" },
+      { "msg_ref": "a1", "text": "List installed apps" }
+    ],
+    "expect_slugs": ["network", "apps"],
+    "same_topic": false
+  }
+}

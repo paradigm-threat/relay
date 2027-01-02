@@ -11,11 +11,31 @@
     return 'dark'
   }
 
+  function syncBrandMarks(theme) {
+    var mark = '/assets/ux-kit/assets/brand/mark-' + theme + '.svg'
+    var lockup = '/assets/ux-kit/assets/brand/lockup-' + theme + '.svg'
+    document.querySelectorAll('img[data-clevos-mark], .cv-brand img').forEach(function (el) {
+      if (el && el.getAttribute && el.getAttribute('data-clevos-lockup') === '1') {
+        el.setAttribute('src', lockup)
+      } else if (el) {
+        el.setAttribute('src', mark)
+      }
+    })
+    // Theme-aware SVG favicon when supported
+    document.querySelectorAll('link[data-clevos-favicon-svg]').forEach(function (link) {
+      link.setAttribute(
+        'href',
+        '/assets/ux-kit/assets/brand/web/favicon-' + theme + '.svg'
+      )
+    })
+  }
+
   function render(theme) {
     root.setAttribute('data-theme', theme)
     document.querySelectorAll('[data-theme-label]').forEach(function (el) {
       el.textContent = theme === 'dark' ? 'Light' : 'Dark'
     })
+    syncBrandMarks(theme)
   }
 
   function apply(theme) {

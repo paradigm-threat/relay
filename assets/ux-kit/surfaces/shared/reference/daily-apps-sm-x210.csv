@@ -1,0 +1,12 @@
+app,action,expected,package/component,build,Android/One UI,orientation,status,observed,tester/evidence
+QuizGate,Launch from ClevOS drawer; OEM reversal via Settings if needed,Launch QuizGate; authorized Hard quiz and post-unlock drawer,,,,,NOT TESTED,,
+YT Kids,Launch from ClevOS drawer; OEM reversal via Settings if needed,Normal app launch,,,,,NOT TESTED,,
+Settings,Launch from ClevOS drawer; OEM reversal via Settings if needed,Actual Android Settings; Home settings reachable,,,,,NOT TESTED,,
+Play Store,Launch from ClevOS drawer; OEM reversal via Settings if needed,Normal launch and authentication,,,,,NOT TESTED,,
+Gallery,Launch from ClevOS drawer; OEM reversal via Settings if needed,Normal gallery and media permissions,,,,,NOT TESTED,,
+Chrome,Launch from ClevOS drawer; OEM reversal via Settings if needed,Normal browsing / Back / Recents,,,,,NOT TESTED,,
+Samsung Home / Settings,Launch from ClevOS drawer; OEM reversal via Settings if needed,Settings reversal to One UI Home; OEM Home need not be a launcher activity,,,,,NOT TESTED,,
+,,,,,,,NOT TESTED,,
+,,,,,,,NOT TESTED,,
+,,,,,,,NOT TESTED,,
+,,,,,,,NOT TESTED,,

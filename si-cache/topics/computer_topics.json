@@ -1,0 +1,118 @@
+{
+  "schema": "clevos.computer-topics.v1",
+  "description": "Concise static Cache A topic taxonomy for computer ops. Dynamic topics use ids >= 100.",
+  "topics": [
+    {
+      "id": 0,
+      "slug": "general",
+      "title": "General",
+      "kind": "family",
+      "template_prefixes": [],
+      "example_asks": ["Help with this computer"]
+    },
+    {
+      "id": 1,
+      "slug": "system-health",
+      "title": "System health",
+      "kind": "family",
+      "template_prefixes": ["os.sys.status", "os.settings", "os.mesh.status"],
+      "example_asks": ["System status", "Open Settings", "Mesh status"]
+    },
+    {
+      "id": 2,
+      "slug": "files",
+      "title": "Files",
+      "kind": "family",
+      "template_prefixes": ["os.fs.move", "os.fs.delete"],
+      "example_asks": ["Move this file to Desktop", "Delete old.zip"]
+    },
+    {
+      "id": 3,
+      "slug": "packages",
+      "title": "Packages",
+      "kind": "family",
+      "template_prefixes": ["os.pkg.install", "os.pkg.remove"],
+      "example_asks": ["Install Firefox", "Remove chromium"]
+    },
+    {
+      "id": 4,
+      "slug": "updates",
+      "title": "Updates",
+      "kind": "family",
+      "template_prefixes": ["os.pkg.update"],
+      "example_asks": ["Update packages", "Check for system updates"]
+    },
+    {
+      "id": 5,
+      "slug": "power",
+      "title": "Power",
+      "kind": "family",
+      "template_prefixes": ["os.sys.shutdown", "os.sys.restart"],
+      "example_asks": ["Shut down the computer", "Restart now"]
+    },
+    {
+      "id": 6,
+      "slug": "unorganized",
+      "title": "Unorganized",
+      "kind": "backlog",
+      "template_prefixes": [],
+      "example_asks": ["What is the capital of France?"]
+    },
+    {
+      "id": 7,
+      "slug": "finder",
+      "title": "Finder",
+      "kind": "family",
+      "template_prefixes": ["os.fs.find", "os.finder"],
+      "example_asks": ["Find files named budget", "Search for invoices"]
+    },
+    {
+      "id": 8,
+      "slug": "file-history",
+      "title": "File history",
+      "kind": "family",
+      "template_prefixes": ["os.git", "os.curation"],
+      "example_asks": ["Git status", "Run curation for file history"]
+    },
+    {
+      "id": 9,
+      "slug": "network",
+      "title": "Network",
+      "kind": "family",
+      "template_prefixes": ["os.net", "os.wifi"],
+      "example_asks": ["List Wi-Fi networks", "Network status", "Who owns port 8080"]
+    },
+    {
+      "id": 10,
+      "slug": "apps",
+      "title": "Apps",
+      "kind": "family",
+      "template_prefixes": ["os.apps", "os.receiver", "os.mesh.receiver"],
+      "example_asks": ["List installed apps", "Enter receiver mode"]
+    },
+    {
+      "id": 11,
+      "slug": "devices",
+      "title": "Devices",
+      "kind": "family",
+      "template_prefixes": ["os.devices"],
+      "example_asks": ["Open Cursor from Device apps", "Show host bridge devices"]
+    },
+    {
+      "id": 12,
+      "slug": "storage",
+      "title": "Storage",
+      "kind": "family",
+      "template_prefixes": ["os.storage"],
+      "example_asks": ["How much disk space is left?", "Mount the USB drive"]
+    },
+    {
+      "id": 13,
+      "slug": "security",
+      "title": "Security",
+      "kind": "family",
+      "template_prefixes": ["os.security"],
+      "example_asks": ["Check firewall status", "Who can access this machine?"]
+    }
+  ]
+}

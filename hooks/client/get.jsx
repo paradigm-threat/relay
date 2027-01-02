@@ -1,14 +1,16 @@
 /**
- * clevos-shell — default client-hook OS route (tip path: clevos-home).
+ * ClevOS shell — default client-hook OS route (tip path: clevos-home).
  * Park: clevos.app · chrome modules + apps.json tiles
+ * Profiles: android-tv | android-device | web-default (?profile=)
  * SPA: tiles open via window.clevosWM (no document navigation).
  */
 import React, { useState, useEffect } from 'react'
 import StyleContext from '@clevertree/style'
 import { schedule as jobsSchedule } from '@relay/jobs'
-import Status from 'hooks/client/chrome/Status.jsx'
-import Taskbar from 'hooks/client/chrome/Taskbar.jsx'
-import Wallpaper from 'hooks/client/chrome/Wallpaper.jsx'
+import resolveProfile from 'hooks/client/templates/resolveProfile.jsx'
+import WebDefaultShell from 'hooks/client/templates/web-default/Shell.jsx'
+import AndroidDeviceShell from 'hooks/client/templates/android-device/Shell.jsx'
+import AndroidTvShell from 'hooks/client/templates/android-tv/Shell.jsx'
 
 // Prefer @relay/jobs; fall back to host setInterval if schedule export is absent
 // (old park wasm / incomplete jobs_module). Static import still requires jobs.
@@ -44,6 +46,13 @@ var DEFAULT_APPS = [
     icon: '/assets/ux-kit/assets/app-tiles/notepad-dark.svg',
   },
   {
+    id: 'inbox',
+    title: 'Inbox',
+    subtitle: 'Mail · MCP / relay-ops',
+    href: '/inbox/',
+    icon: '/assets/ux-kit/assets/app-tiles/inbox-dark.svg',
+  },
+  {
     id: 'movies',
     title: 'Movies',
     subtitle: 'fan-edits / Flashback',
@@ -58,6 +67,13 @@ var DEFAULT_APPS = [
     // /chat/* is stolen by global Caddy → :8098; tip SI surface lives here.
     href: '/si-chat/',
     icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+  },
+  {
+    id: 'fleet',
+    title: 'Fleet',
+    subtitle: 'Nodes · #relay mesh log',
+    href: '/fleet/',
+    icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
   },
   {
     id: 'finder',
@@ -156,6 +172,15 @@ function ensureWmAssets() {
     css.setAttribute('data-clevos-wm-css', '1')
     head.appendChild(css)
   }
+  if (!document.querySelector('link[data-clevos-tokens]')) {
+    var tokens = document.createElement('link')
+    if (tokens && typeof tokens.setAttribute === 'function') {
+      tokens.setAttribute('rel', 'stylesheet')
+      tokens.setAttribute('href', '/assets/ux-kit/tokens/tokens.css')
+      tokens.setAttribute('data-clevos-tokens', '1')
+      head.appendChild(tokens)
+    }
+  }
   if (!document.querySelector('link[data-clevos-shell-css]')) {
     var shell = document.createElement('link')
     if (shell && typeof shell.setAttribute === 'function') {
@@ -163,6 +188,35 @@ function ensureWmAssets() {
       shell.setAttribute('href', '/assets/clevos-shell.css')
       shell.setAttribute('data-clevos-shell-css', '1')
       head.appendChild(shell)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-debug]')) {
+    var dbg = document.createElement('script')
+    if (dbg && typeof dbg.setAttribute === 'function') {
+      dbg.setAttribute('src', '/assets/clevos-debug.js')
+      dbg.setAttribute('defer', 'true')
+      dbg.setAttribute('data-clevos-debug', '1')
+      head.appendChild(dbg)
+    }
+  }
+  // App mounts must load before WM opens windows — otherwise body shows
+  // "App mounts unavailable."
+  if (!document.querySelector('script[data-clevos-app-mounts]')) {
+    var mounts = document.createElement('script')
+    if (mounts && typeof mounts.setAttribute === 'function') {
+      mounts.setAttribute('src', '/assets/clevos-app-mounts.js')
+      mounts.setAttribute('defer', 'true')
+      mounts.setAttribute('data-clevos-app-mounts', '1')
+      head.appendChild(mounts)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-mcp-session]')) {
+    var mcp = document.createElement('script')
+    if (mcp && typeof mcp.setAttribute === 'function') {
+      mcp.setAttribute('src', '/assets/clevos-mcp-session.js')
+      mcp.setAttribute('defer', 'true')
+      mcp.setAttribute('data-clevos-mcp-session', '1')
+      head.appendChild(mcp)
     }
   }
   if (!document.querySelector('script[data-clevos-wm]')) {
@@ -182,6 +236,51 @@ function ensureWmAssets() {
       kb.setAttribute('defer', 'true')
       kb.setAttribute('data-clevos-keyboard', '1')
       head.appendChild(kb)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-wallpaper]')) {
+    var wp = document.createElement('script')
+    if (wp && typeof wp.setAttribute === 'function') {
+      wp.setAttribute('src', '/assets/clevos-wallpaper.js')
+      wp.setAttribute('defer', 'true')
+      wp.setAttribute('data-clevos-wallpaper', '1')
+      head.appendChild(wp)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-receiver]')) {
+    var rv = document.createElement('script')
+    if (rv && typeof rv.setAttribute === 'function') {
+      rv.setAttribute('src', '/assets/clevos-receiver.js')
+      rv.setAttribute('defer', 'true')
+      rv.setAttribute('data-clevos-receiver', '1')
+      head.appendChild(rv)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-host-bridge]')) {
+    var hb = document.createElement('script')
+    if (hb && typeof hb.setAttribute === 'function') {
+      hb.setAttribute('src', '/assets/clevos-host-bridge.js')
+      hb.setAttribute('defer', 'true')
+      hb.setAttribute('data-clevos-host-bridge', '1')
+      head.appendChild(hb)
+    }
+  }
+  if (!document.querySelector('script[data-clevos-profile]')) {
+    var pr = document.createElement('script')
+    if (pr && typeof pr.setAttribute === 'function') {
+      pr.setAttribute('src', '/assets/clevos-profile.js')
+      pr.setAttribute('defer', 'true')
+      pr.setAttribute('data-clevos-profile', '1')
+      head.appendChild(pr)
+    }
+  }
+  if (!document.querySelector('link[data-clevos-surfaces-css]')) {
+    var surf = document.createElement('link')
+    if (surf && typeof surf.setAttribute === 'function') {
+      surf.setAttribute('rel', 'stylesheet')
+      surf.setAttribute('href', '/assets/clevos-surfaces.css')
+      surf.setAttribute('data-clevos-surfaces-css', '1')
+      head.appendChild(surf)
     }
   }
 }
@@ -231,21 +330,20 @@ function wmCmd(msg) {
 }
 
 function readWmWins() {
-  if (has(globalThis, 'clevosWM') && typeof globalThis.clevosWM.list === 'function') {
-    return globalThis.clevosWM.list()
+  var raw = ''
+  if (
+    document &&
+    document.documentElement &&
+    typeof document.documentElement.getAttribute === 'function'
+  ) {
+    var attr = document.documentElement.getAttribute('data-clevos-wm-wins')
+    if (attr) raw = attr
   }
-  if (!document || !document.documentElement || typeof document.documentElement.getAttribute !== 'function') {
-    return []
-  }
-  var raw = document.documentElement.getAttribute('data-clevos-wm-wins')
-  if (!raw) {
-    return []
-  }
+  if (!raw || raw === '[]') return []
   try {
     var data = JSON.parse(raw)
-    if (data && data.length >= 0) {
-      return data
-    }
+    if (!data || !(data.length >= 0)) return []
+    return data
   } catch (e) {}
   return []
 }
@@ -260,8 +358,10 @@ function openApp(app) {
   var icon = field(app, 'icon')
   var external = field(app, 'external') === 'true' || isExternalHref(href)
 
-  // Prefer native host when available, but still open a WM task so the taskbar
-  // keeps a restore target (standard OS: minimized apps stay listed).
+  // Ubuntu Device apps: host bridge only (real GNOME windows — no WM iframe).
+  var isDevice =
+    field(app, 'source') === 'device' ||
+    (field(app, 'nativeHref') && field(app, 'nativeHref').indexOf('native:desktop:') === 0)
   if (
     field(app, 'native') &&
     has(globalThis, 'clevosHost') &&
@@ -270,8 +370,13 @@ function openApp(app) {
     try {
       globalThis.clevosHost.launchNative(field(app, 'native'), field(app, 'nativeHref') || null)
     } catch (e) {}
+    if (isDevice) {
+      return
+    }
   }
 
+  // Prefer native host when available, but still open a WM task so the taskbar
+  // keeps a restore target (standard OS: minimized apps stay listed).
   if (!wmReady()) {
     // WM script still loading — cooperative schedule retries (non-blocking).
     // Never fall back to location.href (keeps SPA shell intact).
@@ -331,15 +436,40 @@ export default function ClevosShell() {
   var clockState = useState(clockNow())
   var clock = clockState[0]
   var setClock = clockState[1]
-  var winsState = useState([])
-  var wins = winsState[0]
-  var setWins = winsState[1]
+  var winsJsonState = useState('[]')
+  var winsJson = winsJsonState[0]
+  var setWinsJson = winsJsonState[1]
+  var wins = []
+  try {
+    var parsedWins = JSON.parse(winsJson)
+    if (parsedWins && parsedWins.length >= 0) wins = parsedWins
+  } catch (eWins) {}
   var notifState = useState([])
   var notifs = notifState[0]
   var setNotifs = notifState[1]
+  var profileState = useState('web-default')
+  var profile = profileState[0]
+  var setProfile = profileState[1]
 
   useEffect(() => {
     ensureWmAssets()
+    var p = 'web-default'
+    try {
+      p = resolveProfile()
+    } catch (eProf) {}
+    setProfile(p)
+    try {
+      if (
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.setAttribute === 'function'
+      ) {
+        document.documentElement.setAttribute('data-clevos-profile', p)
+      }
+      if (has(globalThis, 'clevosProfile') && typeof globalThis.clevosProfile.apply === 'function') {
+        globalThis.clevosProfile.apply(p)
+      }
+    } catch (eApply) {}
   }, [])
 
   // CleverScript fetch is synchronous: { ok, status, text } (same contract as StyleContext).
@@ -357,6 +487,26 @@ export default function ClevosShell() {
     } catch (e) {
       setLoadErr(field(e, 'message') || str(e))
     }
+  }, [])
+
+  // Bind Exit / host-bridge chips after chrome scripts load (browser host only).
+  useEffect(() => {
+    var tries = 0
+    var tick = null
+    tick = () => {
+      tries = tries + 1
+      var api = has(globalThis, 'clevosHostBridge') ? globalThis.clevosHostBridge : null
+      if (api && typeof api.bindForm === 'function') {
+        try {
+          api.bindForm(document)
+        } catch (e) {}
+        return
+      }
+      if (tries <= 40) {
+        schedule(tick, 100)
+      }
+    }
+    schedule(tick, 100)
   }, [])
 
   useEffect(() => {
@@ -387,21 +537,71 @@ export default function ClevosShell() {
   }, [])
 
   useEffect(() => {
+    var openFromSpec = (spec) => {
+      if (!spec) return
+      openApp(spec)
+      var id = field(spec, 'id')
+      var max = field(spec, 'maximize') === 'true'
+      if (!max || !id) return
+      var tries = 0
+      var bump = null
+      bump = () => {
+        tries = tries + 1
+        if (wmReady()) {
+          wmCmd({ op: 'toggleMaximize', id: id })
+          return
+        }
+        if (tries <= 40) schedule(bump, 50)
+      }
+      schedule(bump, 80)
+    }
     var openChatSurface = () => {
-      openApp({
+      openFromSpec({
         id: 'chat',
         title: 'Chat',
         href: '/si-chat/',
         icon: '/assets/ux-kit/assets/app-tiles/chat-dark.svg',
+        maximize: true,
       })
-      if (wmReady()) {
-        wmCmd({ op: 'toggleMaximize', id: 'chat' })
+    }
+    var honorOpenPending = () => {
+      try {
+        if (
+          !document ||
+          !document.documentElement ||
+          typeof document.documentElement.getAttribute !== 'function'
+        ) {
+          return false
+        }
+        var raw = document.documentElement.getAttribute('data-clevos-open-pending')
+        if (!raw) return false
+        document.documentElement.setAttribute('data-clevos-open-pending', '')
+        var spec = JSON.parse(raw)
+        openFromSpec(spec)
+        return true
+      } catch (eOpen) {
+        return false
       }
     }
     // CS document.addEventListener is a no-op stub — poll WM wins attribute instead.
-    setWins(readWmWins())
+    // Store as JSON string: CS useState drops host-shaped arrays from JSON.parse.
+    var bootRaw =
+      document && document.documentElement && typeof document.documentElement.getAttribute === 'function'
+        ? document.documentElement.getAttribute('data-clevos-wm-wins')
+        : ''
+    setWinsJson(bootRaw ? bootRaw : '[]')
     var pollId = setInterval(() => {
-      setWins(readWmWins())
+      var rawPoll = ''
+      if (
+        document &&
+        document.documentElement &&
+        typeof document.documentElement.getAttribute === 'function'
+      ) {
+        var a = document.documentElement.getAttribute('data-clevos-wm-wins')
+        if (a) rawPoll = a
+      }
+      if (!rawPoll) rawPoll = '[]'
+      setWinsJson(rawPoll)
       if (
         document &&
         document.documentElement &&
@@ -412,81 +612,33 @@ export default function ClevosShell() {
         openChatSurface()
       }
     }, 250)
-    // Honor pending ?surface=chat if surface.js already fired before mount.
-    try {
-      if (
-        document &&
-        document.documentElement &&
-        typeof document.documentElement.getAttribute === 'function' &&
-        document.documentElement.getAttribute('data-clevos-surface-pending') === 'chat'
-      ) {
-        document.documentElement.setAttribute('data-clevos-surface-pending', '')
-        openChatSurface()
-      }
-    } catch (e) {}
+    // Honor pending ?open= / ?surface= if surface.js already fired before mount.
+    if (!honorOpenPending()) {
+      try {
+        if (
+          document &&
+          document.documentElement &&
+          typeof document.documentElement.getAttribute === 'function' &&
+          document.documentElement.getAttribute('data-clevos-surface-pending') === 'chat'
+        ) {
+          document.documentElement.setAttribute('data-clevos-surface-pending', '')
+          openChatSurface()
+        }
+      } catch (e) {}
+    }
+    // Retry briefly — WM / mounts may still be injecting.
+    var tries = 0
+    var retryOpen = null
+    retryOpen = () => {
+      tries = tries + 1
+      if (honorOpenPending()) return
+      if (tries <= 20) schedule(retryOpen, 100)
+    }
+    schedule(retryOpen, 200)
     return () => {
       clearInterval(pollId)
     }
   }, [])
-
-  var tiles = apps.map((app) => {
-    var stub = field(app, 'status') === 'stub'
-    var aid = field(app, 'id')
-    return (
-      <button
-        key={aid}
-        type="button"
-        onClick={() => {
-          openApp(app)
-        }}
-        className={
-          'relative flex flex-col items-center gap-2 p-3 rounded-xl text-inherit w-28 border border-transparent hover:border-slate-500 hover:bg-slate-800/60 bg-transparent cursor-pointer' +
-          (stub ? ' opacity-90' : '')
-        }
-      >
-        {stub ? (
-          <span className="absolute top-1 right-1 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-sky-900 text-sky-300">
-            Soon
-          </span>
-        ) : null}
-        <img
-          src={field(app, 'icon')}
-          alt=""
-          width={72}
-          height={72}
-          className="rounded-2xl shadow"
-          style={{ borderRadius: '22%' }}
-        />
-        <span className="text-xs font-semibold text-center text-slate-100">{field(app, 'title')}</span>
-        <span className="text-xs text-center text-slate-400">
-          {stub ? 'Stub — ' : ''}
-          {field(app, 'subtitle')}
-        </span>
-      </button>
-    )
-  })
-
-  var taskbarPins = [
-    {
-      id: 'console',
-      title: 'Console',
-      href: '/console/',
-      icon: '/assets/ux-kit/assets/icons/console.svg',
-    },
-    {
-      id: 'home',
-      title: 'Desktop',
-      icon: '/assets/ux-kit/assets/brand/mark-dark.svg',
-      role: 'home',
-    },
-    {
-      id: 'apps',
-      title: 'All apps',
-      href: '/apps/',
-      icon: '/assets/ux-kit/assets/icons/apps.svg',
-      status: 'stub',
-    },
-  ]
 
   function onTaskbarOpen(item) {
     if (field(item, 'role') === 'home') {
@@ -542,35 +694,61 @@ export default function ClevosShell() {
     }
   }
 
-  return (
-    <StyleContext src="hooks/client/theme.yaml">
-      <Wallpaper>
-        <Status title="clevos" live={live} clock={clock} />
-        <div className="px-8 pt-8 pb-2">
-          <p className="text-sky-400 text-xs tracking-widest uppercase mb-1">CleverTree OS</p>
-          <h1 className="text-3xl font-bold tracking-tight m-0">clevos</h1>
-          <p className="mt-2 text-slate-400 max-w-xl text-sm">
-            Talk to this computer with Console. Open apps stay on the taskbar — including when
-            minimized.
-          </p>
-          {loadErr ? (
-            <p className="mt-2 text-amber-400 text-xs">Using built-in apps list ({loadErr})</p>
-          ) : null}
-        </div>
-        <main className="flex-1 px-8 py-6">
-          <div className="flex flex-wrap gap-6">{tiles}</div>
-        </main>
-        <Taskbar
-          pins={taskbarPins}
-          windows={wins}
-          notifications={notifs}
-          onOpen={onTaskbarOpen}
-          onWin={onTaskbarWin}
-          onDismissNotif={dismissNotif}
-          onRefreshNotifs={refreshNotifs}
-          onOpenNotif={openNotif}
-        />
-      </Wallpaper>
-    </StyleContext>
-  )
+  function openFullscreen(app) {
+    openApp(app)
+    var id = field(app, 'id')
+    if (!id) return
+    var tries = 0
+    var bump = null
+    bump = () => {
+      tries = tries + 1
+      if (wmReady()) {
+        wmCmd({ op: 'toggleMaximize', id: id })
+      } else if (tries <= 40) {
+        schedule(bump, 50)
+      }
+    }
+    schedule(bump, 80)
+  }
+
+  var shell = null
+  if (profile === 'android-tv') {
+    shell = (
+      <AndroidTvShell
+        apps={apps}
+        live={live}
+        clock={clock}
+        openFullscreen={openFullscreen}
+      />
+    )
+  } else if (profile === 'android-device') {
+    shell = (
+      <AndroidDeviceShell
+        apps={apps}
+        live={live}
+        clock={clock}
+        openApp={openApp}
+        openFullscreen={openFullscreen}
+      />
+    )
+  } else {
+    shell = (
+      <WebDefaultShell
+        apps={apps}
+        windows={wins}
+        notifications={notifs}
+        live={live}
+        clock={clock}
+        loadErr={loadErr}
+        openApp={openApp}
+        onTaskbarOpen={onTaskbarOpen}
+        onTaskbarWin={onTaskbarWin}
+        dismissNotif={dismissNotif}
+        refreshNotifs={refreshNotifs}
+        openNotif={openNotif}
+      />
+    )
+  }
+
+  return <StyleContext src="hooks/client/theme.yaml">{shell}</StyleContext>
 }

@@ -1,11 +1,12 @@
 # SI routine seed (distro)
 
-**Milestone:** M5 — curated demo catalog for offline cold-start HITs.
+**Milestone:** M5 + Finder/file-history + twofold Console — curated catalog for offline cold-start HITs.
 
 | Path | Role |
 |------|------|
-| [`si_routine_seed.json`](si_routine_seed.json) | **Canonical** privacy-redacted **21**-row seed (14 demo + 7 `os.git.*`) |
-| `tips/clevos-home/si-cache/` | Tip / park copy (synced into `web/si-cache/` by `scripts/sync-web.sh`) |
+| [`si_routine_seed.json`](si_routine_seed.json) | **Canonical** privacy-redacted **24**-row seed (14 demo + 7 `os.git.*` + `os.fs.find` + 2 `os.curation.*`) |
+| [`fixtures/`](fixtures/) | Twofold / Finder / Unorganized / tag regression cases |
+| `tips/clevos-shell/si-cache/` | Tip / park copy (synced into `web/si-cache/` by `scripts/sync-web.sh`) |
 | Appliance payload | `/opt/clevos/si-cache/si_routine_seed.json` (from `scripts/image/build-payload.sh`) |
 
 Gateway load order (`relay-gateway` `inference_cache`):
@@ -19,10 +20,17 @@ All seed entries load as `source: distro`, `privacy: distro`. Durable local/LAN 
 
 **Privacy:** public distro / tip seed must not contain home paths, emails, or personal filenames. LAN (`privacy: fleet`) may be richer; `si_cache_put` with `privacy: distro` redacts before store/propagate.
 
-Keep gateway embed in sync when editing this file (copy → `relay-gateway/src/si_routine_seed.json`).
+Keep gateway embed in sync when editing this file (copy → `relay-gateway/src/si_routine_seed.json`). Canonical OS-repo copy: [`../../../si-cache/`](../../../si-cache/).
 
-## Git routine seed (Phase 16 / C1 — **done**)
+## Catalog slices
 
-Catalog (`os.git.status|add|commit|log|diff|stash|branch`): [`../docs/SI_ROUTINE_CACHE.md`](../docs/SI_ROUTINE_CACHE.md) · policy [`../docs/SI_OS_CURATION.md`](../docs/SI_OS_CURATION.md).
+| Slice | Templates | Docs |
+|-------|-----------|------|
+| Demo OS | `os.pkg.*`, `os.sys.*`, `os.net.*`, `os.mesh.*`, … | [`../../../docs/SI_ROUTINE_CACHE.md`](../../../docs/SI_ROUTINE_CACHE.md) |
+| Git (C1) | `os.git.*` | [`../../../docs/SI_OS_CURATION.md`](../../../docs/SI_OS_CURATION.md) |
+| Finder | `os.fs.find` | [`../../../docs/FINDER.md`](../../../docs/FINDER.md) · Console topic `finder` |
+| File history | `os.curation.status`, `os.curation.run` | Daily default · `si_curation_*` MCP |
 
-G1–G7 live in `si_routine_seed.json` (and gateway embed). Classify/lookup HITs `source: distro` offline. MCP stubs `os_git_*` in gateway; `si_curation_*` deferred to C2.
+## Twofold Console
+
+Outbox → Cache A topic curation → overlay → Cache B OS plans. Never cache chat logs as HITs. Architecture: [`../../../docs/SI_TWOFOLD_CACHE.md`](../../../docs/SI_TWOFOLD_CACHE.md).

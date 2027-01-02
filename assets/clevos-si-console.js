@@ -1,65 +1,42 @@
 /**
- * SI console (M3+) — dual input (CLI-style + natural language), non-blocking jobs.
- * Prefer order: si_classify → si_cache_lookup (backends on miss) → si_mesh_history → remote Chat.
- * Same tools as the onboard agent (agent = user). Product language: SI, never "AI".
+ * SI console — MCP status + live panel jobs + twofold cache glue.
+ * Room composer is the sole ask input. Product language: SI, never "AI".
  *
  * Endpoint default: http://127.0.0.1:8088/api/mcp/clevos-os
- * Override: ?mcp=URL  or  localStorage clevos.si.mcpUrl
+ * Override: ?mcp=URL  or  localStorage clevos.si.mcpUrl / clevosMcpBase
  */
-(function () {
-  'use strict';
+;(function () {
+  'use strict'
 
-  var DEFAULT_MCP = 'http://127.0.0.1:8088/api/mcp/clevos-os';
-  var jobSeq = 0;
-  var jobs = [];
+  var DEFAULT_MCP = 'http://127.0.0.1:8088/api/mcp/clevos-os'
+  var pollTimer = null
+  var rpcId = 1
 
   function normalizeMcp(url) {
-    var u = String(url || '').replace(/\/$/, '');
-    if (!u) return DEFAULT_MCP;
-    if (/\/api\/mcp\/clevos-os$/i.test(u)) return u;
-    return u + '/api/mcp/clevos-os';
+    var u = String(url || '').replace(/\/$/, '')
+    if (!u) return DEFAULT_MCP
+    if (/\/api\/mcp\/clevos-os$/i.test(u)) return u
+    return u + '/api/mcp/clevos-os'
   }
 
   function mcpUrl() {
     try {
-      var q = new URLSearchParams(location.search).get('mcp');
-      if (q) return normalizeMcp(q);
+      var q = new URLSearchParams(location.search).get('mcp')
+      if (q) return normalizeMcp(q)
     } catch (_) {}
     try {
       var stored =
-        localStorage.getItem('clevosMcpBase') ||
-        localStorage.getItem('clevos.si.mcpUrl');
-      if (stored) return normalizeMcp(stored);
+        localStorage.getItem('clevosMcpBase') || localStorage.getItem('clevos.si.mcpUrl')
+      if (stored) return normalizeMcp(stored)
     } catch (_) {}
-    return DEFAULT_MCP;
-  }
-
-  function rpc(method, params) {
-    var id = Date.now() + Math.floor(Math.random() * 1000);
-    return fetch(mcpUrl(), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: id, method: method, params: params || {} }),
-    }).then(function (r) {
-      return r.json();
-    });
-  }
-
-  function toolPayload(body) {
-    var text = body && body.result && body.result.content && body.result.content[0] && body.result.content[0].text;
-    if (!text) return { error: (body && body.error) || 'empty tool result' };
-    try {
-      return JSON.parse(text);
-    } catch (_) {
-      return { raw: text };
-    }
+    return DEFAULT_MCP
   }
 
   function el(tag, cls, html) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (html != null) n.innerHTML = html;
-    return n;
+    var n = document.createElement(tag)
+    if (cls) n.className = cls
+    if (html != null) n.innerHTML = html
+    return n
   }
 
   function escapeHtml(s) {
@@ -67,325 +44,315 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
   }
 
-  function renderJobs(listEl) {
-    listEl.innerHTML = '';
-    jobs.slice().reverse().forEach(function (j) {
-      var row = el('div', 'si-job si-job-' + j.status);
-      var chip =
-        j.cacheStatus === 'HIT'
-          ? '<span class="cv-chip si-chip-hit">SI cache: ' + escapeHtml(j.source || 'local') + '</span>'
-          : j.cacheStatus === 'MISS'
-            ? '<span class="cv-chip si-chip-miss">SI cache: miss</span>'
-            : j.cacheStatus === 'non_os'
-              ? '<span class="cv-chip">non-OS</span>'
-              : '';
-      row.innerHTML =
-        '<div class="si-job-head"><strong>#' +
-        j.id +
-        '</strong> <span class="si-job-status">' +
-        escapeHtml(j.status) +
-        '</span> ' +
-        chip +
-        '</div>' +
-        '<div class="si-job-ask">' +
-        escapeHtml(j.ask) +
-        '</div>' +
-        '<pre class="si-job-body">' +
-        escapeHtml(j.detail || '') +
-        '</pre>';
-      if (j.pendingConfirm && j.plan) {
-        var btn = el('button', 'cv-btn si-confirm-btn', 'Confirm + run plan');
-        btn.type = 'button';
-        btn.addEventListener('click', function () {
-          runPlan(j);
-        });
-        row.appendChild(btn);
-      }
-      listEl.appendChild(row);
-    });
+  function topicTag(topicId) {
+    if (topicId == null || topicId === '') return '[[t:0]]'
+    return '[[t:' + String(topicId) + ']]'
   }
 
-  function updateJob(id, patch, listEl) {
-    for (var i = 0; i < jobs.length; i++) {
-      if (jobs[i].id === id) {
-        Object.assign(jobs[i], patch);
-        break;
-      }
-    }
-    renderJobs(listEl);
+  /** Ensure SI/bot reply text carries the job topic tag (filter auto-annotation). */
+  function tagSiReply(text, topicId) {
+    var body = String(text || '').trim()
+    var tag = topicTag(topicId)
+    if (body.indexOf(tag) >= 0) return body
+    return (body ? body + ' ' : '') + tag
   }
 
-  function runPlan(job) {
-    var listEl = document.getElementById('si-console-jobs');
-    if (!listEl || !job.plan || !job.plan.steps) return;
-    updateJob(job.id, { status: 'running-tools', pendingConfirm: false }, listEl);
-    var steps = job.plan.steps;
-    var chain = Promise.resolve([]);
-    steps.forEach(function (step) {
-      chain = chain.then(function (acc) {
-        var args = Object.assign({}, step.args || {});
-        if (step.confirm_required) args.confirm = true;
-        return rpc('tools/call', { name: step.tool, arguments: args }).then(function (body) {
-          acc.push({ tool: step.tool, result: toolPayload(body) });
-          return acc;
-        });
-      });
-    });
-    chain
-      .then(function (acc) {
-        updateJob(
-          job.id,
-          {
-            status: 'done',
-            detail: JSON.stringify({ classify: job.classify, plan: job.plan, results: acc }, null, 2),
-          },
-          listEl
-        );
+  function rpc(name, args) {
+    var id = rpcId++
+    return fetch(mcpUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: id,
+        method: 'tools/call',
+        params: { name: name, arguments: args || {} },
+      }),
+    })
+      .then(function (r) {
+        return r.json()
       })
-      .catch(function (e) {
-        updateJob(job.id, { status: 'error', detail: String(e) }, listEl);
-      });
+      .then(function (body) {
+        var text = body && body.result && body.result.content && body.result.content[0]
+        text = text && text.text
+        if (!text) return body
+        try {
+          return JSON.parse(text)
+        } catch (_) {
+          return { raw: text }
+        }
+      })
+  }
+
+  function statusClass(st) {
+    st = String(st || '')
+    if (st === 'awaiting_approval' || st === 'needs_approval') return 'cv-si-st-approve'
+    if (st === 'pending' || st === 'planning' || st === 'running' || st === 'working')
+      return 'cv-si-st-work'
+    if (st === 'unresolved') return 'cv-si-st-unresolved'
+    if (st === 'done' || st === 'ready') return 'cv-si-st-ok'
+    if (st === 'failed' || st === 'cancelled') return 'cv-si-st-bad'
+    return 'cv-si-st-idle'
+  }
+
+  function renderJobs(host, snap) {
+    if (!host) return
+    var jobs = (snap && snap.jobs) || []
+    var topics = (snap && snap.topics) || []
+    var topicById = {}
+    topics.forEach(function (t) {
+      topicById[t.id] = t
+    })
+    if (!jobs.length) {
+      host.innerHTML =
+        '<p class="cv-si-jobs-hint">No pending tasks. Asks are filed under topics (Unorganized if unknown).</p>'
+      return
+    }
+    var html = '<ul class="cv-si-job-list">'
+    jobs.forEach(function (j) {
+      var t = topicById[j.topic_id] || {}
+      var title = t.title || 'Topic ' + j.topic_id
+      var st = j.status || 'pending'
+      html +=
+        '<li class="cv-si-job ' +
+        statusClass(st) +
+        '" data-job-id="' +
+        escapeHtml(j.job_id) +
+        '">' +
+        '<div class="cv-si-job-row">' +
+        '<span class="cv-si-job-topic">' +
+        escapeHtml(title) +
+        '</span>' +
+        '<span class="cv-si-job-status" title="SI status">' +
+        escapeHtml(st) +
+        '</span></div>' +
+        '<div class="cv-si-job-summary">' +
+        escapeHtml(j.summary || j.template_id || j.kind || '') +
+        '</div>' +
+        '<div class="cv-si-job-actions">'
+      if (st === 'awaiting_approval' || st === 'ready') {
+        html +=
+          '<button type="button" class="cv-btn" data-role="si-approve" data-job-id="' +
+          escapeHtml(j.job_id) +
+          '">Approve</button>'
+      }
+      if (st !== 'done' && st !== 'cancelled') {
+        html +=
+          '<button type="button" class="cv-btn cv-btn-ghost" data-role="si-cancel" data-job-id="' +
+          escapeHtml(j.job_id) +
+          '">Cancel</button>'
+      }
+      html +=
+        '<a class="cv-btn cv-btn-ghost" data-role="si-details" href="/console/?topicId=' +
+        encodeURIComponent(j.topic_id) +
+        '" target="_blank" rel="noopener">Details</a>'
+      html += '</div></li>'
+    })
+    html += '</ul>'
+    if (snap.pending_reassign) {
+      html +=
+        '<div class="cv-si-reassign">' +
+        '<p>Topic switch proposed — Authorize to reannotate.</p>' +
+        '<button type="button" class="cv-btn" data-role="si-reassign-ok">Authorize switch</button>' +
+        '</div>'
+    }
+    host.innerHTML = html
+  }
+
+  function wireJobActions(root) {
+    if (!root || root.getAttribute('data-si-job-wired') === '1') return
+    root.setAttribute('data-si-job-wired', '1')
+    root.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-role]') : null
+      if (!btn) return
+      var role = btn.getAttribute('data-role')
+      var jobId = btn.getAttribute('data-job-id')
+      if (role === 'si-approve' && jobId) {
+        ev.preventDefault()
+        rpc('si_job_approve', { job_id: jobId, confirm: true }).then(function () {
+          refreshPanel(root)
+        })
+      } else if (role === 'si-cancel' && jobId) {
+        ev.preventDefault()
+        rpc('si_job_cancel', { job_id: jobId }).then(function () {
+          refreshPanel(root)
+        })
+      } else if (role === 'si-reassign-ok') {
+        ev.preventDefault()
+        rpc('si_topic_reassign', { confirm: true }).then(function () {
+          refreshPanel(root)
+        })
+      } else if (role === 'si-details') {
+        // new tab via target=_blank
+      }
+    })
+  }
+
+  function refreshPanel(root) {
+    var host =
+      (root && root.querySelector && root.querySelector('[data-role="si-jobs-live"]')) ||
+      document.getElementById('si-jobs-live')
+    return rpc('si_panel_snapshot', {})
+      .then(function (snap) {
+        renderJobs(host, snap)
+        wireJobActions(root || document)
+        return snap
+      })
+      .catch(function () {
+        if (host) {
+          host.innerHTML =
+            '<p class="cv-si-jobs-hint">SI panel offline — start gateway MCP on :8088.</p>'
+        }
+      })
+  }
+
+  function startPanelLive(root) {
+    refreshPanel(root)
+    if (pollTimer) clearInterval(pollTimer)
+    pollTimer = setInterval(function () {
+      refreshPanel(root)
+    }, 4000)
   }
 
   /**
-   * Non-blocking enqueue: classify → lookup; input stays free for more asks.
+   * Twofold path: append → curate (Cache A) → plan OS job (Cache B) when applicable.
+   * Returns curation + optional job result for callers / SI notices.
    */
-  function enqueueAsk(ask, listEl) {
-    var id = ++jobSeq;
-    var job = {
-      id: id,
-      ask: ask,
-      status: 'classifying',
-      cacheStatus: null,
-      source: null,
-      classify: null,
-      plan: null,
-      pendingConfirm: false,
-      detail: '',
-    };
-    jobs.push(job);
-    renderJobs(listEl);
-
-    rpc('tools/call', { name: 'si_classify', arguments: { ask: ask } })
-      .then(function (body) {
-        var classified = toolPayload(body);
-        updateJob(id, { classify: classified, status: 'looking-up', detail: JSON.stringify(classified, null, 2) }, listEl);
-
-        if (classified.kind === 'non_os' || (!classified.template_id && classified.kind)) {
-          // Prefer local mesh history before saying backends deferred (non-blocking).
-          return rpc('tools/call', {
-            name: 'si_mesh_history',
-            arguments: { ask: ask, limit: 24 },
-          }).then(function (histBody) {
-            return {
-              classified: classified,
-              lookup: null,
-              mesh: toolPayload(histBody),
-              nonOs: true,
-            };
-          }).catch(function () {
-            return { classified: classified, lookup: null, mesh: null, nonOs: true };
-          });
-        }
-        if (!classified.template_id) {
-          updateJob(id, { status: 'error', detail: 'classify returned no template_id' }, listEl);
-          return null;
-        }
-        return rpc('tools/call', {
-          name: 'si_cache_lookup',
-          arguments: {
-            template_id: classified.template_id,
-            slots: classified.slots || {},
-          },
-        }).then(function (lookupBody) {
-          var lookup = toolPayload(lookupBody);
-          if (lookup && lookup.status === 'HIT') {
-            return { classified: classified, lookup: lookup, mesh: null, nonOs: false };
-          }
-          // Cache miss → still prefer local mesh history before remote backends.
-          return rpc('tools/call', {
-            name: 'si_mesh_history',
-            arguments: { ask: ask, limit: 24 },
-          }).then(function (histBody) {
-            return {
-              classified: classified,
-              lookup: lookup,
-              mesh: toolPayload(histBody),
-              nonOs: false,
-            };
-          }).catch(function () {
-            return { classified: classified, lookup: lookup, mesh: null, nonOs: false };
-          });
-        });
+  function ingestConsoleLines(lines) {
+    var normalized = (lines || []).map(function (l, i) {
+      return {
+        msg_ref: l.msg_ref || l.id || 'local-' + Date.now() + '-' + i,
+        text: l.text || l.body || '',
+        nick: l.nick || '',
+        ts: l.ts || Math.floor(Date.now() / 1000),
+      }
+    })
+    return rpc('si_outbox_append', { lines: normalized }).then(function () {
+      return rpc('si_curate_topics', { lines: normalized, use_cache: true })
+    }).then(function (curated) {
+      var assigns =
+        (curated && curated.plan && curated.plan.assignments) ||
+        (curated && curated.applied && curated.applied.assignments) ||
+        []
+      var jobsP = rpc('si_jobs_list', {})
+      return jobsP.then(function (jl) {
+        var jobs = (jl && jl.jobs) || []
+        var planned = []
+        var chain = Promise.resolve()
+        assigns.forEach(function (a) {
+          if (a.topic_id === 6) return
+          var job = jobs.find(function (j) {
+            return (
+              j.topic_id === a.topic_id &&
+              (j.msg_refs || []).indexOf(a.msg_ref) >= 0 &&
+              j.kind === 'os'
+            )
+          })
+          if (!job) return
+          var askLine = normalized.find(function (n) {
+            return n.msg_ref === a.msg_ref
+          })
+          chain = chain.then(function () {
+            return rpc('si_job_plan', {
+              job_id: job.job_id,
+              ask: (askLine && askLine.text) || '',
+            }).then(function (r) {
+              planned.push(r)
+              return r
+            })
+          })
+        })
+        return chain.then(function () {
+          return { curated: curated, planned: planned, topicTag: topicTag }
+        })
       })
-      .then(function (pair) {
-        if (!pair) return;
-        if (pair.nonOs) {
-          var meshHit =
-            pair.mesh &&
-            pair.mesh.available === true &&
-            Array.isArray(pair.mesh.events) &&
-            pair.mesh.events.length > 0;
-          updateJob(
-            id,
-            {
-              status: 'done',
-              cacheStatus: meshHit ? 'HIT' : 'non_os',
-              source: meshHit ? 'mesh' : null,
-              detail:
-                JSON.stringify(
-                  { classify: pair.classified, mesh: pair.mesh },
-                  null,
-                  2
-                ) +
-                (meshHit
-                  ? '\n\nPrefer: local mesh history (before remote backends).'
-                  : '\n\nNon-OS ask — no local mesh hit; use Clevertree Chat iframe above for general SI.'),
-            },
-            listEl
-          );
-          return;
-        }
-        var lookup = pair.lookup || {};
-        var needsConfirm =
-          lookup.status === 'HIT' &&
-          lookup.plan &&
-          Array.isArray(lookup.plan.steps) &&
-          lookup.plan.steps.some(function (s) {
-            return s.confirm_required;
-          });
-        var meshPrefer =
-          lookup.status !== 'HIT' &&
-          pair.mesh &&
-          pair.mesh.available === true &&
-          Array.isArray(pair.mesh.events) &&
-          pair.mesh.events.length > 0;
-        updateJob(
-          id,
-          {
-            status:
-              lookup.status === 'HIT'
-                ? needsConfirm
-                  ? 'awaiting-confirm'
-                  : 'hit'
-                : meshPrefer
-                  ? 'mesh-prefer'
-                  : 'miss',
-            cacheStatus: lookup.status === 'HIT' ? 'HIT' : meshPrefer ? 'HIT' : lookup.status || 'MISS',
-            source: lookup.status === 'HIT' ? lookup.source || 'local' : meshPrefer ? 'mesh' : lookup.source,
-            plan: lookup.plan || null,
-            pendingConfirm: !!needsConfirm,
-            detail: JSON.stringify(
-              { classify: pair.classified, lookup: lookup, mesh: pair.mesh },
-              null,
-              2
-            ),
-          },
-          listEl
-        );
-        if (lookup.status === 'HIT' && lookup.plan && !needsConfirm) {
-          runPlan(jobs.find(function (j) { return j.id === id; }));
-        }
-      })
-      .catch(function (e) {
-        updateJob(
-          id,
-          {
-            status: 'error',
-            detail:
-              String(e) +
-              '\n\nIs the gateway up? Try: curl -sS \'' +
-              mcpUrl() +
-              '?health=1\'',
-          },
-          listEl
-        );
-      });
+    })
   }
 
   function mount() {
-    if (document.getElementById('si-console')) return;
-    var host = document.querySelector('[data-si-console]') || document.body;
-    var root = el('section', 'si-console');
-    root.id = 'si-console';
-    root.setAttribute('aria-label', 'SI console');
+    if (document.getElementById('si-console')) return
+    var host = document.querySelector('[data-si-console]')
+    if (!host) return
+    var root = el('section', 'si-console si-console-status')
+    root.id = 'si-console'
+    root.setAttribute('aria-label', 'SI MCP status')
     root.innerHTML =
       '<div class="si-console-bar">' +
-      '<span class="cv-chip">SI console</span>' +
-      '<span class="si-console-hint">CLI or plain speech · non-blocking · cache → mesh → backends</span>' +
+      '<span class="cv-chip">SI</span>' +
+      '<span class="si-console-hint">Room composer · live panel jobs · non-blocking</span>' +
       '<span class="si-console-mcp" title="MCP endpoint">' +
       escapeHtml(mcpUrl()) +
       '</span>' +
-      '</div>' +
-      '<form class="si-console-form" id="si-console-form">' +
-      '<input name="ask" type="text" autocomplete="off" ' +
-      'placeholder="Install Firefox · shut down · os_pkg_install vlc" ' +
-      'aria-label="SI ask" />' +
-      '<button type="submit" class="cv-btn">Send</button>' +
-      '</form>' +
-      '<div class="si-console-jobs" id="si-console-jobs" role="log" aria-live="polite"></div>';
+      '</div>'
 
-    var style = document.createElement('style');
+    var style = document.createElement('style')
     style.textContent =
-      '.si-console{display:flex;flex-direction:column;gap:8px;padding:10px 12px;' +
+      '.si-console{display:flex;flex-direction:column;gap:6px;padding:8px 12px;' +
       'border-top:1px solid var(--cv-border,#334155);background:var(--cv-surface,#0f172a);' +
-      'color:var(--cv-text,#e2e8f0);flex:0 0 auto;max-height:42vh;min-height:140px}' +
+      'color:var(--cv-text,#e2e8f0);flex:0 0 auto}' +
       '.si-console-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px}' +
       '.si-console-hint{opacity:.75}.si-console-mcp{opacity:.55;font-family:ui-monospace,monospace;font-size:11px}' +
-      '.si-console-form{display:flex;gap:8px}.si-console-form input{flex:1;min-width:0;padding:10px 12px;' +
-      'border-radius:8px;border:1px solid var(--cv-border,#334155);background:var(--cv-surface-sunken,#020617);color:inherit}' +
-      '.si-console-jobs{overflow:auto;display:flex;flex-direction:column;gap:8px}' +
-      '.si-job{border:1px solid var(--cv-border,#334155);border-radius:8px;padding:8px 10px;background:#111827}' +
-      '.si-job-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px}' +
-      '.si-job-ask{font-size:13px;margin-bottom:4px}.si-job-body{margin:0;font-size:11px;white-space:pre-wrap;' +
-      'max-height:120px;overflow:auto;opacity:.85}.si-chip-hit{background:#14532d;color:#bbf7d0}' +
-      '.si-chip-miss{background:#7c2d12;color:#fed7aa}.si-confirm-btn{margin-top:6px}' +
-      'html.cv-embed .si-console{max-height:36vh}';
-    document.head.appendChild(style);
+      '.cv-si-job-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}' +
+      '.cv-si-job{border:1px solid var(--cv-border,#334155);padding:8px;border-radius:6px}' +
+      '.cv-si-job-row{display:flex;justify-content:space-between;gap:8px;font-size:12px}' +
+      '.cv-si-job-status{font-weight:600;text-transform:uppercase;font-size:10px;letter-spacing:.04em}' +
+      '.cv-si-st-approve .cv-si-job-status{color:#f59e0b}' +
+      '.cv-si-st-work .cv-si-job-status{color:#38bdf8}' +
+      '.cv-si-st-unresolved .cv-si-job-status{color:#a78bfa}' +
+      '.cv-si-st-ok .cv-si-job-status{color:#4ade80}' +
+      '.cv-si-st-bad .cv-si-job-status{color:#f87171}' +
+      '.cv-si-job-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}' +
+      '.cv-si-job-summary{font-size:13px;opacity:.9;margin-top:4px}'
+    document.head.appendChild(style)
+    host.appendChild(root)
 
-    if (host === document.body) {
-      host.appendChild(root);
-    } else {
-      host.appendChild(root);
-    }
-
-    var form = document.getElementById('si-console-form');
-    var listEl = document.getElementById('si-console-jobs');
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      var input = form.elements.ask;
-      var ask = (input.value || '').trim();
-      if (!ask) return;
-      input.value = '';
-      // Non-blocking: do not await — user may send again immediately.
-      enqueueAsk(ask, listEl);
-      input.focus();
-    });
-
-    // Health probe (non-blocking)
     fetch(mcpUrl() + '?health=1')
       .then(function (r) {
-        return r.json();
+        return r.json()
       })
       .then(function (h) {
-        var mcp = root.querySelector('.si-console-mcp');
+        var mcp = root.querySelector('.si-console-mcp')
         if (mcp && h && h.mcpEnabled) {
           mcp.textContent =
-            mcpUrl() + ' · ' + (h.seedCount || '?') + ' seeds · tools ' + (h.toolCount || '?');
+            mcpUrl() + ' · ' + (h.seedCount || '?') + ' seeds · tools ' + (h.toolCount || '?')
         }
       })
       .catch(function () {
-        var mcp = root.querySelector('.si-console-mcp');
-        if (mcp) mcp.textContent = mcpUrl() + ' · offline';
-      });
+        var mcp = root.querySelector('.si-console-mcp')
+        if (mcp) mcp.textContent = mcpUrl() + ' · offline'
+      })
+
+    // Hook room send → twofold ingest (non-blocking)
+    document.addEventListener('clevos:console-send', function (ev) {
+      var detail = (ev && ev.detail) || {}
+      var text = detail.text || detail.body
+      if (!text) return
+      ingestConsoleLines([{ text: text, nick: detail.nick || 'user', msg_ref: detail.msg_ref }])
+        .then(function () {
+          var panel = document.querySelector('#si-panel-body, #wm-si-panel-body, [data-si-panel]')
+          refreshPanel(panel)
+        })
+        .catch(function () {})
+    })
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mount);
+    document.addEventListener('DOMContentLoaded', mount)
   } else {
-    mount();
+    mount()
   }
-})();
+
+  window.clevosSiConsole = {
+    mount: mount,
+    mcpUrl: mcpUrl,
+    rpc: rpc,
+    tagSiReply: tagSiReply,
+    topicTag: topicTag,
+    ingestConsoleLines: ingestConsoleLines,
+    startPanelLive: startPanelLive,
+    refreshPanel: refreshPanel,
+  }
+})()

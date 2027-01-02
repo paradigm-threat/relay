@@ -3,9 +3,9 @@
  * Keys: clevos.finder.clickMode, clevos.assoc.defaults, clevos.assoc.handlers
  *
  * Open hook for Notepad (documented):
- * - WM open `/notepad/?ticket=<id>&name=<file>` (embed=1 added by clevosWM)
+ * - WM open `/notepad/?ticket=<id>&name=<file>` (in-document <clevos-notepad> mount)
  * - sessionStorage `clevos.notepad.ticket.<id>` = { name, path, mime, text }
- * - postMessage { type: 'clevos:open-file', name, path, mime, text } to notepad iframe
+ * - CustomEvent / clevosWM.postToWindow { type: 'clevos:open-file', name, path, mime, text }
  * - Query stub: ?path=&name= (loads placeholder text when no ticket)
  */
 ;(function (global) {

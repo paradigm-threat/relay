@@ -1,0 +1,37 @@
+{
+  "schema": "clevertree.chat-topics.v1",
+  "irc_channel": "#clevos-fleet",
+  "bus": "fleet",
+  "badge": "Fleet",
+  "notes": "One fleet IRC channel; topics are [[t:N]] slices shared with people/mesh — not local sysinfo.",
+  "topics": [
+    {
+      "id": 0,
+      "slug": "general",
+      "title": "General",
+      "subtitle": "People and fleet chat",
+      "href": "/si-chat/?topic=general"
+    },
+    {
+      "id": 1,
+      "slug": "help",
+      "title": "Help",
+      "subtitle": "Ask the fleet SI",
+      "href": "/si-chat/?topic=help"
+    },
+    {
+      "id": 2,
+      "slug": "mesh",
+      "title": "Mesh",
+      "subtitle": "LAN peers and history",
+      "href": "/si-chat/?topic=mesh"
+    },
+    {
+      "id": 3,
+      "slug": "announce",
+      "title": "Announcements",
+      "subtitle": "Fleet notices",
+      "href": "/si-chat/?topic=announce"
+    }
+  ]
+}

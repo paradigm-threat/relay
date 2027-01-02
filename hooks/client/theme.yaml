@@ -1,20 +1,61 @@
-# clevos-shell theme. Tailwind utilities (bg-slate-950, px-8, …) resolve in themed-styler;
-# selectors here only cover what utilities do not.
+# ClevOS shell theme — StyleContext / themed-styler.
+# Colors aligned with ux-kit/surfaces shared tokens (STYLER.md).
+# storageKey: clevos.theme (light|dark)
 themes:
   default:
     variables:
-      bg: "#020617"
-      text: "#f1f5f9"
-      muted: "#94a3b8"
-      accent: "#38bdf8"
+      bg: "#0B1220"
+      canvas: "#0B1220"
+      surface: "#172233"
+      surfaceRaised: "#233247"
+      border: "#334155"
+      text: "#F1F5F9"
+      muted: "#94A3B8"
+      accent: "#7DD3FC"
+      accentSoft: "#164E63"
+      onAccent: "#082F49"
+      danger: "#FCA5A5"
+      success: "#86EFAC"
+      warning: "#FCD34D"
+      focus: "#7DD3FC"
+      borderStrong: "#8293AA"
     selectors:
       body:
         backgroundColor: "var(bg)"
         color: "var(text)"
       "h1, p, span, a":
         color: "var(text)"
-  light:
-    inherits: default
   dark:
     inherits: default
+    variables:
+      bg: "#0B1220"
+      canvas: "#0B1220"
+      surface: "#172233"
+      text: "#F1F5F9"
+      muted: "#94A3B8"
+      accent: "#7DD3FC"
+  light:
+    inherits: default
+    variables:
+      bg: "#F1F5F9"
+      canvas: "#F1F5F9"
+      surface: "#FFFFFF"
+      surfaceRaised: "#E8F0F6"
+      border: "#CBD5E1"
+      text: "#0F172A"
+      muted: "#475569"
+      accent: "#0369A1"
+      accentSoft: "#E0F2FE"
+      onAccent: "#FFFFFF"
+      danger: "#B91C1C"
+      success: "#166534"
+      warning: "#92400E"
+      focus: "#0369A1"
+      borderStrong: "#64748B"
+    selectors:
+      body:
+        backgroundColor: "var(bg)"
+        color: "var(text)"
+      "h1, p, span, a":
+        color: "var(text)"
 current_theme: dark
