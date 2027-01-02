@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Install desktop · clevos</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+  </head>
+  <body class="clevos-shell" style="padding: 24px; max-width: 720px; margin: 0 auto; color: #e2e8f0; background: #0f172a">
+    <p style="margin: 0 0 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #38bdf8">Desktop</p>
+    <h1 style="margin: 0 0 12px">Install the clevos desktop app</h1>
+    <p style="color: #94a3b8; line-height: 1.5">
+      Instructions for Windows, Linux, and macOS. Updates come only from
+      <a href="https://github.com/paradigm-threat/clevos/releases" style="color: #38bdf8">GitHub</a>
+      and
+      <a href="https://gitlab.com/clevertree/clevos/-/releases" style="color: #38bdf8">GitLab</a>
+      Releases. Full markdown:
+      <a href="/apps/install-desktop/README.md" style="color: #38bdf8">README.md</a>
+    </p>
+
+    <h2>Windows (PowerShell)</h2>
+    <pre style="background:#1e293b;padding:12px;border-radius:8px;overflow:auto">irm https://github.com/paradigm-threat/clevos/releases/latest/download/install.ps1 | iex</pre>
+    <p style="color:#94a3b8">LAN: <code>\\nobiserv.local\Public\Relay\clevos-windows\latest\</code> → run <strong>Install-Clevos.ps1</strong></p>
+
+    <h2>Linux</h2>
+    <pre style="background:#1e293b;padding:12px;border-radius:8px;overflow:auto">curl -fsSL https://github.com/paradigm-threat/clevos/releases/latest/download/install-clevos-desktop.sh | bash</pre>
+
+    <h2>macOS</h2>
+    <pre style="background:#1e293b;padding:12px;border-radius:8px;overflow:auto">curl -fsSL https://github.com/paradigm-threat/clevos/releases/latest/download/install-clevos-desktop.sh | bash</pre>
+    <p style="color:#94a3b8">Or use <code>scripts/macos/install-clevos-desktop.sh</code> from a clone for LaunchAgent.</p>
+
+    <p style="margin-top:24px"><a href="/" style="color:#38bdf8">← Desktop</a></p>
+  </body>
+</html>

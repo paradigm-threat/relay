@@ -1,0 +1,8 @@
+{
+  "cid": "bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi",
+  "name": "example.txt",
+  "size": 0,
+  "mime": "text/plain",
+  "ipfs": "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi",
+  "note": "Placeholder pointer format example — replace via scripts/ipfs-add-asset.sh"
+}

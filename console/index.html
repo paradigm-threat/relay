@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-clevos-room-context="local">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Console · this computer · clevos</title>
+    <link rel="stylesheet" href="/assets/ux-kit/tokens/tokens.css" />
+    <link rel="stylesheet" href="/assets/clevos-shell.css" />
+    <link rel="stylesheet" href="/assets/clevos-wm.css" />
+    <script src="/assets/clevos-wm.js" defer></script>
+    <script src="/assets/clevos-theme.js" defer></script>
+    <script src="/assets/clevos-surface.js" defer></script>
+    <script src="/assets/clevos-sysinfo.js" defer></script>
+    <script src="/assets/clevos-si-console.js" defer></script>
+    <style>
+      html,
+      body {
+        height: 100%;
+      }
+      body.clevos-shell {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .console-layout {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        gap: 0;
+      }
+      .console-si-panel {
+        flex: 0 0 clamp(320px, 36vw, 440px);
+        max-width: 100%;
+        overflow: auto;
+        padding: 16px 20px;
+        border-right: 1px solid var(--cv-border);
+        background: var(--cv-surface);
+      }
+      .console-si-panel[hidden] {
+        display: none !important;
+      }
+      .console-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .chat-frame {
+        flex: 1;
+        min-height: 0;
+        border: 0;
+        width: 100%;
+        background: var(--cv-surface-sunken);
+      }
+      .si-console-host {
+        flex: 0 0 auto;
+      }
+      .cv-room-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--cv-accent) 22%, transparent);
+        color: var(--cv-accent);
+        border: 1px solid var(--cv-accent);
+      }
+      html.cv-embed .cv-status {
+        display: none !important;
+      }
+      @media (max-width: 900px) {
+        .console-layout {
+          flex-direction: column;
+        }
+        .console-si-panel {
+          flex: 0 0 auto;
+          max-height: 40vh;
+          border-right: 0;
+          border-bottom: 1px solid var(--cv-border);
+        }
+      }
+    </style>
+  </head>
+  <body class="clevos-shell" data-room="console">
+    <header class="cv-status">
+      <a class="cv-brand" href="/">
+        <img src="/assets/ux-kit/assets/brand/mark-dark.svg" alt="" width="28" height="28" />
+        <span>clevos</span>
+      </a>
+      <div class="cv-status-actions">
+        <span class="cv-room-badge" title="Private local IRC · this host">This computer</span>
+        <button type="button" class="cv-btn cv-btn-ghost" id="btn-toggle-si">Hide SI panel</button>
+        <a class="cv-btn cv-btn-ghost" href="/">Desktop</a>
+        <button type="button" class="cv-btn cv-btn-ghost" data-theme-toggle>
+          <span data-theme-label>Light</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="cv-banner-si cv-banner-stub" role="status">
+      <span class="cv-chip">Console</span>
+      <div>
+        Same Clevertree Chat room UI · bus is <strong>private local IRC</strong> (this computer).
+        Fleet Chat is a separate room. Ask in plain language or CLI style; work stays non-blocking.
+      </div>
+    </div>
+
+    <div class="console-layout">
+      <aside class="console-si-panel" id="si-panel" data-role="si" aria-label="SI panel">
+        <div id="si-panel-body">Loading Console notes…</div>
+      </aside>
+      <div class="console-main">
+        <iframe
+          class="chat-frame"
+          title="Clevertree Chat room (local Console context)"
+          src="https://clevertree.chat/"
+          referrerpolicy="no-referrer-when-downgrade"
+          allow="clipboard-read; clipboard-write"
+        ></iframe>
+        <div class="si-console-host" data-si-console data-room-context="local"></div>
+      </div>
+    </div>
+
+    <script>
+      document.documentElement.setAttribute('data-clevos-room-context', 'local')
+      document.getElementById('btn-toggle-si').addEventListener('click', function () {
+        var panel = document.getElementById('si-panel')
+        var btn = document.getElementById('btn-toggle-si')
+        if (panel.hasAttribute('hidden')) {
+          panel.removeAttribute('hidden')
+          btn.textContent = 'Hide SI panel'
+        } else {
+          panel.setAttribute('hidden', '')
+          btn.textContent = 'Show SI panel'
+        }
+      })
+      function bootPanel() {
+        if (window.clevosSysinfo) {
+          window.clevosSysinfo.loadAndMount(document.getElementById('si-panel-body'))
+        } else {
+          setTimeout(bootPanel, 50)
+        }
+      }
+      bootPanel()
+    </script>
+  </body>
+</html>
