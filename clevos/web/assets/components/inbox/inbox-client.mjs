@@ -7,6 +7,10 @@ const tools = {
   redeem: 'mcp_auth_redeem',
   resume: 'mcp_auth_resume_inbox',
   forget: 'mcp_auth_forget_inbox',
+  share: 'inbox_share',
+  scoped_share: 'clevertree_share',
+  share_begin: 'mcp_auth_begin',
+  share_approve_totp: 'mcp_auth_approve_totp',
   mailbox_list: 'inbox_mail_list',
   mailbox_read: 'inbox_mail_preview',
   mailbox_asset: 'inbox_mail_asset',
@@ -61,6 +65,9 @@ export function unwrapMailReply(status, body, operation) {
     throw new InboxError('The fleet sent an invalid inbox response.')
   }
   if (envelope.error) {
+    if (['share', 'scoped_share'].includes(operation) && envelope.error.data?.error === 'unknown_tool') {
+      throw new InboxError('Shares are unavailable on this Relay server.', 501)
+    }
     if (changesReadStatus && envelope.error.data?.error === 'unknown_tool') {
       throw new InboxError('Relay has not enabled this read-status action yet.', 501)
     }
@@ -79,6 +86,18 @@ export function unwrapMailReply(status, body, operation) {
   }
   if (result.isError || !data || data.ok === false || data.error) {
     const failure = data || result
+    if (['share', 'scoped_share'].includes(operation)) {
+      const messages = {
+        shares_account_required: operation === 'scoped_share' ? 'Connect with an account that has Share access.' : 'Reconnect to Relay with your Inbox account to use Shares.',
+        invalid_share_recipient: 'Check the recipient’s CleverTree account name and try again.',
+        share_conflict: 'This send already has a different recipient. Start a new share.',
+        shares_quota: 'Shares is full. Delete an item and retry.',
+        shares_kept_quota: 'Kept Shares is full. Turn off Keep on another item or delete it, then try again.',
+        share_not_found: 'This share has expired or been removed.',
+        invalid_share_content: 'This share exceeds the size limit or has an invalid file name.',
+      }
+      if (messages[failure.error]) throw new InboxError(messages[failure.error])
+    }
     if (failure.error === 'invalid_status' && failure.status === 'awaiting_passkey') {
       throw new InboxError('Still waiting for approval. Approve the request with a passkey or authenticator, then check again.')
     }
@@ -159,22 +178,30 @@ export function messageBody(payload, expectedId) {
 
 export function messagePreview(payload, expectedId) {
   const text = messageBody(payload, expectedId)
-  return {
-    text,
-    html: typeof payload.message.html === 'string' ? payload.message.html : '',
+  const message = payload.message
+  const result = { text, html: typeof message.html === 'string' ? message.html : '' }
+  if (typeof message.markdown === 'string') result.markdown = message.markdown
+  for (const field of ['html_images', 'markdown_images']) {
+    if (message[field] && typeof message[field] === 'object' && !Array.isArray(message[field])) {
+      result[field] = message[field]
+    }
   }
+  return result
 }
 
 export function createMailClient({ invoke, fetch: send = globalThis.fetch } = {}) {
   return async (operation, args = {}, token = '') => {
     if (!Object.hasOwn(tools, operation)) throw new InboxError('Unknown inbox action.')
     if (!invoke && ['resume', 'forget'].includes(operation)) throw new InboxError('Remembered access requires the Mac app.')
-    const needsToken = ['mailbox_list', 'mailbox_read', 'mailbox_asset', 'mailbox_mark_read', 'mailbox_mark_unread'].includes(operation)
+    if (invoke && ['scoped_share', 'share_begin', 'share_approve_totp'].includes(operation)) {
+      throw new InboxError('Open the Share workspace to use Share approval.')
+    }
+    const needsToken = ['share', 'scoped_share', 'mailbox_list', 'mailbox_read', 'mailbox_asset', 'mailbox_mark_read', 'mailbox_mark_unread'].includes(operation)
     if (needsToken && !/^[!-~]{1,8192}$/.test(token)) throw requestError(401)
     if (['mailbox_read', 'mailbox_asset', 'mailbox_mark_read', 'mailbox_mark_unread'].includes(operation) && (typeof args.id !== 'string' || !args.id || args.id.length > 4096)) {
       throw new InboxError('Invalid message identifier.')
     }
-    if (operation === 'approve_totp') {
+    if (['approve_totp', 'share_approve_totp'].includes(operation)) {
       if (typeof args.account !== 'string' || !args.account.trim() || args.account.length > 64) {
         throw new InboxError('Enter the Relay account.')
       }
@@ -199,6 +226,13 @@ export function createMailClient({ invoke, fetch: send = globalThis.fetch } = {}
         grants,
       },
       redeem: { challenge_id: args.challenge_id, request_proof: args.request_proof },
+      share: args,
+      scoped_share: args,
+      share_begin: { approval_method: 'passkey', service_id: 'clevertree-share' },
+      share_approve_totp: {
+        challenge_id: args.challenge_id, request_proof: args.request_proof,
+        account: String(args.account || '').trim(), code: String(args.code || '').trim(),
+      },
       mailbox_list: {},
       mailbox_read: { id: args.id },
       mailbox_asset: { id: args.id, url: args.url, kind: args.kind },

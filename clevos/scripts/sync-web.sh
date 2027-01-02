@@ -103,7 +103,7 @@ if [[ -f "$ROOT/tips/clevos-home/inbox/index.html" ]]; then
   cp "$ROOT/tips/clevos-home/inbox/index.html" "$WEB/inbox/index.html"
   cp "$ROOT/tips/clevos-home/inbox/hooks/client/get.jsx" "$WEB/inbox/hooks/client/get.jsx"
 fi
-# Notepad / inbox CE + WASM live in assets/components/ (build: scripts/build-notepad-wasm.sh, native/clevos-inbox/build-wasm.sh)
+# Notepad / inbox CE + WASM live in assets/components/ (build: scripts/build-notepad-wasm.sh, scripts/build-inbox-wasm.sh)
 
 # SI routine seed (M5) — tip copy preferred; fall back to repo-canonical si-cache/
 if [[ -f "$ROOT/tips/clevos-home/si-cache/si_routine_seed.json" ]]; then

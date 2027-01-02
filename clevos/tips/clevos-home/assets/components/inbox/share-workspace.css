@@ -1,0 +1,10 @@
+.share-workspace { box-sizing: border-box; max-width: 46rem; margin: 0 auto; padding: 1rem; }
+.share-workspace form, .share-workspace #share-panel > div { display: grid; gap: .75rem; }
+.share-workspace label { font-weight: 600; }
+.share-workspace input, .share-workspace button, .share-workspace a { min-height: 2rem; }
+.share-workspace button { justify-self: start; }
+.share-workspace :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.share-workspace [hidden] { display: none !important; }
+.share-workspace .shares-list li { margin-block: 1rem; overflow-wrap: anywhere; }
+.share-workspace .shares-list li > * { margin-inline-end: .5rem; }
+.share-workspace .shares-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; }

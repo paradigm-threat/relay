@@ -47,7 +47,7 @@ Contract: [`SHELL_HOOK.md`](SHELL_HOOK.md) · stub UI [`../tips/clevos-stubs/fin
 
 ## Inbox dual-ship
 
-Shared Rust crate: [`../native/clevos-inbox`](../native/clevos-inbox) — multi-origin boxes + All filter; MCP `mail_*` / relay-ops; IRC-gated Bearer via Identity / `!mcp allow`. Widget: [`../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js).
+Shared Rust crate: `clevertree-components/crates/ct-inbox-core` — multi-origin boxes + All filter; MCP `mail_*` / relay-ops; IRC-gated Bearer via Identity / `!mcp allow`. Widget: [`../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js).
 
 ## Notepad dual-ship
 
@@ -72,12 +72,12 @@ Static HTML/textarea Notepad is a **preview stub** until WASM CE is loaded.
 
 ## Inbox dual-ship
 
-Shared Rust crate: [`../native/clevos-inbox`](../native/clevos-inbox) — `InboxState` (messages, status/box filters, selection, dirty flags).
+Shared Rust crate: `clevertree-components/crates/ct-inbox-core` — `InboxState` (messages, status/box filters, selection, dirty flags).
 
 | Target | Artifact |
 |--------|----------|
 | Linux OS | `cargo build --manifest-path ../clevertree-components/apps/inbox-tauri/Cargo.toml --release` → `clevertree-inbox` |
-| Web | `native/clevos-inbox/build-wasm.sh` → [`../tips/clevos-home/assets/components/inbox/wasm/`](../tips/clevos-home/assets/components/inbox/wasm/) + [`../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js) |
+| Web | `scripts/build-inbox-wasm.sh` → [`../tips/clevos-home/assets/components/inbox/wasm/`](../tips/clevos-home/assets/components/inbox/wasm/) + [`../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-element.js) |
 | Widget | [`../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js`](../tips/clevos-home/assets/components/inbox/clevos-inbox-widget.js) — unread + latest subject; opens `/inbox/` via `clevosWM.open` / `clevos:open-app` |
 
 Mail data: Clevertree MCP `mail_list` / `mail_read` / `mail_mark_*` (same as SI `<ct-mail>`), with relay-ops `GET /api/mail/list` fallback. Box chips = All + per-origin/domain present in the list.
