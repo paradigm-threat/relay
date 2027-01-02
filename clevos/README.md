@@ -58,6 +58,7 @@ Ubuntu details: [`docs/PROFILE_C_UBUNTU.md`](docs/PROFILE_C_UBUNTU.md) — Exit 
 | [`docs/CLEVOS_UX_CHATGPT_PROMPT.md`](docs/CLEVOS_UX_CHATGPT_PROMPT.md) | Prompt to flush out multi-surface UX |
 | [`android/clevos/`](android/clevos/) | Profile D APK **clevos** (`app.clevos`) flavors scaffold |
 | [`scripts/build-notepad-wasm.sh`](scripts/build-notepad-wasm.sh) | Notepad WASM, built from `clevertree-components` (`ct-notepad-core`) |
+| [`scripts/build-inbox-wasm.sh`](scripts/build-inbox-wasm.sh) | Inbox WASM, built from `clevertree-components` (`ct-inbox-core`) |
 | [`native/clevos-gitfs`](native/clevos-gitfs) | Read-only GitFS FUSE mount (Phase 13) |
 | [`docs/STYLER_CANONICAL.md`](docs/STYLER_CANONICAL.md) | themed-styler source of truth |
 | [`web/`](web/) | Static deploy root (home + notepad) |
